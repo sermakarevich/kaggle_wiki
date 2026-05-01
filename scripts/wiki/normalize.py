@@ -34,7 +34,7 @@ METRIC_NORM: dict[str, str] = {
 # Ordered: first matching family wins per model string
 MODEL_FAMILY_RULES: list[tuple[str, list[str]]] = [
     ("transformer", [
-        "transformer", "bert", "deberta", "roberta", "gpt", "t5", "xlm", "electra",
+        "transformer", "bert", "deberta", "roberta", "gpt", "t5-", "-t5", "mt5", "xlm", "electra",
         "distilbert", "wav2vec", "vit", "swin", "deit", "clip", "whisper", "llama",
         "mistral", "gemma", "bloom", "falcon", "phi-", "qwen", "mixtral", "bart",
         "pegasus", "layoutlm", "longformer", "bigbird", "albert", "camembert",
