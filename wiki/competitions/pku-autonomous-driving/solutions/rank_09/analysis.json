@@ -1,0 +1,67 @@
+{
+  "summary": "The author developed a two-stage pipeline to solve a 3D autonomous driving detection task by separating car detection and orientation from depth estimation. Model A detects vehicles and predicts their local orientation and image coordinates, while Model B generates per-pixel depth maps. These outputs are combined with camera intrinsics to compute final 3D coordinates. The author introduced local orientation targets and principal-point-aligned augmentations to simplify learning and maintain geometric consistency, ultimately achieving a 9th place finish.",
+  "extensive_summary": "## Approach Overview\nThe solution splits the problem into two independent models to handle the difficulty of depth estimation separately from detection and orientation. Model A predicts car centers, confidence, relative image coordinates, and local orientation (yaw, pitch, roll). Model B predicts depth maps. The final 3D coordinates are derived by combining the 2D coordinates from Model A, depth from Model B, and camera intrinsics.\n\n## Model A: Detection and Orientation\nModel A targets a confidence map, relative position (dx, dy), and local orientation. The author redefined orientation as local (relative to the car's position) rather than camera-coordinate orientation to avoid context dependency. Losses consist of cross-entropy for confidence and L2 loss for the remaining targets. To handle scale variation, cars are grouped by depth ranges (0-25, 20-50, 40-80, 70-180). Closer groups use EfficientNet or SE-ResNet for x32 downsampled features, while farther groups use segmentation models (EfficientNet/SE-ResNet + FPN) for x16 features. Training uses Adam with a learning rate of 0.0001, decaying by 0.1 at epochs 100 and 140.\n\n## Model B: Depth Estimation\nModel B focuses exclusively on depth. Inputs are cropped to a fixed region (img[1558:, 23:3351]) and augmented with relative principal point coordinates as extra channels to leverage fixed camera context. Although trained to predict 3D coordinates, only the depth (z) channel is used. The loss is MSE normalized by the ground truth distance (||pred - gt||_2 / ||gt||_2), reflecting the assumption that the evaluation metric relies on relative translation. It uses segmentation models (EfficientNet/SE-ResNet + FPN) for x16 features, trained with Adam (LR=0.0001, decay at epoch 70).\n\n## Training and Ensembling Details\nBoth models use augmentations aligned to the camera's principal point rather than the image center, including flips, rotations, RandomBrightnessContrast, and random scaling/crop. The author attempted to ensemble k-fold models by averaging raw feature map outputs, but observed no performance gain.",
+  "rank": 9,
+  "competition_flow": "Raw images are cropped and augmented with principal-point-aligned transformations, fed into separate detection/orientation and depth segmentation models, and their outputs are combined with camera intrinsics to compute final 3D bounding box coordinates.",
+  "data_reading": [],
+  "data_processing": [
+    "Crops fixed image regions for Model B (img[1558:, 23:3351])",
+    "Adds relative principal point coordinates as input channels",
+    "Groups cars by depth ranges for Model A",
+    "Applies principal-point-aligned flips and rotations",
+    "Applies RandomBrightnessContrast and random scaling/crop"
+  ],
+  "features_engineering": [
+    "Relative principal point coordinates added as input channels for Model B",
+    "Local orientation targets computed via rotation matrices to decouple camera position from car appearance"
+  ],
+  "models": [
+    "EfficientNet",
+    "SE-ResNet",
+    "Segmentation models (EfficientNet or SE-ResNet + FPN)"
+  ],
+  "frameworks_used": [
+    "segmentation_models.pytorch",
+    "OpenCV (cv2)",
+    "numpy",
+    "PIL (Image)"
+  ],
+  "loss_functions": [
+    "Cross-entropy",
+    "L2 loss",
+    "MSE normalized by ground truth distance (||pred - gt||_2 / ||gt||_2)"
+  ],
+  "cv_strategy": "K-fold cross-validation",
+  "ensembling": "K-fold models are integrated at the feature map level by averaging raw outputs, though the author notes this approach did not improve results.",
+  "insights": [
+    "Separating depth estimation into a dedicated model is crucial because it is significantly harder than detection or orientation.",
+    "Using local orientation targets instead of camera-coordinate orientation simplifies learning from car appearance alone.",
+    "Normalizing the depth loss by the ground truth distance aligns better with the competition's relative evaluation metric."
+  ],
+  "critical_findings": [
+    "Augmentations like flipping and rotation must be performed around the camera's principal point rather than the image center to maintain geometric consistency.",
+    "Grouping cars by depth ranges and using different feature map resolutions (x32 vs x16) per group improves detection accuracy."
+  ],
+  "what_did_not_work": [
+    "K-fold model integration at the feature map level via averaging raw outputs did not improve the score."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "3D Bounding Box Estimation Using Deep Learning and Geometry",
+      "url": "",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on ground-truth generation for flipped test images",
+      "url": "https://www.kaggle.com/c/pku-autonomous-driving/discussion/123653"
+    },
+    {
+      "description": "Discussion on evaluation metric",
+      "url": "https://www.kaggle.com/c/pku-autonomous-driving/discussion/124489"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pku-autonomous-driving/discussion/127052"
+}

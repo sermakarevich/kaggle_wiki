@@ -1,0 +1,72 @@
+{
+  "summary": "The author achieved 2nd place using a single-stage retrieval approach that generates embeddings for topics and content via transformer models and ranks them using cosine similarity. Key innovations include a custom batch sampling strategy to prevent label conflicts in InfoNCE loss, a periodic language-switching technique for multilingual data, and a dynamic thresholding method for stable ranking. For the efficiency prize, the solution employs knowledge distillation to a 6-layer student model and post-training dynamic quantization on attention layers. The pipeline avoids second-stage rerankers and static thresholds, relying instead on robust contrastive training and dynamic margin selection.",
+  "extensive_summary": "## Validation & Data Formatting\nThe author used a 10-fold cross-validation strategy designed to minimize content overlap between folds, leveraging folds 0, 1, and 2 for offline validation. Input data is formatted using `#` as a separator: topics are structured as `Title # Parent # Grandparent # \u2026 # Description`, while content is `Title # Description # Text` (text truncated to 32 whitespace-separated tokens).\n\n## Training & Sampling Strategy\nTraining relies on Transformer Base Models with a maximum sequence length of 96 tokens. The core loss function is InfoNCE (symmetric contrastive loss). To address the challenge of related topics/content sharing items in the same batch (which creates label conflicts), the author implemented a custom shuffle function that avoids sampling related content together. The strategy actively oversamples missing content pairs and injects up to 128 hard negatives per topic by pulling in ground-truth pairs that were incorrectly retrieved, pushing them away via the contrastive loss.\n\n## Language Switching & Thresholding\nTo augment training, the author translates topics and content between English, Spanish, Portuguese, and French, switching languages every second epoch to avoid ambiguity noise. This yields a modest 0.01\u20130.02 score boost. Ranking is handled via a dynamic threshold (margin) calculated after each epoch, consistently falling between 0.14 and 0.18, which proves more stable than static thresholds.\n\n## Efficiency & Ensembling\nFor the Efficiency Prize, knowledge distillation reduces the teacher model to a 6-layer student using MSE loss, followed by PyTorch post-training dynamic quantization (qint8 on attention layers only) and JIT tracing, trading ~0.01\u20130.02 CV score for significant speed gains. The final leaderboard submission uses an ensemble of 5 models, while the efficiency submission uses 2 models.",
+  "rank": 2,
+  "competition_flow": "Raw topic and content data is formatted with `#` separators, embedded using transformer models, ranked via cosine similarity with a dynamic margin threshold, and submitted as selected content pairs.",
+  "data_reading": [
+    "Inputs parsed using `#` as a separator; content text truncated to 32 whitespace-separated tokens."
+  ],
+  "data_processing": [
+    "Periodic language switching (en/es/pt/fr) every 2 epochs to augment training",
+    "Dynamic threshold calculation for ranking",
+    "Post-training dynamic quantization (qint8 on attention layers only)",
+    "JIT tracing for efficiency"
+  ],
+  "features_engineering": [],
+  "models": [
+    "sentence-transformers/LaBSE",
+    "Transformer Base Models",
+    "all-mpnet-base-v2",
+    "6-layer distilled student transformer"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "huggingface"
+  ],
+  "loss_functions": [
+    "InfoNCE Loss",
+    "MSE-Loss",
+    "Cross-Entropy"
+  ],
+  "cv_strategy": "10-fold CV minimizing content relation overlap between folds; used folds 0, 1, and 2 for offline validation.",
+  "ensembling": "Leaderboard submission uses an ensemble of 5 models; efficiency submission uses an ensemble of 2 models. Post-processing applies a dynamic margin threshold (0.14\u20130.18) for ranking and selection.",
+  "insights": [
+    "Custom batch sampling that avoids related content in the same batch is critical for stable InfoNCE training.",
+    "Language switching provides a small score boost but introduces noise, so it should be limited to every other epoch.",
+    "Dynamic thresholding is more stable and effective than static thresholds for this retrieval task.",
+    "Training for 40 epochs shows no overfitting, allowing direct use of the final checkpoint."
+  ],
+  "critical_findings": [
+    "Using a Cross-Encoder as a second-stage reranker becomes useless or harmful as the base retrieval model improves.",
+    "Training a monolingual model exclusively on English performs worse than training a multilingual model on all available data.",
+    "Applying different ranking margins per language leads to overfitting and degrades leaderboard performance."
+  ],
+  "what_did_not_work": [
+    "Using different margins for each language",
+    "Cross-Encoder as a second-stage reranker",
+    "T4 instance (due to RAM limitations with PyTorch DP)",
+    "Training monolingual only on English"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/nreimers/se-pytorch-xla",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/KonradHabel/learning_equality",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Leaderboard Prize Inference Notebook",
+      "url": "https://www.kaggle.com/code/khabel/2nd-place-learning-equality-leaderboard-prize"
+    },
+    {
+      "description": "Efficiency Prize Inference Notebook",
+      "url": "https://www.kaggle.com/code/khabel/2nd-place-learning-equality-efficiency-prize"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/395110"
+}

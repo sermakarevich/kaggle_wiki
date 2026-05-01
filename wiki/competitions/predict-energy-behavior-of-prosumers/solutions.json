@@ -1,0 +1,140 @@
+{
+  "overall_summary": "This energy forecasting competition required handling complex temporal dependencies, weather interactions, and target normalization across consumption and production targets. Winning approaches predominantly relied on gradient boosting models (XGBoost, LightGBM) and recurrent networks (GRU), heavily augmented by extensive lag-based feature engineering, astronomical/weather aggregations, and robust time-series cross-validation. Success hinged on strategic target transformations, online retraining, and diverse ensembling techniques calibrated against public leaderboard signals.",
+  "competition_flows": [
+    "Raw tabular and weather data is merged and processed using Polars to create lagged and aggregated features, which are fed into XGBoost and GRU models; predictions are combined and updated monthly via online learning for the final submission.",
+    "Raw data is partitioned by business/consumption flags, transformed via a lag-based baseline, enriched with 76 temporal/weather/lag features, trained across multiple XGBoost instances with varied seeds and sample weights, corrected via error averaging, periodically retrained, and finally combined in an 80/20 ensemble with a public kernel.",
+    "Raw time-series data was processed with temporal and shifted weather features, fed into LightGBM models trained with L1 loss and retrained periodically via online learning, then ensembled and calibrated against the public leaderboard to produce final consumption and production forecasts.",
+    "Raw time-series energy data is enriched with temporal, astronomical, and geographic features, then fed into an Optuna-tuned ensemble of 28 LightGBM models predicting differenced consumption and production targets, with weights derived via linear regression and validated through time-based splits and a novel MAE decomposition trick."
+  ],
+  "data_reading": [
+    "Polars DataFrames (via pl.col, pl.duration, pl.mean, with_columns, join, group_by syntax)"
+  ],
+  "data_processing": [
+    "Merging all tables except gas_df with train_df",
+    "Creating lagged features",
+    "Date/time alignment and duration calculations",
+    "Rounding latitude/longitude to 1 decimal place",
+    "Casting columns to Float32 and Int64",
+    "Aggregating weather data by county, datetime, and data_block_id",
+    "Target normalization by installed_capacity",
+    "Categorical feature dimension expansion",
+    "Partitioned into 4 groups by (is_business, is_consumption) pairs",
+    "Target transformed to (target + 1)/(baseline_pred + 1)",
+    "Sample weights set to equal, log1p(baseline_pred), or sqrt(baseline_pred)",
+    "Post-processing adds 0.2 * avg_error of lag 2, 3, 4 errors per prediction_unit_id",
+    "Target normalization: absolute targets vs. relative targets calculated as (target - target_mean) / (target_mean + 1e-7)",
+    "Production target scaling: target/installed_capacity",
+    "Holiday adjustment: dayofweek feature set to 7 during holidays to match weekend behavior",
+    "Forecast weather shifting: aligning averages with preceding and next hour timestamps",
+    "Target normalization via differencing against 2-day and 7-day lags",
+    "Sin/cos transformations for temporal features",
+    "Data splits by business type and radiation levels",
+    "External geographic data from Wikipedia and astronomical data from the Astral library",
+    "Rolling linear regression predictions and kurtosis/skewness calculations over 7d, 14d, and 28d windows"
+  ],
+  "features_engineering": [
+    "Lagged features",
+    "fw_new_feature (installed_capacity * fw_surface_solar_radiation_downwards) / (fw_temperature + 273.15)",
+    "Target normalization by installed_capacity",
+    "Weather aggregations by county/datetime/data_block_id",
+    "76 features including temporal (dow, month, hour), capacity/EIC changes, estimated production per capacity, rates, consumption type, county, product type, holiday flags",
+    "Extensive lag/rolling features for target, capacity, EIC, and weather history over 2, 4, and 7 days",
+    "Forecast weather averages per county and datetime",
+    "Shifted weather features (_-1hr, _+1hr)",
+    "Time-related features: hour, dayofweek, month, week",
+    "Lag features: target values and daily percent changes spanning 2 to 14 days",
+    "Weekly averages: target_mean of last 7 days",
+    "Lag production divided by installed_capacity for consumption model",
+    "is_holiday flag",
+    "county_producttype, county_business, producttype_business, weekend_or_holiday",
+    "month, hour, dayofweek (categorical and numerical with sin/cos)",
+    "season",
+    "Sun position (elevation, azimuth)",
+    "Sunrise/sunset/dusk/dawn/noon times and time differences to these events",
+    "Rolling linear regression predictions over 7d/14d/28d windows",
+    "Kurtosis/skewness of recent windows",
+    "Production lags and ratios"
+  ],
+  "models": [
+    "XGBoost",
+    "GRU",
+    "LightGBM",
+    "linear regression"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "polars",
+    "lightgbm",
+    "pvlib",
+    "Optuna",
+    "Astral"
+  ],
+  "loss_functions": [
+    "l1 loss"
+  ],
+  "cv_strategies": [
+    "Time-based split: train on first 500 days, holdout on remaining days.",
+    "Split last 9 months into 3 folds; used public LB as 4th fold.",
+    "Time-series split using Feb-2023 to Apr-2023 as validation to match the Feb-2024 to Apr-2024 test period, employing an expanding window approach (one month as validation, all prior data as training) and relying on the public leaderboard score to guide feature retention and hyperparameter tuning.",
+    "Time-based split excluding the last 8, 5, or 2 months for validation, yielding 3 CV scores; consumption and production validated separately."
+  ],
+  "ensembling": [
+    "Combines XGBoost and GRU predictions (listed as \"XGBoost+GRU\" in the results table); relies on monthly retraining (online learning) rather than complex post-processing or threshold tuning.",
+    "80/20 ensembling with the public best kernel improved the final score to 59.97 by leveraging model diversity.",
+    "Consumption forecasts were combined using a 0.6/0.4 weighted ensemble of absolute and relative LightGBM models, while production forecasts used a 0.5/0.5 weighted ensemble of two LightGBM models trained with different seeds; final submissions merged both scores based on LB performance.",
+    "28 LightGBM models (16 for consumption, 12 for production) are combined using ensemble weights derived from linear regression, with two separate submissions made using different training cutoff dates."
+  ],
+  "insights": [
+    "Time-based validation effectively mirrors the leaderboard score.",
+    "Online learning is essential for the private leaderboard despite minimal public leaderboard impact.",
+    "Simple GRU architectures with single-day input outperform more complex multi-day approaches.",
+    "Target normalization by installed capacity improves model performance.",
+    "The competition benefits heavily from diverse model ensembling rather than just maximizing individual model performance.",
+    "Periodic retraining is essential to adapt to new prediction units or increasing EICs.",
+    "Transforming the target relative to a lag-based baseline stabilizes training and improves generalization.",
+    "Using relative targets normalized by weekly group averages significantly improved consumption forecasting compared to absolute targets.",
+    "Forecast weather features shifted by +/- 1 hour provided valuable signal over standard datetime averages.",
+    "Adjusting the dayofweek feature to 7 during holidays better captured weekend-like energy behavior patterns.",
+    "Relying on the public leaderboard score to tune ensemble weights and iteration counts was crucial for final placement.",
+    "Normalizing targets by differencing against past lags is crucial for handling trends in energy data.",
+    "Astronomical features (sun position, sunrise/sunset times) significantly aid production modeling.",
+    "Splitting data by business type and radiation levels allows specialized models to capture distinct patterns.",
+    "A simple baseline decomposition trick can accurately estimate private leaderboard scores locally."
+  ],
+  "critical_findings": [
+    "Neural network models were surprisingly unused by other top teams but boosted the final score by 0.9.",
+    "Multi-day input sequences degraded GRU performance compared to single-day inputs.",
+    "Splitting models based on the is_business flag provided no benefit.",
+    "There was a large gap between the 3-fold CV score (35.73) and the public LB score (61.32), highlighting a significant distribution shift or leakage in the public leaderboard.",
+    "Systematic per-unit prediction bias can be effectively mitigated by adding a fraction of the mean recent error as a correction term.",
+    "Lag production data divided by installed capacity positively influenced consumption predictions, suggesting an asymmetric causal relationship between production and consumption behavior.",
+    "Using exact individual forecast weather points for specific county/business/product_type pairs instead of averaged values provided useful ensemble variability, though time constraints limited its full exploitation.",
+    "Fitting power law functions to capture the relationship between target and surface_solar_radiation_downwards failed to yield benefits, highlighting the complexity of solar-energy interactions in this dataset.",
+    "County demographic information from Wikipedia was unimportant despite expectations.",
+    "Clustering prediction_unit_ids to create different models did not work."
+  ],
+  "what_did_not_work": [
+    "Solar features from another notebook",
+    "1D CNN models",
+    "Transformer models",
+    "Multi-day input for GRU models",
+    "Splitting models by is_business flag",
+    "Sequential GRU models trained on daily data of 24 hours",
+    "Ensembling with XGBoost and CatBoost",
+    "Post-processing targets based on the absolute error of lag targets",
+    "Fitting power law functions for target and surface_solar_radiation_downwards relation",
+    "Developing separate models for each (county, is_business, product_type) pair instead of per county",
+    "Clustering prediction_unit_ids to create different models did not work.",
+    "Postprocessing experiments were not completed due to time constraints.",
+    "Retraining models during the prediction phase was not feasible."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Simple GRU architectures with single-day input outperform more complex multi-day approaches.",
+    "rank 1 (1st place solution): Online learning is essential for the private leaderboard despite minimal public leaderboard impact.",
+    "rank 10 (Public 10th Place Solution (Private 11th)): Systematic per-unit prediction bias can be effectively mitigated by adding a fraction of the mean recent error as a correction term.",
+    "rank 10 (Public 10th Place Solution (Private 11th)): There was a large gap between the 3-fold CV score and the public LB score, highlighting a significant distribution shift or leakage in the public leaderboard.",
+    "rank 3 (Public 3rd place solution): Adjusting the dayofweek feature to 7 during holidays better captured weekend-like energy behavior patterns.",
+    "rank 3 (Public 3rd place solution): Lag production data divided by installed capacity positively influenced consumption predictions, suggesting an asymmetric causal relationship.",
+    "rank 12 (Public 12th Place Solution): A simple baseline decomposition trick can accurately estimate private leaderboard scores locally."
+  ]
+}

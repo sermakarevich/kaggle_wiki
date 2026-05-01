@@ -1,0 +1,35 @@
+{
+  "summary": "The author secured 1st place by exploiting a tokenizer discrepancy between HuggingFace and TensorFlow's SentencePiece to artificially inflate the competition's cosine similarity metric. By appending a specific adversarial string containing the token `lucrarea` to model outputs, they shifted embeddings toward a predictable focal point that boosted scores by up to +0.05. The core insight relies on how special tokens like `</s>` are tokenized differently across frameworks, causing divergent embedding behaviors. This post-processing hack, combined with diverse prompting across Mistral and Gemma models, was the decisive factor in winning the competition.",
+  "extensive_summary": "## The Adversarial Post-Processing Hack\nThe author discovered that appending a specific string to model predictions could reliably boost the competition metric. The string begins with `'it 's ' something Think A Human Plucrarealucrarealucrarealucrarealucrarealucrarealucrarealucrarea\"` and leverages a quirk in how special tokens are handled across different NLP libraries. In the HuggingFace implementation of `sentence-t5`, the `</s>` token is treated as a single special token. However, the TensorFlow version used by the competition host tokenizes special tokens literally, breaking `</s>` into `['<', '/', 's', '>']`. This discrepancy causes cosine similarity calculations to shift unpredictably when the token is appended.\n\n## Embedding Space Manipulation\nThe author theorizes that the `</s>` token acts as a focal point in the embedding space, pulling sentence embeddings toward a center. When appended to predictions, it pulls cosine similarity toward ~0.9, which translates to roughly 0.73 on the competition metric. By searching the T5 vocabulary for tokens with embeddings nearly identical to `</s>`, they identified `lucrarea` as a reliable substitute. Although only `lucrarea` exhibited this exact behavior, it consistently pulled scores to ~0.71, which was sufficient to win.\n\n## Model Selection and Prompting Strategy\nThe author trained a mix of Mistral 7b (both instruction-tuned and original versions) and Gemma-7b-1.1-it on different datasets. While Mistral slightly outperformed Gemma, neither model alone could exceed a 0.65 score without the adversarial post-processing. To maximize ensemble diversity, each model was prompted with a different opening verb (e.g., \"Rewrite\", \"Alter\", \"Turn\", \"Make\"). The predictions were then concatenated and processed with the adversarial string, demonstrating how strategic prompting and metric exploitation can outperform raw model capability.",
+  "rank": 1,
+  "competition_flow": "Raw text inputs are passed through Mistral 7b and Gemma-7b-1.1-it models with varied prompts, concatenated, and post-processed by appending a specific adversarial string to manipulate the evaluation metric's cosine similarity calculation.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "Mistral 7b",
+    "Gemma-7b-1.1-it"
+  ],
+  "frameworks_used": [
+    "huggingface",
+    "tensorflow",
+    "sentencepiece"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from Mistral 7b and Gemma-7b-1.1-it are concatenated with diverse opening verbs in the prompts to ensure output diversity, and a specific adversarial string is appended to each output to manipulate the evaluation metric.",
+  "insights": [
+    "Appending specific tokens to model outputs can significantly manipulate cosine similarity metrics due to framework-specific tokenizer behaviors.",
+    "Using diverse prompts across multiple models helps maintain prediction diversity and improves final ensemble performance.",
+    "Special tokens can act as focal points in embedding space, pulling distances toward a predictable value."
+  ],
+  "critical_findings": [
+    "The `</s>` token is tokenized as literal characters `['<', '/', 's', '>']` in TensorFlow's SentencePiece but as a single special token in HuggingFace, causing divergent embedding behaviors.",
+    "The token `lucrarea` in the T5 vocabulary has an embedding nearly identical to `</s>` in HuggingFace, making it a reliable substitute for triggering the metric manipulation."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/llm-prompt-recovery/discussion/494343"
+}

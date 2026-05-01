@@ -1,0 +1,100 @@
+{
+  "overall_summary": "This bird call recognition competition was defined by severe train-test distribution shifts, noisy/weak labels from user-generated content, and a critical mismatch between cross-validation scores and leaderboard performance. Winning approaches universally relied on aggressive domain adaptation through targeted audio augmentations, custom validation schemes that mimicked test conditions, and strategic ensembling or post-processing to stabilize predictions and suppress false positives.",
+  "competition_flows": [
+    "Raw waveform audio converted to multi-channel spectrograms, processed through a three-stage progressive label-correction pipeline using PANNs and SED architectures, and aggregated into an ensemble of 11 EMA models.",
+    "Raw audio split into 30-second clips, processed with SpecAugmentation and Mixup, passed through a DenseNet-121 feature extractor with a modified attention block, trained with a custom focal loss variant, and aggregated via a 13-model voting ensemble with thresholding and TTA.",
+    "Audio cropped into 5-second segments, augmented with noise and modified mixup, fed into ResNeXt/ResNest models, and post-processed via thresholding, window aggregation, and top-k selection.",
+    "Raw audio converted to Mel spectrograms, cleaned and augmented with noise and contrast adjustments, fed into pre-trained CNNs trained with soft-label BCE loss, and ensembled with a square-average-root post-processing step.",
+    "Audio clips resampled and converted to 128 mel spectrograms, trained on PANNs and EfficientNets with mixup and extensive augmentations, with inference on 5-second clips using threshold tuning and validation-driven decision metrics.",
+    "Raw audio clips stripped of silence, converted to log mel spectrograms with frequency clipping, augmented via time/pitch variations, fed into a single EfficientNet-B3 model trained with BCE loss and custom multi-clip merging, with predictions thresholded at 0.7.",
+    "Raw audio converted to 1-8kHz mel spectrograms, augmented with synthetic/test noise, fed into a ResNeXt50 backbone with multi-head self-attention for sequence modeling, and predictions aggregated via logsumexp pooling and threshold-based post-processing before ensembling."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Noise injection (pink, Gaussian, white, brown, external/background/test)",
+    "Pitch shifting / time-pitch augmentations",
+    "SpecAugmentation / SpecAugment",
+    "Mixup / Modified mixup with unioned targets",
+    "Spectrogram generation (log-mel, PCEN, 128 mel bins, frequency clipping to 1-8kHz or 300-16kHz, nfft adjustments)",
+    "Audio cropping/resampling (random 5s, energy-based, kaiser_fast/best, stripping silent periods)",
+    "Contrast scaling / power scaling",
+    "Speed augmentation / time stretch",
+    "Label smoothing / secondary label masking",
+    "Upper-frequency masking",
+    "Addition of 'nocall' class",
+    "Window aggregation / top-k selection / thresholding",
+    "10-fold TTA",
+    "External data integration",
+    "Manual removal of files lacking target birds",
+    "Mixing 1 to 3 audio files per sample",
+    "Confidence-based cropping",
+    "Training on longer clips (10-30 seconds) to reduce label noise"
+  ],
+  "features_engineering": [],
+  "models": [
+    "PANNs (ResNet38, Cnn14_DecisionLevelAtt)",
+    "SED model",
+    "ResNeSt50 / ResNest-50",
+    "EfficientNet-B0",
+    "EfficientNet-B3",
+    "EfficientNet-B4",
+    "DenseNet-121",
+    "ResNeXt-50",
+    "ResNeXt-101",
+    "ResNet50",
+    "multi-head self-attention blocks"
+  ],
+  "frameworks_used": [
+    "pytorch/torch",
+    "librosa",
+    "streamlit",
+    "efficientnet_pytorch"
+  ],
+  "loss_functions": [
+    "BCELoss",
+    "FocalLoss",
+    "SedScaledPosNegFocalLoss",
+    "BCEWithLogitsLoss",
+    "Binary Cross Entropy (BCE) with secondary label masking",
+    "Dice loss",
+    "Focal loss (corrected for soft labels)"
+  ],
+  "cv_strategies": [
+    "5-fold cross-validation for out-of-fold predictions; ignored local validation in favor of trusting the public leaderboard.",
+    "4-fold and 5-fold cross-validation; noted CV/LB mismatch and relied on public leaderboard.",
+    "Stratified 5 folds; predictions made on the first 5 seconds of validation audios.",
+    "Validation on a separate dataset of files similar to the test sample.",
+    "Custom holdout validation set built from 6 records and 2 example audios, split into 3 subsets with 50%, 60%, and 80% nocall distributions to control label noise; monitored primary/secondary F1 scores alongside samples F1.",
+    "Custom stratified split combining 46% multi-bird clips and 54% nocall clips (augmented with warblrb and birdvox nocall data), tuned via clip proportions and noise levels to correlate with the public leaderboard.",
+    "Shifted from 4-fold to using test examples as validation due to severe distribution shift; recommended generating a validation set from training data with added noise and frequencies above 8kHz filtered out."
+  ],
+  "ensembling": [
+    "Ensemble of 11 EMA models trained on the extended dataset with varying framewise thresholds to stabilize predictions and boost the public LB score.",
+    "Voting-based ensemble of 13 models with a 4-vote threshold on clipwise and framewise outputs, which outperformed a 3-vote approach on the private leaderboard.",
+    "Blend of 4 models (ResNeXt-50, ResNeXt-101, two ResNest-50s) followed by thresholding, window aggregation, and top-k selection.",
+    "Ensemble of 6 models with predictions squared, averaged, and the root extracted to slightly improve the score over simple averaging.",
+    "Combined predictions from multiple models (Cnn14, ResNet38, and several EfficientNets) with threshold tuning (0.3 and 0.4) and avoided complex post-processing to secure the private leaderboard score.",
+    "Selected the top 2 models based on CV/public/private LB scores and applied a prediction threshold of 0.7.",
+    "Ensemble of sequence-based models and teammates' traditional chunk-based models with post-processing involving threshold-based global and chunk prediction selection, logsumexp pooling, and a neighboring chunk consistency rule."
+  ],
+  "insights": [
+    "Domain shift in this competition manifests as shifts in input space, label prior probability, and the label function itself, requiring a divide-and-conquer approach.",
+    "Monitoring the F_loss_1 metric (loss for existing classes) was more indicative of LB performance than the overall F1 score, and a 4-vote ensemble threshold proved more robust than a 3-vote approach on the private LB.",
+    "A single 5-fold ResNeXt-50 model outperformed the final ensemble, highlighting the volatility of the validation scheme and the unreliability of public LB thresholds for final submission selection.",
+    "Manually removing 20,000 training files lacking target birds significantly improved results, and squaring predictions before averaging provided a slight score boost over simple averaging.",
+    "Longer training clips (10-30s) significantly reduce label noise, and backbone receptive field size critically impacts the effectiveness of attention-based decision heads for framewise segmentation.",
+    "Adding a dedicated 'no call' class using external data was the most impactful single improvement for bridging the multi-class train and multi-label test data gap.",
+    "Restricting mel spectrograms to 1-8kHz prevented the model from learning spurious features, and high CV scores (~0.80) were completely misleading because the model predicted nearly nothing on actual test data due to distribution shift."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 6 (6th place solution and some thoughts): Domain shift manifests across input space, label priors, and label functions, requiring a divide-and-conquer approach to progressively correct noisy labels.",
+    "rank 1 (1st Place Solution): Monitoring F_loss_1 (loss for existing classes) was more indicative of LB performance than overall F1, and a 4-vote ensemble threshold proved more robust than a 3-vote approach on the private LB.",
+    "rank 3 (3rd place solution): A single 5-fold ResNeXt-50 model outperformed the final ensemble, highlighting validation volatility and the unreliability of public LB thresholds for final submission selection.",
+    "rank 2 (2nd place solution): Manually removing 20,000 training files lacking target birds significantly improved results, and squaring predictions before averaging provided a slight score boost over simple averaging.",
+    "rank 5 (5th place solution): Longer training clips (10-30s) significantly reduce label noise, and backbone receptive field size critically impacts the effectiveness of attention-based decision heads for framewise segmentation.",
+    "rank 18 (18th place solution: efficientnet b3): Adding a dedicated 'no call' class using external data was the most impactful single improvement for bridging the multi-class train and multi-label test data gap.",
+    "rank 39 (39th place solution [top1 at public]): Restricting mel spectrograms to 1-8kHz prevented learning spurious features, and high CV scores (~0.80) were completely misleading due to train-test distribution shift."
+  ]
+}

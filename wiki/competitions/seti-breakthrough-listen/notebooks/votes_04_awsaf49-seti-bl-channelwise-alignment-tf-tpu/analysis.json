@@ -1,0 +1,46 @@
+{
+  "summary": "The notebook demonstrates a practical pipeline for detecting extraterrestrial signals in the SETI Breakthrough Listen competition by treating 1D signal data as 2D image classification tasks. It leverages TensorFlow and TPUs to efficiently train EfficientNet models on pre-processed TFRecord datasets. Key takeaways include the effectiveness of combining custom affine transformations with coarse dropout for regularization, the importance of Test-Time Augmentation (TTA) for robust predictions, and a structured approach to cross-validation and learning rate scheduling for transfer learning. Readers learn how to adapt computer vision techniques to signal processing problems without manual feature engineering.",
+  "purpose": "training",
+  "competition_flow": "Loads pre-processed TFRecord datasets containing 2D spectrograms, trains EfficientNet models across 5 K-Folds with custom augmentations and TPU acceleration, and averages test predictions to generate a final submission CSV.",
+  "data_reading": [
+    "Reads pre-processed TFRecord files via tf.data.TFRecordDataset and parses binary image strings and labels using tf.io.parse_single_example.",
+    "Loads metadata and ground-truth labels from CSV files and maps them to original .npy file paths for group/target stratification."
+  ],
+  "data_processing": [
+    "Rescales pixel values to [0,1] and applies custom affine transformations (rotation, shear, zoom, shift) with fixed padding for non-square inputs.",
+    "Applies random horizontal flips, saturation/contrast/brightness adjustments, and coarse dropout (Cutout-style) for regularization.",
+    "Uses tf.data caching, shuffling, and prefetching for I/O optimization; applies TTA with 11 steps during inference."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB6"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "efficientnet.tfkeras",
+    "tensorflow_addons",
+    "sklearn",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "plotly"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy (label_smoothing=0.01)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42)",
+  "ensembling": "Averages predictions across 5 folds with equal weights (1/FOLDS) and applies Test-Time Augmentation (TTA) with 11 steps during both OOF and test prediction phases.",
+  "insights": [
+    "Treating 1D signal data as 2D image spectrograms allows direct application of CNN architectures without manual signal processing.",
+    "Custom affine transformations combined with coarse dropout effectively regularize the model and prevent overfitting on non-standard image data.",
+    "TPU acceleration paired with TFRecord format significantly reduces training I/O bottlenecks and enables larger batch sizes.",
+    "Learning rate warmup followed by exponential decay works well for transfer learning with large batch sizes on TPUs."
+  ],
+  "critical_findings": [
+    "Standard image augmentations might damage signal data, so rotation is explicitly set to 0.0 degrees to preserve signal orientation.",
+    "Relying solely on CV blending to climb the Leaderboard risks overfitting, as only 20% of data is used for LB scoring."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/awsaf49/seti-bl-channelwise-alignment-tf-tpu",
+  "votes": 330
+}

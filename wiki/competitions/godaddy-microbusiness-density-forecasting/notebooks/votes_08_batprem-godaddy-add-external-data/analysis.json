@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a tuned CatBoost pipeline for the Godaddy Microbusiness Density Forecasting competition, emphasizing time-series feature engineering and hyperparameter adjustments. It introduces a relative target transformation to align with the SMAPE metric, applies custom outlier correction to the target variable, and integrates external census demographic data. The author explains why CatBoost outperforms XGBoost and LightGBM in this setting, detailing specific tuning choices like symmetric tree growth, reduced depth, and adjusted regularization. Readers learn how to handle low-activity counties, encode geographic coordinates, and structure a rolling prediction loop for time-series forecasting.",
+  "purpose": "training",
+  "competition_flow": "Loads raw county-level time-series data and external census CSVs, engineers lagged, rolling, and geographic features, trains a CatBoost regressor on a relative target transformation, and generates a rolling forecast submission.",
+  "data_reading": [
+    "Data is loaded via pd.read_csv from local Kaggle input paths (train.csv, test.csv, revealed_test.csv, sample_submission.csv, and external census files), with cfips used as the primary geographic key."
+  ],
+  "data_processing": [
+    "Handles time-series alignment by concatenating train/test, forward-filling county/state names, converting dates to datetime, and computing a day-scale feature. Applies a custom threshold-based outlier correction to microbusiness_density, transforms the target into a relative change (y_{t+1}/y_t) - 1, clips target values, and falls back to the last known value for counties with low activity. Coordinates are expanded using sin/cos frequency encoding and rotated at multiple angles."
+  ],
+  "features_engineering": [
+    "Lagged target values (1-7), lagged active count differences, rolling sums of lags (windows 2,4,6,8,10), external census demographics (population estimates, births, deaths, migration changes), sin/cos frequency-encoded latitude/longitude, rotated lat/lon features, state/county categorical encodings, and a day-scale counter."
+  ],
+  "models": [
+    "CatBoostRegressor"
+  ],
+  "frameworks_used": [
+    "catboost"
+  ],
+  "loss_functions": [
+    "MAPE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Decreasing CatBoost's learning rate and iteration count prevents overfitting.",
+    "SymmetricTree growth policy yields better results than traditional GBDT strategies.",
+    "L1 regularization is unnecessary for this task.",
+    "Low-activity counties should use a last-value fallback to avoid model breakdown.",
+    "Coordinate frequency encoding and rotation capture geographic patterns effectively."
+  ],
+  "critical_findings": [
+    "The target variable contains anomalies around timestep 18 that require custom correction.",
+    "SMAPE is a relative metric, so the target must be converted to a relative change ratio.",
+    "Census data initially failed to improve scores until adjusted.",
+    "Counties with low activity (lastactive <= 140) break the model and must be handled separately."
+  ],
+  "what_did_not_work": [
+    "XGBoost and LightGBM were removed because CatBoost alone performed better.",
+    "L1 penalty was dropped as it provided no benefit.",
+    "Using two similar models was deemed ineffective due to structural redundancy and slow training.",
+    "Initial external census data did not work until adjusted."
+  ],
+  "source_url": "https://www.kaggle.com/code/batprem/godaddy-add-external-data",
+  "votes": 352
+}

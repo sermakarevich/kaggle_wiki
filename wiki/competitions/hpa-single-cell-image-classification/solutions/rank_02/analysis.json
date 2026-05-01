@@ -1,0 +1,68 @@
+{
+  "summary": "The authors developed a three-pipeline ensemble for the HPA single-cell image classification competition, focusing on understanding the data rather than applying advanced paper techniques. Pipeline 1 uses a dual-head CNN to predict cell-level and image-level labels simultaneously from cropped cell tiles, while Pipelines 2 and 3 train image-level and cell-level models respectively using fastai with modified segmentation post-processing. They also experimented with an ArcFace model for antibody ID classification and carefully handled data leakage from duplicated test images. Combining these pipelines with heavy augmentations and strategic ensembling yielded a 2nd place finish.",
+  "extensive_summary": "## Pipeline 1: Duo-Branch Cell Model\nThe core architecture is a multi-tasking dual-head CNN that processes cropped cell tiles (256x256) to predict both cell-level and image-level labels. The authors randomly sample 16 cells per image, flatten them into a large batch, and feed them into a CNN. The loss is a weighted sum of two BCE losses: `l = 0.1*loss_cell + loss_image`, reflecting uncertainty in cell-level labels. Heavy augmentations (dihedral, shift, rotate, scale, distortions, brightness/contrast, cutout) were applied to handle the varied forms cells take in reality. Inference pools features, concatenates them, and multiplies cell-level and image-level predictions. The backbone ensemble includes EfficientNet B3, EfficientNet B5, ResNet200D, and SE-ResNeXt50.\n\n## Pipeline 2: Image-level Model\nThis pipeline trains on full images resized to 512x512 using only RGB channels. Implemented in fastai, it predicts at the image level but is also used to predict at the cell level (with other cells masked). Training runs for 20 epochs over 2 folds with custom class weights and BCE loss, checkpointing on average precision. Augmentations use fastai's `aug_transforms`. The final output is the mean of 10 models (5 folds x 2 runs).\n\n## Pipeline 3: Cell-level Model\nThis pipeline trains directly on cell-level predictions using image-level labels. To mitigate noise from pseudo-labels, training is limited to just 2 epochs (1 frozen backbone, 1 unfrozen) using fastai's `finetune` and LR finder. Cells are cropped via a segmentator and resized to 168x168. The mean of 10 models (10 folds x 1 run) is used for final cell-level predictions.\n\n## Segmentation & Post-processing\nThe authors modified the official HPA Segmentator's `label_cell` function to fix border cell segmentation errors. They adjusted the watershed distance threshold to separate masks further, ignored masks on the border separated from the main cell, removed border cells with nuclei smaller than half the median non-border nucleus area, and discarded cells without corresponding nuclei.\n\n## ArcFace & Other Attempts\nAn ArcFace model with an ECA-NFNet-L0 backbone was trained for 15 epochs using `arc_margin_product` and BCE loss to classify 11,582 antibody IDs. Feature embeddings were extracted and used with `faiss_gpu` for cosine similarity search. This approach performed well on the public leaderboard but failed to transfer to the private leaderboard. The authors also noted ~400 duplicated test images in the training/external data, which artificially boosted the public score.",
+  "rank": 2,
+  "competition_flow": "Raw 4-channel microscopy images are segmented to extract cell tiles, which are fed into a dual-head CNN ensemble alongside full-image models trained in fastai, combined with modified segmentation post-processing and an ArcFace antibody classifier to produce final cell and image-level predictions.",
+  "data_reading": [
+    "4-channel images loaded from official/external sources and Kaggle API",
+    "antibody IDs parsed from official XML files",
+    "RGB 3-channel conversion applied for image-level models"
+  ],
+  "data_processing": [
+    "crop&resize cells to 256x256 and 168x168",
+    "resize full images to 512x512",
+    "heavy augmentations (dihedral, shift, rotate, scale, distortions, brightness/contrast, cutout)",
+    "fastai aug_transforms",
+    "modified watershed distance threshold and area-based filtering for segmentation post-processing",
+    "handling ~400 duplicated test images"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet B3",
+    "EfficientNet B5",
+    "ResNet200D",
+    "SE-ResNeXt50",
+    "ECA-NFNet-L0",
+    "ArcFace model"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "faiss_gpu"
+  ],
+  "loss_functions": [
+    "BCE",
+    "weighted BCE (l = 0.1*loss_cell + loss_image)",
+    "arc_margin_product"
+  ],
+  "cv_strategy": "5 folds (Pipeline 1), 2 folds (Pipeline 2), 10 folds (Pipeline 3); no validation for Pipeline 3; checkpointing on average precision score",
+  "ensembling": "Final predictions combine the mean of 10 Pipeline 2 and 10 Pipeline 3 model outputs, multiply cell-level and image-level predictions from Pipeline 1, and ensemble EfficientNet B3/B5, ResNet200D, and SE-ResNeXt50 backbones with 16x TTA.",
+  "insights": [
+    "Multi-tasking with a dual-head model effectively improves learning for weakly-supervised classification.",
+    "Training on image-level labels to predict cell-level targets can be promising but introduces noise, necessitating fewer training epochs.",
+    "Modifying segmentation post-processing significantly improves cell mask quality without needing complex architectural changes.",
+    "Heavy data augmentations are crucial for generalizing to the varied forms cells take in reality."
+  ],
+  "critical_findings": [
+    "Using image-level labels to train a cell-level model introduces significant noise, requiring training to be limited to just 2 epochs to avoid overfitting.",
+    "The ArcFace model with ECA-NFNet-L0 performed well on the public leaderboard but failed to generalize to the private leaderboard, highlighting potential data leakage or distribution shifts.",
+    "Approximately 400 test images were duplicated in the training/external data, artificially inflating the public leaderboard score."
+  ],
+  "what_did_not_work": [
+    "Segmentation post-processing on scaled-up outputs of the segmentator led to a slight decrease in the score.",
+    "Tiling a plot with a single cell and classifying such cells with the image level models."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/iseekwonderful/HPA-singlecell-2nd-dual-head-pipeline",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CSV file listing duplicated test samples",
+      "url": "https://www.kaggle.com/steamedsheep/hpa-2021-duplicated-sample"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hpa-single-cell-image-classification/discussion/238645"
+}

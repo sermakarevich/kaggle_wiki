@@ -1,0 +1,62 @@
+{
+  "summary": "The author secured 7th place in an autonomous driving competition by developing two parallel models: a Mask R-CNN variant for detection and pose estimation, and a CenterNet model for joint regression and classification. Key technical choices included pretraining on an external dataset, applying a specific depth transformation (`1 / sigmoid(depth) - 1`), and using distinct optimizers and schedulers for different model heads. Since the models produced heterogeneous predictions, the author implemented a custom post-processing pipeline using the Hungarian algorithm to linearly assign and average matched detections across models.",
+  "extensive_summary": "## Model Architecture & Training\nThe solution relies on two primary models. **Model 1** combines a detection network (Mask R-CNN with the mask head removed) using a ResNeXt101-32x4d backbone pretrained on LVIS, and a pose estimation network (HRNet-w18c or EfficientNetB0/B3) pretrained on ImageNet. Detection is optimized with SGD and a CosineAnnealingWarmRestarts scheduler, while pose estimation uses Adam without a scheduler. Losses include BCE for classification, Focal Loss for detection, and L1 Loss for pose regression. **Model 2** utilizes a CenterNet architecture (pytorch dla centernet) to simultaneously regress yaw_sin, yaw_cos, pitch, depth, 2D/3D bounding box dimensions, and classify object centerness via a heatmap. It uses Adam with a CosineAnnealingLR scheduler and Focal/L1 losses.\n\n## Preprocessing & Training Strategy\nBoth models benefit from pretraining on the external boxy-vehicle-dataset, which provides axis-aligned bounding boxes and 3D cuboids. During competition fine-tuning, the author introduces a depth transformation (`depth -> 1 / sigmoid(depth) - 1`) and generates 3D bounding boxes from labels to create axis-aligned 2D boxes. Training employs varied image resolutions (1232x1028 for pretraining; 800x2800 or 1400x3300 for fine-tuning) and crops/resizes to 320x480 for pose estimation. Augmentations include horizontal flips, shifts, rotations, and random brightness/contrast adjustments. Validation splits are set to 9:1 or 8:2 depending on the model.\n\n## Ensembling & Post-Processing\nBecause the models (Faster R-CNN and CenterNet) output heterogeneous predictions, standard ensembling is infeasible. Instead, the author implements a linear assignment strategy using the Hungarian algorithm (`scipy.optimize.linear_sum_assignment`). Predictions are matched based on a distance threshold (30) and yaw angle threshold (10), with matched pairs averaged to form the final submission.",
+  "rank": 7,
+  "competition_flow": "Raw images are preprocessed with depth transformations and bounding box generation, fed into two separately trained models (Mask R-CNN variant and CenterNet), and their heterogeneous predictions are merged via a Hungarian algorithm-based linear assignment pipeline before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Depth transformation: `1 / sigmoid(depth) - 1`",
+    "Creation of 3D bounding boxes from labels converted to axis-aligned 2D boxes",
+    "Image resizing/cropping (800x2800, 1400x3300, 320x480)",
+    "Train/val splitting (9:1 or 8:2)",
+    "Augmentations: horizontal flip, shift, rotate, random brightness/contrast"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Mask R-CNN (mask head removed)",
+    "ResNeXt101-32x4d",
+    "HRNet-w18c",
+    "EfficientNetB0/B3",
+    "CenterNet (pytorch dla centernet)",
+    "Faster R-CNN"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "scipy",
+    "pandas",
+    "numpy",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "BCE",
+    "Focal Loss",
+    "L1 Loss"
+  ],
+  "cv_strategy": "Single fold validation with train/val splits of 9:1 or 8:2",
+  "ensembling": "Predictions from different models are merged using the Hungarian algorithm for linear assignment, filtering matches by distance and yaw thresholds, and averaging matched detections.",
+  "insights": [
+    "Pretraining on an external dataset with similar bounding box annotations significantly aids model convergence.",
+    "Transforming depth values via `1 / sigmoid(depth) - 1` stabilizes regression targets during training.",
+    "Heterogeneous model outputs require custom geometric matching rather than standard probabilistic ensembling."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/xingyizhou/CenterNet",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Part of 7th place solution with code",
+      "url": "https://www.kaggle.com/c/pku-autonomous-driving/discussion/127056"
+    },
+    {
+      "description": "Discussion reference",
+      "url": "https://www.kaggle.com/c/pku-autonomous-driving/discussion/127034#726362"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pku-autonomous-driving/discussion/127034"
+}

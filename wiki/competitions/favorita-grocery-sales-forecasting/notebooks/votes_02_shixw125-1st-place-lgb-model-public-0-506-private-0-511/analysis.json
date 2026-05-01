@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook implements a LightGBM-based forecasting pipeline for a retail sales competition, emphasizing extensive time-series feature engineering. It constructs multi-scale lagged, aggregated, and decay-weighted features across raw, item-level, and store-class-level data to capture complex temporal and promotional dynamics. The author trains 16 separate regressors (one per forecast day) using a temporal validation split and applies perishability-based sample weighting. Readers should take away the value of decay-weighted promotional signals, hierarchical aggregation for sparse data, and day-specific model adaptation for multi-step forecasting.",
+  "purpose": "training",
+  "competition_flow": "Loads retail sales and metadata CSVs, constructs extensive multi-scale time-series and hierarchical aggregation features, trains 16 separate LightGBM regressors with perishability weighting, and outputs clipped predictions for a 16-day forecast horizon.",
+  "data_reading": [
+    "pd.read_csv with usecols, dtype casting (bool for promotion), converters (log1p for unit_sales), parse_dates, and skiprows for the large training file.",
+    "Metadata files are loaded and indexed by item_nbr and store_nbr."
+  ],
+  "data_processing": [
+    "Label encoding for categorical metadata, unstacking time-series data into wide matrices, grouping by item and store-class for aggregated features.",
+    "Handling missing promotions with fillna(False), and clipping final predictions to [0, 1000] after inverse log transformation."
+  ],
+  "features_engineering": [
+    "Multi-scale lagged features (3, 7, 14, 30, 60, 140 days) including means, medians, mins, maxs, stds, diffs, and decay-weighted sums.",
+    "Promotional exposure features (sums, decay-weighted sums, days since/first promo) and day-of-week rolling averages.",
+    "Future promo indicators and hierarchical aggregations at item and store-class levels."
+  ],
+  "models": [
+    "LightGBM (regression)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pandas",
+    "numpy",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "l2 (MSE) via LightGBM metric parameter"
+  ],
+  "cv_strategy": "Temporal holdout validation (training on data up to 2017-06-14, validating on 2017-07-26, predicting for 2017-08-16); no cross-validation folds shown.",
+  "ensembling": "",
+  "insights": [
+    "Decay-weighted promotional features effectively capture the diminishing impact of past promotions on sales.",
+    "Hierarchical aggregation (item-level and store-class-level) provides robust contextual signals for sparse or noisy item-store combinations.",
+    "Training separate models per forecast day allows the algorithm to adapt to day-specific temporal patterns without cross-day interference."
+  ],
+  "critical_findings": [
+    "The author explicitly uses a sample weight based on item perishability (perishable * 0.25 + 1) to adjust the model's focus during training.",
+    "Zero-sales days are handled by explicitly masking them in promotional and sales mean calculations to prevent bias."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/shixw125/1st-place-lgb-model-public-0-506-private-0-511",
+  "votes": 700
+}

@@ -1,0 +1,71 @@
+{
+  "summary": "The team secured 4th place by ensembling eight 1D and 2D models developed by four members. Key technical choices included generating EEG spectrograms for transformer backbones, processing raw EEG directly with a custom 1D CNN featuring a channel mixer, and replacing traditional weight optimization with a learned linear layer overfit on training data. The pipeline addressed distribution shifts by upsampling minority classes and handled label inconsistencies through chronological data splitting. These strategies collectively improved leaderboard performance and robustness.",
+  "extensive_summary": "## 2D Modeling Pipeline\nThe 2D component relied on converting raw EEG signals into spectrograms, following a method adapted from Chris Deotte's approach. Spectrograms were generated using varied parameters (10/30/40/50 seconds) and sometimes concatenated with Kaggle-provided spectrograms. The primary backbone was Swin Transformer V2 Large, pretrained on the full dataset and fine-tuned on clean data (`vote\u226510`). To handle label switches within the same `eeg_id`, the author split data chronologically, effectively increasing the fine-tuning set from 5939 to 6366 samples. Additional 2D models utilized `tiny_vit_21m_384`, `caformer_s18`, and `convnext_large`, trained exclusively on `vote>7` data. These models applied a `butter_bandpass_filter(min=0.5, max=30)` and employed augmentations like EEG `mixup`, `XYMasking`, horizontal flips, channel shuffling, and random center cropping.\n\n## 1D Modeling Pipeline\nThe 1D component processed raw EEG signals directly, emphasizing L/R Symmetric Modeling and a Channel Quality Factor (CQF) to evaluate channel reliability. Features were extracted as LL, RL, LP, and RP channels (4x4x10000), bandpass filtered (0.5Hz-20Hz), and randomly cropped/downsampled to 1920 samples. The backbone was a 1D MobileNetV2 variant with a convolution-based channel mixer to exchange information across LL, RL, LP, and RP. Training used a two-stage approach (32 epochs on all data, 32 on `vote>7`) with AdamW, cutout, mixup, and temporal flips.\n\n## Ensembling Strategy\nInitial ensembling used Nelder-Mead optimization, but the author discovered that finer, unrounded weights consistently improved the leaderboard. This led to overfitting a single `nn.Linear(48, 6)` layer on all training data. Probe results revealed that the test set contained more Seizure/LRDA/GRDA samples than the clean training set, prompting upsampling of these three classes before linear layer training. This approach improved the private LB from 0.28 to 0.27. The author also noted that LB continued improving up to ~3000 epochs, suggesting metric learning or similarity-based labeling could yield further gains.",
+  "rank": 4,
+  "competition_flow": "Raw EEG signals are filtered and converted into spectrograms or direct channel features, fed into diverse 1D CNN and 2D transformer models, and combined via a learned linear ensemble layer with class upsampling to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Bandpass filtering (`butter_bandpass_filter(min=0.5, max=30)` or `0.5Hz-20Hz`)",
+    "Spectrogram generation from EEG",
+    "Chronological splitting within `eeg_id` to handle label switches",
+    "Random center cropping (central 30/40s for inference, +-10 for training)",
+    "Downsampling to 1920 samples",
+    "Upsampling Seizure/LRDA/GRDA classes for linear layer training"
+  ],
+  "features_engineering": [
+    "Channel Quality Factor (CQF) for evaluating EEG channel quality",
+    "Extraction of LL, RL, LP, and RP features (4x4x10000) from raw EEG",
+    "L/R symmetric modeling to facilitate laterality detection"
+  ],
+  "models": [
+    "Swin Transformer V2 Large",
+    "tiny_vit_21m_384",
+    "caformer_s18",
+    "convnext_large",
+    "1D MobileNetV2",
+    "1D CNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Calculated on 5939 cases using the first sample per `eeg_id` for validation; filtered training data using `vote\u226510` or `num_votes > 8` thresholds; applied chronological splitting within the same `eeg_id` to treat label switches as distinct samples.",
+  "ensembling": "Ensembled eight models using a single `nn.Linear(48, 6)` layer overfit on all training data instead of Nelder-Mead, with upsampling of Seizure/LRDA/GRDA classes to correct for test distribution shift.",
+  "insights": [
+    "Finer, unrounded ensemble weights improved LB over Nelder-Mead.",
+    "Overfitting a linear layer on training data effectively learns optimal weights.",
+    "Test set contained more minority classes than clean training data, making upsampling crucial.",
+    "Chronological splitting within eeg_id handles label switches and increases training samples."
+  ],
+  "critical_findings": [
+    "Overfitting the linear ensemble layer up to ~3000 epochs significantly improved LB, suggesting metric learning could be even more effective.",
+    "Distribution shift between clean training data and test set required explicit class upsampling to improve LB."
+  ],
+  "what_did_not_work": [
+    "Nelder-Mead weight optimization for ensembling was outperformed by the learned linear layer approach."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/bilzard/kaggle-hms-bilzard",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/bilzard/hms-4th-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Spectrogram generation method reference",
+      "url": "https://www.kaggle.com/code/cdeotte/how-to-make-spectrogram-from-eeg"
+    },
+    {
+      "description": "Inference code reference",
+      "url": "https://www.kaggle.com/code/yujiariyasu/4th-place-solution"
+    },
+    {
+      "description": "1D model detail discussion",
+      "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492388"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492240"
+}

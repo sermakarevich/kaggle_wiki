@@ -1,0 +1,80 @@
+{
+  "summary": "The author secured 11th place in the PANDA competition by prioritizing pipeline robustness and noise mitigation over architectural complexity. Key techniques included extracting 128x128x128 tiles from an intermediate resolution layer, removing ~1700 uncertain training examples based on out-of-fold predictions, and applying tile cutout and tile selection augmentations. The final submission used a kappa loss with progressive resizing and was ensembled via majority voting across 8 ResNeXt50 models with 6 TTA. The author emphasizes that balancing CV and LB trust is critical when dealing with severe label noise and train/test bias.",
+  "extensive_summary": "## Data Tiling and Augmentation\nThe author extracted **128x128x128 tiles** from an intermediate resolution layer, finding that many smaller tiles outperformed fewer larger tiles. To regularize the model and increase effective batch size, they implemented **tile cutout** (randomly selecting 96 out of 128 tiles) and **tile selection augmentation** (generating four tile sets with `sz/2` padding offsets, selecting tissue-rich sets, and randomly choosing one during training). This approximates random offset tiling without the computational cost.\n\n## Noise Handling and Training Strategy\nA major challenge was severe label noise and train/test bias. The author removed ~1400 Redbound and 300 Karolinska uncertain examples based on out-of-fold predictions, which boosted the private LB by over 0.01, whereas relabeling these examples failed. To combat bias, training was strictly limited to 32-48 epochs regardless of CV trends. The **kappa loss** (1 minus weighted kappa with centered predictions/labels) was used as the primary objective, outperforming binning loss, MSE, and CE. Due to convergence issues at small batch sizes, **progressive resizing** was employed (pretraining on low resolution, continuing on intermediate resolution with batch size 6-8). Predictions were clipped to `[-0.5, 5.5]` via `6*sigmoid(p) - 0.5`, and a CE auxiliary loss (weight 0.08) was added for Gleason score prediction.\n\n## Model Architecture and Ensemble\nAll final models were **ResNeXt50** variants with GroupNorm replacing BatchNorm in the head. The author experimented with ResNet34, ResNeXt101, and EfficientNet but found them inferior. Albumentations provided standard geometric and photometric augmentations. The final submission was a **majority voting ensemble of 8 models** (4-fold CV) with 6 TTA, trained on different splits. The author notes that while advanced tiling with **n-pooling** could yield a ~0.004 private LB boost, the core success relied on pipeline robustness and noise mitigation rather than architectural complexity.",
+  "rank": 11,
+  "competition_flow": "Raw whole-slide images are tiled into 128x128x128 patches from an intermediate resolution layer, augmented via tile cutout and offset-based tile selection, then fed into ResNeXt50 models trained with kappa loss and GroupNorm, culminating in a majority-voting ensemble with TTA for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "tile extraction (128x128x128 from intermediate resolution layer)",
+    "tile cutout (randomly selecting 96 out of 128 tiles)",
+    "tile selection augmentation (generating 4 tile sets with sz/2 padding offsets, selecting tissue-rich tiles, random dataset selection during training)",
+    "removal of ~1400 Redbound and 300 Karolinska uncertain examples based on OOF predictions",
+    "Albumentations augmentations (HorizontalFlip, VerticalFlip, RandomRotate90, ShiftScaleRotate, MotionBlur, MedianBlur, Blur, OpticalDistortion, GridDistortion, IAAPiecewiseAffine, HueSaturationValue, CLAHE, RandomBrightnessContrast)",
+    "progressive resizing (pretrain on low resolution, continue on intermediate resolution)",
+    "prediction clipping to [-0.5, 5.5] via 6*sigmoid(p) - 0.5"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50",
+    "ResNet34",
+    "ResNeXt101",
+    "EfficientNet"
+  ],
+  "frameworks_used": [
+    "albumentations",
+    "opencv"
+  ],
+  "loss_functions": [
+    "kappa loss",
+    "cross-entropy (aux loss)"
+  ],
+  "cv_strategy": "4-fold CV with different train/val splits; limited training to 32-48 epochs to prevent overfitting to train/test bias.",
+  "ensembling": "Majority voting ensemble of 8 models (4-fold CV) with 6 TTA, trained on different splits and modifications.",
+  "insights": [
+    "Balancing CV and LB trust is crucial when the metric is noisy and train/test bias exists.",
+    "Model architecture is secondary to pipeline design and noise handling in this competition.",
+    "Using 128x128x128 tiles from an intermediate resolution layer outperformed larger 256x256 tiles or high-resolution approaches.",
+    "Tile selection augmentation effectively approximates random offset tiling and acts as a strong regularizer."
+  ],
+  "critical_findings": [
+    "Removing ~1700 uncertain training examples based on OOF predictions yielded a ~0.01+ private LB boost, while relabeling them did not.",
+    "The competition's metric and test split size caused severe LB noise, making overfitting to the public leaderboard a common pitfall.",
+    "High-resolution tiles provided only a minor boost compared to intermediate resolution, likely due to training noise overshadowing potential gains."
+  ],
+  "what_did_not_work": [
+    "Progressive label distillation, JoCoR, Co-teaching, negative learning, and excluding hard examples from the batch did not work well.",
+    "ResNet34, ResNeXt101, and EfficientNet architectures performed worse than ResNeXt50.",
+    "TTA based on tile selection and selecting the tile set with the largest tissue area did not yield statistically significant improvements.",
+    "Training on high-resolution tiles with small batches yielded slightly worse results than intermediate resolution."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/iafoss/PANDA",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "tile pooling pipeline",
+      "url": "https://www.kaggle.com/c/prostate-cancer-grade-assessment/discussion/146855"
+    },
+    {
+      "description": "binning loss",
+      "url": "https://www.kaggle.com/c/prostate-cancer-grade-assessment/discussion/155424"
+    },
+    {
+      "description": "uncertain example removal trick",
+      "url": "https://www.kaggle.com/c/prostate-cancer-grade-assessment/discussion/161909"
+    },
+    {
+      "description": "16x128x128 tiles kernel",
+      "url": "https://www.kaggle.com/iafoss/panda-16x128x128-tiles"
+    },
+    {
+      "description": "optimized tiling TF dataset",
+      "url": "https://www.kaggle.com/akensert/panda-optimized-tiling-tf-data-dataset"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/prostate-cancer-grade-assessment/discussion/169205"
+}

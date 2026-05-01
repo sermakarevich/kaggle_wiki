@@ -1,0 +1,75 @@
+{
+  "overall_summary": "This competition focused on predicting educational text features using transformer-based language models and regression techniques. Winning approaches consistently leveraged large ensembles of DeBERTa and RoBERTa variants, augmented with extensive pseudo-labeling from historical data and back-translation. Success hinged on careful ensemble optimization (often using hill-climbing or Nelder-Mead), target-specific weight tuning, and robust cross-validation strategies to mitigate metric shakiness and overfitting.",
+  "competition_flows": [
+    "Raw text data is tokenized and fed into diverse transformer backbones and a RAPIDS SVR model, trained with specific tricks (per-target loss, gradient clipping, zero dropout, varying sequence lengths), and predictions are combined via a hill-climbing weighted ensemble to produce the final submission.",
+    "Raw text data was processed into multiple transformer configurations with varied pooling, lengths, and layer freezing, trained with pseudo-labels and differential learning rates, then combined via Optuna-tuned per-target weights into a final ensemble submission.",
+    "Raw text data was augmented via back-translation and pseudo-labeling, then fed into DeBERTa-v3 models pre-trained on augmented and external data, fine-tuned with custom rank and Pearson losses using AWP, and finally ensembled across 5 folds and full training runs with target-specific weight tuning for submission.",
+    "Raw text data is dynamically padded and fed into multiple transformer backbones with varying token lengths and pooling strategies, trained using differential learning rates and cosine decay, enhanced via two-stage pseudo-labeling on historical competition data, and combined into a Nelder-Mead optimized ensemble for submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Replaced \"\\n\\n\" with \"|\" for DeBERTa tokenizer compatibility",
+    "Applied stride window for non-DeBERTa models",
+    "Implemented two-stage pooling (words/sentences/paragraphs then result)",
+    "Trained with max_len=2048 and inferred with max_len=640",
+    "Used batch_size=1",
+    "Pseudo-label generation from FB1 data, training data, and a mean of pseudo-labels combined with actual labels.",
+    "Text truncated/padded to maxlen 1280.",
+    "Back-translation applied across 14 languages (nl, fr, de, pt, af, cn, ru, fi, sv, ja, ko, el, hr, cy) exclusively for pretraining.",
+    "Pseudo-labeling used during fine-tuning.",
+    "Feedback2 listwise data utilized for pretraining.",
+    "Dynamic padding applied during training and prediction.",
+    "Two-stage pseudo-labeling pipeline leveraging historical Feedback competition data (excluding current competition data) for pre-training.",
+    "No train-time augmentations were used."
+  ],
+  "features_engineering": [],
+  "models": [
+    "deberta-v3-large",
+    "deberta-v3-base",
+    "deberta-v3-large-squad2",
+    "deberta-large-mnli",
+    "xlm-roberta-large",
+    "roberta-large",
+    "RAPIDS-SVR",
+    "TF-deberta-v3-base",
+    "deberta-v2-xlarge",
+    "deberta-v2-xxl",
+    "distilbert-base-uncased",
+    "facebook/bart-large",
+    "facebook/bart-large-mnli",
+    "flax-sentence-embeddings/all_datasets_v3_roberta-large",
+    "longformer-large"
+  ],
+  "frameworks_used": [
+    "RAPIDS",
+    "TensorFlow"
+  ],
+  "loss_functions": [
+    "Pearson loss",
+    "rank loss"
+  ],
+  "cv_strategies": [
+    "Validation scores used for hill climbing ensemble selection (specific fold/holdout scheme not stated).",
+    "MultilabelStratifiedKFold",
+    "5-fold cross-validation with seed 42, using Optuna for CV tuning (noted as potentially over-optimized) and manual per-target weight tuning.",
+    "5-fold cross-validation with 3 unique seeds per experiment; model comparisons relied on the average score across the three seeds to mitigate variance from small data and RMSE metric shakiness."
+  ],
+  "ensembling": [
+    "An ensemble of 24 models was constructed using a hill-climbing algorithm that iteratively selected the most diverse models and computed optimal weights (including negative weights) to maximize validation score, with no pseudo-labels or TTA used.",
+    "Models were combined into a final ensemble with per-target weights tuned via Optuna on out-of-fold predictions, and only included if they improved both CV and LB scores.",
+    "The final submission ensembled 23 full-training models and their corresponding 5-fold variants, with target-specific weight tuning (e.g., higher weights for vocabulary) and a 0.1 mixing rate for Pearson loss models to balance easy and hard target performance.",
+    "Final submission used a Nelder-Mead optimized ensemble with weights optimized separately per target column and constrained between 1 and 3 to prevent overfitting, alongside standard average ensembling across seeds and models."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 3 (3rd Place Solution - Congratulations New Competition Grandmaster Amed!): Prioritizing model diversity over individual validation scores is crucial for ensemble success.",
+    "rank 3 (3rd Place Solution - Congratulations New Competition Grandmaster Amed!): DeBERTa's tokenizer silently ignores newlines, requiring explicit replacement of \"\\n\\n\" with \"|\" to prevent data loss.",
+    "rank 1 (1st Place Solution): Generating soft/pseudo labels directly on training data without careful handling leads to significant overfitting.",
+    "rank 2 (2nd solution (back-translation & rank-loss)): BERT naturally predicts all targets with similar values, necessitating Pearson loss to improve hard targets at the cost of easy target performance.",
+    "rank 2 (2nd solution (back-translation & rank-loss)): Optuna tuning across all training OOF CV was prone to over-optimization, improving LB scores while slightly degrading PB scores.",
+    "rank 5 (5th place solution): Using multiple seeds per experiment and averaging their scores provides a more reliable validation signal for small datasets with RMSE metrics.",
+    "rank 5 (5th place solution): Unrestricted ensemble weights (including negative) can significantly outperform conservative bounding, highlighting the risk of over-constraining optimization."
+  ]
+}

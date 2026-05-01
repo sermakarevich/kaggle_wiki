@@ -1,0 +1,51 @@
+{
+  "summary": "The author identified that the high-dimensional protein and peptide features contained no detectable signal beyond random noise due to the small training set size (248 patients). Instead, they focused entirely on extracting temporal signal from patient visit dates, engineering boolean features to track cumulative visit history up to each prediction month. A single TensorFlow MLP with 10 hidden layers trained on these engineered features achieved the final score, outperforming other models like RAPIDS cuML SVR and XGBoost. The solution demonstrates that careful temporal feature expansion and handling of unknown visit states are more critical than raw biological measurements in this low-sample regime.",
+  "extensive_summary": "## Data Analysis and Signal Discovery\nThe competition featured 248 training patients with 1,195 protein and peptide features across 17 possible visit dates. The author noted the severe curse of dimensionality, observing that the dataset could only reasonably support ~25 features. An experiment replacing biological features with 1,000 columns of random numbers showed that forward feature selection boosted GroupKFold CV scores equally, proving the protein/peptide data was too noisy to extract meaningful patterns.\n\n## Feature Engineering from Visit Dates\nShifting focus to `patient visit dates`, the author engineered features tracking visit frequency and timing, noting a clear trend that more frequent doctor visits correlate with larger UPDR scores. To capture temporal dynamics, they created boolean variables for specific future months (`v0`, `v6`, `v12`, `v18`, `v24`, `v36`, `v48`, `v60`, `v72`, `v84`). A value of `0` or `1` indicated a confirmed non-visit or visit, while `-1` denoted an unknown state (when the current prediction horizon exceeded available history). Each original training row was expanded into multiple rows to represent cumulative visit history up to the current month, effectively creating a rolling window of visit presence.\n\n## Model Selection and Training\nInitial experiments with RAPIDS cuML SVR yielded a strong baseline (8th place) and allowed rapid iteration. The final model switched to a TensorFlow MLP with 10 hidden layers of 24 units each, using ReLU activations and explicitly omitting Dropout and BatchNormalization. The network was trained using MeanAbsoluteError loss with an Adam optimizer, employing a learning rate schedule of 1e-3 for 15 epochs followed by 1e-4 for 15 epochs. This single-model approach achieved the 4th place Gold score.",
+  "rank": 4,
+  "competition_flow": "Raw clinical CSV data was expanded into cumulative visit history rows, engineered into boolean temporal features, and fed into a single TensorFlow MLP trained with MAE loss to generate predictions.",
+  "data_reading": [
+    "CSV (train_clinical_data.csv)"
+  ],
+  "data_processing": [
+    "Expanded each training row into multiple rows to represent cumulative visit history",
+    "Encoded visit presence as booleans (0/1) and unknown states as -1",
+    "Handled missing temporal data by masking future months"
+  ],
+  "features_engineering": [
+    "Boolean visit indicators (v0, v6, v12, v18, v24, v36, v48, v60, v72, v84) and visit_month tracking confirmed visits, non-visits, and unknown states"
+  ],
+  "models": [
+    "RAPIDS cuML SVR",
+    "TensorFlow MLP"
+  ],
+  "frameworks_used": [
+    "RAPIDS cuML",
+    "TensorFlow"
+  ],
+  "loss_functions": [
+    "MeanAbsoluteError"
+  ],
+  "cv_strategy": "GroupKFold",
+  "ensembling": "A single model was used with no ensembling or post-processing applied.",
+  "insights": [
+    "Protein and peptide features contained no detectable signal beyond random noise given the small sample size.",
+    "Boolean visit indicators with a dedicated unknown state (-1) effectively captured temporal progression.",
+    "Expanding rows to represent cumulative visit history was essential for modeling patient trajectories."
+  ],
+  "critical_findings": [
+    "Random features boosted CV scores equally to biological features, proving the high-dimensional data was unusable.",
+    "Patients who visit the doctor more frequently consistently exhibit larger UPDR scores across all time steps."
+  ],
+  "what_did_not_work": [
+    "XGBoost with PseudoHuber loss underperformed compared to RAPIDS cuML SVR."
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/cdeotte/4th-place-solution-public-54-9-private-60-1",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/amp-parkinsons-disease-progression-prediction/discussion/411398"
+}

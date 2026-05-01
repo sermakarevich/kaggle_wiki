@@ -1,0 +1,151 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on establishing baseline CNN architectures, exploring transfer learning with pretrained models like VGG-16, and investigating stacking/ensembling techniques to refine leaderboard scores. They extensively cover SAR radar image preprocessing, band manipulation, and spatial feature extraction, while also highlighting critical data leakage mechanisms and metadata-driven shortcuts. Collectively, they emphasize that robust base modeling and careful threshold tuning are more impactful than complex ensembling alone.",
+  "common_purposes": [
+    "baseline",
+    "tutorial",
+    "ensemble",
+    "eda",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads radar backscatter JSON data, converts HH and HV bands into a 3-channel image tensor, trains a custom CNN on a 75/25 train-validation split, and generates a CSV submission of iceberg probabilities.",
+    "Loads JSON training data with two image bands and an incidence angle, computes global statistics and applies spatial convolution filters to visualize signal characteristics, and concludes on the viability of these features for classification without training any models.",
+    "Loads multiple pre-generated submission CSVs from a shared input folder, applies aggregation and threshold-based post-processing strategies to combine them, and exports a final stacked submission file for leaderboard evaluation.",
+    "Loads JSON data, preprocesses two image bands and an angle feature into a 3-channel tensor, trains a pretrained VGG-16 model with data augmentation across three stratified folds, averages the fold predictions, and exports them to a CSV submission file.",
+    "Loads JSON satellite imagery and metadata, preprocesses bands and angle into a multi-channel tensor, trains a custom dual-branch CNN with early stopping, and generates a CSV submission of iceberg predictions.",
+    "Loads JSON satellite imagery, preprocesses and normalizes multi-band data, augments with flips, trains a custom CNN with a 25% validation split, and generates a CSV submission for iceberg detection.",
+    "Loads raw JSON training data containing two image bands and a binary label, converts them to 75x75 RGB tensors, trains a custom CNN across 7 stratified folds with mild augmentation, and saves fold-specific weights for inference.",
+    "Loads train and test JSON data, analyzes the inc_angle column precision to separate natural from machine-generated images, and generates a test submission by directly copying labels from the training set based on exact inc_angle matches.",
+    "Loads multiple pre-generated submission CSVs, applies row-wise aggregations and threshold-based stacking strategies, clips probabilities, and outputs a final submission CSV with an improved public leaderboard score."
+  ],
+  "data_reading": [
+    "Data is loaded via pd.read_json() from the input directory, then bands are extracted, converted to float32, and reshaped into 75x75 numpy arrays.",
+    "pd.read_json('../input/train.json') with pd.to_numeric(..., errors='coerce') to handle malformed inc_angle values as NaNs.",
+    "Reads multiple CSV files from '../input/statoil-iceberg-submissions' using pandas. Concatenates them horizontally along columns and renames columns to 'is_iceberg_X'.",
+    "pd.read_json() is used to load both the training and test datasets from JSON files.",
+    "pd.read_json() is used to load train.json and test.json into pandas DataFrames.",
+    "pd.read_json() on train.json and test.json, extracting band_1, band_2, is_iceberg, and inc_angle columns.",
+    "pd.read_json loads the dataset. missing inc_angle values are replaced with 0. image bands are parsed from JSON arrays, reshaped to 75x75, and cast to float32",
+    "Data is loaded from JSON files using pd.read_json() for both training and test sets.",
+    "Reads multiple CSV submission files from ../input/statoil-iceberg-submissions/ and ../input/submission38-lb01448/ using pd.read_csv with index_col=0."
+  ],
+  "data_processing": [
+    "Reshapes raw band arrays to 75x75, converts to float32, and creates a 3-channel composite by stacking band_1, band_2, and their average. No normalization, augmentation, or TTA is applied.",
+    "Handles missing inc_angle values by coercing to numeric with NaNs. Applies 3x3 FIR convolution filters (smoothing, X/Y derivatives, second derivatives, Laplacian, curl) using scipy.signal.convolve2d without zero-padding.",
+    "Computes column-wise aggregations (max, min, mean, median) across the ensemble predictions. Defines cutoff thresholds (0.8 and 0.2) and applies np.where logic to implement 'pushout' and 'minmax' strategies that override uncertain predictions with confident bounds or base model outputs.",
+    "Reshapes band arrays to 75x75, converts the inc_angle feature to numeric and forward-fills missing values, creates a third channel by averaging band 1 and band 2, applies synchronized data augmentation (horizontal/vertical flips, zoom, rotation) via a custom generator, and imports VGG16 preprocessing functions.",
+    "Replaces 'na' strings with 0 for inc_angle, converts to float, and fills NaNs with 0.0. Image bands are parsed from JSON arrays, cast to float32, and reshaped to 75x75. Bands are stacked into a 3-channel tensor (band1, band2, and a redundant copy of band1). A fixed 75/25 train-validation split is applied via train_test_split.",
+    "Reshapes 1D band arrays to 75x75 images and combines them into a 3-channel format. Applies per-band min-max normalization. Filters training samples with unknown incident angles (inc_angle > 0). Augments data via horizontal and vertical flips using OpenCV.",
+    "Computes band ratio (band_1 / band_2) as a third channel. Concatenates bands into 3-channel tensors. Applies mild augmentation (horizontal/vertical flips, \u00b10.1 shift/zoom, 10\u00b0 rotation) via ImageDataGenerator. Uses batch normalization and global average pooling.",
+    "Image bands are converted from strings/lists into 75x75 numpy arrays and normalized by dividing by 75. The inc_angle column is filtered and concatenated across train/test sets, and a boolean flag is created based on string length to identify machine-generated samples.",
+    "Concatenates predictions along columns, renames columns to is_iceberg_X, computes row-wise aggregations (max, min, mean, median), applies threshold-based conditional assignments, and clips final probabilities to [0.001, 0.999]."
+  ],
+  "features_engineering": [
+    "Global per-band statistics (min, max, argmin/max, median, std, mean, 25th/75th percentiles, mid50 range).",
+    "Spatially derived features via convolution (gradient magnitude, Laplacian, curl of gradient).",
+    "A third channel created by averaging band 1 and band 2.",
+    "inc_angle scalar feature concatenated with pooled CNN features.",
+    "The inc_angle metadata is extracted and fed as a separate 1D input channel alongside the image tensor.",
+    "A synthetic third channel is created by averaging band1 with itself (effectively duplicating band1).",
+    "A boolean feature precision_4 is derived from the string length of inc_angle to distinguish naturally captured images (\u22644 decimals) from machine-generated ones (>4 decimals).",
+    "Row-wise aggregations of base model predictions (max, min, mean, median), threshold-based conditional assignments (pushout/minmax strategies), and probability clipping."
+  ],
+  "models": [
+    "Custom Sequential CNN (4 Conv2D blocks with MaxPooling2D and Dropout, followed by Flatten, Dense, and Sigmoid layers)",
+    "DenseNet ensemble",
+    "TF Keras CNN",
+    "Fully Convolutional Network (FCN)",
+    "Gradient Boosting Machines (GBMs)",
+    "Keras beginner model",
+    "VGG-16 (pretrained on ImageNet, include_top=False)",
+    "Custom dual-branch CNN with parallel Conv2D/MaxPooling/GlobalMaxPooling branches, concatenated with a tabular feature, followed by BatchNormalization, Dropout, and Dense layers, ending with a sigmoid output",
+    "Custom Sequential CNN (Conv2D -> MaxPooling2D -> Dropout -> Flatten -> Dense -> Dense -> Sigmoid)",
+    "Custom CNN (Conv2D, BatchNorm, MaxPooling2D, GlobalAveragePooling2D, Dense)"
+  ],
+  "frameworks_used": [
+    "keras",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "matplotlib",
+    "plotly",
+    "seaborn",
+    "scipy",
+    "opencv"
+  ],
+  "loss_functions": [
+    "binary_crossentropy"
+  ],
+  "cv_strategies": [
+    "Holdout split using train_test_split with 75% training and 25% validation data (random_state=1)",
+    "StratifiedKFold(n_splits=3, shuffle=True, random_state=16)",
+    "Holdout split via train_test_split (75% train, 25% validation) with random_state=123.",
+    "validation_split=0.25",
+    "StratifiedKFold(n_splits=7, shuffle=True, random_state=1)"
+  ],
+  "ensembling": [
+    "Combines predictions from five base models using aggregation (mean, median) and threshold-based strategies (MinMax + Median, MinMax + BestBase) to override confident predictions and retain base outputs for uncertain cases, yielding a final LB score of 0.1463.",
+    "Predictions from the three stratified folds are averaged to produce the final submission.",
+    "Combines 4-5 pre-existing model submissions using row-wise aggregations (mean, median) and threshold-based minmax strategies, followed by probability clipping to [0.001, 0.999], with the minmax+median strategy yielding the best public LB score of 0.1488."
+  ],
+  "insights": [
+    "Radar backscatter returns exhibit distinct structural shapes for icebergs (mountain-like peaks) versus ships (point-like), which CNNs can effectively exploit for classification.",
+    "Keras enables rapid prototyping of deep networks through intuitive layer stacking without boilerplate code.",
+    "Leveraging pseudo-labeling on the test set is a practical technique for improving leaderboard scores in competitions.",
+    "Global statistics show class differences but are likely insufficient alone for a strong classifier.",
+    "Gradient-based edge detection effectively highlights structural features, particularly for ships.",
+    "Smoothing enhances contrast for low-signal images but blurs details.",
+    "Second-order derivatives amplify noise and obscure signals without additional smoothing.",
+    "Stacking and threshold tuning can improve leaderboard scores even when individual base models are weak.",
+    "Aggregating predictions with median or min/max logic helps handle model disagreement.",
+    "Threshold-based 'pushout' strategies can force confident predictions but may hurt performance if thresholds are too aggressive.",
+    "Robust base modeling is more important than stacking, which should only be used as a final refinement step.",
+    "Pretrained architectures provide strong weight initialization that drastically reduces training time and hyperparameter tuning needs.",
+    "Synchronized data augmentation across multiple inputs ensures consistent transformations during training.",
+    "VGG-16 remains effective for small image sizes when paired with appropriate augmentation and a custom classification head.",
+    "Integrating non-image metadata directly into a CNN via a separate input branch can be straightforwardly implemented in Keras.",
+    "Using GlobalMaxPooling2D reduces spatial dimensions while retaining the most salient features, simplifying the subsequent dense layers.",
+    "Early stopping and model checkpointing are essential for preventing overfitting and preserving the best validation weights during training.",
+    "Combining SAR bands in the dB domain allows simple addition instead of multiplication.",
+    "Filtering out samples with unknown incident angles improves training stability.",
+    "Basic geometric augmentation significantly boosts baseline performance.",
+    "Mild data augmentation is often sufficient for satellite imagery tasks.",
+    "Stratified k-fold cross-validation preserves class distribution across validation splits.",
+    "Global average pooling effectively reduces model complexity and mitigates overfitting compared to dense layers.",
+    "Learning rate reduction on plateau helps stabilize convergence during later training stages.",
+    "Machine-generated test images can be identified by the decimal precision of the inc_angle metadata.",
+    "Directly mapping training labels to test samples via exact inc_angle matches creates a trivial leakage submission.",
+    "The competition explicitly excludes machine-generated images from scoring, rendering this leakage irrelevant to the final leaderboard.",
+    "Simple stacking/aggregation of diverse base model predictions can significantly improve public leaderboard scores without retraining.",
+    "Threshold-based pushout/minmax strategies can effectively resolve conflicting predictions across models.",
+    "Probability clipping prevents extreme values that might harm calibration or leaderboard metrics."
+  ],
+  "critical_findings": [
+    "HV polarization backscatter varies significantly less across different surfaces compared to HH polarization.",
+    "Sentinel-1 satellites only transmit H-polarization, meaning only HH and HV returns are available; VV is physically impossible with this hardware.",
+    "The inc_angle column contains malformed values requiring coercion to floats with NaNs.",
+    "Background noise exhibits spatial correlations consistent with ocean waves rather than random noise.",
+    "Global statistics like mean, median, and percentiles are highly correlated (~75%), likely due to signal scaling.",
+    "Some target signals are barely distinguishable from the background by eye.",
+    "The precision-based filtering method misses approximately 13 naturally captured images in the test set.",
+    "A leakage submission scores ~0.46560 on the public leaderboard, but only because machine-generated images are excluded from the scoring metric.",
+    "The pushout strategy was too aggressive and yielded worse results (LB 0.1940), while minmax+median provided a robust improvement.",
+    "A robust base model is more critical to final performance than the specific stacking method used."
+  ],
+  "what_did_not_work": [
+    "Speckle filtering, incidence angle normalization, and other preprocessing attempts yielded no improvement and were abandoned.",
+    "Second derivatives and the Laplacian operator make signals difficult to see and amplify noise.",
+    "The curl of the gradient provides limited analytical value despite producing interesting textures.",
+    "The 'PushOut + Median Stacking' strategy yielded a worse LB score (0.1940) because the aggressive thresholding overrode valid predictions.",
+    "The PushOut + Median Stacking strategy performed poorly (LB 0.1940) and was deemed too aggressive.",
+    "Mean stacking alone (LB 0.1698) was noted as less effective than median or minmax approaches."
+  ],
+  "notable_individual_insights": [
+    "1122 (Keras Model for Beginners (0.210 on LB)+EDA+R&D): Radar backscatter returns exhibit distinct structural shapes for icebergs (mountain-like peaks) versus ships (point-like), which CNNs can effectively exploit for classification.",
+    "544 (Exploration & Transforming Images in Python): Global statistics show class differences but are likely insufficient alone for a strong classifier, while gradient-based edge detection effectively highlights structural features.",
+    "340 (Explore Stacking (LB 0.1463)): Stacking and threshold tuning can improve leaderboard scores even when individual base models are weak, but robust base modeling remains more important than stacking.",
+    "325 (Transfer Learning with VGG-16 CNN+AUG LB 0.1712): Pretrained architectures provide strong weight initialization that drastically reduces training time and hyperparameter tuning needs.",
+    "161 (Viewing Leak and Machine Images): Machine-generated test images can be reliably identified by the decimal precision of the inc_angle metadata (\u22644 decimals vs >4), revealing a data leakage mechanism.",
+    "150 (Submarineering.EVEN BETTER PUBLIC SCORE until now.): Simple stacking/aggregation of diverse base model predictions can significantly improve public leaderboard scores without retraining, though probability clipping prevents extreme values that might harm calibration."
+  ]
+}

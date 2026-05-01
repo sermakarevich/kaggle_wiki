@@ -1,0 +1,78 @@
+{
+  "overall_summary": "The competition focuses on forecasting county-level microbusiness density across the US, a task characterized by highly non-stationary time series data, population drift, and significant edge cases like data breaks and anomalies. Winning approaches diverged in methodology but converged on strict generalization principles: some prioritized raw data preservation, simple linear models, and greedy feature selection to avoid overfitting, while others reformulated the target into ratios or active flags and leveraged specialized architectures like GRUs or SVR. Across all top solutions, robust cross-validation strategies, careful target engineering, and post-processing overrides proved more impactful than complex architectures or aggressive data cleaning.",
+  "competition_flows": [
+    "Raw data is loaded and grouped by `cfips`, anomalies are detected and smoothed using relative rate-of-change thresholds, the target is transformed into a rate-of-change metric to match SMAPE, and training data is filtered using `lastactive` flags before model training.",
+    "Raw county microbusiness density data is population-adjusted and converted into month-over-month ratios, which are fed into a TensorFlow GRU trained with GroupKFold to predict future multipliers that are recursively applied to the last known value and refined via public leaderboard probing.",
+    "Load historical microbusiness density and external economic/census data via pandas, engineer lag and shift features, select features via greedy search with early stopping and last-window CV, train separate `sklearn.linear_model.LinearRegression` models for each lookahead horizon, apply rounding based on active domains and population, and submit predictions.",
+    "Raw data is used to derive the `active` target variable, which is then fed into SVR models trained per forecast horizon, validated against a 12-month temporal holdout, and submitted after benchmarking gains against a last-value baseline."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Outlier detection via relative rate-of-change calculation with edge-case handling (`bfill`, `fillna(1)`, `clip(0, None)`).",
+    "Smoothing sharp spikes by scaling values when relative change exceeds 20% of the rolling mean.",
+    "Target transformation to rate-of-change (`shift(-1) / current - 1`).",
+    "Filtering training examples using `lastactive` and `lasttarget` flags.",
+    "Hard-coded target corrections for specific `cfips` IDs (28055, 48269).",
+    "Population adjustment to 2021 census baseline.",
+    "Creation of 18 overlapping 13-month input / 5-month target time series per county.",
+    "Filtering to the largest 90% of counties.",
+    "Conversion of raw values into consecutive month-over-month ratios.",
+    "Removed 3 problematic counties.",
+    "Left the 2021 data break intact without modification.",
+    "Applied rounding based on active domains and population.",
+    "Tried clipping but found it unhelpful.",
+    "Used raw historical data up to the lag window without cleaning.",
+    "Target derivation of `active` from `microbusiness_density` and `county population`.",
+    "Temporal validation split using the last 12 months per forecast range.",
+    "Baseline tracking via last-value predictions."
+  ],
+  "features_engineering": [
+    "`mbd_lag_1` (lagged microbusiness density)",
+    "`dif` (absolute relative rate of change)",
+    "`lastactive` (last active status per cfips)",
+    "`lasttarget` (mapped last target value per cfips)",
+    "Lag features (l#_ for pct_change, l# for shift)",
+    "Shift features (shiftf1_l1_active_logit for month-over-month change)",
+    "Census-derived features (pct_college_2019, pct_college_2021, pct_bb_2017)",
+    "External economic indicators (uemp, lf, ur from a shared dataset)"
+  ],
+  "models": [
+    "GRU",
+    "Linear Model",
+    "sklearn.linear_model.LinearRegression",
+    "XGBoost",
+    "SVR",
+    "RAPIDS SVR",
+    "sklearn SVR"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "sklearn",
+    "pandas",
+    "pytorch",
+    "unspecified arima libraries",
+    "RAPIDS"
+  ],
+  "loss_functions": [
+    "MeanSquaredError"
+  ],
+  "cv_strategies": [
+    "GroupKFold ensuring all time series from a single county remain in the same fold to prevent data leakage.",
+    "Greedy feature selection with early stopping, validated on the last possible non-overlapping time window (2, 3, or 4 months respectively) to account for non-stationarity and prevent feature drift.",
+    "Temporal holdout using the last 12 months per forecast horizon, evaluated via SMAPE."
+  ],
+  "ensembling": [
+    "Predictions are post-processed by overriding the first predicted ratio with a probing-derived average ratio (~1.0045 for large counties) and applying similar ratio adjustments for smaller counties, with no explicit model ensembling used."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 3 (3rd Place - Predict Multipliers with GRU): Public leaderboard probing revealed a consistent January/December ratio of ~1.0045 for large counties, which dramatically improved the score when applied as a post-processing override.",
+    "rank 1 (#1 solution - generalization with linear regression): Overfitting the public leaderboard fails catastrophically when the leaderboard data contains significant errors, making strict last-window validation essential.",
+    "rank null (Giba RAPIDS SVR Solution): SVR's advantage over GBDTs becomes more pronounced as the forecast horizon increases, with SMAPE gains growing significantly at longer ranges.",
+    "rank null (The Top Notebook - Explained): Sharp relative changes exceeding 20% of the preceding mean reliably indicate outliers that distort model training if left unsmoothed.",
+    "rank null (the Top XGB notebook (until 20230201) with my understanding): Understanding the construction and purpose of the 'blacklist' feature set is crucial for interpreting the model's behavior and workflow.",
+    "rank 1 (#1 solution - generalization with linear regression): Cleaning the known 2021 data break actually degraded performance, proving that raw data preservation sometimes beats correction."
+  ]
+}

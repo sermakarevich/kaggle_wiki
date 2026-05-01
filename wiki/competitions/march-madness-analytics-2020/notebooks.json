@@ -1,0 +1,114 @@
+{
+  "overall_summary": "The top-voted notebooks predominantly focus on exploratory data analysis and spatial visualization of NCAA basketball datasets, with a strong emphasis on normalizing court coordinates and understanding play-by-play event distributions. While most entries remain exploratory, a few introduce baseline machine learning models like logistic regression and XGBoost to predict game competitiveness or win probabilities. The community also leverages unsupervised clustering to redefine player archetypes and develops custom utility functions for accurate court-level plotting, highlighting a blend of statistical exploration, feature engineering, and foundational modeling techniques.",
+  "common_purposes": [
+    "eda",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads historical NCAA basketball CSV files, joins team and player metadata, normalizes court coordinates, and visualizes game results and play-by-play event distributions to understand data structure and spatial patterns.",
+    "Loads men's and women's college basketball play-by-play and detailed results, defines a heuristic competitive label, engineers game-level statistics, trains a 5-fold XGBoost classifier to predict competitiveness probability, and interprets the results through feature analysis and score validation.",
+    "Loads historical NCAA women's basketball CSV files, merges team and seed data to create a game-level dataset, extracts box score statistics, splits data chronologically for validation, trains a logistic regression model, and generates a submission CSV with predicted win probabilities.",
+    "Loads raw NCAA event CSVs, normalizes their X/Y coordinates to real-world feet, and renders them on customizable half-court or full-court matplotlib diagrams for spatial visualization.",
+    "Loads historical NCAA player and event data, normalizes and aggregates stats by minutes played, applies KMeans clustering to define five data-driven player positions, and analyzes the correlation between these positions and March Madness tournament win/loss records."
+  ],
+  "data_reading": [
+    "pd.read_csv from Kaggle input directories for MTeams, WTeams, MSeasons, WSeasons, MNCAATourneySeeds, WNCAATourneySeeds, and regular season results.",
+    "Loops through yearly event CSVs (2015-2019) and concatenates them into single MEvents and WEvents DataFrames.",
+    "Uses error_bad_lines=False when reading MPlayers.csv to handle parsing errors caused by commas in player names.",
+    "Reads CSV files from /kaggle/input/march-madness-analytics-2020/ including regular season and tournament detailed results, season info, team rosters, and seeds.",
+    "Loads yearly MEvents{year}.csv and WEvents{year}.csv play-by-play files for years 2015-2020.",
+    "Processes raw data via custom utility scripts (mm_data_manipulation, mm_plots).",
+    "Reads multiple CSV files from the /kaggle/input/ directory using pd.read_csv(), including WTeams.csv, WSeasons.csv, WNCAATourneySeeds.csv, WRegularSeasonCompactResults.csv, WNCAATourneyCompactResults.csv, and WNCAATourneyDetailedResults.csv.",
+    "Reads yearly CSV files (MEvents{year}.csv, WEvents{year}.csv, MPlayers.csv, WPlayers.csv) from local input directories using pandas read_csv, then concatenates them into single DataFrames.",
+    "Reads multiple CSV files from Kaggle input directories using pd.read_csv, including player rosters, team spellings, play-by-play events (2015-2019), team info, season stats, and tournament results."
+  ],
+  "data_processing": [
+    "Merges regular season results with team names to identify winners and losers.",
+    "Joins event logs with player names using EventPlayerID and PlayerID.",
+    "Calculates Score_Diff by subtracting losing score from winning score.",
+    "Normalizes X/Y court coordinates from a 0-100 scale to actual feet (94x50) using multiplication factors.",
+    "Adds Gaussian jitter to X/Y coordinates for heatmap plotting to reduce overplotting.",
+    "Filters events by EventType for specific visualizations (e.g., made3, miss2, turnover).",
+    "Concatenates regular season and tournament data, filters out columns directly tied to the target label, and merges rolling statistics for both winning and losing teams.",
+    "Creates a binary competitive label using hard thresholds (final score diff \u2264 3, within 2 pts in last 3 mins, OT, or lead change counts).",
+    "Drops label-leaking features (game_lc, half2_lc, crunchtime_lc, Score_diff, NumOT, off_rating_diff) before training.",
+    "Splits data into 5 folds for out-of-fold prediction and evaluation.",
+    "Merges seed data with team names, extracts numeric seed values and regions from seed strings, iterates through detailed results to create a unified game-level DataFrame with winner/loser labels, converts categorical location variables to numeric using pd.get_dummies(), and applies a chronological time split (pre-2015 for training, 2015+ for validation).",
+    "Maps numeric Area codes to descriptive names, normalizes raw X/Y coordinates from a 0-100 scale to real court dimensions (94x50 feet), creates mirrored X/Y coordinates for events on the opposite end of the court, and merges player ID data. Filters out zero coordinates before plotting.",
+    "Merges player and team data, maps categorical court areas to names, normalizes X/Y coordinates to feet and flips them for half-court symmetry, filters for events with valid player IDs and coordinates, creates composite PlayerID_Season keys, filters to players with >20 games started, replaces invalid weights (<150) with 150, and applies StandardScaler to the feature matrix."
+  ],
+  "features_engineering": [
+    "Computes absolute differences in team statistics to remove winner/loser bias.",
+    "Calculates total event counts per period (full game, second half, last 3 minutes).",
+    "Derives proportions such as shooting percentages and rebound distribution across halves.",
+    "Constructs a custom impact_diff metric combining PTS, FGM, FTM, FGA, DREB, OREB, AST, STL, BLK, PF, and TO differences.",
+    "Adds a male binary feature (1 for men, 0 for women) to pool both tournaments.",
+    "Creates a unified game-level dataset by iterating through detailed results to label winners/losers, extracts numeric seed values and regions from seed strings, merges opponent seeds and regions, and one-hot encodes the game location variable.",
+    "Creates per-minute rate features for shooting, rebounding, assists, blocks, turnovers, and fouls; selects 10 specific rate features for clustering; derives HeightFeet, Weight, and RSCI Top 100 Number for analysis; maps traditional positions (F, G, C) to full names."
+  ],
+  "models": [
+    "XGBClassifier",
+    "LogisticRegression",
+    "KMeans",
+    "t-SNE"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "xgboost",
+    "scikit-learn",
+    "plotly"
+  ],
+  "loss_functions": [
+    "logloss",
+    "binary:logistic"
+  ],
+  "cv_strategies": [
+    "KFold(n_splits=5, shuffle=True, random_state=345) with out-of-fold predictions for evaluation and scoring.",
+    "Chronological time split (Season < 2015 for training, Season >= 2015 for validation)."
+  ],
+  "ensembling": [],
+  "insights": [
+    "Log loss heavily penalizes overconfident incorrect predictions compared to non-confident ones.",
+    "Court X/Y coordinates are only provided for fouls, turnovers, and field-goal attempts, not all events.",
+    "Men's shot locations cluster more directly under the hoop, while women's shots are more frequently distributed to the left and right of the hoop.",
+    "The dataset uses a 0-100 coordinate system for court positions that must be scaled to actual feet (94x50) for accurate spatial analysis.",
+    "A game decided in the first half yields a low competitiveness score even if the second half is close.",
+    "Large point differentials in the second half indicate a comeback, increasing the score until it drops again during a blowout.",
+    "Higher total rebounds correlate with lower competitiveness due to increased missed shots.",
+    "The custom impact_diff feature is the strongest predictor, effectively capturing overall team performance balance.",
+    "High seeds correlate with better performance but upsets are common, making seeding alone insufficient for accurate predictions.",
+    "Game location and shooting statistics like field goals and free throws are key predictors of winning.",
+    "Time-based validation is crucial for sports prediction to avoid data leakage and simulate real-world forecasting.",
+    "Raw competition coordinates use a 0-100 grid that must be scaled to real-world feet for accurate spatial plotting.",
+    "Half-court plotting requires mirroring coordinates for events that occur on the opposite end of the court.",
+    "Hexbin plots with log-scaled bins effectively visualize shot density distributions for made versus missed attempts.",
+    "Normalizing stats by minutes played effectively isolates playing style from workload, preventing clusters from forming around bench players or high-minute starters.",
+    "KMeans was selected over other clustering algorithms because it produced more balanced cluster sizes for this specific dataset.",
+    "Data-driven player archetypes align closely with traditional recruiting rankings and known player profiles, validating the unsupervised approach.",
+    "March Madness success correlates with roster composition, specifically a higher proportion of Skilled Bigs and Ball Distributors rather than Shot Takers."
+  ],
+  "critical_findings": [
+    "X/Y position data is incomplete and not available for all games or event types.",
+    "Player name CSV files contain commas that cause parsing errors, requiring error_bad_lines=False to load successfully.",
+    "The proportion of competitive games remains stable across regular seasons but spiked during the 2018 NCAA tournament, correlating with lower Kaggle competition prediction accuracy that year.",
+    "Hard-cut definitions mislabel some blowouts as competitive and some close games as non-competitive, demonstrating the need for a continuous ML-derived score.",
+    "Stricter feature selection that excludes stats indirectly related to the target increases misclassification by approximately 10%, highlighting a trade-off between feature purity and model performance.",
+    "Shot Takers take significantly more field goal attempts than any other group but maintain average shooting percentages, challenging the assumption that high volume inherently leads to inefficiency.",
+    "Filtering to players with at least 20 games started is critical, as including lower-minute players would skew the statistical profiles and cluster boundaries."
+  ],
+  "what_did_not_work": [
+    "Attempting to predict the competitiveness score before the game starts using rolling statistics from the 30 days prior proved unsuccessful.",
+    "Applying stricter feature selection to remove indirectly related statistics increased the misclassification rate to approximately 20-25%."
+  ],
+  "notable_individual_insights": [
+    "votes 407 (\ud83c\udfc0 2020 March Madness Data - First Look EDA): Log loss heavily penalizes overconfident incorrect predictions compared to non-confident ones.",
+    "votes 79 (Quantify the Madness, a study of competitiveness): The custom impact_diff feature is the strongest predictor, effectively capturing overall team performance balance.",
+    "votes 60 (Decoding March Madness): Time-based validation is crucial for sports prediction to avoid data leakage and simulate real-world forecasting.",
+    "votes 40 (\ud83c\udf9f\ufe0f NCAA Basketball Court Plot Helper Functions): Half-court plotting requires mirroring coordinates for events that occur on the opposite end of the court.",
+    "votes 39 (Redefining NCAA Basketball Positions using Data!): March Madness success correlates with roster composition, specifically a higher proportion of Skilled Bigs and Ball Distributors rather than Shot Takers.",
+    "votes 79 (Quantify the Madness, a study of competitiveness): Hard-cut definitions mislabel some blowouts as competitive and some close games as non-competitive, demonstrating the need for a continuous ML-derived score."
+  ]
+}

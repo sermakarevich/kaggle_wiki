@@ -1,0 +1,76 @@
+{
+  "summary": "The author achieved a top-30 private rank by prioritizing variance reduction over public leaderboard optimization. The pipeline relied on averaging 75 models across stratified 5-fold CVs with diverse random seeds, applying heavy regularization to tree models, and using a constrained Ridge regression for ensembling. Key insights emphasized trusting local cross-validation, avoiding public kernel leakage, and recognizing that outlier detection methods often lead to severe overfitting despite high initial scores.",
+  "extensive_summary": "## Cross-Validation & Variance Reduction\nThe author recognized that public leaderboard scores were unreliable due to high fold variance. Instead of optimizing for the public LB, the focus shifted to decreasing model variance through averaging. The CV strategy involved 5 stratified 5-fold cross-validations, each with a unique fold generator seed. Within each fold, 3 models were trained with different random seeds, totaling 75 models per iteration. For neural networks, only one seed per fold was used due to longer training times. Averaging out-of-fold (OOF) predictions proved highly correlated with the public LB, enabling effective parameter tuning and feature engineering while ignoring the public LB until the final submission.\n\n## Feature Engineering\nFeature engineering was kept simple to further reduce variance. The author started from an existing feature selection kernel and removed `car_14` and two `calc` features. Categorical features were one-hot encoded, while numerical features were either kept as-is or binned using entropy-based binning. Missing value indicators were added for unbinned numerical features. A single new feature was created: counts of feature interactions for `ind_0` and `ind_17_bin`, which provided a 0.0005 lift. An alternative approach replaced categorical features with neural network embeddings, but this performed worse on the private LB compared to original categorical values.\n\n## Model Training & Tuning\nThe ensemble primarily consisted of XGBoost, LightGBM, RGF, and Keras neural networks. XGBoost received extensive tuning, yielding at least a 0.004 LB improvement. Key parameters included `eta: 0.02`, `max_depth: 5`, `min_child_weight: 6`, `gamma: 10`, `subsample: 0.7`, `colsample_bytree: 0.5`, `alpha: 16`, `lambda: 1`, `tree_method: hist`, `base_score: y_train.mean()`, `max_delta_step: 1`, and `scale_pos_weight: 3`. The author used heavy regularization, noting that `min_child_weight` and `scale_pos_weight` were tuned to isolate at least two claims per leaf. Models were trained with multiple objectives: logistic regression, regression, and Poisson. Neural networks utilized three architectures: a 3-layer feedforward model, and extensions of libffm and libfm models.\n\n## Ensembling Strategy\nTo prevent overfitting, the author employed a conservative weighted ensemble restricted to positive weights. Ridge regression was used to determine weights, with an iterative process to remove models with negative coefficients until all were positive. This was run 5 times, once per fold seed, using OOF predictions from the corresponding folds. The author noted that using different folds for level-1 and level-0 ensembling caused overfitting and was a critical bug discovered late in the competition.\n\n## Lessons & Failed Attempts\nThe author explicitly avoided public kernels due to severe public LB overfitting, though some external code was reused. Outlier detection methods (KNN, isolation forest, GMM, clustering) correlated with row differences but led to overfitting despite high initial Gini scores. LambdaRank was disappointing for both XGBoost and NNs and was excluded from the final ensemble. The overarching lesson was to trust local CV and avoid chasing public leaderboard metrics, which many competitors fell victim to.",
+  "rank": 29,
+  "competition_flow": "Raw tabular data was processed with simple feature engineering and fed into a diverse set of 75 XGBoost, LightGBM, RGF, and Keras models trained across stratified 5-fold CVs, then combined via a positive-weight Ridge regression ensemble to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Categorical features were one-hot encoded.",
+    "Numerical features were either kept as-is or binned using entropy-based binning.",
+    "Missing value binary indicators were created for unbinned numerical features.",
+    "car_14 and two calc features were removed to decrease variance.",
+    "Counts of feature interaction for ind_0 and ind_17_bin were added."
+  ],
+  "features_engineering": [
+    "Counts of feature interaction for ind_0 and ind_17_bin.",
+    "Missing value binary indicators for numerical features.",
+    "Entropy-based binning of numerical features.",
+    "One-hot encoding of categorical features."
+  ],
+  "models": [
+    "XGBoost",
+    "LightGBM",
+    "RGF",
+    "Keras",
+    "feedforward model with 3 levels",
+    "extension of a libffm model",
+    "extension of a libfm model"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "lightgbm",
+    "rgf",
+    "keras",
+    "sklearn",
+    "scipy"
+  ],
+  "loss_functions": [
+    "binary:logistic",
+    "regression",
+    "poisson"
+  ],
+  "cv_strategy": "5 stratified 5-fold cross-validations with unique fold generator seeds; 3 different random seeds per fold for tree models (1 for NNs); averaging out-of-fold predictions across 75 models.",
+  "ensembling": "Models were combined using Ridge regression with an iterative constraint to enforce strictly positive weights, applied separately per fold seed on corresponding OOF predictions to prevent overfitting.",
+  "insights": [
+    "Averaging predictions across models with independent random seeds reduces variance according to the central limit theorem.",
+    "Heavy regularization in tree models is necessary to prevent overfitting on anonymous, high-dimensional features.",
+    "Local cross-validation should be trusted over the public leaderboard when fold variance is high.",
+    "Using different fold splits for base models and ensemble weights causes severe overfitting."
+  ],
+  "critical_findings": [
+    "Outlier detection methods like isolation forest yielded extremely high initial Gini scores (>0.23) but ultimately caused severe overfitting.",
+    "Allowing negative ensemble weights initially improved scores but led to overfitting as the number of base models increased.",
+    "Public leaderboard metrics were highly unreliable due to massive fold variance, making them dangerous for optimization."
+  ],
+  "what_did_not_work": [
+    "Using public kernels for training due to severe public LB overfitting.",
+    "Applying outlier detection methods (KNN, isolation forest, GMM, clustering) which caused overfitting despite high initial scores.",
+    "Using LambdaRank for both XGBoost and NNs, which was disappointing and excluded from the ensemble.",
+    "Using different fold splits for level-1 and level-0 ensembling, which caused overfitting."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "categorical embedding paper",
+      "url": "https://arxiv.org/abs/1604.06737",
+      "arxiv_id": "1604.06737"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion link referenced for ensemble fold strategy",
+      "url": "https://www.kaggle.com/c/porto-seguro-safe-driver-prediction/discussion/43467#245043"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/porto-seguro-safe-driver-prediction/discussion/44614"
+}

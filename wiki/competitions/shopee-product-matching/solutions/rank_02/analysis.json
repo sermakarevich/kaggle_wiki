@@ -1,0 +1,71 @@
+{
+  "summary": "The authors achieved 2nd place by implementing a two-stage pipeline for a multi-modal matching competition. In the first stage, they trained metric learning models to extract cosine similarities for image, text, and multimodal pairs using CurricularFace loss and the SAM optimizer. In the second stage, they trained meta-models (LightGBM and Graph Attention Networks) on these similarities alongside graph and statistical features. Key drivers of their success included ensembling teammate models, weighting samples by label group size to optimize micro-F1, applying Query Expansion, and recursively removing high-betweenness edges during post-processing.",
+  "extensive_summary": "## Pipeline Overview\nThe solution tackles a multi-modal matching task using a two-stage architecture. The first stage focuses on metric learning to obtain cosine similarities across image, text, and multimodal data. The second stage trains \"meta\" models to classify whether item pairs belong to the same label group.\n\n## Feature Engineering\nImage similarities were derived from NFNet-F0 and ViT embeddings. Text similarities leveraged Indonesian-BERT, Multilingual-BERT, and Paraphrase-XLM embeddings, alongside TF-IDF features. Multimodal similarities were captured by concatenating NFNet-F0 and Indonesian BERT features at the final layers. Graph features included the average and standard deviation of top-K cosine similarities (K=5, 10, 15, 30), normalized to mean=0 and std=1, along with PageRank. Additional miscellaneous features comprised text length, word count, Levenshtein distance, image file size, dimensions, and Query Expansion (a weighted average of neighbor embeddings concatenated with the original).\n\n## Model Training & Optimization\nSample weighting based on label group size (weighted with 1 / (label group size) ** 0.4) was critical for optimizing the micro-F1 score, as it prioritized predicting smaller groups. The authors isolated cells using `%%python` IPython magic to manage memory efficiently and utilized GPU-accelerated libraries like CuDF, CuPy, and cuGraph. ForestInference drastically reduced CPU inference time from 40 minutes to 2 minutes.\n\n## Graph Attention Networks & Post-processing\nA Graph Attention Network (GAT) model was constructed using only four feature types: image, BERT, multimodal, and TF-IDF similarities. Graph attention was applied to neighborhood edges connected to the target edge. Post-processing involved recursively removing edges with the highest betweenness centrality, based on the intuition that label groups form cliques and bridging edges exhibit high centrality. This step improved the score by ~0.001.\n\n## Ensembling Methodology\nThe final submission combined predictions from multiple models. Each model's predictions were thresholded on local validation data, subtracted by their respective thresholds, and summed. Pairs with a summed score > 0 were classified as matches. A final filter removed non-mutual edges (e.g., A-B exists but B-A does not). Team merging with a teammate's models yielded a significant score jump, though the exact reason remains unclear.",
+  "rank": 2,
+  "competition_flow": "Extract multi-modal embeddings (image, text, multimodal) and compute cosine similarities, engineer graph and statistical features, train LightGBM and GAT meta-models on these features, apply thresholding and graph-based edge filtering, and ensemble predictions across multiple models and teammates.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalized top-K cosine similarity features to mean=0 and std=1 to handle train/test distribution shifts.",
+    "Applied Query Expansion to generate augmented embeddings via weighted averaging of neighbor embeddings.",
+    "Computed TF-IDF features for text data."
+  ],
+  "features_engineering": [
+    "Average and standard deviation of top-K cosine similarities (K=5, 10, 15, 30)",
+    "Normalized average similarities",
+    "PageRank",
+    "Text length",
+    "Word count",
+    "Levenshtein distance",
+    "Image file size",
+    "Image width and height",
+    "Query Expansion embeddings"
+  ],
+  "models": [
+    "NFNet-F0",
+    "ViT",
+    "Indonesian-BERT",
+    "Multilingual-BERT",
+    "Paraphrase-XLM",
+    "LightGBM",
+    "GAT (Graph Attention Networks)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "CuDF",
+    "cupy",
+    "cugraph",
+    "ForestInference",
+    "IPython"
+  ],
+  "loss_functions": [
+    "CurricularFace"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions from multiple models were thresholded on local validation data, subtracted by their respective thresholds, and summed; pairs exceeding a score of 0 were classified as matches, non-mutual edges were filtered out, and teammate models were merged to boost performance.",
+  "insights": [
+    "Ensembling teammate models yielded a significant score jump, though the exact mechanism remains unclear.",
+    "Weighting samples by 1 / (label group size) ** 0.4 is critical for optimizing micro-F1 on imbalanced label groups.",
+    "Query Expansion, which concatenates original embeddings with neighbor-weighted augmented embeddings, provides a reliable score boost.",
+    "Recursively removing edges with the highest betweenness centrality effectively breaks unwanted clique bridges during post-processing."
+  ],
+  "critical_findings": [
+    "Merging with a teammate's models unexpectedly yielded a massive score improvement (0.767/0.765 to 0.777) that the authors could not fully explain.",
+    "Normalizing the average of top-K cosine similarities to mean=0 and std=1 is necessary to align train and test distribution shifts.",
+    "GAT was deliberately chosen over more complex graph architectures solely for its simplicity and customizability."
+  ],
+  "what_did_not_work": [
+    "Many graph-based features",
+    "Eigenvector centrality and Jaccard similarity",
+    "End-to-end models that extract embeddings and predict matches simultaneously",
+    "Local feature matching"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Mentioned for context",
+      "url": "https://www.kaggle.com/c/instacart-market-basket-analysis/discussion/37221"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238022"
+}

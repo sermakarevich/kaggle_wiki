@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook establishes a baseline pipeline for predicting 10-minute realized volatility using high-frequency order book and trade data. It demonstrates a systematic feature engineering approach that translates raw bid/ask prices and sizes into liquidity proxies and temporal aggregations. The author emphasizes aligning the training objective with the competition's RMSPE metric through sample weighting and carefully prevents data leakage by using out-of-fold target encoding for stock IDs. Readers should learn how to efficiently process partitioned financial parquet files, construct time-aware features, and build a robust global model that avoids per-stock overfitting.",
+  "purpose": "baseline",
+  "competition_flow": "Loads parquet book and trade data alongside CSV metadata, engineers liquidity and volatility features aggregated over full and partial time windows, applies CV-based target encoding for stock IDs, trains a LightGBM model optimized for RMSPE via sample weighting, and averages predictions across 5 folds for submission.",
+  "data_reading": [
+    "pd.read_parquet for partitioned book and trade files (e.g., book_train.parquet/stock_id=X)",
+    "pd.read_csv for train.csv and test.csv metadata"
+  ],
+  "data_processing": [
+    "Calculates WAP and log returns per time_id",
+    "Aggregates features via groupby with custom aggregation functions",
+    "Filters data by seconds_in_bucket to create partial-window features",
+    "Merges book and trade features on row_id",
+    "Parallelizes multi-stock processing with joblib",
+    "Applies out-of-fold target encoding for stock_id"
+  ],
+  "features_engineering": [
+    "price_spread, volume, volume_imbalance, wap_balance, bid_spread, ask_spread, total_volume",
+    "Realized volatility of log returns aggregated over 600s and 300s windows",
+    "Target mean encoding of stock_id using 10-fold CV to prevent leakage"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "joblib",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "RMSE (objective)",
+    "RMSPE (custom evaluation function)",
+    "Sample weights set to 1/y^2 to align training with RMSPE"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True) for model training and validation; KFold(n_splits=10, shuffle=True) for out-of-fold target encoding of stock_id",
+  "ensembling": "Averages predictions from the 5 cross-validation models on the test set before saving to submission.csv.",
+  "insights": [
+    "Liquidity metrics like price spread and volume imbalance are strong proxies for volatility.",
+    "Aggregating features over shorter time windows (e.g., last 300 seconds) captures volatility dynamics more effectively than full-window aggregations alone.",
+    "Target encoding of categorical IDs must use out-of-fold statistics to avoid data leakage.",
+    "A single global model generalizes better than per-stock models for this dataset."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Training separate models per stock_id performs poorly and risks overfitting."
+  ],
+  "source_url": "https://www.kaggle.com/code/tommy1028/lightgbm-starter-with-feature-engineering-idea",
+  "votes": 1081
+}

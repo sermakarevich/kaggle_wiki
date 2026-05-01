@@ -1,0 +1,59 @@
+{
+  "summary": "The author developed a 20th place solution for a Parkinson's disease detection task using accelerometer data from the tdcsfog and defog cohorts. They aligned acceleration units, engineered rolling window statistics, and trained two Conv1d neural network architectures with different input dimensions and temporal windows. The final submission was an equal-weight ensemble of six models, validated via 5-fold GroupKFold and post-processed with a moving average to improve continuous label predictions.",
+  "extensive_summary": "The solution targets a time-series classification/regression task using accelerometer data from Parkinson's disease cohorts (tdcsfog and defog). The author explicitly excluded 'notype' and 'unlabeled' samples and aligned acceleration units by dividing by 9.8066 for the tdcsfog cohort. Feature engineering focused on rolling window statistics (standard deviation, delta/max-min, and difference from mean) across windows of 10, 50, 100, and 1000 for AccV, AccML, AccAP, and AccMG, alongside a normalized time feature and a tdcs flag.\n\nTwo Conv1d architectures were designed. Model A ingested 54 features with a window size of 32 (past=24, future=8, wx=8), passing through three Conv1d layers (kernel sizes 3, 5, 10) with Global Average Pooling before an MLP. Model B used a smaller 6-feature input with a larger window size of 256 (past=192, future=64, wx=1) and a single Conv1d layer (kernel size 90). Both were trained for 10 epochs using Adam (lr=2e-5) with BCEWithLogitsLoss or a combined BCE+CELoss for 4 labels.\n\nValidation employed a 5-fold GroupKFold strategy grouped by Subject, with seed adjustments to maintain balanced case distributions across folds. The final submission combined six models via equal-weight averaging. A moving average (window=500) was applied to predictions, which notably improved the score for the continuous label 1. The author notes that unit alignment and the Time_freq feature were useful but questions their necessity for a more generic model.",
+  "rank": 20,
+  "competition_flow": "Raw accelerometer data was aligned and processed with rolling window statistics, fed into Conv1d neural networks trained with BCE/BCE+CE loss, validated via 5-fold GroupKFold, and combined into an equal-weight ensemble with moving average post-processing for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Aligned acceleration units (divided by 9.8066 for tdcsfog)",
+    "Excluded notype and unlabeled data",
+    "Normalized time column (Time / max Time)",
+    "Applied rolling window statistics (std, delta, diff) across multiple window sizes",
+    "Adjusted CV seed to balance case counts and ratios across folds"
+  ],
+  "features_engineering": [
+    "Rolling window statistics (std, delta/max-min, diff from mean) for windows [10, 50, 100, 1000] on AccV, AccML, AccAP, AccMG",
+    "AccMG magnitude calculation (np.sqrt(AccV^2 + AccML^2 + AccAP^2))",
+    "Normalized Time_freq feature",
+    "tdcs flag",
+    "Total 54 features for Model A and 6 for Model B"
+  ],
+  "models": [
+    "Conv1d NN (Model A: Input -> Conv1d ks=3/5/10 x3 -> GAP -> MLP -> Outputs)",
+    "Conv1d NN (Model B: Input -> Conv1d ks=90 -> GAP -> MLP -> Outputs)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "BCE+CELoss (for 4 labels)"
+  ],
+  "cv_strategy": "GroupKFold with 5 folds grouped by Subject, with seed adjustments to balance case counts and ratios across folds.",
+  "ensembling": "Equally weighted average of six trained models, followed by a moving average (window=500) applied to predicted values to slightly boost the continuous label score.",
+  "insights": [
+    "Aligning acceleration units does not consistently improve performance and sometimes hurts it.",
+    "The Time_freq feature aids performance but the author seeks a more generic model without it.",
+    "Post-processing predictions with a moving average effectively improves scores for continuous labels."
+  ],
+  "critical_findings": [
+    "Using Subject data, pseudo-labeling unlabeled data, or training separate models for tdcsfog and defog all decreased scores.",
+    "Data conversion via Fourier transform or MFCC worsened performance.",
+    "RobustScaler provided no meaningful improvement."
+  ],
+  "what_did_not_work": [
+    "Transformer, LSTM, 1dcnn+LSTM, wavenet architectures",
+    "Data conversion by Fourier transform / MFCC",
+    "RobustScaler",
+    "Pseudo-labeling for notype and unlabeled data",
+    "Using Subject data",
+    "Separate models for tdcsfog and defog"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline notebook referenced for initial model architecture",
+      "url": "https://www.kaggle.com/code/mayukh18/pytorch-fog-end-to-end-baseline-lb-0-254"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tlvmc-parkinsons-freezing-gait-prediction/discussion/416106"
+}

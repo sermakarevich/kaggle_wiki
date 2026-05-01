@@ -1,0 +1,92 @@
+{
+  "summary": "The authors secured 1st place in the TGS Salt Identification competition by implementing a progressive, multi-stage training pipeline centered on iterative pseudo-labeling and architectural refinement. They began with baseline ResNeXt50 and ResNet34 models, then generated confident pseudo-labels from the ensemble to train subsequent stages with increasingly complex attention mechanisms and loss functions. Key drivers of their success included stratified validation by depth, a staged pseudo-labeling strategy that progressively refined predictions, and the integration of specialized blocks like Feature Pyramid Attention and Global Convolutional Networks. The final submission blended models from different stages with horizontal flip TTA, demonstrating how systematic pseudo-labeling and architectural experimentation can overcome limited domain expertise.",
+  "extensive_summary": "## Validation Strategy\nThe authors emphasized a robust local validation setup, creating 5 folds stratified by depth. This strategy showed strong correlation with the leaderboard and served as the foundation for all subsequent experiments.\n\n## Stage 1: Baseline Models\nEach author independently trained a single model. One used a ResNeXt50 encoder with a decoder containing conv3x3 + BN, Upsampling, and scSE, while the other used a ResNet34 variant. Both were trained with BCE+Dice and Lovasz losses using RMSprop and SGD optimizers, with learning rate scheduling via Reduce LR on plateau and cosine annealing. The ensemble of these two models established a strong baseline.\n\n## Stage 2: Iterative Pseudo-Labeling\nThe first stage's ensemble was used to generate confident pseudo-labels, defined as pixels with probabilities < 0.2 or > 0.8. The authors then trained new models on these pseudo-labels: one continued training a ResNeXt50 on the pseudo-labels across 5 folds, while the other added 1580 pseudo-labeled images to each fold and trained from scratch. This iterative approach significantly boosted performance.\n\n## Stage 3: Architectural Refinement\nExpanding the pseudo-label set, they trained two new ResNet34-based architectures. The `resnet_34_pad_128` model used a custom encoder with scSE, a Feature Pyramid Attention center block, and a decoder with transposed convolution, scSE, and hyper columns, optimized with Lovasz loss. The `resnet_34_resize_128` variant replaced the center block with a Global Convolutional Network and used a Global Attention Upsample decoder with deep supervision and a combined BCE/Lovasz loss. Both were pre-trained on pseudo-labels for 150 epochs before fine-tuning on real data across 5 folds with cosine annealing.\n\n## Final Submission & Post-Processing\nThe final model blended the 2nd stage ResNeXt50 and the 3rd stage `resnet_34_pad_128` with horizontal flip TTA. They also experimented with a post-processing technique based on jigsaw mosaics that mapped test images to training masks based on depth, which improved the public leaderboard but did not transfer to the private one. Training was conducted on single GTX 1080/1080Ti GPUs using Keras and PyTorch, with augmentations handled via the albumentations library.",
+  "rank": 1,
+  "competition_flow": "Raw images were resized and padded to fixed dimensions, processed through a multi-stage iterative pseudo-labeling pipeline with progressively refined ResNet/ResNeXt architectures, and combined via ensemble blending with horizontal flip TTA to produce the final segmentation masks.",
+  "data_reading": [],
+  "data_processing": [
+    "Input resizing and padding: 101 -> resize to 192/202/128 -> pad to 224/256/128",
+    "Augmentations: HorizontalFlip(p=0.5), RandomBrightness(p=0.2, limit=0.2), RandomContrast(p=0.1, limit=0.2), ShiftScaleRotate(shift_limit=0.1625, scale_limit=0.6, rotate_limit=0, p=0.7)",
+    "TTA: horizontal flip",
+    "Post-processing: jigsaw mosaics mapping based on image depth"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50",
+    "ResNet34",
+    "scSE",
+    "Feature Pyramid Attention",
+    "Global Convolutional Network",
+    "Global Attention Upsample",
+    "hyper columns",
+    "resnet_34_pad_128",
+    "resnet_34_resize_128"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "PyTorch",
+    "albumentations",
+    "segmentation_models"
+  ],
+  "loss_functions": [
+    "BCE+Dice",
+    "Lovasz",
+    "BCE for classification and Lovasz for segmentation"
+  ],
+  "cv_strategy": "5 common folds stratified by depth",
+  "ensembling": "The final submission blended the 2nd stage ResNeXt50 and 3rd stage resnet_34_pad_128 models with horizontal flip TTA, and they also experimented with a jigsaw mosaic-based post-processing technique that improved public LB scores but did not transfer to the private leaderboard.",
+  "insights": [
+    "Stratified validation by depth provides a solid correlation with the leaderboard.",
+    "Iterative pseudo-labeling with confident pixel predictions (prob < 0.2 or > 0.8) significantly boosts performance across training stages.",
+    "Combining different architectural components like Feature Pyramid Attention, Global Convolutional Networks, and hyper columns can effectively enhance segmentation quality.",
+    "Post-processing techniques that exploit data distribution quirks may yield public leaderboard gains but require careful validation for private leaderboard transfer."
+  ],
+  "critical_findings": [
+    "A post-processing method based on jigsaw mosaics that mapped test images to training masks based on mosaic depth provided a huge boost on the public leaderboard but yielded zero improvement on the private leaderboard.",
+    "Training a model from scratch on a small set of added pseudo-labeled images (1580 per fold) outperformed continued training on pseudo-labels in one of the stages."
+  ],
+  "what_did_not_work": [
+    "The jigsaw mosaic-based post-processing technique gave a huge boost on the Public LB but provided no boost on the Private LB."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/liuchuanloong/kaggle-TGS-salt-identification",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/arc144/Kaggle-TGS-Salt-Identification",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ybabakhin/kaggle_salt_bes_phalanx",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/qubvel/segmentation_models",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Feature Pyramid Attention",
+      "url": "https://arxiv.org/abs/1805.10180",
+      "arxiv_id": "1805.10180"
+    },
+    {
+      "title": "Global Convolutional Network",
+      "url": "https://arxiv.org/abs/1703.02719",
+      "arxiv_id": "1703.02719"
+    },
+    {
+      "title": "Paper with our solution approach is published at German Conference on Pattern Recognition (GCPR), 2019",
+      "url": "https://arxiv.org/abs/1904.04445",
+      "arxiv_id": "1904.04445"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tgs-salt-identification-challenge/discussion/69291"
+}

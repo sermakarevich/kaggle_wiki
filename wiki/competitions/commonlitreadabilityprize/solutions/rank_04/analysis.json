@@ -1,0 +1,86 @@
+{
+  "summary": "The author secured 4th place in the CommonLit Readability Prize by training a diverse set of transformer models with a custom attention mechanism applied to the sequence last hidden state. To handle the small dataset and noisy target, they implemented a 5-fold stratified cross-validation strategy averaged across 5 seeds per model, mitigating variance through extensive seed averaging. The final submission relied on iteratively pruning models to fit GPU constraints and combining the remaining ~38 models using RidgeCV and BayesianRidgeRegression, demonstrating that robust linear ensembling outperformed both hand-crafted features and prediction concatenation.",
+  "extensive_summary": "## CV Strategy & Training Setup\nThe author leveraged a 5-fold CV strategy using Abhishek's binning and stratification method to handle the small, noisy dataset. A key insight was averaging predictions across 5 different random seeds per model (25 runs per experiment), which stabilized the validation scores and reduced the gap between CV and the public leaderboard. Training was conducted with AdamW (weight decay 1.0, LR 0.00005 or 0.000025), a batch size of 16 (or 12 for larger models), and 6 epochs with Stochastic Weight Averaging (SWA) applied after epoch 3. The pipeline used PyTorch Lightning for orchestration, Weights & Biases for logging, and Google Cloud Buckets for reliable model storage.\n\n## Model Architecture & Features\nAll transformer models were modified with a custom `AttentionBlock` applied to the sequence last hidden state, followed by a linear regression head. The author experimented with adding hand-crafted readability features (`flesch_reading_ease` and `smog_index` via `textstat`), concatenating them before the regression head. While these features provided a tiny, repeatable CV improvement, they ultimately had negligible impact on final performance. The model pool included multiple variants of DeBERTa, RoBERTa, BART, ALBERT, Funnel Transformer, BERT, XLM-RoBERTa, and ELECTRA, trained across different seeds.\n\n## Ensemble Strategy\nRather than greedily adding the best individual models, the author iteratively removed the worst-performing models until the ensemble fit within the 3-hour GPU time limit. This selection process prioritized models that improved the overall ensemble rather than those with the highest individual CV scores. The final ~38 models were combined using three methods: `RidgeCV` (with LeaveOneOut CV), `BayesianRidgeRegression` (with LOO CV), and the Netflix method (using CV RMSE scores for weight allocation). The RidgeCV ensemble was selected for the final submission, scoring 0.447, as the author had higher confidence in LOO CV scores over the Netflix method due to potential leakage concerns.",
+  "rank": 4,
+  "competition_flow": "Raw text data was augmented with `textstat` readability metrics, fed into multiple transformer models with a custom attention block and regression head, trained via 5-fold CV averaged over 5 seeds with AdamW and SWA, and finally combined using RidgeCV and BayesianRidgeRegression ensembling to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "flesch_reading_ease",
+    "smog_index"
+  ],
+  "models": [
+    "microsoft/deberta-large",
+    "microsoft/deberta-base",
+    "deepset/roberta-base-squad2",
+    "deepset/roberta-large-squad2",
+    "distilroberta-base",
+    "funnel-transformer/large-base",
+    "bert-large-uncased",
+    "facebook/bart-base",
+    "facebook/bart-large",
+    "roberta-base",
+    "albert-large-v2",
+    "sentence-transformers/LaBSE",
+    "bert-large-cased-whole-word-masking",
+    "bert-large-cased",
+    "xlm-roberta-large",
+    "google/electra-large-discriminator",
+    "sentence-transformers/paraphrase-mpnet-base-v2"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pytorch lightning",
+    "textstat",
+    "scikit-learn",
+    "wandb"
+  ],
+  "loss_functions": [
+    "MSE"
+  ],
+  "cv_strategy": "5-fold CV using Abhishek's binning and stratification method, averaging predictions across 5 different seeds per model (25 runs per experiment).",
+  "ensembling": "The author iteratively removed the worst-performing models to fit within GPU time limits, then combined the remaining ~38 models using RidgeCV (with LeaveOneOut CV), BayesianRidgeRegression (with LOO CV), and the Netflix method, ultimately submitting the RidgeCV ensemble which scored 0.447.",
+  "insights": [
+    "Averaging multiple seeds per model significantly stabilizes performance on small, noisy datasets.",
+    "Iteratively removing the worst models for ensemble selection works better than greedily adding the best individual models.",
+    "Hand-crafted features and model prediction concatenation provided negligible improvements compared to robust linear ensembling strategies.",
+    "Using cloud storage for model checkpoints is more reliable and avoids Kaggle dataset upload limitations."
+  ],
+  "critical_findings": [
+    "The Netflix method scored slightly better (0.446) than the final submission (0.447), but the author avoided it due to potential CV leakage concerns, highlighting the importance of trusting LOO CV scores in this context.",
+    "Concatenating predictions from other models during late-stage testing did not outperform the chosen linear ensembling methods, suggesting simple linear weighting was sufficient."
+  ],
+  "what_did_not_work": [
+    "Concatenating predictions of other models during late-stage testing did not work any better than the chosen ensemble methods."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/scikit-learn/scikit-learn",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/Anjum48/commonlitreadabilityprize",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Tweet Sentiment Extraction competition reference",
+      "url": "https://www.kaggle.com/c/tweet-sentiment-extraction"
+    },
+    {
+      "description": "Abhishek's binning and stratification method",
+      "url": "https://www.kaggle.com/abhishek/step-1-create-folds"
+    },
+    {
+      "description": "Notebook containing the AttentionBlock implementation",
+      "url": "https://www.kaggle.com/gogo827jz/roberta-model-parallel-fold-training-on-tpu"
+    },
+    {
+      "description": "Submission code",
+      "url": "https://www.kaggle.com/anjum48/commonlit-submission?scriptVersionId=67928130"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/discussion/258148"
+}

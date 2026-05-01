@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 1st place by shifting from a single classification network to an ensemble of segmentation and classification models. Key innovations included repurposing segmentation masks to derive classification probabilities via top-K pixel averaging, explicitly forcing the highest probability class to 1, and refining ensemble weights using exponential moving average. This approach stabilized leaderboard scores, improved CV/LB correlation, and pushed the final private LB score to 0.67175.",
+  "extensive_summary": "The solution initially struggled with a single network, showing highly unstable leaderboard scores over two weeks. The author identified poor segmentation performance as the bottleneck and pivoted to training dedicated segmentation models alongside classification models. Two architectural variants were used: Model A (UNet with a classification head) trained on all labels, and Model B (FPN or UNet without a classification head) trained only on non-empty labels. Backbones included ResNet-34, EfficientNet-B1, ResNeXt101_32x8d_wsl, and ResNeXt101_32x16d_wsl. Training utilized AdamW with weight decay 0.01, a OneCycle scheduler, and extensive augmentations including flips, geometric transforms, grid distortion, channel shuffle, invert, and grayscale conversion. Model A used random crops of size 384, while Model B used full-size inputs resized to 384, 544, 576, or 768.\n\nA major technical insight was leveraging segmentation outputs for classification. Instead of relying solely on model heads, classification probabilities were computed by taking the mean of the top K pixel probabilities from the segmentation masks. Since every training image contained at least one cloud type, the maximum probability class was explicitly forced to 1. The final submission combined multiple models with TTA4, using an exponential moving average for weight aggregation instead of a simple average of the last five checkpoints. This pipeline dramatically improved validation/leaderboard correlation and yielded the final submission score.",
+  "rank": 1,
+  "competition_flow": "Raw satellite images were split 80/20 for validation, augmented, and fed into an ensemble of segmentation and classification models; predictions were combined via TTA and exponential moving average, with segmentation masks repurposed to derive classification probabilities and enforce positive class predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "80/20 train/val split",
+    "Model A trained on all labels, Model B trained on non-empty labels",
+    "Augmentations: hflip, vflip, shift/scale/rotate, grid distortion, channel shuffle, invert, to gray",
+    "Resizing: random crop to 384 for Model A; full-size resized to 384, 544, 576, or 768 for Model B"
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet with classification head",
+    "FPN",
+    "UNet (no classification head)",
+    "resnet34",
+    "efficientnet-b1",
+    "resnext101_32x8d_wsl",
+    "resnext101_32x16d_wsl"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE",
+    "BCE * 0.75 + DICE * 0.25"
+  ],
+  "cv_strategy": "80/20 train/val split",
+  "ensembling": "Combined multiple models with TTA4, using exponential moving average for final weights instead of averaging the last five checkpoints.",
+  "insights": [
+    "Segmentation models can effectively serve as classifiers by averaging the top K pixel probabilities from their output masks.",
+    "Training segmentation models only on positive labels works well when negative predictions are filtered by a separate classification model.",
+    "Improving segmentation quality directly stabilizes and correlates validation scores with the leaderboard."
+  ],
+  "critical_findings": [
+    "Poor segmentation performance was the primary cause of unstable leaderboard scores.",
+    "Forcing the maximum probability class to 1 as a positive prediction significantly boosted scores since all training images contained at least one cloud type.",
+    "Switching from averaging the last five checkpoint weights to exponential moving average yielded better final results."
+  ],
+  "what_did_not_work": [
+    "Training a single network for two weeks failed to improve or stabilize leaderboard scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pudae/kaggle-understanding-clouds",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/understanding_cloud_organization/discussion/118080"
+}

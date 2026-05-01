@@ -1,0 +1,99 @@
+{
+  "summary": "The authors collaborated to produce a 2nd place solution for the Vesuvius ink detection challenge by combining hybrid 2.5D/3D CNN architectures with a 3D transformer approach. Key technical decisions included prioritizing encoder depth over decoder complexity, operating at significantly downsampled resolutions (1/32, 1/2, or 1/4), and applying aggressive regularization alongside custom augmentations like channel shuffling and z-axis shifts. Inference relied on a novel percentile-based thresholding strategy that dynamically adapts to the ground truth positive/negative ratio, alongside horizontal/vertical flip TTA. The pipeline processes sliced 3D volumes through custom backbones, predicts masks at downsampled resolutions, and upsamples them for final submission.",
+  "extensive_summary": "## Architecture & Backbone Design\nThe solution splits into two collaborative parts. The tattaka & mipypf branch employs a 2.5D and 3D backbone-decoder pipeline without upsampling, deliberately keeping the output at 1/32 resolution to redirect compute toward deeper encoders. They tested multiple 2D CNN backbones (resnetrs50, convnext_tiny, swinv2_tiny, resnext50) with channel/group combinations of 5x7 and 3x9, feeding them into a pointwise conv2d neck and a 3D CNN (ResBlockCSN like). A separate 3D CNN branch uses resnet50-irCSN or resnet152-irCSN. The yukke42 branch combines a 3D encoder with a 2D/1D encoder, predicting at 1/2 or 1/4 resolution with a very simple decoder. They also integrated a 3D transformer encoder (MViTv2-s) with a linear decoder that uses patch expanding from Swin-Unet to upscale low-resolution 3D images.\n\n## Data Preprocessing & Augmentation\nInput volumes are sliced and stored as `.npy` arrays (32x32 for training, 64x64 for inference) to accelerate loading. Images undergo per-sample normalization using mean and standard deviation across channels, height, and width. Labels are downsampled to 1/32 resolution via bilinear interpolation. Training employs heavy augmentations including cutout (adapted to 1/32 output), channel shuffling within groups, random +-2 z-direction shifts, and a comprehensive albumentations pipeline (Flip, RandomRotate90, ShiftScaleRotate, ElasticTransform, GaussianBlur, GaussNoise, OpticalDistortion, GridDistortion, PiecewiseAffine, RandomBrightnessContrast).\n\n## Training Strategy & Regularization\nTraining leverages amp, EMA (decay=0.99), label smoothing (smooth=0.1), and drop_path_rate=0.2. The loss function combines BCE with a global FBeta loss calculated per batch. Data mixing techniques include cutmix, mixup, and manifold mixup. The validation strategy uses Group K-fold, split into three parts to handle the large ink_id=2 class.\n\n## Inference & Thresholding\nInference runs in fp16 with a stride of 32 (tattaka/mipypf) or 75 (yukke42). A key insight is the adoption of a percentile thresholding strategy (0.9 and 0.93) that forces a fixed number of positive predictions, making it independent of raw model confidence and instead dependent on the GT pos/neg ratio. Edge predictions are ignored, and TTA applies horizontal/vertical flips with stride switching.",
+  "rank": 2,
+  "competition_flow": "Raw 3D ink volumes are sliced into normalized patches, processed through hybrid CNN/Transformer backbones to predict downsampled masks, and aggregated via percentile thresholding and TTA for the final submission.",
+  "data_reading": [
+    "Patches are cut out and stored as `.npy` arrays (32x32 for training, 64x64 for inference) to accelerate data loading."
+  ],
+  "data_processing": [
+    "Per-sample normalization (mean/std across channels, height, width)",
+    "Label downsampled to 1/32 resolution via bilinear interpolation",
+    "Heavy augmentations: cutout, channel shuffle, z-shift, albu transforms",
+    "TTA: h/v flip, stride switching",
+    "Percentile thresholding (0.9, 0.93)",
+    "Edge prediction masking"
+  ],
+  "features_engineering": [],
+  "models": [
+    "resnetrs50",
+    "convnext_tiny",
+    "swinv2_tiny",
+    "resnext50",
+    "resnet50-irCSN",
+    "resnet152-irCSN",
+    "MViTv2-s",
+    "Swin-Unet"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "bce",
+    "global fbeta loss"
+  ],
+  "cv_strategy": "Group K-fold validation split into 3 parts to handle the large ink_id=2 class.",
+  "ensembling": "Models from the tattaka/mipypf and yukke42 collaborations were combined, with post-processing including percentile thresholding (0.9 and 0.93) and TTA (horizontal/vertical flips with stride switching).",
+  "insights": [
+    "Focusing compute on the encoder rather than the decoder allows for deeper architectures while maintaining sufficient resolution.",
+    "Heavy regularization and diverse augmentations (especially channel shuffle and z-shift) are critical for stabilizing training on this task.",
+    "Percentile-based thresholding decouples prediction count from model confidence, adapting dynamically to the positive/negative ratio of the ground truth."
+  ],
+  "critical_findings": [
+    "A stride of 75 outperformed 112 for the 3D transformer model, contrary to typical patch-size expectations.",
+    "While a 0.90 percentile threshold was expected to yield a better private score, 0.93 actually performed better.",
+    "Ignoring the edges of the output prediction (using only the central area) improved inference reliability."
+  ],
+  "what_did_not_work": [
+    "Using patch_size=224 with stride=75 or stride=112 did not work during training."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mipypf/Vesuvius-Challenge",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/yukke42/kaggle-vesuvius-challenge-ink-detection",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/educelab/ink-id",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/open-mmlab/mmaction2",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Swin-Unet",
+      "url": "https://arxiv.org/abs/2105.05537",
+      "arxiv_id": "2105.05537"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "tereka's model architecture reference",
+      "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/392402#2170010"
+    },
+    {
+      "description": "philippsinger's percentile threshold reference",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "samfc10's 3D ResNet notebook",
+      "url": "https://www.kaggle.com/code/samfc10/vesuvius-challenge-3d-resnet-training"
+    },
+    {
+      "description": "tanakar's 2.5d segmentation baseline",
+      "url": "https://www.kaggle.com/code/tanakar/2-5d-segmentaion-baseline-training"
+    },
+    {
+      "description": "mipypf's inference notebook",
+      "url": "https://www.kaggle.com/code/mipypf/ink-segmentation-2-5d-3dcnn-resnet3dcsn-fp16fold01?scriptVersionId=132226669"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417255"
+}

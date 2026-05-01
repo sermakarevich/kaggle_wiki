@@ -1,0 +1,66 @@
+{
+  "summary": "The authors achieved 6th place by using a single DePlot model for all chart types, blended across four seeds. For scatter plots, they integrated a U-Net point segmentation model to predict point counts and applied rule-based post-processing to correct DePlot's output. Key technical decisions included bucketing numerical labels for cross-entropy loss, implementing a double-decoder architecture with auxiliary losses, and augmenting training data with pseudo-labeled external PubMed articles and synthetic charts. Pixeldropout augmentation and increasing the token length from 1024 to 2048 were critical for performance gains.",
+  "extensive_summary": "## Core Approach & Architecture\nThe solution centers on a single DePlot model trained to handle all chart types (bars, lines, scatter) using a 4-seed blend. To address scatter plot inaccuracies, the authors integrated a U-Net point segmentation model (EfficientNet-B7 encoder) that predicts the number of scatter points. This segmentation output drives a simple but effective post-processing step: if DePlot over-predicts points, the extras are discarded; if it under-predicts, missing points are filled with the mean value.\n\n## Data Preprocessing & Label Handling\nA major challenge was the high precision of numerical ground truth values, which clashed with the cross-entropy loss in pix2struct-based models. The authors bucketed tick labels into ~5 buckets along the axis (e.g., `0, 40000, 80000...`) and used ~40 buckets for series without tick labels based on min-max ranges. Labels were formatted as key-value sequences (e.g., `<pad>Country;Value|...<\\s>`) and learned within the DePlot decoder. To prevent bias toward one side of the chart, a separate decoder was added to learn the reversed key-value sequence, linked to the same encoder with an auxiliary loss.\n\n## External Data & Synthetic Generation\nTraining data was augmented with a commercially available subset of PubMed articles, where ~80% of ICDAR labeled samples originated. The team pseudo-labeled ~8,000 bar/line graphs and ~1,000 scatter plots from PubMed, followed by manual verification/correction using the VGG Image Annotator tool. Additionally, they leveraged a public Kaggle kernel to generate 500k synthetic images for DePlot pretraining and tweaked it to produce 50k sophisticated scatter plots with x/y coordinates for U-Net training.\n\n## Training Details & Ensembling\nDePlot was trained for 20 epochs with a batch size of 8 and a learning rate of ~5e-5. Pixeldropout augmentation was critical for preventing overfitting, while increasing the token length from 1024 to 2048 yielded a +0.03 score boost. The loss combined cross-entropy on key-value sequences and chart type, with an auxiliary linear layer predicting chart type from the first token. Ensembling involved averaging decoder predictions during greedy decoding for DePlot and averaging U-Net masks before non-maximum suppression (NMS).",
+  "rank": 6,
+  "competition_flow": "Raw chart images are preprocessed with bucketed numerical labels and key-value sequence formatting, fed into a pre-trained DePlot model for chart type and data extraction, supplemented by a U-Net segmentation model for scatter point counting, with predictions post-processed and ensembled across 4 seeds.",
+  "data_reading": [],
+  "data_processing": [
+    "Bucketing numerical labels into ~5 or ~40 discrete ranges to align with cross-entropy loss",
+    "Formatting labels as key-value sequences (<pad>Key;Value|...<\\s>)",
+    "Pseudo-labeling external PubMed data with manual verification",
+    "Generating 50k synthetic scatter plots with x/y coordinates",
+    "Applying Pixeldropout augmentation",
+    "Increasing token length from 1024 to 2048"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DePlot",
+    "U-Net (EfficientNet-B7 encoder)"
+  ],
+  "frameworks_used": [
+    "segmentation_models_pytorch",
+    "timm",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "cross-entropy on key-value sequences",
+    "auxiliary loss for reversed key-value sequence decoder",
+    "auxiliary loss for chart type prediction via linear layer on first token"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averaged decoder predictions during greedy decoding for DePlot, averaged U-Net segmentation masks before non-maximum suppression, and blended 4 DePlot seeds.",
+  "insights": [
+    "Bucketing high-precision numerical labels into discrete ranges significantly improves cross-entropy loss alignment for pix2struct models.",
+    "Using a double-decoder architecture with reversed key-value sequences prevents the model from biasing toward one side of the chart.",
+    "Pixeldropout augmentation is highly effective for preventing overfitting in DePlot without needing other image augmentations.",
+    "Pseudo-labeling external commercial data followed by targeted manual review is a fast and scalable way to expand training sets."
+  ],
+  "critical_findings": [
+    "Increasing DePlot's token length from 1024 to 2048 provided a substantial +0.03 score boost with minimal overhead.",
+    "Pretraining DePlot on 500k synthetic images yielded a measurable improvement over the original HuggingFace checkpoint.",
+    "The U-Net segmentation model for scatter point counting, combined with simple mean-filling and discard rules, outperformed relying solely on DePlot's native predictions."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/albumentations-team/albumentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public kernel used for generating synthetic chart data",
+      "url": "https://www.kaggle.com/code/brendanartley/benetech-5-chart-types-generator"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418466"
+}

@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook implements a practical inference pipeline for multi-organ abdominal trauma detection using 3D CT volumes. It demonstrates how to load raw DICOM series, apply spacing-aware 3D scaling to preserve anatomical proportions, and run a two-stage CNN pipeline (slice-level filtering followed by organ-level classification). The author highlights robust handling of edge cases like single-slice or corrupt series, and shows how to aggregate per-series probabilities into patient-level predictions. Readers should take away a production-ready pattern for medical imaging inference that prioritizes geometric fidelity, graceful error handling, and simple ensemble aggregation over complex training logic.",
+  "purpose": "inference",
+  "competition_flow": "Loads DICOM series per patient, preprocesses 3D volumes with spacing-aware scaling, runs a two-stage 3D CNN inference pipeline, aggregates probabilities across series per patient, and exports a CSV submission.",
+  "data_reading": [
+    "Uses dicomsdl to open .dcm files and extract raw pixel arrays.",
+    "Applies RescaleSlope and RescaleIntercept for Hounsfield unit normalization.",
+    "Handles MONOCHROME1 photometric interpretation by inverting pixel values.",
+    "Converts normalized float arrays to uint8 for downstream processing."
+  ],
+  "data_processing": [
+    "Pads 2D slices to square dimensions before 3D stacking.",
+    "Scales 3D volumes using patient-specific spacing (dz, dy, dx) and a fixed max_size to maintain anatomical aspect ratios.",
+    "Applies trilinear interpolation for 3D resizing and crops/pads to fixed lengths (slice_scan_size, liver_scan_size).",
+    "Replicates single-slice series 16 times to prevent shape errors during inference.",
+    "Groups predictions across multiple series per patient by averaging probabilities."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SliceNet",
+    "LiverNet"
+  ],
+  "frameworks_used": [
+    "torch",
+    "dicomsdl",
+    "numpy",
+    "pandas",
+    "cv2",
+    "matplotlib"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averages predicted probabilities across multiple CT series per patient to produce final patient-level injury scores.",
+  "insights": [
+    "Spacing-aware 3D scaling preserves anatomical geometry better than uniform scaling, which is critical for medical volumes.",
+    "A two-stage inference pipeline (slice detection followed by organ classification) efficiently handles variable-length CT series without wasting compute on irrelevant slices.",
+    "Patient-level mean aggregation across series is a simple, robust fallback for multi-series trauma cases where ground truth is defined at the patient level."
+  ],
+  "critical_findings": [
+    "Single-slice or corrupt DICOM series in the test set will crash the pipeline without explicit fallback logic and shape replication.",
+    "The Kaggle evaluation server ignores the order of patient_id in the submission CSV, allowing flexible DataFrame assembly and groupby operations."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/hengck23/lb0-55-2-5d-3d-sample-model",
+  "votes": 432
+}

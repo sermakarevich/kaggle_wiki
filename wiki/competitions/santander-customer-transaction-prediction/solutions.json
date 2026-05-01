@@ -1,0 +1,75 @@
+{
+  "overall_summary": "This competition centered on Santander Customer Transaction Prediction, where winning approaches heavily exploited distribution gaps between training and test sets, particularly through value uniqueness and synthetic test data leakage. Top solutions consistently combined aggressive feature engineering focused on cross-dataset frequency counts with ensembles of tree-based and neural models, augmented by pseudo-labeling and strategic data reshaping to maximize leaderboard performance.",
+  "competition_flows": [
+    "Process raw tabular data with uniqueness-based features, train on LightGBM and custom fast.ai neural network with pseudo-labeling/augmentations, and blend for submission",
+    "Remove test fakes, concatenate train/test, apply inversion/scaling/count encodings, unpivot to 4M samples, train NN/LightGBM ensemble, and convert predictions to odds",
+    "Extract unique value counts across train/test, augment with tuned ratios, apply power transformations and scaling, train LightGBM/NN, pseudo-label, stack, and submit",
+    "Compute per-value frequency counts across combined train/test (excluding synthetic rows), model each column independently with blended LightGBM/logistic regression, and average logits across columns"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Created 400 custom features based on value uniqueness across train/test",
+    "Replaced unique values in data+test with feature means",
+    "Applied shuffle augmentation (duplicate/shuffle samples 16x for target 1, 4x for target 0)",
+    "Implemented on-the-fly batch augmentation (shuffle feature values per batch based on target)",
+    "Applied pseudo-labeling (top/bottom predicted test points assigned as 1/0)",
+    "Remove fake from test",
+    "Concat train and test",
+    "Invert some features",
+    "Standard scaling",
+    "Count encoding",
+    "Count `round` encoding",
+    "Unpivot all variables to expand sample count",
+    "Augment artificial samples matching random column values to unique counts from combined train+test data",
+    "Positive samples augmented 20x, negatives 2x",
+    "MinMaxScaler applied to (-4,4)",
+    "Counts clipped between 1 and 3",
+    "Exclusion of synthetic test data from frequency calculations",
+    "Normalization of frequency counts by dividing by the average count of neighboring points"
+  ],
+  "features_engineering": [
+    "200 categorical \"has one feat\" features based on target co-occurrence and uniqueness",
+    "200 numerical \"not unique feat\" features with unique values replaced by mean",
+    "Count encoding",
+    "Count `round` encoding",
+    "Feature inversion",
+    "Unpivoting variables to expand sample count",
+    "200 extra features for unique value counts of numerical features",
+    "Power transformations (e.g., Xn**countn, countn**Xn, xn**-3)",
+    "Input reshaping to pair features with unique counts",
+    "Per-column frequency count across combined train and test sets",
+    "Normalized frequency count divided by average count of neighboring points"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Networks",
+    "Modified Logistic Regression"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "fast.ai"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "10-fold stratified cross-validation with multiple seeds",
+    "Cross-validation used to tune boosting iterations per column without a specific fold scheme"
+  ],
+  "ensembling": [
+    "Blended LightGBM and custom neural network predictions with a 2.1:1 weight ratio",
+    "Combined neural network and LightGBM in a 3:1 ratio with probability-to-odds post-processing",
+    "Stacking with neural networks as the meta-learner alongside pseudo-labeling",
+    "Blended two LightGBM models and one modified logistic regression per column, averaging logits across columns"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (#1 Solution): Focusing on value uniqueness across train and test distributions was the key to bridging the performance gap.",
+    "rank 1 (#1 Solution): Processing feature groups with shared weights and an attention-like mechanism effectively created meaningful embeddings for tabular data.",
+    "rank 2 (2nd place solution): Converting probabilities to odds via a custom scaling formula `(9 * p / (1 - p))` improved final submission metrics.",
+    "rank 5 (5TH Place Solution): Neural networks significantly outperform LightGBM when used as the meta-learner in stacking.",
+    "rank 5 (5TH Place Solution): Optimal augmentation requires heavily oversampling positives (20x) compared to negatives (2x) for maximum LB performance.",
+    "rank 29 (29th place solution with code): Averaging logits across columns avoids the strong independence assumption required by naive Bayes multiplication.",
+    "rank 29 (29th place solution with code): Synthetic test data exists and must be excluded to prevent leakage when calculating frequency counts."
+  ]
+}

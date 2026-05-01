@@ -1,0 +1,43 @@
+{
+  "summary": "This notebook details the training pipeline for the Stage 1 3D semantic segmentation model of the winning RSNA 2022 Cervical Spine Fracture Detection solution. It demonstrates how to adapt a 2D pretrained ResNet-18 backbone into a 3D architecture by recursively converting layers and repeating weights along the depth dimension. The author emphasizes efficient volumetric data loading, MONAI-based 3D augmentations, and a combined BCE-Dice loss with mixup regularization. Readers should take away practical techniques for handling sparse 3D medical volumes, managing memory constraints, and structuring a robust segmentation training loop.",
+  "purpose": "training",
+  "competition_flow": "Loads DICOM volumes and NIfTI segmentation masks, converts a 2D pretrained ResNet-18 to 3D, trains a UNet-based semantic segmentation model with 5-fold CV, and saves the best fold models.",
+  "data_reading": [
+    "Reads DICOM slices via pydicom, resizes 2D slices to 128x128, and samples slices along the z-axis using np.quantile to form 3D volumes.",
+    "Loads NIfTI segmentation masks via nibabel, merges them with the training CSV by StudyInstanceUID, and handles specific mask orientation flips for a predefined list of UIDs."
+  ],
+  "data_processing": [
+    "Normalizes CT intensities to [0, 1] and applies 3D augmentations via MONAI (RandFlipd, RandAffined, RandGridDistortiond).",
+    "Applies mixup regularization on image-mask pairs during training and divides augmented images by 255 before tensor conversion."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-18d (converted to 3D)",
+    "UNet Decoder (via segmentation-models-pytorch)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "segmentation-models-pytorch",
+    "monai",
+    "pydicom",
+    "nibabel"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss + DiceLoss (combined as bce_dice with weights [1, 1])"
+  ],
+  "cv_strategy": "KFold(n_splits=5) on the subset of training samples that have available segmentation masks.",
+  "ensembling": "",
+  "insights": [
+    "Converting 2D pretrained backbones to 3D by repeating weights along the depth dimension is a viable and effective strategy for volumetric medical imaging.",
+    "MONAI transforms provide robust 3D spatial augmentations that are essential for generalizing on sparse volumetric data.",
+    "Applying mixup regularization directly on 3D image-mask pairs improves model robustness during segmentation training.",
+    "Preprocessing and caching 3D volumes locally drastically reduces I/O bottlenecks during training."
+  ],
+  "critical_findings": [
+    "Some StudyInstanceUIDs have masks with flipped orientations that require explicit reversal during loading to align with the CT volumes."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/haqishen/rsna-2022-1st-place-solution-train-stage1",
+  "votes": 422
+}

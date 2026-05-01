@@ -1,0 +1,59 @@
+{
+  "summary": "The author secured a silver medal by implementing a sliding time cross-validation scheme to address temporal distribution shift in a medical diagnosis tabular dataset. By sorting training samples by date and assigning random dates to undated entries, they created 25 validation folds that mimicked the relationship between training and test periods. This approach yielded local validation scores that strongly correlated with both public and private leaderboards, proving more reliable than standard k-fold CV. The author also investigated post-processing thresholding and public LB probing but found both techniques detrimental to the private score.",
+  "extensive_summary": "## Sliding Time Cross-Validation Scheme\nThe core of the solution is a temporal validation strategy designed to mimic the distribution shift between training and test data. The author sorted all training data by date and assigned random dates to samples lacking timestamps. A sliding window with `START` and `END` indexes was then used to generate 25 validation folds, ensuring each fold represented a distinct time period.\n\n## Why Time CV Works Here\nThe competition host confirmed that test data occurs chronologically after training data. When the author trained an XGB model with time as a feature column, it became the most important feature even after filling NaNs with random dates. This indicated a strong distribution shift over time, likely caused by changes in data collection locations or machine calibration. Different time periods exhibited vastly different prediction difficulties, with OOF balanced log loss ranging from 0.15 (easy) to 0.40 (difficult).\n\n## Post-Processing and Probing Analysis\nThe author analyzed post-processing (PP) thresholds across the 25 folds and found that thresholding only works reliably in certain time periods. Using the median bottom threshold gave only a 50% chance of success if the private test was a random time period. They also attempted to use probed positive targets from the public LB and applied a conservative PP threshold (`p[p<0.1]=0`), but both approaches hurt the private LB score.\n\n## Post-Competition Insights\nAfter the competition, the author investigated why the private test was harder. They found that the categorical feature `EJ` shifted from 64% `B` in training to 50% `B` in private test. Additionally, probing revealed that the private test contained a higher proportion of difficult `Alpha = D` type Class 1 targets, explaining the performance drop. Two test columns (`EH` and `FD`) also had unexpected NaNs compared to training, though this had minimal impact on accuracy.",
+  "rank": 2,
+  "competition_flow": "Raw tabular data is sorted chronologically, split into 25 sliding time folds, trained with XGBoost, and evaluated using balanced log loss to produce OOF predictions and a final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Sorted training data by date",
+    "Assigned random dates to undated samples",
+    "Filled NaNs with random dates for feature importance analysis",
+    "Noted categorical shifts in feature `EJ` and NaN discrepancies in test columns `EH` and `FD`"
+  ],
+  "features_engineering": [],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "balanced log loss"
+  ],
+  "cv_strategy": "Sliding time cross-validation with 25 folds; training data sorted by date, undated samples assigned random dates, and a sliding window (START to END) used to define each fold's validation set.",
+  "ensembling": "",
+  "insights": [
+    "Temporal distribution shift is a critical factor in this competition, making time-based validation essential for reliable leaderboard correlation.",
+    "Different time periods exhibit drastically different prediction difficulties, with OOF loss varying from 0.15 to 0.40.",
+    "Post-processing thresholding is highly time-dependent and should be validated per fold rather than applied globally.",
+    "Probing public LB predictions can reveal target class composition shifts that explain private test performance gaps."
+  ],
+  "critical_findings": [
+    "Even after filling NaNs with random dates, time remains the most important feature in XGBoost, confirming strong distribution shift.",
+    "Private test is harder than public/train due to a shift in Class 1 target composition toward more difficult `Alpha = D` types and a drop in `EJ=B` frequency.",
+    "Using probed positive targets from the public LB and applying conservative post-processing thresholds both actively hurt the private score."
+  ],
+  "what_did_not_work": [
+    "LB Probing Pseudo Label model hurt the private LB score.",
+    "LB Probing Pseudo Label with conservative PP Threshold (`p[p<0.1]=0`) also hurt the private LB score."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "LB Probing discussion",
+      "url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/430764#2386580"
+    },
+    {
+      "description": "LB Probing discussion",
+      "url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/431275"
+    },
+    {
+      "description": "LB Probing Pseudo Label kernel",
+      "url": "https://www.kaggle.com/code/cdeotte/use-public-lb-probing-data-lb-0-0"
+    },
+    {
+      "description": "Probing Alpha type of Class 1 kernel",
+      "url": "https://www.kaggle.com/code/cdeotte/probe-alpha-type-of-class-1-in-public-private"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/431067"
+}

@@ -1,0 +1,48 @@
+{
+  "summary": "This notebook demonstrates a fast, rule-based baseline for estimating neutrino direction in the IceCube competition using geometric and temporal properties of sensor hits. It introduces a dual time-weighted center of charge algorithm and a weighted least-squares approach to calculate azimuth and zenith angles. The author heavily emphasizes performance optimization by replacing pandas with polars and using vectorized numpy operations to eliminate slow groupby-apply loops. Readers should learn how to leverage time and charge weighting for directional estimation, how to efficiently filter auxiliary sensor points using proximity logic, and how polars can significantly accelerate data processing pipelines in Kaggle.",
+  "purpose": "baseline",
+  "competition_flow": "Loads sensor geometry and event data from parquet and CSV files, applies time-weighted center of charge and least-squares algorithms to estimate neutrino direction, filters auxiliary points using proximity logic, ensembles the results, and outputs a CSV submission with azimuth and zenith angles.",
+  "data_reading": [
+    "Reads parquet files for train/test batches and metadata using pd.read_parquet and pl.scan_parquet",
+    "Reads sensor geometry from CSV using pd.read_csv and pl.scan_csv"
+  ],
+  "data_processing": [
+    "Filters auxiliary points based on vertical proximity and time deltas using numpy broadcasting",
+    "Applies time normalization (0 to 1) for weighting",
+    "Converts coordinates to unit vectors and calculates azimuth/zenith angles",
+    "Handles floating point edge cases and clipping",
+    "Uses polars lazy evaluation and vectorized expressions for speed"
+  ],
+  "features_engineering": [
+    "Hand-crafted directional features including dual time-weighted center of charge coordinates",
+    "Weighted least-squares regression coefficients",
+    "Proximity-based auxiliary point filtering (best points)",
+    "Trust weights for non-best points"
+  ],
+  "models": [],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "polars"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combines charge-weighted and unweighted (least-squares) directional predictions using a weighted average of azimuth and zenith angles converted to unit vectors, with weights [0.58, 0.42].",
+  "insights": [
+    "Time-weighted center of charge is mathematically equivalent to a weighted least-squares fit when properly formulated.",
+    "Vectorizing proximity checks with numpy broadcasting avoids slow Python loops and drastically reduces execution time.",
+    "Polars lazy evaluation and vectorized expressions can speed up data processing by approximately 2x compared to pandas, though the bottleneck often remains the per-event numpy logic.",
+    "Zenith angles are not evenly distributed, requiring careful handling of edge cases where vectors are zero or undefined."
+  ],
+  "critical_findings": [
+    "The direction the neutrino is traveling FROM is point0 - point1, not point1 - point0; reversing this vector is critical to avoid scores greater than 1.57.",
+    "Deep Ice strings are not symmetric compared to other strings, which can introduce anti-symmetry bias in directional algorithms.",
+    "Zenith angles default to pi/2 when vectors are non-finite, as they are not evenly distributed in the data."
+  ],
+  "what_did_not_work": [
+    "Calculating pure distance for point filtering was initially tried but abandoned because the optimal distance was well under the minimum xy separation between strings, leading to a simplified vertical neighbor approach.",
+    "Binary filtering for auxiliary points is acknowledged as suboptimal, with fuzzy or sigmoidal weighting identified as a necessary future improvement."
+  ],
+  "source_url": "https://www.kaggle.com/code/roberthatch/lb-1-183-lightning-fast-baseline-with-polars",
+  "votes": 261
+}

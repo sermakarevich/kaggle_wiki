@@ -1,0 +1,77 @@
+{
+  "summary": "The author joined a Kaggle audio classification competition with only eight days remaining and implemented a pipeline using fastai and a ResNet-18 model trained on log-mel spectrograms converted to 224x224 images. Key technical moves included processing audio into overlapping 1-second windows, curating noisy training data using model predictions, implementing k-fold validation to prevent data leakage, and experimenting with a novel two-stage approach where 1-second clip predictions were stacked into images for a second model. Despite scoring around 0.53-0.54 on the leaderboard, the author documented several counterintuitive findings, such as the dataset being balanced by clip count but wildly unbalanced by audio duration, and arithmetic mean outperforming geometric mean for ensembling.",
+  "extensive_summary": "## Audio Processing & Initial Modeling\nThe author began by converting raw audio clips into log-mel spectrograms, resizing them to 224x224 images, and training a ResNet-18 model via fastai. Since the competition lacked a pretrained model, learning rate scheduling was inverted (slicing from 1e-1 to 1e-2) to accelerate convergence. Initial experiments involved extracting random 1-2 second windows from longer clips, padding shorter ones, and appending delta/acceleration information or varying n_ffts into additional channels, though these additions yielded no improvement. Progressive resizing (64x64 \u2192 128 \u2192 224x224) was also tested but proved ineffective.\n\n## Data Curation & Validation Strategy\nA major realization was that the dataset was balanced by clip count but severely imbalanced by audio duration per class, meaning short sounds like 'sigh' appeared repeatedly while longer classes like 'roadway noise' were underrepresented. To address data quality, the author trained a preliminary model and used its predictions to filter silence and noise from both curated and noisy datasets. However, this introduced severe data leakage when overlapping windows from the same original clip were split across training and validation sets. Switching to k-fold validation (rotating validation sets across k models) resolved leakage concerns and enabled safer model-driven data curation.\n\n## Two-Stage Prediction Pipeline\nInspired by the observation that the model often made plausible 1-second predictions but misclassified the overall scene, the author designed a second-stage pipeline. Predictions from overlapping 1-second windows were stacked, transposed, multiplied by 255, and padded to form 80xN images representing temporal prediction sequences. A second model was trained on these images to predict the overall scene label. On a held-out test fold, this two-stage approach achieved 71% accuracy, outperforming both standard averaging (67%) and geometric mean ensembling (61%).\n\n## Key Learnings & Reflections\nThe author emphasizes starting early to allow for exploration, maintaining organized documentation and codebases, and rigorously testing assumptions (like geometric vs. arithmetic mean) rather than blindly following community norms. Kaggle's rapid iteration cycle and community knowledge sharing were highlighted as invaluable for growth, even when final scores fell short of the top ranks.",
+  "rank": 627,
+  "competition_flow": "Raw audio clips were converted to log-mel spectrograms and resized to 224x224 images, fed into a ResNet-18 model via fastai, with overlapping window inference and model-driven data curation, culminating in a two-stage pipeline where 1-second clip predictions were stacked into images for a second model to predict overall scene labels.",
+  "data_reading": [
+    "Audio clips converted to log-mel spectrograms and resized to 224x224 images; random 1-2s windows extracted from longer clips with padding applied to shorter ones."
+  ],
+  "data_processing": [
+    "Padding shorter clips, generating overlapping 1s windows for inference, model-driven data curation to filter silence and noise, SpecAugment for training augmentation, progressive resizing (64x64 to 128 to 224x224), and trimming longest clips to 20s for the second stage."
+  ],
+  "features_engineering": [
+    "Appended delta/acceleration info and varying n_ffts into additional spectrogram channels",
+    "Stacked 1s clip prediction tensors into 80xN images for the second-stage model"
+  ],
+  "models": [
+    "ResNet-18"
+  ],
+  "frameworks_used": [
+    "fastai"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "K-fold validation (rotating validation sets across k models), with one fold held out as a test set.",
+  "ensembling": "Averaged predictions across overlapping windows and k-fold models; initially attempted geometric mean but found arithmetic mean performed better on the holdout set.",
+  "insights": [
+    "Start early to allow for exploration and iteration rather than rushing implementation.",
+    "Maintain organized documentation and codebases to track experiments and avoid losing progress.",
+    "Test assumptions like geometric vs. arithmetic mean empirically instead of assuming best practices.",
+    "Leverage community knowledge and Kaggle's rapid feedback loop for accelerated learning."
+  ],
+  "critical_findings": [
+    "The dataset was balanced by clip count but wildly unbalanced by audio duration per class, risking overfitting on short sounds.",
+    "Model-based data curation caused severe data leakage if overlapping windows from the same original clip were split across train/validation sets.",
+    "Geometric mean of predictions underperformed standard arithmetic mean on the holdout set."
+  ],
+  "what_did_not_work": [
+    "Appending delta/acceleration info and varying n_ffts to additional spectrogram channels.",
+    "Progressive resizing from 64x64 to 224x224.",
+    "Using geometric mean for overlapping window predictions.",
+    "Training on uncurated noisy data without preventing data leakage."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "SpecAugment: A Simple Data Augmentation Method for Automatic Speech Recognition",
+      "url": "https://arxiv.org/abs/1904.08779",
+      "arxiv_id": "1904.08779"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Starter kernel using fastai",
+      "url": "https://www.kaggle.com/daisukelab"
+    },
+    {
+      "description": "Kernel on stratified k-fold for multilabel data",
+      "url": "https://www.kaggle.com/osciiart"
+    },
+    {
+      "description": "Top Kagglers journal/documentation",
+      "url": "https://www.kaggle.com/bestfitting"
+    },
+    {
+      "description": "Blog post profiling top Kagglers",
+      "url": "http://blog.kaggle.com/2018/05/07/profiling-top-kagglers-bestfitting-currently-1-in-the-world/?utm_medium=email&utm_source=mailchimp&utm_campaign=data+projects+onboarding"
+    },
+    {
+      "description": "Kaggle Grandmaster interview series",
+      "url": "https://www.kaggle.com/init27"
+    },
+    {
+      "description": "Interview with Kaggle Grandmaster Pavel Pleskov",
+      "url": "https://hackernoon.com/interview-with-kaggle-grandmaster-data-scientist-at-point-api-pavel-pleskov-cc8ca67de249"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/freesound-audio-tagging-2019/discussion/95202"
+}

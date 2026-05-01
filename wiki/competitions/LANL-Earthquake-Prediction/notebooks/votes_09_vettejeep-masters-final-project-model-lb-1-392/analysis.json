@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook documents a complete modeling pipeline for the LANL Earthquake Prediction Challenge, focusing on extracting statistical and spectral features from continuous acoustic signals to predict time-to-failure. The author demonstrates how strategic data slicing and multiprocessing enable the creation of 24,000 training samples with ~900 hand-crafted features, while highlighting the critical impact of cross-validation leakage on score reliability. It proves that Pearson correlation-based feature selection outperforms tree-based importance metrics for this dataset, and that gradient boosting models significantly surpass deep learning and random forest baselines. The notebook ultimately shows how averaging diverse model predictions can yield a top-tier leaderboard score despite the disconnect between validation metrics and public scoring.",
+  "purpose": "training",
+  "competition_flow": "Reads raw acoustic CSV data, slices it into overlapping 150k-sample segments using multiprocessing, extracts ~900 statistical and spectral features, scales them, trains LightGBM and XGBoost models with cross-validation, and averages predictions from multiple models for a Kaggle submission.",
+  "data_reading": [
+    "pd.read_csv() with explicit dtypes (np.int16 for acoustic data, np.float32 for target)",
+    "Splits the 629M-row training CSV into 6 chunks for multiprocessing",
+    "Reads individual test CSVs per segment ID"
+  ],
+  "data_processing": [
+    "Slices continuous signal into 6 non-overlapping chunks for multiprocessing, then randomly samples 4,000 150k-sample windows per chunk",
+    "Applies Butterworth low-pass, high-pass, and band-pass digital filters",
+    "Standardizes features using StandardScaler"
+  ],
+  "features_engineering": [
+    "~900 hand-crafted features including FFT magnitude/phase statistics across frequency bands",
+    "Time-domain statistics (mean, std, quantiles, trend, kurtosis, skew, MAD)",
+    "Rolling window statistics, exponential moving averages, classic STA/LTA ratios",
+    "Hilbert transform means, Hann window convolutions, and wavelet peak detection with slope features"
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)",
+    "XGBoost (XGBRegressor)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scipy",
+    "lightgbm",
+    "xgboost",
+    "scikit-learn",
+    "multiprocessing",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "Mean Absolute Error (MAE) used as evaluation metric; regression objective"
+  ],
+  "cv_strategy": "KFold(n_splits=8, shuffle=True) and KFold(n_splits=6, shuffle=False); also explores 6-fold CV based on non-overlapping signal slices.",
+  "ensembling": "Averages predictions from two best individual models (LightGBM and XGBoost) plus the Scirpus genetic programming model output to achieve a public leaderboard score of ~1.392.",
+  "insights": [
+    "Random overlapping cross-validation causes information leakage that artificially lowers validation scores compared to the public leaderboard.",
+    "Pearson correlation feature selection (p-value <= 0.05) provides a more reliable and effective feature reduction method than LightGBM feature importance.",
+    "Gradient boosting trees significantly outperform deep learning (Keras/TensorFlow) and Random Forests for this specific regression task with hand-crafted features."
+  ],
+  "critical_findings": [
+    "Cross-validation scores are not reliable predictors of the Kaggle public leaderboard score due to signal overlap leakage in random sampling strategies.",
+    "Wavelet-based peak detection features were statistically significant but computationally prohibitive, offering negligible practical benefit relative to the compute cost.",
+    "Increasing training samples from 24,000 to 40,000 worsened overfitting and lowered cross-validation scores."
+  ],
+  "what_did_not_work": [
+    "CatBoost and genetic programming (gplearn) suffered from excessively long training times and unencouraging cross-validation scores.",
+    "Keras/TensorFlow deep learning models were not competitive with tree-based gradient boosting for this regression problem.",
+    "Random Forest underperformed compared to LightGBM and XGBoost on the engineered feature set.",
+    "Increasing the number of training rows to 40,000 increased overfitting and was quickly abandoned."
+  ],
+  "source_url": "https://www.kaggle.com/code/vettejeep/masters-final-project-model-lb-1-392",
+  "votes": 407
+}

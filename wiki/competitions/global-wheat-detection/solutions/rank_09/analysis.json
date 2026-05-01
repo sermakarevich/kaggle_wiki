@@ -1,0 +1,100 @@
+{
+  "summary": "The author achieved 9th place in the Global Wheat Detection competition by leveraging the MMDetection framework to evaluate and ensemble multiple object detection models. Key to their success was extensive data augmentation, including mosaic, mixup, colorization, and style transfer, to address distribution shifts and a small training set. They implemented a multi-stage training pipeline with pseudo-labeling on test data and used Weighted Boxes Fusion (WBF) with score scaling for the final ensemble. The solution also involved careful validation stratification and excluding specific data sources to better align with the test distribution.",
+  "extensive_summary": "## Framework and Model Selection\nThe solution is built on the MMDetection framework, where the authors extensively evaluated multiple architectures to find the best fit for wheat detection, noting that COCO mAP scores do not always correlate with actual performance on the wheat corpus. After testing models like GFocal, ATSS, SOLO-v2, and others, they selected DetectoRS with a ResNet50 backbone and UniverseNet+GFL with a Res2Net101 backbone as the primary detectors. DetectoRS was chosen for its higher accuracy despite slower training times.\n\n## Data Processing and Augmentation\nDue to a small training set and distribution shift, the pipeline relied heavily on augmentations. Training utilized Albumentations (e.g., HorizontalFlip, ShiftScaleRotate, RandomBrightnessContrast, CLAHE, CoarseDropout), Mosaic, Mixup, and multi-scale training with random scales. Unconventional augmentations included online image colorization and style transfer using a small test subset. The authors also attempted to reconstruct jigsaw puzzles from the original larger images but couldn't extract bounding boxes, so they generated pseudo-labels for offline puzzle crops instead.\n\n## Validation and Training Strategy\nValidation used MultilabelStratifiedKFold with 5 folds, stratified by box count, median box area, and image source, with strict puzzle isolation to prevent data leakage. Recognizing that validation scores poorly correlated with the Kaggle LB, they shifted focus to LB scores and trained models only on the first fold. They excluded `usask_1` and `ethz_1` sources from validation based on observations that their wheat head distributions differed significantly from the test sources.\n\n## Pseudo-Labeling and Ensemble\nA single round of pseudo-labeling was applied to boost performance. Positive test images were sampled using a confidence threshold derived from mean scores > 0.75, and sources/augmentations like mosaic and style transfer were excluded from this step. The final submission combined DetectoRS and UniverseNet using Weighted Boxes Fusion (WBF). To handle different score distributions, they scaled scores using `rankdata` before fusion, applying weights of 0.65 and 0.35 respectively, with IoU and score thresholds of 0.55 and 0.45. Test-time augmentation (TTA6) with multi-scale testing and flips was applied during inference.",
+  "rank": 9,
+  "competition_flow": "Raw training and test images were processed with heavy augmentations and pseudo-labeling, fed into DetectoRS and UniverseNet models trained via MMDetection, and their outputs were fused using rank-scaled Weighted Boxes Fusion with TTA to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Heavy online augmentations via Albumentations (HorizontalFlip, ShiftScaleRotate, RandomRotate90, RandomBrightnessContrast, HueSaturationValue, RGBShift, RandomGamma, CLAHE, Blur, MotionBlur, GaussNoise, ImageCompression, CoarseDropout, RandomBBoxesSafeCrop), Mosaic, Mixup, multi-scale training (768+32*i), image colorization, and style transfer.",
+    "External data included the SPIKE dataset and pseudo-labeled jigsaw puzzle crops.",
+    "Validation excluded usask_1 and ethz_1 sources to better match test distribution."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DetectoRS",
+    "UniverseNet+GFL",
+    "GFocal",
+    "ATSS",
+    "SOLO-v2",
+    "YOLOV5",
+    "EfficientDet"
+  ],
+  "frameworks_used": [
+    "MMDetection",
+    "Albumentations",
+    "SciPy"
+  ],
+  "loss_functions": [
+    "LabelSmoothCrossEntropyLoss"
+  ],
+  "cv_strategy": "MultilabelStratifiedKFold with 5 folds stratified by box count, median box area, and image source, with strict puzzle isolation to prevent leakage. Models were trained only on fold 1, and usask_1/ethz_1 sources were excluded from validation.",
+  "ensembling": "Models were fused using Weighted Boxes Fusion (WBF) with weights [0.65, 0.35], applying rank-based score scaling to align distributions, with IoU and score thresholds of 0.55 and 0.45, combined with TTA6 multi-scale testing and flips.",
+  "insights": [
+    "COCO mAP scores do not reliably predict performance on the wheat corpus, making extensive model experimentation essential.",
+    "Validation scores poorly correlated with the Kaggle LB, prompting a shift to LB-focused tuning and single-fold training.",
+    "Excluding usask_1 and ethz_1 sources from validation better aligned the split with the test distribution.",
+    "Heavy augmentations including colorization, style transfer, mosaic, and mixup were critical for handling distribution shifts and a small training set."
+  ],
+  "critical_findings": [
+    "Pseudo-labeled crops from reconstructed jigsaw puzzles provided a measurable score boost despite initial bounding box extraction failures.",
+    "Excluding usask_1 and ethz_1 sources from pseudo-labeling improved generalization, confirming their distribution mismatch with test data.",
+    "Applying more than one round of pseudo-labeling with the same model yielded no benefits and was abandoned.",
+    "The Wheat Ears Detection Dataset improved cross-validation scores but failed to translate to LB gains."
+  ],
+  "what_did_not_work": [
+    "Wheat Ears Detection Dataset improved CV but not LB",
+    "More than 1 rounds of pseudo labeling with the same model",
+    "Scale-aware testing",
+    "Rotate90 TTA for DetectoRS and UniverseNet"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/amirassov/kaggle-global-wheat-detection",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/open-mmlab/mmdetection",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/joe-siyuan-qiao/DetectoRS",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/shinya7y/UniverseNet",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/lRomul/argus-tgs-salt",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/trent-b/iterative-stratification",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/bethgelab/stylize-datasets",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Submission code link",
+      "url": "https://www.kaggle.com/amiras/pseudo-ensemble-detectors-3-st-universenet-r10"
+    },
+    {
+      "description": "Image colorization reference",
+      "url": "https://www.kaggle.com/orkatz2/pytorch-pix-2-pix-for-image-colorization"
+    },
+    {
+      "description": "SPIKE dataset discussion",
+      "url": "https://www.kaggle.com/c/global-wheat-detection/discussion/164346"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/global-wheat-detection/discussion/172569"
+}

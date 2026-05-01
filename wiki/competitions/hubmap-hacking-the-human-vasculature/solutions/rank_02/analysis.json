@@ -1,0 +1,58 @@
+{
+  "summary": "The authors secured 2nd place in the HuBMAP vasculature segmentation competition by addressing an unreliable public leaderboard caused by structural differences between public and private test sets and a mysterious dilation effect. They built a trustworthy cross-validation strategy by splitting Dataset 1 tiles by WSI and left/right sides, and used stain augmentation to simulate Dataset 3 WSIs. Their pipeline trained a diverse ensemble of Cascade Mask R-CNN models with various backbones on original and padded tiles, applying strong augmentations and two-stage training. Final postprocessing involved multiple filtering steps (glomeruli, confidence, ensemble pixel/instance counts, small masks), and they submitted two versions (with and without dilation) to hedge against the unpredictable public LB behavior.",
+  "extensive_summary": "## Cross-Validation Strategy\nThe authors identified that the public leaderboard was unreliable due to structural differences between the public and private test sets and a strange dilation effect. To build a trustworthy CV, they ensured validation closely mirrored the private test set creation by splitting Dataset 1 tiles from each WSI into left and right sides, creating four folds. To avoid losing training samples, they used `staintools` to generate 9 stain-augmented tiles matching the style of 9 additional WSIs in Dataset 3. During training, if a sampled tile came from the same WSI as the validation set, one of the 9 generated tiles was used instead. This approach minimized data leakage while allowing tile concatenation.\n\n## Model Training & Architecture\nInput data consisted of either original tiles or padded tiles (with 128 pixels of neighboring tiles added around the original, adjusting instance labels accordingly). The team applied strong augmentations, including stain augmentation (p=1.0 for same-WSI tiles, p=0.5 otherwise), geometric transforms (RandomRotate90, RandomFlip, ElasticTransform, ShiftScaleRotate), appearance transforms (RandomBrightnessContrast, HueSaturationValue, ImageCompression, GaussNoise, GaussianBlur), and AutoAugment configured similarly to DETR. Models were trained in two stages using only the blood vessel class: Stage 1 trained for 30 epochs on 3 folds of Dataset 1 plus all of Dataset 2, followed by Stage 2 finetuning for 15 epochs on only 3 folds of Dataset 1. Five checkpoints from the finetune stage were combined using SWA.\n\n## Models & Postprocessing\nThe architecture used was Cascade Mask-RCNN with `swin-t`, `coat-small`, `convnext-t`, and `convnext-s` backbones, trained via mmdet 2.x. The final ensemble combined fold models and full-data models. Postprocessing applied multiple filters: removing masks with >60% area in glomeruli regions, confidence <0.01, fewer than 64 pixels, and applying ensemble-based pixel and instance filters using quantile thresholds (q=0.05 for pixel counts, q=0.075 for overlapping mask counts) alongside NMS (iou_thresh=0.65).\n\n## Submission Strategy\nDue to the unpredictable public LB behavior regarding dilation, the authors submitted two versions of their ensemble: one with dilation and one without. The version without dilation achieved a higher private score (0.588) despite a lower public score (0.465), validating their decision to trust the CV over the public LB.",
+  "rank": 2,
+  "competition_flow": "The pipeline loads WSI tiles, applies stain and geometric augmentations, trains a two-stage Cascade Mask R-CNN ensemble on original and padded inputs, applies multi-stage mask filtering and SWA, and submits two dilated/non-dilated versions to hedge against LB unreliability.",
+  "data_reading": [
+    "WSI tiles loaded and split by WSI and left/right side; padded tiles constructed by adding 128 pixels of neighboring tiles."
+  ],
+  "data_processing": [
+    "Used `staintools` for stain augmentation to match Dataset 3 WSI styles; constructed padded tiles by adding 128 pixels of neighboring tiles; applied strong train-time augmentations including stain transforms, geometric/elastic transforms, appearance adjustments, noise, blur, and DETR-style AutoAugment; combined checkpoints via SWA."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Cascade Mask-RCNN",
+    "swin-t",
+    "coat-small",
+    "convnext-t",
+    "convnext-s"
+  ],
+  "frameworks_used": [
+    "staintools",
+    "mmdet"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold split based on Dataset 1 tiles separated by WSI and left/right side, ensuring no WSI overlap between train and validation sets, with validation strictly on Dataset 1 labels.",
+  "ensembling": "The final ensemble combined 5 SWA checkpoints from the finetune stage across fold and full-data models, followed by multi-stage mask filtering (glomeruli area, confidence, pixel/instance quantile thresholds, NMS, and size filters) and dual submissions with and without dilation.",
+  "insights": [
+    "Trust the cross-validation strategy over the public leaderboard due to structural test set differences and unpredictable dilation effects.",
+    "Stain augmentation matching target WSI styles effectively bridges domain gaps without sacrificing training samples.",
+    "Padding tiles with neighboring context improves boundary handling and overall model performance.",
+    "Submitting multiple variants (with and without dilation) is a practical hedge when leaderboard behavior is unreliable."
+  ],
+  "critical_findings": [
+    "Adding dilation caused significant score changes on the public leaderboard but failed to improve cross-validation, revealing a non-transferable artifact.",
+    "Single backbones without dilation achieved high private scores (~0.588) while scoring poorly on the public leaderboard (~0.4x), highlighting a severe public/private distribution shift."
+  ],
+  "what_did_not_work": [
+    "Relying on the public leaderboard for model selection and applying dilation during training/inference, which failed to improve cross-validation scores and introduced unpredictable leaderboard behavior."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/open-mmlab/mmdetection",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/phamvanlinh143/HubMap_2023_2nd_Place_Solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "padded tiles similar to what @hengck proposed",
+      "url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/419143#2316842"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/429240"
+}

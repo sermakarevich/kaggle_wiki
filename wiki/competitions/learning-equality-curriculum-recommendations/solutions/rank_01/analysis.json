@@ -1,0 +1,83 @@
+{
+  "summary": "The author built a recommendation system using a two-stage pipeline: sparse candidate retrieval followed by feature engineering and LightGBM ranking. They represented topics and contents as concatenated text, then used character-level TF-IDF and multilingual transformer embeddings (trained with ArcFace) to retrieve top-k matches. Features derived from retrieval scores, text lengths, and hierarchical topic matches were fed into two diverse LightGBM models. Careful postprocessing using relative probability gaps and train/test-specific thresholds was critical to bridging the validation-to-LB gap.",
+  "extensive_summary": "## Pipeline & Representation\nThe solution follows a Candidate Selection -> Feature Engineering -> LightGBM -> Postprocessing pipeline. Topics are represented by concatenating their title, description, and up to three ancestor titles. Contents use title, kind, and description (or raw text).\n\n## Candidate Selection\nRetrieval uses character 4-gram TF-IDF vectors matched via `sparse_dot_topn`, retrieving top 20 matches above 1% cosine similarity per language. Transformer embeddings are generated using `paraphrase-multilingual-MiniLM-L12-v2` (efficiency track) and an ensemble of `bert-base-multilingual-uncased`, `paraphrase-multilingual-mpnet-base-v2`, and `xlm-roberta-large` (competition track). Sequences are truncated to length 64, with mean pooling applied only to the first half while the second half provides context. Models are trained with ArcFace loss, treating contents as classes with L1-normalized targets. The margin linearly increases from 0.1 to 0.5 over 22 epochs, with reduced learning rates in the first and last two epochs. Class centers are initialized from pretrained content vectors. An additional retrieval step finds second-degree matches by linking to the closest training topic.\n\n## Feature Engineering & Modeling\nFeatures include TF-IDF and vector cosine distances (raw, max, and min by topic ID), text lengths, hierarchical match counts (same title, representation, or parent), topic metadata, and training set indicators. Two diverse LightGBM classifiers are trained with an overweight minority class, monotonic constraints, and double feature contribution on the minimum cosine distance. GroupKFold on `topic_id` is used during training.\n\n## Postprocessing\nPostprocessing proved essential. Instead of absolute thresholds, the author uses relative probability gaps and applies distinct rules for training versus test contents. Pairs are retained if they meet specific gap thresholds (e.g., <5% or <25% gap to the top match) or rank as the best match for a given topic.",
+  "rank": 1,
+  "competition_flow": "Raw topic and content texts are converted into TF-IDF and transformer embeddings to retrieve top-k candidates, which are then enriched with hierarchical and statistical features before being ranked by diverse LightGBM models and filtered via probability-gap postprocessing.",
+  "data_reading": [],
+  "data_processing": [
+    "Text concatenation for topic/content representation",
+    "Character 4-gram TF-IDF vectorization per language",
+    "Transformer sequence truncation to length 64",
+    "Asymmetric mean pooling (first half pooled, second half contextual)",
+    "L1/L2 normalization for embeddings and class centers",
+    "ArcFace margin scheduling (0.1 to 0.5 over 22 epochs)",
+    "Train/validation split by topic IDs with exclusion of contents only matching validation topics"
+  ],
+  "features_engineering": [
+    "TF-IDF match score",
+    "TF-IDF match score max/min by topic id",
+    "Vector cosine distance (raw, max, min by topic id)",
+    "Text lengths (topic title, topic description, content title, content description, content text)",
+    "Match counts (same title, same representation text, same parent) and their means over topic id",
+    "Topic metadata (language, category, level)",
+    "Content kind",
+    "Chapter number extraction",
+    "Starts same flag",
+    "Is content train flag",
+    "Max train scores (content and topic)",
+    "Second degree match flag"
+  ],
+  "models": [
+    "LightGBM",
+    "ArcFace",
+    "bert-base-multilingual-uncased",
+    "paraphrase-multilingual-mpnet-base-v2",
+    "xlm-roberta-large",
+    "paraphrase-multilingual-MiniLM-L12-v2"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "sparse_dot_topn"
+  ],
+  "loss_functions": [
+    "ArcFace (margin 0.1 to 0.5)"
+  ],
+  "cv_strategy": "1 fold validation split by topic IDs (all source topics + 67% random others for train, rest for val), GroupKFold on topic_id for LightGBM training, evaluation on full validation set.",
+  "ensembling": "Ensemble of three transformer models concatenated after L2 normalization, combined with two diverse LightGBM models; final predictions filtered using relative probability gaps and train/test-specific threshold conditions.",
+  "insights": [
+    "Postprocessing with relative probability gaps and distinct train/test rules was more impactful than model complexity.",
+    "ArcFace margin scheduling and asymmetric mean pooling (first half pooled, second half contextual) significantly improved embedding quality.",
+    "Validation scores strongly correlated with LB despite the absolute gap."
+  ],
+  "critical_findings": [
+    "Matching test set contents behaves more like an assignment problem than classification, requiring gap-based thresholds rather than fixed probability cutoffs.",
+    "Excluding contents that only match validation topics during training prevents data leakage and improves generalization."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/ing-bank/sparse_dot_topn",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/aerdem4/curriculum-recommendations",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Ensemble inference notebook (v15 selected)",
+      "url": "https://www.kaggle.com/code/aerdem4/lecr-ensemble-v03"
+    },
+    {
+      "description": "Efficiency track notebook (MiniLM)",
+      "url": "https://www.kaggle.com/code/aerdem4/lecr-efficiency-minilm"
+    },
+    {
+      "description": "Alternative efficiency solution (no BERT)",
+      "url": "https://www.kaggle.com/code/aerdem4/lecr-efficiency-nobert"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/394812"
+}

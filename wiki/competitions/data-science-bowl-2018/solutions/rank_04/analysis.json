@@ -1,0 +1,61 @@
+{
+  "summary": "The team developed a 4th-place nuclei segmentation solution using a UNet architecture inspired by the Deep Watershed Transform paper. They predicted vector fields pointing from instance borders to nuclei centers, alongside masks, watershed levels, and centers, using a two-UNet pipeline where the first predicts vector fields and the second uses them to predict the remaining outputs. Key improvements included switching from energy-level thresholds to predicted centers as watershed seeds, applying TTA, and implementing area-based and median IOU filtering during post-processing. The approach relied on training from scratch, HED stain decomposition, and synthetic data to handle touching nuclei.",
+  "extensive_summary": "## Architecture & Core Idea\nThe solution centers on a UNet-based architecture inspired by the Deep Watershed Transform (DWT) paper. Instead of relying on traditional energy levels, the model predicts vector fields pointing from instance borders to nuclei centers, alongside masks, watershed levels, and nuclei centers. The pipeline was split into two UNets: `Unet1` (6 levels) predicts only the vector fields, while `Unet2` (4 levels) concatenates these predicted fields with its last layer to predict all other outputs. The sharp sign change in vector values for touching nuclei naturally pushes the loss to be highest at borders, forcing the model to learn instance separation.\n\n## Training & Data Strategy\nInputs were either grayscale (B/W) images or the H channel from HED stain decomposition. The team trained on 256x256 patches with significant augmentations and predicted on 1024x1024 tiles with 128px overlap, using \"SAME\" padding to avoid corner effects. They augmented the dataset with extra annotated histology images and synthetic data specifically generated for touching and overlapping nuclei. Notably, training UNets from scratch performed as well as or better than using ImageNet pretrained encoders.\n\n## Loss Functions & Optimization\nThe model used a multi-task loss: BCE + DICE for the mask, BCE for nuclei centers (using 3x3 patches around the center of mass), and MSE for the X,Y vector components (normalized by nuclei area). \n\n## Post-Processing & Ensembling\nPost-processing evolved from using DWT energy levels to using predicted centers as seeds for watershed transform, which yielded a larger score boost. The team implemented area-based filtering: checking for missing large masks when center prediction area > ~5.0, and splitting connected centers into two clusters via KNN when the integral > 9.0 * 1.5. They also filtered out masks with low median IOU across ensemble variants to avoid high-threshold penalties. Final submissions used a simple mean ensemble of 8 TTA flips/rotations, combining 4 B/W models and 2 H-channel models.",
+  "rank": 4,
+  "competition_flow": "Raw B/W or H-channel images are processed into 256x256 patches for training and 1024x1024 tiles for inference, passed through a two-UNet pipeline to predict masks, vector fields, centers, and energy levels, followed by area-based filtering, median IOU exclusion, and watershed segmentation before final submission.",
+  "data_reading": [
+    "B/W images or H channel of HED stain decomposition, formatted as 256x256 training patches and 1024x1024 prediction tiles with 128px overlap."
+  ],
+  "data_processing": [
+    "HED stain decomposition, synthetic data generation for touching/overlapping nuclei, significant train-time augmentations, SAME padding, and tile-based prediction with overlap to mitigate corner effects."
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet",
+    "Mask-RCNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE + DICE loss",
+    "BCE loss",
+    "MSE loss (normalized by nuclei area)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Simple mean ensembling of 8 TTA flips/rotations, combining 4 models trained on B/W images and 2 on H channels, with post-processing filtering based on median IOU across ensemble variants.",
+  "insights": [
+    "Predicting vector fields from borders to centers forces the model to learn instance separation due to high loss at borders.",
+    "Using predicted centers as seeds for watershed transform provided a more significant score improvement than using DWT energy levels.",
+    "Training UNet from scratch performed as well as or better than using ImageNet pretrained encoders.",
+    "Vectors from image corners are more critical for predicting centers and energy levels than directly minimizing vector loss."
+  ],
+  "critical_findings": [
+    "Mask-RCNN performed significantly worse than UNet for this specific nuclei segmentation task.",
+    "Estimating IOU using shape and instance properties to filter submissions via an optimizer failed due to insufficient prediction quality.",
+    "Training a model to predict only post-processing outputs without vector fields resulted in significantly worse performance.",
+    "Significantly reducing the vector loss had little impact, indicating that corner vectors drive the model's ability to predict centers and energy levels."
+  ],
+  "what_did_not_work": [
+    "Mask-RCNN",
+    "Estimating IOU using shape/instance properties and running an optimizer to decide instance inclusion",
+    "Training a model predicting only post-processing data without vector fields"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pdima/kaggle_2018_data_science_bowl_solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/nicolefinnie/kaggle-dsb2018",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Deep Watershed Transform",
+      "url": "https://arxiv.org/pdf/1611.08303.pdf",
+      "arxiv_id": "1611.08303"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2018/discussion/55118"
+}

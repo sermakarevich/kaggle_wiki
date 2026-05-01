@@ -1,0 +1,53 @@
+{
+  "summary": "The author secured 2nd place by combining a ResNeXt101 image classifier with an LSTM sequence model. They extracted GAP layer embeddings from the classifier across three folds and five epochs, then fed these embeddings into an LSTM along with delta features between consecutive images. The final predictions were averaged across 15 LSTM models and two separate preprocessing pipelines. Key technical choices included DICOM windowing, artifact removal via minimum filtering, and masking padded sequences during training.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a two-stage sequential modeling approach. First, a single image classifier processes DICOM scans. The data is split into 5 folds, but training is restricted to 3 of them. Each fold's classifier is trained for 5 epochs. At inference, the pre-logit layer (GAP layer) is extracted to generate embeddings, which are then passed to an LSTM to model dependencies across image sequences.\n\n## Preprocessing & Data Handling\nDICOM images are processed using Appian\u2019s windowing technique. Black space is cropped, and thin artifacts (like headrests or machine parts) are removed using `scipy.ndimage.minimum_filter`. Albumentations is used for augmentations. Metadata is extracted directly from DICOM headers to group images into sequences based on Patient, Study, and Series keys, with most sequences containing 24 to 60 images.\n\n## Sequence Modeling & LSTM\nThe extracted embeddings are fed into an LSTM architecture adapted from the winners of the first-stage Toxic competition. To capture local changes, delta features (`current-previous` and `current-next` embeddings) are concatenated alongside the sequence. Sequences of varying lengths are padded to a uniform length with zero embeddings, which are explicitly masked out before loss calculation and prediction. Adding the original embeddings to the LSTM output and increasing hidden layer sizes provided consistent gains.\n\n## Ensembling & Finalization\nThe final model averages predictions from 15 distinct LSTMs (derived from 3 folds \u00d7 5 epochs). Additionally, the author trains two separate pipelines\u2014one with the artifact removal filter and one without\u2014and averages their outputs, which yields a slight improvement. The author notes that a fully end-to-end model and training on all Stage 2 data would likely improve results given more time.",
+  "rank": 2,
+  "competition_flow": "Raw DICOM scans are windowed and artifact-filtered, passed through a ResNeXt101 classifier to extract GAP embeddings, sequenced by patient/study/series keys, and fed into an LSTM with delta features; predictions from 15 LSTM variants and two preprocessing pipelines are averaged for the final submission.",
+  "data_reading": [
+    "DICOM images processed with Appian\u2019s windowing",
+    "Metadata extracted from DICOM headers to group images into sequences by Patient, Study, and Series keys"
+  ],
+  "data_processing": [
+    "Cropping black space",
+    "Applying scipy.ndimage.minimum_filter to remove thin artifacts",
+    "Albumentations augmentations",
+    "Padding sequences to uniform length with zero embeddings",
+    "Masking padded timesteps during loss calculation"
+  ],
+  "features_engineering": [
+    "Delta features between consecutive embeddings (current-previous and current-next)",
+    "Metadata extracted from DICOM headers for sequence grouping"
+  ],
+  "models": [
+    "ResNeXt101",
+    "LSTM"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "albumentations"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold split, trained on 3 folds, TTA used for embedding extraction.",
+  "ensembling": "Averages predictions across 15 LSTM models (3 folds \u00d7 5 epochs) and combines outputs from two separate preprocessing pipelines (with and without the artifact filter).",
+  "insights": [
+    "Adding original embeddings to the LSTM output and increasing hidden layer sizes provide consistent performance gains.",
+    "Masking padded zero embeddings during loss calculation is necessary for handling variable-length sequences effectively."
+  ],
+  "critical_findings": [
+    "The preprocessing filter that removes thin artifacts actually hurts performance when used alone, but averaging it with a pipeline that skips the filter slightly improves the final score."
+  ],
+  "what_did_not_work": [
+    "Mixup on images and embeddings.",
+    "Sequence augmentations such as partial or reversed sequences.",
+    "1D convolutions for sequences."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/darraghdog/rsna",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rsna-intracranial-hemorrhage-detection/discussion/117228"
+}

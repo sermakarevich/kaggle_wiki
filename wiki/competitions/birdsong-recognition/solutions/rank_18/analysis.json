@@ -1,0 +1,49 @@
+{
+  "summary": "The author developed a single EfficientNet model trained on log mel spectrograms to predict bird species and a \"no call\" state from audio clips. Key innovations included stripping silent periods from training clips, injecting noise from test sequences, and introducing a dedicated \"no call\" class to bridge the multi-class training and multi-label test data gap. They also implemented a custom multi-clip merging strategy to simulate test conditions during training, alongside a manually tuned cross-validation scheme that correlated with the public leaderboard to guide threshold selection and model choice.",
+  "extensive_summary": "## Overview & Data Preparation\nThe solution centers on training single EfficientNet models on log mel spectrograms. Instead of using random 5-second clips, the author stripped silent periods from the beginning and end of clips, training only on the first or last 5 seconds under the hypothesis that these segments reliably contain the target bird. All audio was resampled to 32 kHz. To address the documented discrepancy between multi-class training data and multi-label test data, they implemented a custom clip merging strategy where up to 3 clips are combined, with the target being the maximum of the individual targets.\n\n## Noise, Classes & Loss Handling\nNoise was injected by extracting sub-sequences without bird calls from the provided test sequences, merging them with smooth transitions, and adding random clips of this merged noise to training. A 265th \"no call\" class was added using freefield1010 clips labeled as nocall, which proved to be the most significant improvement for both CV and LB scores. Secondary labels were masked during loss computation to prevent the model from learning noisy absence/presence signals. The loss function used was binary cross-entropy (BCE) on one-hot encoded ebird codes, with class weights inversely proportional to class frequencies (set to 1 for the frequent nocall class).\n\n## Model & Training Details\nThe best model was EfficientNet-B3 on log mel spectrograms, with image dimensions resized to 300x600 (twice the standard EfficientNet input size). Spectrograms were clipped to frequencies between 300 Hz and 16 kHz. Augmentations involved simple time and pitch variations by modifying the read length and sampling rate without actual data resampling, though this initially caused poor time resolution due to a high nfft value of 2048, later adjusted to 1048 with height resizing. Training used the Adam optimizer and cosine scheduler for 60 epochs, with the final epoch typically yielding the best score.\n\n## Validation & Submission Strategy\nInitial CV on training clips failed to correlate with the LB. The author engineered a custom CV score combining multi-bird clips (46%) and nocall clips (54%), augmented with warblrb and birdvox nocall data, tuning clip proportions and noise levels to match the public LB. This CV strategy successfully guided threshold tuning (0.7) and model selection, leading to the final submission of the two best CV/public/private LB models.",
+  "rank": 18,
+  "competition_flow": "Raw audio clips are stripped of silence, converted to log mel spectrograms with frequency clipping, augmented via time/pitch variations, and fed into a single EfficientNet-B3 model trained with BCE loss and custom multi-clip merging, with predictions thresholded at 0.7 based on a custom CV strategy.",
+  "data_reading": [
+    "Audio clips loaded via librosa at 32 kHz, with dynamic read length and sampling rate adjustments; converted to log mel spectrograms with nfft 1048 and height-matched mel bins."
+  ],
+  "data_processing": [
+    "Stripped silent periods from clips; injected noise from test sequences and freefield1010 nocall clips; clipped spectrogram frequencies to 300\u201316 kHz; applied time/pitch augmentations by modifying read length and sampling rate; adjusted nfft to 1048 and resized spectrogram height to match model input dimensions."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B3",
+    "EfficientNet (via efficientnet_pytorch)",
+    "PANNs attention head (attempted)"
+  ],
+  "frameworks_used": [
+    "efficientnet_pytorch",
+    "librosa"
+  ],
+  "loss_functions": [
+    "Binary Cross Entropy (BCE) with secondary label masking",
+    "Dice loss (attempted)"
+  ],
+  "cv_strategy": "Custom stratified split combining 46% multi-bird clips and 54% nocall clips (augmented with warblrb and birdvox nocall data), tuned via clip proportions and noise levels to correlate with the public leaderboard.",
+  "ensembling": "The author selected the top 2 models based on CV/public/private LB scores and applied a prediction threshold of 0.7.",
+  "insights": [
+    "Training on stripped first or last 5 seconds of clips reliably captures target birds better than random 5-second clips.",
+    "Adding a dedicated \"no call\" class using external nocall data was the most impactful single improvement for both CV and LB scores.",
+    "A custom CV strategy combining multi-bird and nocall clips can be tuned to correlate strongly with the public leaderboard.",
+    "Binary cross-entropy loss naturally handles multi-label predictions better than softmax."
+  ],
+  "critical_findings": [
+    "The primary discrepancy between train and test data is multi-class vs. multi-label, necessitating a custom clip-merging strategy to simulate test conditions.",
+    "Secondary labels were significantly noisier than primary labels, requiring loss masking to prevent the model from learning false absence signals.",
+    "Using Dice loss to optimize F1 score caused severe overfitting, making BCE the superior choice.",
+    "A high nfft value of 2048 during spectrogram generation resulted in poor time resolution, requiring adjustment to 1048."
+  ],
+  "what_did_not_work": [
+    "Using the attention head from PANNs models caused severe overfitting.",
+    "Applying Dice loss to optimize F1 score resulted in strong overfitting.",
+    "Using an nfft value of 2048 for spectrogram generation led to poor time resolution."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183219"
+}

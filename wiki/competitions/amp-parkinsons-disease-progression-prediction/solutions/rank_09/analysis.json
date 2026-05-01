@@ -1,0 +1,44 @@
+{
+  "summary": "The author identified a data leakage pattern in the train/test split where healthy patients with low UPDRS values only appeared at specific visit months. To mitigate this, they filtered out specific patient subsets and modeled using only the visit_month feature. They trained a simple linear regression and two CatBoost regressors (with Huber and MAE losses), then weighted-averaged them. Validation used GroupKFold aligned on target distribution, and submission selection prioritized alignment between CV and LB scores.",
+  "extensive_summary": "## Data Inspection & Filtering\nThe author began by closely examining the train and test data, discovering that healthy patients with very low UPDRS values were only tested at specific intervals (every other year: 0, 12, 24, 36, 48, 60 months) while semi-annual data was absent. This pattern also existed in the test set. Including these patients in the training data would artificially inflate the LB score if their UPDRS values were simply lowered, so the author removed them from the training set. Supplemental data for patients with month = 5 and patients with only month = 0 data were also excluded.\n\n## Modeling & Validation\nThe core modeling pipeline relied exclusively on the visit_month feature. Three regression models were trained: a simple linear regression (inspired by a referenced Kaggle notebook), a CatBoost regressor with Huber loss, and a CatBoost regressor with MAE loss. These models were weighted-averaged to maximize cross-validation performance. For validation, GroupKFold was used, with folds specifically constructed to align the target distribution across each fold.\n\n## Submission Strategy\nTwo submission strategies were evaluated. The primary submission (Sub A) combined the weighted ensemble and was selected because its CV and LB scores aligned closely (CV: 54.41, LB: 54.4). A secondary submission (Sub B) targeted patients with available protein/peptide data in the test set, using a model trained on those features instead of visit_month. While Sub B improved CV by ~0.4, it degraded LB by the same amount, making Sub A the superior choice for the final private score.",
+  "rank": 9,
+  "competition_flow": "The pipeline inspects train/test data to identify visit month patterns, filters out specific patient subsets, trains a weighted ensemble of linear and CatBoost regressors on the visit_month feature, validates with GroupKFold aligned on target distribution, and selects the final submission based on CV/LB alignment.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed healthy patients with very low UPDRS values who only appear at specific months to prevent score inflation.",
+    "Removed supplemental data for patients with month=5 and patients with only month=0 data."
+  ],
+  "features_engineering": [
+    "Used only visit_month as the primary feature for the main model.",
+    "Leveraged protein/peptide features for a secondary model targeting a subset of test patients."
+  ],
+  "models": [
+    "simple linear regression",
+    "CatBoost regression (Huber loss)",
+    "CatBoost regression (MAE loss)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Huber loss",
+    "MAE loss"
+  ],
+  "cv_strategy": "GroupKFold aligned to match target distribution across folds.",
+  "ensembling": "Weighted averaging of three regression models (linear, CatBoost-Huber, CatBoost-MAE) to improve CV, followed by submission selection based on CV/LB alignment.",
+  "insights": [
+    "Careful data inspection revealed visit month patterns that could artificially inflate LB if not handled.",
+    "Aligning CV and LB is crucial in uncertain competitions with small data."
+  ],
+  "critical_findings": [
+    "Healthy patients with very low UPDRS values only appear at specific intervals (every other year), and including them causes significant LB improvement when their values are lowered, indicating a data leakage/bias pattern."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Referenced for linear regression approach inspiration",
+      "url": "https://www.kaggle.com/code/ambrosm/pdpp-quadratic-trends"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/amp-parkinsons-disease-progression-prediction/discussion/411380"
+}

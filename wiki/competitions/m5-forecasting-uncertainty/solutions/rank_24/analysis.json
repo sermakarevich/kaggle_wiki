@@ -1,0 +1,69 @@
+{
+  "summary": "The author placed 24th in the M5 Forecasting competition by building a benchmark framework centered on feature engineering and quantile regression. They addressed survival bias in active items, applied data augmentation across forecast horizons, and engineered extensive hierarchical features like day-of-year trends and event impacts. The pipeline benchmarked multiple quantile regression strategies (LightGBM, TensorFlow, L2-to-quantile, Tweedie-to-quantile) and stacked their out-of-fold predictions before retraining on full data. A key realization was that random train/validation splits can artificially inflate performance compared to time-wise splits.",
+  "extensive_summary": "## Data Awareness & Preprocessing\nThe author identified a critical survival bias in the dataset: total sales increase over time not due to store growth, but because only high-performing items remain active. To mitigate small-data limitations, they applied data augmentation across forecast horizons (1 to 28) and randomly downsampled item granularities by half, assuming unexplained variance stems from seasonality rather than item behavior. Normalization was applied only to sales/target variables using `sales_mean` over windows [14, 28, 56, 112], while price features were left untouched.\n\n## Feature Engineering\nA major focus was hierarchical target encoding, propagating features like `event_trend` from `total_id` down to `category_id`. The author engineered historical averages and quantiles over multiple windows, alongside `dayofyear_trend_hierarchical` and `monthly_trend_day_hierarchical`. They noted that predicting date `t` depends heavily on which historical days were used and the forecast horizon, creating a difficult 2D problem for trees. By converting this into a 1D target encoding, performance improved significantly. Event modeling used a two-stage causal inference approach: training a model to compute out-of-fold median trends (`pred/real`), then ranking events by `abs(1 - pred/real)` to assign the strongest event per date.\n\n## Modeling & Validation\nThe author benchmarked multiple quantile regression approaches: LightGBM, TensorFlow, Regression_l2-to-quantile, Tweedie-to-quantile, and Ngboost-distribution. Validation used the last XX days of data, with out-of-fold predictions stacked for final modeling. They explicitly noted that using random (non-time-wise) splits for train/validation overestimated performance and risked overfitting. After stacking and retraining on full data, they submitted with a post-hoc score adjustment of 0.97, which they noted would have placed them first.\n\n## Key Takeaways\nThe writeup emphasizes that hierarchical feature propagation, reducing 2D temporal dependencies to 1D target encodings, and using median over mean for event trends are highly effective. It also serves as a cautionary note about validation split design and the dangers of optimizing loss functions in the wrong direction.",
+  "rank": 24,
+  "competition_flow": "Raw sales data was processed with bias awareness and augmentation, enriched with extensive hierarchical and event-based features, fed into a benchmarked suite of quantile regression models, stacked via out-of-fold predictions, retrained on full data, and submitted with a post-hoc adjustment.",
+  "data_reading": [],
+  "data_processing": [
+    "Data augmentation across forecast horizons (1 to 28)",
+    "Random downsampling of item granularities by half",
+    "Normalization by sales_mean over windows [14, 28, 56, 112] for sales/target variables only",
+    "Handling survival bias in active item selection"
+  ],
+  "features_engineering": [
+    "Hierarchical target encoding (event_trend, yearly_trend_day, monthly_trend_day)",
+    "Historical average sales and quantiles over windows [3, 7, 14, 28, 56, 112]",
+    "Day-of-year and day-of-month trend features",
+    "Two-stage event modeling using median trend (pred/real) and ranking events by abs(1 - pred/real)",
+    "Historical average price multiples",
+    "Days since last sales"
+  ],
+  "models": [
+    "LightGBM",
+    "Tensorflow",
+    "Ngboost"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "tensorflow",
+    "ngboost"
+  ],
+  "loss_functions": [
+    "pinball loss"
+  ],
+  "cv_strategy": "Last XX days used for validation, out-of-fold predictions used for stacking, random (non-time-wise) train/validation splits, and yearly folds for day-of-year target encoding.",
+  "ensembling": "Stacked out-of-fold predictions from multiple quantile regression approaches, retrained on full data, and applied a post-submission score adjustment of 0.97.",
+  "insights": [
+    "Propagating hierarchical features to lower granularities significantly improves performance.",
+    "Reducing the 2D problem of day-of-month and horizon dependency to a 1D target encoding is highly effective for tree models.",
+    "Median is more robust than mean for event trends when data is limited.",
+    "Random train/validation splits can overestimate model performance compared to time-wise splits."
+  ],
+  "critical_findings": [
+    "Total sales increase over time while average sales per product decrease due to survival bias in the dataset.",
+    "Predicting date t heavily depends on which historical days were used and the forecast horizon, making it a difficult 2D problem for trees.",
+    "Fathers' Day has a stronger sales impact than NBA Finals.",
+    "End-of-month sales extremes correlate with GDP, with Wisconsin showing the highest struggle followed by Texas and California."
+  ],
+  "what_did_not_work": [
+    "Ngboost-distribution was too slow and performed poorly.",
+    "Optimizing pinball loss in the wrong direction (< instead of >=) wasted 1.5 months.",
+    "Using temperature from predicted dates violated competition rules.",
+    "Random train/validation splits led to overfitting and overestimated performance.",
+    "Using mean instead of median for event trends was less robust."
+  ],
+  "github_repos": [
+    {
+      "url": "https://gitlab.com/JacquesPeeters/m5-forecasting",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "M5 Forecasting - Uncertainty discussion thread (referenced for 1st place solution and benchmarking topics)",
+      "url": "https://www.kaggle.com/c/m5-forecasting-uncertainty/discussion/163368"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/m5-forecasting-uncertainty/discussion/163640"
+}

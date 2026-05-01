@@ -1,0 +1,66 @@
+{
+  "summary": "The team secured 8th place by simultaneously predicting multiple target similarities using a custom token classification architecture alongside a standard text classification model. They introduced a `[TAR]` token to structure inputs for three distinct semantic relativity aspects, enabling faster inference and significant score gains. Training leveraged StratifiedGroupKFold, target shuffle augmentation, and Adversarial Weight Perturbation (AWP) with careful tuning of `adv_lr`. For inference, they combined Test Time Augmentation (TTA) with an ensemble of ~20 models, optimizing averaging weights via constrained least squares to meet tight deadlines.",
+  "extensive_summary": "## Overview & Model Architecture\nThe solution centers on two parallel approaches: a Token Classification Model and a Text Classification Model, both trained with BCELoss. For the token classification task, the authors designed a novel input format to capture three types of semantic relativity: between anchor and target, between the word pair and context, and among the targets themselves. They introduced a `[TAR]` special token to explicitly mark target positions, allowing the model to process multiple anchor-target pairs simultaneously. This design drastically improved scores and reduced training/inference time. The text classification model followed a more standard approach but added a key modification: using only the attention output corresponding to the CLS token. This accelerated learning and boosted final performance, despite showing lower cross-validation scores than the token model.\n\n## Training Strategy & Augmentation\nValidation was handled via StratifiedGroupKFold with 4 folds, stratified by score and grouped by anchor. To prevent memorization of the multi-target input format, they implemented Target Shuffle Augmentation, randomly shuffling target positions for every sample during training. They also applied Adversarial Weight Perturbation (AWP), modifying existing code and emphasizing `adv_lr` over `adv_eps` based on the original paper's insights. Comprehensive hyperparameter tuning revealed that a small batch size (e.g., 2) paired with a medium learning rate (e.g., 1e-5) yielded the best local CV results for the token classification model.\n\n## Inference & Ensembling\nDuring inference, Test Time Augmentation (TTA) was applied by shuffling target positions twice per anchor and averaging the predictions, pushing scores into the gold medal zone. The final submission combined ~20 trained models. Due to a tight 15-hour deadline before the competition ended, they avoided grid search for weights and instead used a constrained least squares method (scipy.optimize.nnls) to quickly compute optimal, non-negative averaging weights from out-of-fold predictions.",
+  "rank": 8,
+  "competition_flow": "Raw text pairs are formatted into custom token classification and text classification inputs, trained with BCELoss using StratifiedGroupKFold and augmented with target shuffling and AWP, then inferred with TTA and ensembled via constrained least squares to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Target shuffle augmentation (shuffling targets per sample during training)",
+    "TTA (shuffling target positions twice per anchor and averaging predictions during inference)",
+    "Hyperparameter tuning (small batch size ~2, medium learning rate ~1e-5)"
+  ],
+  "features_engineering": [
+    "Custom input format with a `[TAR]` special token to mark target positions, designed to explicitly capture three semantic relativity aspects (anchor-target, pair-context, target-target)"
+  ],
+  "models": [
+    "Token Classification Model",
+    "Text Classification Model",
+    "deberta v3 large"
+  ],
+  "frameworks_used": [
+    "scipy",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "BCELoss",
+    "Pearson Loss",
+    "MSE loss"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_folds=4), stratified by score, grouped by anchor.",
+  "ensembling": "Averaged predictions from ~20 models using weights optimized via constrained least squares (scipy.optimize.nnls) to enforce non-negative coefficients, combined with TTA that shuffles target positions twice per anchor and averages the outputs.",
+  "insights": [
+    "Using a `[TAR]` token to process multiple targets simultaneously significantly improved scores and reduced inference time.",
+    "For text classification models, using only the CLS token's attention output accelerated learning and boosted performance.",
+    "In AWP, tuning `adv_lr` is more critical than `adv_eps`.",
+    "Small batch sizes (e.g., 2) combined with medium learning rates (e.g., 1e-5) yielded the best local CV results for token classification."
+  ],
+  "critical_findings": [
+    "The token classification approach that predicts multiple targets at once moved them from out of the medal zone directly into the silver medal zone.",
+    "Constrained least squares (NNLS) allowed them to compute optimal ensemble weights in under a minute, which was crucial given the tight deadline."
+  ],
+  "what_did_not_work": [
+    "Increasing the number of TTA iterations",
+    "Adding multi-sampled dropout layer",
+    "Custom losses (Pearson Loss, MSE loss, or mixed)",
+    "MLM for patent texts",
+    "Back translation across multiple languages",
+    "Position swapping of anchor and target",
+    "Adding special tokens that denote each context",
+    "Pseudo labeling for the training data",
+    "Increasing n_folds",
+    "Using other pretrained models (AI-Growth-Lab/PatentSBERTa, microsoft/deberta-v2-xlarge, microsoft/deberta-v2-xxlarge)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook for the 8th place solution",
+      "url": "https://www.kaggle.com/code/masakiaota/8th-place-solution-infer/notebook?scriptVersionId=98876654"
+    },
+    {
+      "description": "Training notebook for the token classification model",
+      "url": "https://www.kaggle.com/code/skraiii/pppm-tokenclassificationmodel-train-8th-place"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332492"
+}

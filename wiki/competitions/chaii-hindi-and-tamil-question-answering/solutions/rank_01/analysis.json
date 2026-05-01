@@ -1,0 +1,66 @@
+{
+  "summary": "The author achieved 1st place by training a question-answering model ensemble using XLM-Roberta Large, MURIL Large, and Rembert backbones. They introduced a \"data recipes\" approach for multi-dataset pretraining and fine-tuning, dynamically combining TyDi, SQUAD, MLQA, XQUAD, and Natural Questions with negative sampling and progressive sequence lengths. Key techniques included CV-inspired augmentations like random cropping, progressive resizing, and cutout (masking), along with word-level majority voting across backbones and careful post-processing to handle tokenizer punctuation mismatches.",
+  "extensive_summary": "## Architecture & Models\nAll models were standard QA models (`AutoModelForQuestionAnswering`) using XLM-Roberta Large, MURIL Large, and Rembert backbones. Predictions from several models per backbone were blended, followed by majority voting at the word level across the three backbones to determine final predictions. A secondary ensemble using only majority voting without blending was also submitted.\n\n## Data Recipes & Training Strategy\nThe author shifted from a 2-stage pretraining/finetuning approach to a 1-stage training pipeline after observing that pretrained backbone performance often exceeded finetuned versions. They designed \"data recipes\" to control dataset ordering and composition, combining English, Bengali, and Telugu subsets of TyDi, 2/3 of the Chaii training set, SQUAD, MLQA, XQUAD, and Natural Questions. Negative sampling (0.1) was applied to datasets with longer contexts, and auto-translated datasets were discarded in favor of original and manually translated data.\n\n## Augmentations & Fine-tuning\nHeavily inspired by fastai and ULMFiT, the author adapted computer vision augmentations to NLP. This included dynamic random cropping of long texts into fixed token fragments, progressive resizing (sequence lengths 256 \u2192 384 \u2192 448), and cutout (replacing 0-10% of tokens with `[MASK]`). Hyperparameters were kept close to backbone defaults, with gradient accumulation and learning rates tuned per model. EM/F1 was used for early stopping instead of validation loss.\n\n## Post-processing & Frameworks\nStandard HuggingFace QA postprocessing was used, supplemented by custom punctuation handling to resolve XLM-Roberta and Rembert tokenizer mismatches (e.g., adding dots after BC/AD, restoring parentheses). The entire pipeline relied on HuggingFace `datasets` for caching and sequential sampling, and the `HF Trainer` (later the QA-specific trainer). MT5 and XLNet heads were experimented with but excluded from the final submission.",
+  "rank": 1,
+  "competition_flow": "Raw multilingual QA datasets (TyDi, SQUAD, MLQA, XQUAD, Natural Questions, Chaii) were tokenized and combined via custom \"data recipes\" with negative sampling and progressive sequence lengths, then used to fine-tune XLM-Roberta, MURIL, and Rembert models, whose predictions were blended and majority-voted at the word level before final post-processing and submission.",
+  "data_reading": [
+    "Loaded via HuggingFace `datasets` library with caching; tokenized with sequence lengths 256, 384, and 448; used a sequential sampler for 1-epoch training."
+  ],
+  "data_processing": [
+    "Negative sampling (0.1 for TyDi, Chaii, NQ), progressive resizing (sequence lengths 256 -> 384 -> 448), random cropping of long texts, cutout (replacing 0-10% of tokens with `[MASK]`), shuffling datasets, removing 90% of negative examples initially, and post-hoc punctuation stripping/modification."
+  ],
+  "features_engineering": [],
+  "models": [
+    "XLM-Roberta Large",
+    "MURIL Large",
+    "Rembert",
+    "Roberta-base",
+    "MT5-Large",
+    "XLNet"
+  ],
+  "frameworks_used": [
+    "huggingface transformers",
+    "huggingface datasets",
+    "fastai",
+    "adafactor"
+  ],
+  "loss_functions": [
+    "cross-entropy",
+    "lovasz-hinge (jaccard loss)"
+  ],
+  "cv_strategy": "Initially trusted the public LB without local CV due to noisy training data; later adopted a 3-fold setup with EM/F1 for early stopping.",
+  "ensembling": "Blended predictions from multiple models per backbone, then applied word-level majority voting across XLM-Roberta, MURIL, and Rembert; also submitted a pure majority-voting ensemble without blending.",
+  "insights": [
+    "Pretrained backbone performance often exceeded finetuned versions, justifying a 1-stage training approach.",
+    "CV-inspired augmentations like random cropping and progressive resizing translate effectively to NLP sequence modeling.",
+    "Using original language datasets and manually translated data outperformed auto-translated datasets.",
+    "EM/F1 metrics are more reliable for early stopping than validation loss in QA tasks."
+  ],
+  "critical_findings": [
+    "XLM-Roberta and Rembert tokenizers merge punctuation with subwords, causing mismatches with annotator splits that required custom post-processing.",
+    "MURIL achieved the best public LB performance likely due to its tokenizer, though training was unstable.",
+    "Correcting noisy labels via out-of-fold predictions degraded public LB performance."
+  ],
+  "what_did_not_work": [
+    "Label error corrections using out-of-fold predictions and Google Translate.",
+    "Training MT5-Large (could not surpass pretrained backbone score of .713).",
+    "Implementing Lovasz-Hinge (Jaccard) loss combined with CrossEntropy.",
+    "Using an XLNet head with beam-search on inference.",
+    "Tampering with tokenizers by splitting punctuation marks before tokenization.",
+    "Using auto-translated datasets like Tamil SQUAD."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/kldarek/chaii",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference Kernel",
+      "url": "https://www.kaggle.com/thedrcat/chaii-ensemble-10postuning"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/chaii-hindi-and-tamil-question-answering/discussion/287923"
+}

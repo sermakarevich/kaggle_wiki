@@ -1,0 +1,61 @@
+{
+  "summary": "The author developed a multi-stage forecasting pipeline in R to predict March Madness game outcomes. The approach generates team ratings using ridge and mixed-effects regressions to control for opponent and home-court effects, then feeds these ratings into XGBoost models to predict team-level offensive efficiency, pace, and game-level score differences. These predictions are converted to win probabilities via a GLM and aggregated through 100,000 tournament simulations. A key strategic insight was exploiting the new Brier scoring metric's game theory by manually overriding probabilities to force a 100% champion prediction, which significantly boosted the final rank.",
+  "extensive_summary": "## Methodology & Modeling Pipeline\nThe solution is implemented entirely in R and follows a three-stage pipeline. First, team ratings are generated using ridge regression (`glmnet`) and mixed-effects models (`lme4`) to predict point difference, offensive/defensive efficiency, and pace while controlling for opponent and home-court effects. A specialized \"matchup adjustment\" mixed-effects model is also fitted to capture whether a team plays up or down to the competition. Second, these team ratings serve as primary features for XGBoost models that predict team-level offensive efficiency (points per possession) and pace (possessions per game). Third, another XGBoost model uses both the team ratings and the team-level predictions to forecast game-level score differences. A simple GLM then converts these score differences into win probabilities. The entire framework is retrained daily throughout the season.\n\n## Tournament Simulation & Strategic Overrides\nWin probabilities for all possible matchups are fed into a simulation script (`simulate.R`) that runs 100,000 tournament iterations to generate the final submission. The author notes that the initial submission used raw unaltered probabilities, which would have placed 16th. To improve the rank, they manually overrode the probabilities to force UConn men's team to win with 100% probability across all games, which secured 2nd place.\n\n## Insights on Scoring Metric Game Theory\nThe author extensively analyzes the competition's shift from an average bracket score to a Brier score on round probabilities. They argue that the new metric fundamentally changes the game theory, incentivizing a \"gambling\" strategy of predicting a single champion with 100% probability. Under the old rules, predicting the champion was too risky due to independent game scoring, but the new dependency structure between rounds makes overriding a champion the only viable path to a significant score boost. The author advocates for MAE on point differential as a superior metric that reduces variance, eliminates gambling incentives, and aligns better with actual forecasting goals.",
+  "rank": 2,
+  "competition_flow": "Team ratings are generated via ridge and mixed-effects regressions, fed into XGBoost models to predict team efficiencies and game score differences, converted to win probabilities via GLM, and aggregated through 100,000 tournament simulations with manual champion overrides.",
+  "data_reading": [
+    "Public basketball data loaded via custom gamezoneR and third-party hoopR and wehoop R packages."
+  ],
+  "data_processing": [
+    "Models are retrained daily throughout the season; no explicit data cleaning, normalization, or augmentation steps are described."
+  ],
+  "features_engineering": [
+    "Team ratings derived from ridge and mixed-effects regressions controlling for opponent, home court, and matchup adjustments.",
+    "Offensive/defensive efficiency and pace metrics.",
+    "Matchup adjustment mixed-effects model to capture whether a team plays up or down to the competition."
+  ],
+  "models": [
+    "ridge regression (glmnet)",
+    "mixed-effects regression (lme4)",
+    "XGBoost",
+    "GLM"
+  ],
+  "frameworks_used": [
+    "R",
+    "glmnet",
+    "lme4",
+    "XGBoost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "No model ensembling is used; the submission relies on 100,000 tournament simulations of single-model predictions, followed by manual probability overrides to force a 100% champion prediction.",
+  "insights": [
+    "The new Brier scoring metric fundamentally shifts the game theory toward predicting a single champion with 100% probability rather than optimizing independent game probabilities.",
+    "Retraining the modeling pipeline daily throughout the season is necessary to capture evolving team performance.",
+    "MAE on point differential would be a superior scoring metric as it reduces variance, eliminates gambling incentives, and aligns better with forecasting accuracy."
+  ],
+  "critical_findings": [
+    "Manually overriding win probabilities to force a 100% champion prediction (UConn) improved the rank from 16th to 2nd place under the new scoring rules.",
+    "The dependency structure between rounds in the new scoring system makes early-round overrides highly penalized unless a team is predicted to win the entire tournament."
+  ],
+  "what_did_not_work": [
+    "Submitting raw unaltered win probabilities without manual overrides resulted in a 16th place finish instead of 2nd."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/JackLich10/kaggle_2024",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/sportsdataverse/hoopR",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/sportsdataverse/wehoop",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/march-machine-learning-mania-2024/discussion/492761"
+}

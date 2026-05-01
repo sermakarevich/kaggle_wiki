@@ -1,0 +1,42 @@
+{
+  "summary": "The team achieved 13th place by developing an ensemble of four BERT-based models for a question answering task. They explored different BERT variants (DistilBERT, ALBERT-large, BERT-large WWM) and implemented custom PyTorch architectures for start/end span prediction. Key technical contributions include a \"window smoothing\" trick to fix edge prediction errors, a joint attention-like layer for start/end logits with strict masking, and using SWA for training stability. The final pipeline combines model outputs with meta-features in a LightGBM regressor to score candidate spans.",
+  "extensive_summary": "## Model Architecture & Training\nThe solution centers on an ensemble of four BERT-based models: one DistilBERT, two ALBERT-large, and one BERT-large WWM. One team member adapted the original `bert-joint` repository, incorporating techniques from a referenced paper, while another implemented a custom PyTorch version handling all preprocessing and postprocessing. The author's own implementation diverges from `bert-joint` by operating directly on long answer candidates rather than arbitrary text chunks. Instead of standard cross-entropy, start and end logits are predicted jointly via a custom attention-like layer. This layer uses 1D convolutions to project hidden states, computes a score matrix via outer product, and applies a strict mask to enforce valid start/end positions (e.g., filling padding/question tokens and invalid spans with `-inf`).\n\n## Key Technical Innovations\nA notable trick called \"window smoothing\" was introduced to address poor predictions at the boundaries of sliding windows. It linearly combines logits from the current window with those from neighboring windows for edge-adjacent positions, yielding a 0.01-0.02 score improvement. Additionally, Stochastic Weight Averaging (SWA) was applied to the author's models, providing a consistent ~0.015 boost, though it showed minimal impact on the other models.\n\n## Inference Optimization & Ensembling\nTo accelerate inference, a DistilBERT model is used for candidate prescoring, allowing the system to discard low-scoring windows/candidates before passing them to the heavier models. The final predictions are blended using a LightGBM gradient boosting tree. For each candidate, the pipeline aggregates scores from all base models alongside meta-features like answer length and relative document position. The LightGBM target is a binary classification of whether a candidate contains an answer. This blend achieved ~0.67 locally and ~0.68 on the leaderboard.",
+  "rank": 13,
+  "competition_flow": "Raw text and questions are processed into candidate spans, which are scored by an ensemble of four BERT-based models, optimized with a lightweight DistilBERT prescorer, and finally blended with meta-features via a LightGBM regressor to produce the final answer predictions.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "answer length",
+    "relative position of this candidate in the document"
+  ],
+  "models": [
+    "DistilBERT",
+    "ALBERT-large",
+    "BERT-large WWM",
+    "bert-joint",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "official NQ dev set for validation",
+  "ensembling": "Model outputs and meta-features are combined using a LightGBM gradient boosting tree to predict whether each candidate contains an answer, with no explicit threshold tuning or calibration mentioned.",
+  "insights": [
+    "Jointly predicting start/end logits via a custom attention-like layer with strict masking simplifies span extraction compared to arbitrary chunking.",
+    "Stochastic Weight Averaging (SWA) can reliably improve model performance, though its impact varies across architectures.",
+    "Using a lightweight DistilBERT model for candidate prescoring effectively accelerates inference while preserving final accuracy."
+  ],
+  "critical_findings": [
+    "ALBERT models, even the xxlarge variant, consistently underperformed BERT-large despite expectations of better parameter efficiency.",
+    "Prediction confidence naturally degrades at the boundaries of sliding windows, requiring a dedicated \"window smoothing\" technique to recover lost scores."
+  ],
+  "what_did_not_work": [
+    "ALBERT models (including xxlarge) failed to outperform BERT-large despite extensive tuning."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/discussion/127350"
+}

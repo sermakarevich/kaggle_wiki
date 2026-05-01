@@ -1,0 +1,73 @@
+{
+  "summary": "The author developed a two-stage pipeline for sleep state detection, beginning with a CNN-Residual GRU-CNN model that processes daily-chunked time series data. A key innovation was a dynamically decaying target that narrows prediction ranges over epochs, alongside a periodicity filter to handle device removal artifacts. The solution culminates in a complex post-processing stage that uses a second-level model to refine predictions and an iterative score-maximization algorithm to select optimal submission timestamps.",
+  "extensive_summary": "## Single Model Architecture\nThe core model follows a CNN (down sample) \u2192 Residual GRU \u2192 CNN (up sample) structure. Input scaling is handled via a custom SEScale module. A \"minute connection\" concatenates minute-level categorical embeddings directly to the final output layer to correct a known timing bias in event detection.\n\n## Data Preparation & Target Engineering\nTime series are divided into daily chunks with a 0.35-day offset. Training samples half of each chunk per epoch, while evaluation averages overlapping sections and trims 30-minute edges. A novel decaying target is generated based on ground truth event distance, with tolerance windows shrinking over epochs to narrow prediction ranges and detect finer peaks. A periodicity filter addresses daily artifacts from device removal, and a periodicity flag is added to inputs.\n\n## Post-Processing Pipeline\nThe solution employs a complex two-stage post-processing routine. First-level predictions are aggregated per minute and peak-detected to create focused chunks. A second-level model (trained with LightGBM, CatBoost, CNN, and Transformer architectures) refines these into precise event probabilities. The final submission is optimized by estimating scores at 15s and 45s timestamps, applying tolerance-based discounting for previously adopted points, and iteratively selecting the highest-scoring timestamps per series. Daily normalization and JIT compilation are used to stabilize and accelerate the process.",
+  "rank": 1,
+  "competition_flow": "Raw time-series data is chunked into daily segments, processed through a CNN-GRU-CNN model with a decaying target and periodicity filtering, then refined via a second-level model and an iterative score-maximization post-processing routine to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Daily chunking with 0.35-day offset",
+    "Half-chunk sampling per epoch during training",
+    "Overlapping evaluation averaging with 30-minute edge trimming",
+    "Decaying target generation to narrow prediction ranges",
+    "Periodicity filtering for device removal artifacts",
+    "Input normalization and clipping (e.g., enmo.log1p().clip_max(1.0) / 0.1)",
+    "Rolling statistics augmentation"
+  ],
+  "features_engineering": [
+    "hour",
+    "minute",
+    "weekday",
+    "periodicity flag",
+    "anglez / 45",
+    "enmo.log1p().clip_max(1.0) / 0.1",
+    "12-step rolling mean, std, and max for anglez and enmo",
+    "5-minute rolling median of anglez_diff_abs"
+  ],
+  "models": [
+    "CNN (down sample) \u2192 Residual GRU \u2192 CNN (up sample)",
+    "LightGBM",
+    "CatBoost",
+    "CNN",
+    "Transformer"
+  ],
+  "frameworks_used": [
+    "torch",
+    "polars",
+    "numpy",
+    "lightgbm",
+    "catboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The solution uses a two-stage approach where a second-level model aggregates first-level predictions and trains on chunked features using LightGBM, CatBoost, CNN, and Transformer architectures, followed by an iterative post-processing routine that estimates scores at 15s and 45s timestamps, applies tolerance-based discounting, and selects optimal submission points per series.",
+  "insights": [
+    "Decaying the target over epochs narrows the prediction range, enabling the detection of finer event peaks.",
+    "Incorporating a periodicity flag and filter effectively handles daily artifacts caused by device removal.",
+    "Concatenating minute-level embeddings directly to the final output layer corrects a known bias in event timing.",
+    "The evaluation metric's tolerance window means submitting at the optimal second within a minute significantly impacts the final score."
+  ],
+  "critical_findings": [
+    "The second target event in the ground truth is always zero, indicating a specific data annotation quirk.",
+    "The step size for creating chunks around detected peaks critically affects the positive-to-negative ratio and downstream accuracy.",
+    "Normalizing predictions daily and recalculating scores by subtracting previously adopted points reduces computation while maintaining accuracy."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/sakami0000/child-mind-institute-detect-sleep-states-1st-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference notebook for model structure",
+      "url": "https://www.kaggle.com/code/danielphalen/cmss-grunet-train"
+    },
+    {
+      "description": "Discussion on daily periodicity",
+      "url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/456177"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/459715"
+}

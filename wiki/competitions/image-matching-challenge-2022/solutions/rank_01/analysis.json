@@ -1,0 +1,55 @@
+{
+  "summary": "The author achieved 1st place by implementing a two-stage feature matching pipeline that ensembles keypoints from LoFTR, SuperGlue, and DKM across multiple resolutions. A novel cropping technique called \"mkpt_crop\" uses DBSCAN to cluster the top 80\u201390% of matching keypoints, generating bounding boxes to isolate covisibility regions before re-matching. The final fundamental matrix is computed via RANSAC (USAC_MAGSAC) on the concatenated keypoints from both stages. The approach relies entirely on publicly available pre-trained models without fine-tuning, prioritizing multi-resolution diversity over test-time augmentation.",
+  "extensive_summary": "## Overview & Framework\nThe solution employs a two-stage feature matching pipeline that ensembles keypoints from three pre-trained models: LoFTR, SuperGlue, and DKM. Rather than fine-tuning, the authors rely on publicly available weights, noting that the training and test data distributions differed significantly.\n\n## mkpt_crop (Matching Keypoints Crop)\nA core innovation is \"mkpt_crop,\" which isolates covisibility regions to filter outliers. In stage 1, keypoints from LoFTR and SuperGlue at 840, 1024, and 1280 resolutions are matched. DBSCAN clusters these points, and clusters containing the top 80\u201390% of matches are used to generate bounding boxes. These boxes crop the original images to focus only on shared regions. The authors found that combining LoFTR and SuperGlue for this step was crucial, as SuperGlue recovered covisibility areas LoFTR missed.\n\n## Multi-Resolution Ensemble & Stage 2\nStage 2 rematches the cropped images using LoFTR, DKM, and SuperGlue at various resolutions (840 to 1536). All output keypoints are rescaled to the original image size and concatenated via `np.concatenate`. The final fundamental matrix is computed using OpenCV's `cv2.findFundamentalMat` with the USAC_MAGSAC estimator.\n\n## Parameter Tuning & Alternatives\nRANSAC parameters were heavily tuned for speed and accuracy (`cv2.USAC_MAGSAC, 0.2, 0.99999, 50000`). The authors note that excluding one SuperGlue/840 model and slightly lowering the RANSAC threshold to 0.19 yielded a higher private score. They also experimented with TTA, segmentation-based cropping (Mask2Former), and other matchers (matchformer, keynet_affnet_hardnet, ASLFeat, ALike), but found multi-resolution matching and mkpt_crop to be the most impactful.",
+  "rank": 1,
+  "competition_flow": "Raw images are matched across multiple resolutions using pre-trained feature matchers, clustered via DBSCAN to crop covisibility regions, re-matched, concatenated, and finally processed with USAC_MAGSAC RANSAC to compute the fundamental matrix.",
+  "data_reading": [],
+  "data_processing": [
+    "Multi-resolution resizing (840, 1024, 1280, 1536)",
+    "DBSCAN clustering of top 80\u201390% matches to generate bounding boxes",
+    "Cropping to covisibility regions (mkpt_crop)",
+    "Rescaling keypoints to original image size",
+    "Concatenating keypoints via NumPy",
+    "Horizontal flip TTA (initially tried, later removed)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "LoFTR",
+    "SuperGlue",
+    "DKM",
+    "Mask2Former",
+    "matchformer",
+    "keynet_affnet_hardnet",
+    "ASLFeat",
+    "ALike"
+  ],
+  "frameworks_used": [
+    "OpenCV",
+    "NumPy",
+    "DBSCAN"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Keypoints from multiple models and resolutions across two stages are rescaled to the original image size and concatenated, then processed with USAC_MAGSAC RANSAC to compute the fundamental matrix; an alternative configuration excluded one model and adjusted RANSAC parameters for a higher private score.",
+  "insights": [
+    "Multi-resolution matching improves score diversity by yielding different and more varied keypoints.",
+    "mkpt_crop efficiently filters outliers and extracts covisibility regions by clustering top matching keypoints with DBSCAN.",
+    "Using pre-trained models without fine-tuning was more effective due to train/test data distribution differences."
+  ],
+  "critical_findings": [
+    "Adding SuperGlue to LoFTR for mkpt_crop covered covisibility areas LoFTR missed, significantly boosting the score.",
+    "Segmentation-based cropping (Mask2Former) wasted regions because it could not determine whether a region was common to both images.",
+    "Horizontal flip TTA was less effective than increasing the number of models in multi-resolution matching."
+  ],
+  "what_did_not_work": [
+    "Training or fine-tuning LoFTR, Superpoint, and SuperGlue.",
+    "Using larger resolutions for DKM.",
+    "Using segmentation to filter moving objects like cars and people.",
+    "Adding ASLFeat.",
+    "Adding ALike."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2022/discussion/329131"
+}

@@ -1,0 +1,101 @@
+{
+  "summary": "The author initially experimented with LightGBM and hand-crafted features but switched to a custom CNN architecture based on dilated convolutions (avoiding max pooling and padding) for semantic segmentation across nine classes. They trained nine separate models on full-resolution satellite imagery, applied Conditional Random Fields (CRF) for post-processing, and blended the results with a public benchmark. Key technical decisions included upsampling low-resolution predictions before polygon conversion and grouping terrain types for threshold tuning. The writeup emphasizes engineering discipline, early data exploration, and iterative simplification.",
+  "extensive_summary": "### Initial Feature Engineering & LightGBM Attempt\nThe author began by exploring traditional machine learning approaches, specifically logistic regression and LightGBM. They implemented hand-crafted features including color spaces and integral images, initially attempting to compute them via Cython before switching to OpenCV for speed. To manage the massive dataset (200+ GB), they generated 128x128 RGB patches, extracted descriptive patch features, and applied k-means clustering on full grids. They also experimented with terrain-based grouping (desert, mountain, forest, deforested) to split threshold selection. However, the feature pipeline proved too cumbersome (up to 14k features per pixel) and computationally heavy, leading to its abandonment.\n\n### Shift to CNNs & Architecture Design\nInspired by a UNet implementation and the DeepLab CRF paper, the author transitioned to convolutional neural networks. They translated a MXNet UNet to Keras and eventually designed a custom architecture that deliberately avoids max pooling and padding to preserve border predictions. Instead, dilated convolutions are applied early in the network to reduce spatial dimensions while maintaining fine-grained detail. Nine separate models were trained, one for each class, on full-resolution (P) data. The author notes that designing the architecture took roughly 1.5 months of iteration and highlights the importance of unit testing, as CNNs can still learn despite critical bugs (e.g., missing activation functions after batch normalization).\n\n### Post-Processing & Ensembling\nAfter training, the author applied CRF refinement using `pydensecrf` (a wrapper for the DeepLab CRF implementation), which provided notable validation improvements for certain classes. The final submission blended the nine-class CNN solution with a public benchmark for safety. A major workflow lesson emerged regarding label resolution: low-resolution labels caused poor validation and leaderboard scores, but simply upsampling the final low-resolution predictions before polygon conversion yielded significant score increases.\n\n### Engineering & Workflow Lessons\nThe author stresses several meta-technical takeaways: examining the full data early drastically simplifies problem framing; reducing problem size and shipping a simple baseline immediately prevents engineering bloat; and while exploring unconventional methods can be educational, it often distracts from practical competition goals. They also note that terrain-based thresholding improved validation, and question whether terrain grouping might hurt generalization on unseen test terrains.",
+  "rank": 133,
+  "competition_flow": "Raw satellite imagery was processed into patches and hand-crafted features for LightGBM, then transitioned to training nine class-specific dilated convolution CNNs on full-resolution data, followed by CRF refinement, polygon conversion, and blending with a public benchmark for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Generated 128x128 RGB patches for initial feature extraction",
+    "Upsampled low-resolution predictions before polygon conversion",
+    "Split images into terrain groups (desert, mountain, forest, deforested) for threshold selection",
+    "Avoided early downsampling to preserve label alignment"
+  ],
+  "features_engineering": [
+    "Color spaces",
+    "Integral images",
+    "k-means clustering on full grids",
+    "Descriptive patch features",
+    "Terrain-based grouping"
+  ],
+  "models": [
+    "CNN based on dilated convolutions (no max pooling, no padding)",
+    "UNet",
+    "LightGBM",
+    "Logistic Regression",
+    "k-means"
+  ],
+  "frameworks_used": [
+    "keras",
+    "mxnet",
+    "lightgbm",
+    "opencv",
+    "cython",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "luigi",
+    "pydensecrf",
+    "cytoolz"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Hold-one-image-out cross-validation (initially with LightGBM); validation on separate held-out images.",
+  "ensembling": "Blended the nine-class CNN solution with a public benchmark for safety.",
+  "insights": [
+    "Look at the full data before anything else to simplify problem thinking.",
+    "Good software design and engineering habits prevent wasted time and frustration.",
+    "Reduce the problem size and get the simplest full solution done immediately before iterating.",
+    "Wandering and trying weird solutions can be informative and rewarding.",
+    "Low-resolution labels generate bad solutions; upsampling predictions before polygon conversion significantly improves scores.",
+    "Splitting images by terrain type and selecting thresholds per group improves validation."
+  ],
+  "critical_findings": [
+    "Low-resolution labels cause poor validation and leaderboard scores, but simply upsampling final predictions before polygon conversion yields large score increases.",
+    "CNNs can learn even with critical bugs (e.g., missing activation after batch norm), making debugging extremely difficult.",
+    "The public dataset was tiny, causing a massive rank drop when blending with the benchmark."
+  ],
+  "what_did_not_work": [
+    "LightGBM with 14k features/pixel was too cumbersome and abandoned.",
+    "K-means clustering on individual images was harder than on full grids.",
+    "Predicting only on patches classified as containing a class created too much overhead.",
+    "Using sklearn with currying/functional style did not translate well.",
+    "Neglecting to downsample images early resulted in a 200GB dataset and engineering headaches."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/danzelmo/dstl-competition",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/spotify/luigi",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/lucasb-eyer/pydensecrf",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Features, color spaces, and boosting: New insights on semantic classification of remote sensing images",
+      "url": "https://www.researchgate.net/profile/Jan_Wegner2/publication/264564101_Features_Color_Spaces_and_Boosting_New_Insights_on_Semantic_Classification_of_Remote_Sensing_Images/links/553e2b7e0cf294deef6fc6bf.pdf",
+      "arxiv_id": null
+    },
+    {
+      "title": "Deeplab crf",
+      "url": "https://arxiv.org/abs/1606.00915",
+      "arxiv_id": "1606.00915"
+    },
+    {
+      "title": "Multi-Scale Context Aggregation by Dilated Convolutions",
+      "url": "https://arxiv.org/abs/1511.07122",
+      "arxiv_id": "1511.07122"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Blog post by Julian de Wit using UNet",
+      "url": "http://juliandewit.github.io/kaggle-ndsb/"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/dstl-satellite-imagery-feature-detection/discussion/32076"
+}

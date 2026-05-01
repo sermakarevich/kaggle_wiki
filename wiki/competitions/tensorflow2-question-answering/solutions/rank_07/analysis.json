@@ -1,0 +1,59 @@
+{
+  "summary": "The author achieved 7th place by fine-tuning multiple variations of the official `joint-bert` model on Google Cloud TPUs using TensorFlow 1.15. Key improvements included switching to Whole Word Masking pre-trained weights, adjusting negative sampling rates to mitigate overconfidence on unanswerable questions, and optimizing inference parameters like `doc_stride` and `max_contexts`. The final submission relied on an ensemble of three diverse models with averaged span probabilities and threshold-based yes/no post-processing.",
+  "extensive_summary": "## Framework and Hardware\nExperiments were conducted on Google Cloud TPUs using TensorFlow 1.15, as TF 2.0 pipelines yielded significantly lower scores. The author leveraged 5 TPUs to run multiple training sessions simultaneously, drastically reducing experiment cycles.\n\n## Validation and Experiment Setup\nDue to the instability of smaller validation splits (dev00/dev01) and the public LB, the author relied exclusively on the full dev set (7,830 examples) for checkpoint selection, model tuning, and threshold calibration. Each model variation was trained with 5 simultaneous sessions using different batch sizes and learning rates, with `bs=64` and `lr=4e-5` for 1 epoch typically yielding the best results.\n\n## Model Variations\nBuilding on the official `joint-bert` implementation, several modifications were tested, many inspired by an IBM paper:\n- **Pre-trained weights:** Switched from standard BERT-Large to BERT-Large Uncased (Whole Word Masking), which provided a major boost. Pre-training on Squad 2.0 before NQ was also attempted.\n- **Negative sampling:** Adjusted from the default 2% to 1% for answerable questions and 4% for unanswerable questions to counteract the model's tendency to be overconfident on unanswerable cases, yielding a ~1 point F1 increase.\n- **Sequence and Context parameters:** `doc_stride` was increased to 256 during inference to halve inference time without hurting scores. `max_contexts` was expanded from 48 to 100-200 to capture answers in longer articles. `max_seq_length` remained at 512.\n- **Augmentations & Casing:** Sentence order shuffling was applied as an augmentation. A cased variant was created by generating a new vocabulary with NQ special tokens.\n- **Attention-over-attention:** Despite being highlighted as crucial in the source paper, this variation failed to improve performance.\n\n## Ensemble and Post-processing\nThe optimal ensemble size was found to be 3 models; adding a fourth provided no benefit. The ensemble strategy simply averaged the probability of each candidate span across the selected models. Post-processing involved tuning yes/no thresholds on the dev set: if `answer_type_logit` exceeded these thresholds, the model would predict YES/NO regardless of span predictions, adding a 0.5 F1 boost. `max_contexts` was further tuned during inference (100 for sub1, 80 for sub2) to maximize F1 within the 3-hour inference limit.",
+  "rank": 7,
+  "competition_flow": "Fine-tuned multiple `joint-bert` variants on TPU with adjusted negative sampling, sequence lengths, and context limits, then averaged candidate span probabilities across an ensemble of three models with threshold-based yes/no post-processing for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Sliding window extraction with configurable `doc_stride` and `max_seq_length`",
+    "Sentence order shuffling augmentation",
+    "Vocabulary generation for cased BERT with NQ special tokens",
+    "Negative sampling adjustment (1% answerable, 4% unanswerable)",
+    "`max_contexts` expansion to 100-200 paragraphs"
+  ],
+  "features_engineering": [],
+  "models": [
+    "joint-bert",
+    "BERT-Large",
+    "BERT-Large Uncased (Whole Word Masking)"
+  ],
+  "frameworks_used": [
+    "tensorflow 1.15",
+    "google cloud tpus"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Relied solely on the full dev set (7,830 examples) for validation, checkpoint selection, model tuning, and threshold calibration due to instability in smaller splits and public LB.",
+  "ensembling": "Averaged candidate span probabilities across an ensemble of three diverse models; adding a fourth model provided no additional benefit.",
+  "insights": [
+    "Adjusting negative sampling to 1% for answerable and 4% for unanswerable questions significantly reduces model overconfidence and boosts F1.",
+    "Using the full dev set is critical for stable model selection and threshold tuning.",
+    "An ensemble size of three is optimal, as additional models do not improve performance."
+  ],
+  "critical_findings": [
+    "The attention-over-attention mechanism, highlighted as the most important change in the source IBM paper, failed to improve scores.",
+    "TensorFlow 2.0 pipelines produced significantly lower scores than TensorFlow 1.15 for this task."
+  ],
+  "what_did_not_work": [
+    "Attention-over-attention variation",
+    "TensorFlow 2.0 pipeline implementation"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/boliu61/tf2qa",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/google-research/language",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "",
+      "url": "https://arxiv.org/pdf/1909.05286.pdf",
+      "arxiv_id": "1909.05286"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/discussion/127259"
+}

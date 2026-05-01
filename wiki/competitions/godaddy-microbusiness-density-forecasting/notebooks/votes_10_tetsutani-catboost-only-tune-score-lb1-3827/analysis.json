@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook demonstrates a time-series forecasting pipeline for microbusiness density using CatBoost, emphasizing target transformation and iterative hyperparameter tuning. The author converts the absolute target into a relative change metric to align with the SMAPE evaluation, engineers lag and rolling features, and applies demographic scaling at inference. Key tuning decisions include switching to a CatBoost-only setup, adopting the SymmetricTree growth policy, and reducing max_depth to prevent overfitting. Readers should learn how to adapt tree-based models for relative metrics, manage temporal data splits, and handle sparse or zero-density regions effectively.",
+  "purpose": "training",
+  "competition_flow": "Loads county-level time-series and census data, engineers lag/rolling features and a relative change target, trains a single CatBoost model with time-based splits, and generates a population-scaled submission.",
+  "data_reading": [
+    "pd.read_csv for train.csv, test.csv, revealed_test.csv, sample_submission.csv, census_starter.csv, cfips_location.csv, and census CSVs",
+    "Concatenates train and revealed test, sorts by cfips and first_day_of_month",
+    "Merges on cfips with coordinates and census data"
+  ],
+  "data_processing": [
+    "Converts first_day_of_month to datetime and creates a factorized time-scale feature",
+    "Factorizes state, county, and combined county-state columns",
+    "Handles anomalies/outliers via custom thresholding and value adjustment loops",
+    "Clips target values, fills missing values, and applies demographic scaling to final predictions"
+  ],
+  "features_engineering": [
+    "Lag features (mbd_lag_1, act_lag_1)",
+    "Rolling sum features (mbd_rollmea{window}_{lag})",
+    "Factorized state/county indices and time scale",
+    "Census columns, lng/lat, lastactive, lasttarget",
+    "Relative change target ((y_next / y_current) - 1)"
+  ],
+  "models": [
+    "CatBoostRegressor"
+  ],
+  "frameworks_used": [
+    "catboost",
+    "pandas",
+    "numpy",
+    "sklearn",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "MAPE"
+  ],
+  "cv_strategy": "Manual time-based split using dcount (row index per county) with dcount < TS for training and dcount == TS for validation; no cross-validation folds shown.",
+  "ensembling": "None; explicitly removed LightGBM and XGBoost in favor of a single CatBoost model, noting that similar models learn the same data and add no value.",
+  "insights": [
+    "Transforming the target to relative change aligns with the SMAPE metric and improves model stability.",
+    "Using SymmetricTree growth policy with lower max_depth prevents overfitting in CatBoost for this task.",
+    "Fallback to last known values improves predictions for low-activity or zero-density counties.",
+    "Demographic scaling at inference adjusts predictions to account for population changes between census years."
+  ],
+  "critical_findings": [
+    "SMAPE is a relative metric, so predicting absolute values directly is suboptimal and requires a relative change target.",
+    "Counties with zero or near-zero density require special handling to avoid division by zero and model instability.",
+    "Using multiple similar tree models does not improve performance due to high correlation in learned patterns."
+  ],
+  "what_did_not_work": [
+    "Increasing subsample and adding feature sampling strategies were reverted to original settings after no improvement.",
+    "Training two CatBoost models with different depths was abandoned because they learn identical patterns and slow inference without boosting scores.",
+    "L1 regularization was found unnecessary and was removed to simplify the model."
+  ],
+  "source_url": "https://www.kaggle.com/code/tetsutani/catboost-only-tune-score-lb1-3827",
+  "votes": 330
+}

@@ -1,0 +1,46 @@
+{
+  "summary": "The author tackles an English text normalization challenge by decomposing the task into replacement and transformation categories. Instead of relying on the competition's 15 provided classes, they re-categorize the data into ~40 classes, each corresponding to a specific transformation. They split input tokens into sub-tokens to improve type distinction and generalization, then feed these features into a PyTorch LSTM encoder-decoder with attention. To handle severe class imbalance, they train two models with different sampling strategies and combine their outputs based on the predicted class.",
+  "extensive_summary": "## Objective & Problem Decomposition\nThe competition requires mapping input tokens to their spoken forms. The author identifies two main operation types: replacements (fixed or context-dependent strings) and transformations (rule-based generation from input). Since many transformations can be handled via regex or pre-built dictionaries, the core challenge reduces to classifying tokens that require context-aware decisions.\n\n## Reclassification & Sub-tokenization\nThe original 15 competition classes are deemed inadequate because a single class often maps to multiple valid transformations. The author re-categorizes the dataset into ~40 classes, each representing a unique transformation type. This finer granularity, combined with regex-based pre-filtering for unambiguous tokens (like dates), simplifies the classifier's task. To address the difficulty of distinguishing categorical token types and improve generalization to unseen tokens, each token is split into a maximum of 10 sub-tokens (words, numbers, punctuation).\n\n## Model Architecture & Training\nThe classifier is an LSTM encoder-decoder with attention, implemented in PyTorch. Inputs include token index, sub-token type index, sub-token length index, and word2vec embeddings, all passed through embedding layers. During inference, valid output classes are restricted per token by adding a large positive constant to their raw logits before softmax, ensuring only plausible classes are selected. The model is trained with Adam optimizer and cross-entropy loss for 10 epochs with a batch size of 64.\n\n## Handling Class Imbalance & Final Pipeline\nThe dataset is heavily skewed toward the 'same replacement' class. The author trains two models: one on the full dataset (optimizing for the majority class) and one on undersampled majority data (optimizing for minority classes). Predictions are merged by using the first model for 'same replacement' and the second for all other classes. External GitHub data is used to augment replacement dictionaries. The pipeline runs end-to-end without explicit cross-validation folds, relying on a 20% holdout for local validation.",
+  "rank": 19,
+  "competition_flow": "Raw tokens are split into sub-tokens and enriched with indices and word2vec embeddings, then classified into ~40 transformation classes using an LSTM encoder-decoder with attention; predictions are merged from two imbalanced-trained models and combined with regex/dictionary replacements to generate the final normalized text.",
+  "data_reading": [],
+  "data_processing": [
+    "Split tokens into max 10 sub-tokens to improve type distinction and generalization",
+    "Used regex to pre-filter unambiguous tokens (e.g., dates) to reduce classifier load",
+    "Created replacement dictionaries from training data and external GitHub repositories",
+    "Restricted valid output classes per token during inference by modifying logits before softmax"
+  ],
+  "features_engineering": [
+    "Token index",
+    "Sub-token type index",
+    "Sub-token length index",
+    "Word2vec embedding for the token",
+    "Categorical indexes fed into embedding layers"
+  ],
+  "models": [
+    "LSTM encoder-decoder with attention"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "cross entropy loss"
+  ],
+  "cv_strategy": "20% holdout split for local validation",
+  "ensembling": "Trained two models with different class sampling strategies (full data vs. undersampled majority) and combined their predictions by routing 'same replacement' outputs to the first model and all other classes to the second.",
+  "insights": [
+    "Reclassifying into ~40 specific transformation classes instead of the original 15 provides necessary granularity for context-dependent mappings.",
+    "Splitting tokens into sub-tokens helps the model distinguish categorical types and generalize to unseen test tokens.",
+    "Limiting valid output classes per token during inference significantly boosts classification accuracy.",
+    "Dual-model ensembling with targeted sampling effectively handles severe class imbalance without complex weighting schemes."
+  ],
+  "critical_findings": [
+    "The original 15 competition classes are insufficient because many tokens map to multiple possible transformations, requiring finer-grained reclassification.",
+    "Tokens like 'XXIII' appear in multiple original classes but require different outputs, proving that context-aware classification is mandatory."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/text-normalization-challenge-english-language/discussion/44049"
+}

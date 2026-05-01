@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a post-processing pipeline that converts token-level NER predictions from BigBird models into sequence-level predictions for the Feedback Prize 2021 competition. It constructs a secondary dataset of word sub-sequences, extracts statistical features from the model's token probabilities, and trains per-class XGBoost classifiers to score each candidate sequence. The pipeline uses Bayesian optimization to tune per-class probability thresholds and iteratively selects non-overlapping sequences to maximize the competition's macro F1 score. Readers should learn how to bridge the gap between token-level model outputs and sequence-level evaluation metrics through heuristic constraints and gradient boosting.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads train/test text and labels, fine-tunes an ensemble of 5 BigBird models for token classification, generates word-level probability features, trains per-class XGBoost sequence classifiers, tunes thresholds via Bayesian optimization, and outputs a submission CSV of predicted discourse sequences.",
+  "data_reading": [
+    "Reads train.csv with pandas, then iterates through text files in ../input/feedback-prize-2021/train/ and test/ directories to build DataFrames with id and text columns."
+  ],
+  "data_processing": [
+    "Converts raw text to NER labels (B-/I- tags) based on predictionstring indices.",
+    "Tokenizes text using HuggingFace AutoTokenizer with return_offsets_mapping=True, padding/truncating to 1024 tokens.",
+    "Maps subword tokens to original words using offset mapping and handles whitespace/alignment."
+  ],
+  "features_engineering": [
+    "Generates all valid word sub-sequences within heuristic bounds (max length, min begin probability).",
+    "Features include sequence length, normalized start/end positions, 7 quantiles of class probabilities within the sequence, edge class probabilities, and the probability of the first word being a B token.",
+    "Negatives are resampled to a 1:1 ratio for efficiency."
+  ],
+  "models": [
+    "google/bigbird-roberta-base",
+    "XGBClassifier"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "xgboost",
+    "scikit-learn",
+    "skopt",
+    "numpy",
+    "pandas",
+    "joblib"
+  ],
+  "loss_functions": [
+    "Cross-entropy (default for HuggingFace AutoModelForTokenClassification)"
+  ],
+  "cv_strategy": "Ensemble of 5 models trained on 93% of training data with distinct 7% holdout folds per model. Sequence classifier tuning uses GroupKFold(n_splits=8) on the validation set.",
+  "ensembling": "Averages per-word class probabilities from 5 BigBird models, then uses an 8-fold XGBoost ensemble to predict true positive probabilities for candidate sequences. Applies per-class tuned probability thresholds and iteratively selects non-intersecting sequences sorted by predicted probability.",
+  "insights": [
+    "Post-processing token predictions into sequences significantly boosts the competition metric.",
+    "Treating the problem as 7 independent classification tasks avoids intersection constraints and simplifies the pipeline.",
+    "Training sequence classifiers on a larger portion of the dataset (50%) outperforms using strict out-of-sample predictions.",
+    "Bayesian optimization effectively tunes per-class probability thresholds for macro F1."
+  ],
+  "critical_findings": [
+    "The competition scoring metric does not account for discourse type/class intersections, allowing independent class prediction.",
+    "Using out-of-sample predictions for training sequence classifiers did not yield significant performance gains compared to training on more data."
+  ],
+  "what_did_not_work": [
+    "Training sequence classifiers on out-of-sample predictions did not yield a significant performance increase."
+  ],
+  "source_url": "https://www.kaggle.com/code/chasembowers/sequence-postprocessing-v2-67-lb",
+  "votes": 315
+}

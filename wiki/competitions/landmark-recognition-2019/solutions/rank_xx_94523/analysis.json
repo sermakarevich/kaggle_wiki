@@ -1,0 +1,52 @@
+{
+  "summary": "The authors developed a two-stage retrieval pipeline combining a custom global CNN descriptor model and a publicly available local CNN model (D2R) to solve a landmark recognition task. They initially ranked training images for each test image, then applied a rank-based filtering and cross-matching strategy to separate true landmarks from distractors. By leveraging assumptions about the distribution of correct predictions across ranked lists and interleaving results from two different retrieval scales, they significantly boosted their GAP score. A supplementary DNN trained on global descriptors improved the private leaderboard but was discarded due to public leaderboard degradation.",
+  "extensive_summary": "The solution centers on a two-model retrieval approach. **Model-1** is a global CNN descriptor model that extracts features from the last convolutional layer, applies global pooling (testing combinations like GeM, RMAC, MAC, SPoC), and uses L2 normalization. The authors experimented with multiple backbones (ResNet, ResNeXt, SE-ResNet, SE-ResNeXt, SENet) and concatenation strategies, applying PCA and whitening to reduce dimensions to 2048 or 4096. They notably avoided post-processing techniques like DBA, QE, or Diffusion. **Model-2** is the publicly available Detect-to-Retrieval (D2R) model.\n\nThe pipeline executes in three main steps. **Step-1** uses Model-1 to match all test images against the training set, accumulating similarity scores for the top-5 matched labels and selecting the highest. **Step-2** refines this by keeping the top-20 matches from Step-1, re-matching them with Model-2, and again selecting the label with the highest accumulated D2R score.\n\n**Step-3** introduces a critical rank-based filtering mechanism to separate landmarks from distractors. Based on the assumption that the top-500 ranked images are correct landmarks and images beyond rank 20000 are distractors, the authors perform cross-matching among test images within the top-K (expanding from 500 to ~770, then ~800) using Model-2. Images with D2R scores above a threshold (23) are pulled up in the ranking. This process is applied to both the Step-1 and Step-2 outputs. The two resulting lists are then interleaved to merge \"safe images,\" slightly boosting the final score.\n\nAs an additional experiment, the authors trained a single-hidden-layer DNN using Model-1's descriptors as input and applied the same re-ranking steps. While this improved the private leaderboard score, it degraded the public score, leading them to discard it in favor of the interleaved retrieval approach.",
+  "rank": null,
+  "competition_flow": "Raw images are processed through a global CNN descriptor model and a local D2R model to generate similarity scores against a training set, followed by a rank-based filtering and cross-matching strategy to separate landmarks from distractors, culminating in an interleaved merged prediction list.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "PCA and whitening applied to concatenated global descriptors to reduce dimensionality to 2048 or 4096.",
+    "Global descriptors from Model-1 used as input features for a supplementary single-hidden-layer DNN."
+  ],
+  "models": [
+    "ResNet",
+    "ResNeXt",
+    "SE-ResNet",
+    "SE-ResNeXt",
+    "SENet",
+    "Detect-to-Retrieval (D2R)",
+    "single-hidden-layer DNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Public leaderboard of the retrieval challenge used for validation.",
+  "ensembling": "Interleaving two re-ranked prediction lists (derived from different top-K thresholds and model combinations) to merge \"safe images\" and optimize final rankings.",
+  "insights": [
+    "A simple ResNet combined with GeM pooling may be sufficient for the global retrieval model.",
+    "Raw descriptor outputs with PCA/whitening outperform complex post-processing techniques like DBA or QE for this task.",
+    "Cross-matching test images within a filtered top-K rank using a local model effectively identifies and elevates true landmarks.",
+    "Interleaving results from different retrieval scales can capture complementary \"safe images\" without significant overhead."
+  ],
+  "critical_findings": [
+    "Assuming the top-500 ranked predictions are correct landmarks and those beyond rank 20000 are distractors allowed a highly effective rank-based filtering strategy.",
+    "A supplementary DNN trained on global descriptors improved the private leaderboard score but degraded the public score, highlighting the risk of overfitting to unseen test distributions."
+  ],
+  "what_did_not_work": [
+    "Attempting to replace labels of potentially wrong predictions did not improve the score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/artyompal/google_landmark_2019",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "D2R model release post by Andre Araujo",
+      "url": "https://www.kaggle.com/c/landmark-recognition-2019/discussion/92942#latest-536570"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2019/discussion/94523"
+}

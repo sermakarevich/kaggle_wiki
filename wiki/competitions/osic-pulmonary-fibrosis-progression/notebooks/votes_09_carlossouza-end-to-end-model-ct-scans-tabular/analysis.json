@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook demonstrates an end-to-end training pipeline for the OSIC Pulmonary Fibrosis Progression competition, combining pre-processed 3D CT scan latent features with tabular patient data. It details a custom data loading and preprocessing pipeline that converts DICOM files to Hounsfield units, crops, masks, resizes, and normalizes the scans, while also engineering and normalizing tabular features. A pre-trained 3D convolutional autoencoder extracts latent representations, which are concatenated with tabular features in a custom quantile regression model. The author emphasizes caching intermediate tensors to disk to avoid severe I/O bottlenecks and uses a simple GroupShuffleSplit for validation.",
+  "purpose": "training",
+  "competition_flow": "Loads DICOM CT scans and tabular patient data, preprocesses and caches them, extracts latent features via a pre-trained 3D autoencoder, trains a custom quantile regression model on concatenated tabular and latent features using a GroupShuffleSplit, and generates a submission CSV with predicted FVC and confidence intervals.",
+  "data_reading": [
+    "Reads train.csv, test.csv, and sample_submission.csv via pandas.",
+    "Loads 3D CT scans from .dcm files using pydicom.",
+    "Merges and aligns data by Patient and Weeks, calculating min_week and base_week.",
+    "Uses cached CSVs and pickled feature lists when available to bypass raw file I/O."
+  ],
+  "data_processing": [
+    "CT scans are cropped via mid-slice bounding boxes, converted to Hounsfield Units using DICOM rescale intercept/slope, resized to (40, 256, 256), clipped to (-1000, 500), masked using a morphological threshold method, normalized to [0, 1], converted to tensors, and zero-centered.",
+    "Tabular features (Sex, SmokingStatus, Age, min_FVC, base_week, Percent) are one-hot encoded or min-max normalized.",
+    "All preprocessed images, metadata, and autoencoder latent features are cached to disk to prevent DataLoader bottlenecks."
+  ],
+  "features_engineering": [
+    "One-hot encoding of Sex and SmokingStatus.",
+    "Min-max normalization of Age, min_FVC, base_week, and Percent.",
+    "Extraction of 3D CT scan latent features via a pre-trained autoencoder (flattened to 76800 dimensions)."
+  ],
+  "models": [
+    "AutoEncoder (custom 3D CNN with Conv3d/MaxPool3d encoder and ConvTranspose3d/MaxUnpool3d decoder, pre-trained externally)",
+    "QuantModel (custom PyTorch MLP with dual input branches for tabular and latent features, outputting 3 quantiles)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "torchvision",
+    "pydicom",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "scipy",
+    "scikit-image",
+    "matplotlib",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "Custom quantile regression loss function for quantiles (0.2, 0.5, 0.8)"
+  ],
+  "cv_strategy": "GroupShuffleSplit(n_splits=1, test_size=0.2) grouped by Patient ID",
+  "ensembling": "The inference loop is structured to average predictions across multiple models, but only a single model is trained and used in this notebook.",
+  "insights": [
+    "Caching preprocessed 3D tensors and autoencoder latent features to disk is essential to prevent severe DataLoader bottlenecks (reducing load time from ~1.5s to ~6ms).",
+    "A simple GroupShuffleSplit by patient performs comparably to KFold for this dataset, making KFold unnecessary for efficiency.",
+    "Quantile regression effectively predicts both the point estimate and uncertainty (confidence interval) simultaneously within a single forward pass."
+  ],
+  "critical_findings": [
+    "Morphological masking was selected over deep learning-based lung segmentation due to significant speed differences and implementation completeness.",
+    "Preprocessing and latent feature extraction take ~15 minutes but are mandatory to cache for viable training times.",
+    "GroupShuffleSplit yielded no noticeable improvement over KFold, prompting the author to skip KFold for efficiency."
+  ],
+  "what_did_not_work": [
+    "The deep learning-based lung masking method was abandoned due to being extremely slow and incomplete.",
+    "The TPU integration is unoptimized (uses only 1 of 8 cores), and the overall pipeline is noted as slow and in need of refactoring."
+  ],
+  "source_url": "https://www.kaggle.com/code/carlossouza/end-to-end-model-ct-scans-tabular",
+  "votes": 410
+}

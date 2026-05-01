@@ -1,0 +1,96 @@
+{
+  "summary": "The author developed a 2nd place solution by generating a custom image dataset via Stable Diffusion and fine-tuning CLIP-based vision models to predict sentence embeddings. Key innovations included diversifying prompt sources (DiffusionDB, COCO, Open Images with BLIP-2 chaining, and ChatGPT), optimizing generation speed and seed variation, and increasing training resolution via positional encoding interpolation. The pipeline combined linear probing, full fine-tuning, and a frozen Q-former for token-level supervision, culminating in an Adam-optimized weighted average ensemble.",
+  "extensive_summary": "## Dataset Generation\nThe author generated a custom dataset using Stable Diffusion to create images from diverse text prompts. Generation was accelerated by switching to DPMSolverMultistepScheduler with 16 steps and enabling xformers, which yielded a ~30% speedup without significant qualitative loss. Crucially, varying the random seed per prompt (via zlib.adler32 hashing) instead of fixing it to 0 dramatically improved scores. Guidance scale was tested at 7.5 and 9.0, with 3.0 performing poorly.\n\nPrompt sources included DiffusionDB (1.8M prompts), COCO Captions (500k images), Open Images V3 (5M images processed through Salesforce/blip2-flan-t5-xxl), and ChatGPT (gpt-3.5-turbo). For Open Images, BLIP-2 captions were chained to increase complexity, and Spherical KMeans was used to combine clusters for novel object pairings. ChatGPT prompts were generated using few-shot examples from previous iterations to avoid repetition and broken syntax.\n\n## Model and Training\nThe solution focused on fine-tuning CLIP models: ConvNeXt xxlarge, BLIP-2 VisionModel (EVA01-g?), EVA02-L, and EVA02-e. Training employed Linear Probing (LP) followed by LP-FT. Recognizing that 224px resolution hindered complex context recognition, the author interpolated positional encodings to train at 336 and 448px.\n\nA Q-former architecture was added to map vision patch embeddings to 77 token embeddings, supervised by SentenceTransformer token embeddings (using Hungarian matching for MSE) and sentence embedding cosine similarity. Due to instability, the vision model was frozen while training only the Q-former, yielding a +0.001 to +0.003 LB gain.\n\n## Ensembling\nFinal predictions were combined via weighted averaging, with weights optimized using Adam on a validation split from the ChatGPT dataset.",
+  "rank": 2,
+  "competition_flow": "Text prompts were fed into Stable Diffusion to generate a custom image dataset, which was then used to fine-tune multiple CLIP-based vision models with linear probing, full fine-tuning, and Q-former token supervision, before combining outputs via Adam-optimized weighted averaging.",
+  "data_reading": [],
+  "data_processing": [
+    "Stable Diffusion generation with DPMSolver++ (16 steps) and xformers",
+    "Varied random seeds per prompt using zlib.adler32 hashing",
+    "Guidance scale tuning (7.5 and 9.0)",
+    "Prompt chaining for Open Images to increase complexity",
+    "Spherical KMeans clustering to combine short captions",
+    "Duplicate removal across prompt sets",
+    "Positional encoding interpolation to increase training resolution from 224 to 336/448",
+    "Hungarian matching for token alignment during Q-former supervision"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Stable Diffusion",
+    "ConvNeXt xxlarge (CLIP-convnext_xxlarge-laion2B-s34B-b82K-augreg-rewind)",
+    "BLIP-2 VisionModel (EVA01-g?)",
+    "EVA02-L (timm/eva02_large_patch14_clip_336.merged2b_s6b_b61k)",
+    "EVA02-e (timm/eva02_enormous_patch14_plus_clip_224.laion2b_s9b_b144k)",
+    "BLIP-2 Q-former",
+    "SentenceTransformer",
+    "ChatGPT (gpt-3.5-turbo)"
+  ],
+  "frameworks_used": [
+    "diffusers",
+    "xformers",
+    "timm",
+    "SentenceTransformer",
+    "numpy",
+    "zlib"
+  ],
+  "loss_functions": [
+    "Mean Squared Error (MSE) with Hungarian matching for token embeddings",
+    "Cosine similarity for sentence embeddings"
+  ],
+  "cv_strategy": "Holdout validation set from the ChatGPT dataset used for optimizing ensemble weights; specific training CV scheme not detailed.",
+  "ensembling": "Weighted averaging of model outputs, with weights optimized using Adam on a validation set derived from the ChatGPT dataset.",
+  "insights": [
+    "Varying random seeds per prompt significantly improved scores over using a fixed seed.",
+    "Increasing input resolution (224 to 336/448) via positional encoding interpolation greatly helped recognize complex multi-object contexts.",
+    "Freezing the pretrained vision model and training only the Q-former improved stability and provided a slight LB boost.",
+    "Using DPMSolver++ with 16 steps and xformers safely accelerated generation without significant quality loss."
+  ],
+  "critical_findings": [
+    "Reducing generation steps from 50 to 16 with DPMSolver++ caused no significant qualitative shift in prompt-to-image mapping.",
+    "Guidance scale of 3.0 yielded significantly lower scores than 7.5 or 9.0.",
+    "Fixed seed generation caused a mapping shift; using different seeds per prompt was crucial.",
+    "Open Images captions from BLIP-2 were too concise by default, requiring a chaining technique to generate complex multi-object prompts."
+  ],
+  "what_did_not_work": [
+    "Simultaneous training of the Q-former and the vision model was unstable and unsuccessful during the competition.",
+    "Testing other open-weight LLMs for prompt generation failed to match gpt-3.5-turbo's quality.",
+    "Using a fixed random seed (0) for Stable Diffusion generation hurt performance."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/facebookresearch/faiss",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/Stability-AI/stablediffusion",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/openimages/dataset",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Microsoft COCO Captions",
+      "url": "https://arxiv.org/abs/1504.00325",
+      "arxiv_id": "1504.00325"
+    },
+    {
+      "title": "LP-FT",
+      "url": "https://arxiv.org/abs/2202.10054",
+      "arxiv_id": "2202.10054"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Notebook referenced for ChatGPT prompt generation ideas",
+      "url": "https://www.kaggle.com/code/safavieh/chatgpt-generated-prompts/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stable-diffusion-image-to-prompts/discussion/410606"
+}

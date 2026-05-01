@@ -1,0 +1,55 @@
+{
+  "summary": "The author secured 2nd place by constructing two parallel study-level classification pipelines and separate image-level detection pipelines, then ensembling their outputs. Pipeline 1 leverages NFNet and CaiT models pretrained on the NIH dataset with a 5-class setup, while Pipeline 2 uses EfficientNetV2m with segmentation auxiliary heads and mixed loss functions. Image-level tasks for the 'None' and 'Opacity' classes are handled via dedicated ensembles of classification and object detection models. Key drivers of the result include strategic preprocessing diversity, NIH pretraining, and careful cross-pipeline probability aggregation.",
+  "extensive_summary": "## Study-Level Pipelines\nThe solution splits the study-level prediction into two parallel pipelines that are later ensembled. **Pipeline 1** relies on NFNet and CaiT architectures (`eca_nfnet_l1`, `eca_nfnet_l2`, `dm_nfnet_f2`, `dm_nfnet_f3`, `cait_xs24_384`). These models are pretrained on the NIH dataset and trained as 5-class classifiers by introducing \"none\" as an explicit fifth class. The author deliberately omitted auxiliary heads after observing they failed to improve the cross-validation score. To maximize ensemble diversity, Pipeline 1 applies varied preprocessing techniques (histogram equalization, \"ben's preprocessing\", and a dedicated lung segmentation channel) and trains all models at 384x384 resolution without external data.\n\n**Pipeline 2** centers on EfficientNetV2m (`efficientnetv2m`) and explicitly incorporates a segmentation auxiliary head. Diversity here is driven by training 9 models with different configurations: 5 distinct augmentations, 4 models trained with external data using BCE loss, and 5 models trained with CE loss. These are trained at a higher resolution of 512x512.\n\n## Image-Level Detection\nFor the \"None\" class, probabilities are aggregated from three sources: a dedicated 2-class classifier, Pipeline 1's probabilities, and Pipeline 2's negative probabilities. For \"Opacity\" detection, the author ensembles object detectors across three families: YOLOv5 (5 backbones including ResNet52/101, YOLOv5m/x, and ECANFNet-L0), YOLOX (YOLOX-M/D), and EfficientDet D5. All detectors are trained at either 384x384 or 512x512 resolutions.\n\n## Results & Final Submission\nThe study-level pipelines achieve CV scores of ~0.596-0.598, which jump to 0.604 when ensembled. The final submission combines the study-level ensemble, the \"None\" ensemble, and the \"Opacity\" ensemble (CV: 0.822 for None, 0.59 for Opacity) to reach a final CV of 0.636 and a Private LB score of 0.634.",
+  "rank": 2,
+  "competition_flow": "Raw CT images are preprocessed with histogram equalization, custom preprocessing, and lung segmentation channels, then fed into two study-level classification pipelines (NFNet/CaiT and EfficientNetV2m) and separate image-level detection pipelines (YOLOv5, YOLOX, EfficientDet), with all outputs ensembled to produce the final study-level and image-level predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "histogram equalization",
+    "ben's preprocessing",
+    "adding a lung segmentation channel",
+    "resizing to 384x384 or 512x512",
+    "5 different augmentations"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l1",
+    "eca_nfnet_l2",
+    "dm_nfnet_f2",
+    "dm_nfnet_f3",
+    "cait_xs24_384",
+    "efficientnetv2m",
+    "yolov5",
+    "yolox",
+    "effdet_d5",
+    "2 class classification model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE loss",
+    "CE loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Study-level predictions from Pipeline 1 and Pipeline 2 are ensembled, while image-level \"None\" probabilities are combined from a 2-class classifier and both pipelines' outputs, and \"Opacity\" detections are ensembled across YOLOv5, YOLOX, and EfficientDet D5.",
+  "insights": [
+    "Pretraining on the NIH dataset significantly improves both cross-validation and leaderboard scores.",
+    "Adding \"none\" as an explicit fifth class in the study-level task helps the model learn the negative class better.",
+    "Intentional diversity in preprocessing and model architectures is crucial for boosting ensemble performance."
+  ],
+  "critical_findings": [
+    "Omitting auxiliary heads in Pipeline 1 actually improved the cross-validation score, contrary to common practice.",
+    "The \"None\" class benefits from aggregating probabilities across multiple pipelines and a dedicated 2-class detector rather than relying on a single model."
+  ],
+  "what_did_not_work": [
+    "Using auxiliary heads in Pipeline 1 did not improve the cross-validation score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/nvnnghia/siim2021",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/siim-covid19-detection/discussion/263674"
+}

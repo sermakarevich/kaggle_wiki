@@ -1,0 +1,53 @@
+{
+  "summary": "The team achieved 5th place by addressing a significant train-test distribution shift where test images were roughly 2x larger than training images. They built a two-stage pipeline: first estimating image scale using an SSD detector for bounding boxes and an XGBoost regressor, then applying iterative scale correction before counting. For counting, they combined ImageNet-pretrained ResNet and VGG backbones with a U-Net-like decoder to generate class-specific heatmaps, summing the heatmap values to estimate the total count. This scale estimation and heatmap summation strategy dramatically improved their score from ~23 to 15.9.",
+  "extensive_summary": "## Scale Estimation Pipeline\nThe authors identified a critical distribution shift: the test dataset's image scale was approximately 2x larger than the training dataset. To correct this, they first manually labeled the scale of the training images by visually matching sea lions to a reference image. They then trained an SSD network to detect sea lion bounding boxes using the average sea lion size for the known training scale. The predicted bounding boxes were aggregated (mean crop size, percentile sizes sorted by confidence, per-class aggregations) and fed into an XGBoost model to predict the actual image scale. During inference, they downsampled the test image by 2x, predicted bounding boxes and scale with SSD and XGBoost, rescaled the image to the predicted scale, and then re-predicted the scale iteratively. This scale correction improved their score from ~23 to 15.9.\n\n## Sea Lion Counting Architecture\nFor counting, they combined ImageNet-pretrained ResNet and VGG backbones with a U-Net-like decoder. Specifically, they used a fine-tuned ResNet50 and attached three stages of a U-Net decoder to the network output and internal layers, achieving a resolution 4x lower than the original image. They found that adding residual blocks to the decoder improved results, while trying the original U-Net or adding more stages degraded performance.\n\n## Heatmap-Based Counting Strategy\nEach sea lion was marked as a 3x3 square regardless of class, and the model predicted a heatmap using a softmax loss for 5 sea lion classes plus 1 background class. The core insight was that if the softmax loss minimum corresponds to the probability of a class, summing the heatmap values and dividing by the marker area (3x3) would yield the total count. This approach proved robust, as scale mismatches caused class prediction shifts but preserved the total count accuracy.\n\n## Final Submission\nThe final submission combined predictions from the ResNet50 and VGG16-based U-Net models with a few second-level models trained by a teammate, which were averaged together.",
+  "rank": 5,
+  "competition_flow": "The pipeline manually labels training image scales, trains an SSD to detect bounding boxes and an XGBoost model to predict scale, applies iterative scale correction to test images, feeds scaled images into ResNet/VGG-U-Net hybrid models to generate class-specific heatmaps, sums the heatmaps to estimate counts, and averages these with second-level ensemble models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual labeling of training image scales",
+    "Extra scale augmentation",
+    "Preparing a set of sea lion squares",
+    "Downsampling test images by 2x initially",
+    "Iterative scale correction (downscale -> predict -> rescale -> predict again)",
+    "Marking each lion as a 3x3 square for heatmap training"
+  ],
+  "features_engineering": [
+    "Mean of predicted crops mean size",
+    "Size of different percentiles of rects sorted by detection confidence",
+    "Per-class aggregations of predicted bounding boxes"
+  ],
+  "models": [
+    "SSD",
+    "XGBoost",
+    "ResNet50",
+    "VGG16",
+    "U-Net decoder",
+    "second-level models"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "softmax loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission averages predictions from the ResNet50 and VGG16-based U-Net models with a few second-level models trained by a teammate.",
+  "insights": [
+    "Manually estimating and correcting for image scale distribution shifts between train and test sets is critical for accurate counting.",
+    "Using a fixed 3x3 square marker for heatmap training allows the total count to be derived simply by summing heatmap values and dividing by the marker area.",
+    "Scale mismatches cause class prediction shifts but preserve the total count accuracy when using the heatmap summation approach.",
+    "Adding residual blocks to a U-Net decoder improves performance, while increasing decoder stages or using the original U-Net degrades it."
+  ],
+  "critical_findings": [
+    "The test dataset's image scale is approximately 2x larger than the training dataset, causing a significant distribution shift that must be corrected.",
+    "Applying the estimated scale iteratively (downscale -> predict -> rescale -> predict again) yields a better scale match than a single pass.",
+    "A resolution 4x lower than the original image works better for the U-Net decoder than higher resolutions or the original U-Net architecture."
+  ],
+  "what_did_not_work": [
+    "Trying to use the original U-Net architecture for the decoder degraded results.",
+    "Adding more stages to the U-Net decoder to increase resolution also worsened performance."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/noaa-fisheries-steller-sea-lion-population-count/discussion/35491"
+}

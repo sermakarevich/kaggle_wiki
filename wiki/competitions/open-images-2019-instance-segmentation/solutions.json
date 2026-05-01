@@ -1,0 +1,69 @@
+{
+  "overall_summary": "This competition focused on instance segmentation for a highly imbalanced, hierarchical 300-class dataset (Open Images). Winning approaches consistently tackled severe class imbalance and class hierarchy through specialized sampling strategies, dataset splitting, and hierarchical mask expansion. Successful pipelines typically combined robust detection backbones with segmentation heads, leveraging multiscale training, heatmap averaging, and mask-level NMS to maximize final scores.",
+  "competition_flows": [
+    "The pipeline loads the Open Images dataset, applies hierarchical class rebalancing, trains multiple Cascade MRCNN models via mmdetection with multiscale augmentation, and generates submissions through multiscale TTA, mask-level NMS ensembling, and threshold tuning.",
+    "Raw Open Images annotations were filtered and converted based on class hierarchy and occlusion thresholds to create two dedicated datasets, which were used to train two separate maskrcnn-benchmark models on 8 V100 GPUs, with raw outputs submitted directly.",
+    "Raw images are processed through a class-balanced sampling strategy, fed into an FPN-based object detector to generate bounding boxes, which are then cropped and resized to train a ResNet152-C4 segmentation network; final masks are produced by averaging heatmaps from two ensembled models with and without horizontal flips."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Tiered per-class rebalancing (oversampling rare classes, downsampling frequent ones, random seed rotation per epoch)",
+    "Hierarchical mask expansion for parent classes",
+    "Multiscale training scales [(1333, 640), (1333, 960)]",
+    "Mask-level NMS during inference",
+    "Split classes into layer0 and layer1 groups based on hierarchy depth",
+    "Enforced fixed number of training images per class to handle imbalance",
+    "Removed non-target annotations occluding target objects by 25% or more",
+    "Converted non-target annotations to parent classes for layer0 dataset",
+    "Discarded non-target annotations without child classes for layer1 dataset",
+    "Filled bounding boxes of non-target annotations with children with gray masks for layer1 dataset",
+    "Class-balanced sampling across 300 classes to equalize instance probability",
+    "Cropping instances using ground truth boxes (training) or detected boxes (inference)",
+    "Resizing cropped images to 320x320",
+    "Output mask resolution set to 160x160",
+    "Horizontal flip augmentation applied during inference"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Cascade MRCNN (ResNet-101 + deformable module)",
+    "maskrcnn-benchmark",
+    "FPN with ResNeXt152 backbone",
+    "modulated deformable convolution layers",
+    "ResNet152-C4 with U-Net-like skip connections"
+  ],
+  "frameworks_used": [
+    "mmdetection",
+    "maskrcnn-benchmark"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "A sampled subset of the official validation set (2844 images for leaf models, 3841 for parent models) was used for learning rate scheduling and checkpoint selection."
+  ],
+  "ensembling": [
+    "The final submission ensembles three Cascade MRCNN leaf models across two scales and flips via RPN/BB NMS and mean mask aggregation, fuses parent predictions using mask-level NMS, and applies a max_per_img=200 threshold on a subset of test images.",
+    "Two segmentation models trained with different image sampling seeds are combined with and without horizontal flips, averaging their output heatmaps to improve the private LB score from 0.4740 to 0.4796."
+  ],
+  "insights": [
+    "Validation scores are significantly higher than LB but maintain a stable delta, making them reliable for checkpoint selection.",
+    "Hierarchical class expansion requires careful mask handling during training for parent models.",
+    "Dataset imbalance necessitates aggressive per-class rebalancing to maintain manageable epoch sizes.",
+    "Splitting the class hierarchy into two groups and training separate models eliminates the need to explicitly handle hierarchical relationships during training.",
+    "Filling bounding boxes of removed non-target annotations with gray masks prevents false positive loss signals that would otherwise arise from simply deleting annotations.",
+    "Enforcing a fixed number of training images per class effectively addresses class imbalance without requiring complex sampling strategies.",
+    "Class-balanced sampling across all 300 classes is critical for handling long-tail or imbalanced class distributions.",
+    "A two-stage detection-then-segmentation pipeline allows leveraging parent class bounding boxes to improve instance cropping during inference.",
+    "Averaging heatmaps from models trained with different random seeds and flip augmentations provides a reliable performance boost without complex calibration."
+  ],
+  "critical_findings": [
+    "Increasing max_per_img to 200 boosted scores but was only feasible for ~48% of test images due to submission file size limits and inference time constraints.",
+    "Mask-level NMS is necessary for ensembling parent/grandparent predictions instead of standard bbox NMS."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 7 (7th place solution): Validation scores maintain a stable delta relative to LB, making them reliable for checkpoint selection despite significant absolute differences.",
+    "rank 20 (20th place solution - maskrcnn-benchmark baseline): Filling bounding boxes of removed non-target annotations with gray masks prevents false positive loss signals that would arise from simply deleting annotations.",
+    "rank 11 (11th place solution [0.4796 private LB]): Class-balanced sampling across all 300 classes is critical for handling long-tail or imbalanced class distributions.",
+    "rank 20 (20th place solution - maskrcnn-benchmark baseline): Splitting the class hierarchy into two groups and training separate models eliminates the need to explicitly handle hierarchical relationships during training.",
+    "rank 11 (11th place solution [0.4796 private LB]): Averaging heatmaps from models trained with different random seeds and flip augmentations provides a reliable performance boost without complex calibration."
+  ]
+}

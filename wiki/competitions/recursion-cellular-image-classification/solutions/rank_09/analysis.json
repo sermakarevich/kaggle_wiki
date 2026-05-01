@@ -1,0 +1,76 @@
+{
+  "summary": "The author achieved 9th place by designing a robust training pipeline for multi-class cell type classification using 6-channel images. Key technical choices included applying bicubic super-resolution to small cell images, enforcing mixed precision training with gradual layer unfreezing to prevent divergence, and employing CosFace loss with cyclic linear scale annealing. The pipeline also incorporated unsupervised domain adaptation via gradient reversal and a novel progressive prediction post-processing step to handle class constraints within experiments.",
+  "extensive_summary": "## Pipeline & Training Strategy\nThe solution centers on a carefully tuned training pipeline for a multi-class classification task involving 6-channel images of cells. Recognizing that individual cells were too small for standard convolutions, the author applied bicubic super-resolution (up to 960x960), which significantly boosted scores compared to GAN-based approaches like ESRGAN. To manage VRAM constraints with large image sizes, mixed precision training was enforced. This required a crucial adjustment: gradual layer unfreezing (unfreezing 20% of head layers per epoch for the first 5 epochs) to prevent gradient explosion and divergence.\n\n## Loss Functions & Optimization\nThe core loss was CosFace, chosen for its stability in mixed precision, while ArcFace and AdaCos failed to converge. Optimization relied on SGD with momentum and gradient normalization, as Adam, Lookahead, and Ranger underperformed. Learning rate and scale were managed via Cyclic Linear Lr Annealing and Cyclic Linear Scale annealing (S_max=64, S_min=24), the latter inspired by the AdaCos paper. A Focal loss with gamma=32 was also applied.\n\n## Architecture & Domain Adaptation\nMultiple backbones were utilized (seresnet50, senet154, xception, inceptionresnetv2, densenet161, densenet201) with varying maximum input sizes. The target structure was redefined to predict a vector of 1108*4 + control classes per distinct cell type, drastically improving convergence. Unsupervised Domain Adaptation by Backpropagation (UDAB) was implemented using plate and cell type as domain labels, with the gradient reversal layer coefficient scheduled alongside the CosFace scale.\n\n## Prediction & Post-Processing\nPost-processing introduced prediction balancing and a progressive prediction strategy: for each experiment, the top 50% most probable classes were predicted first, removed from the candidate pool, and the process repeated for remaining samples. A data leak was also noted as part of the pipeline. Validation was conducted using a 3-fold split by experiments.",
+  "rank": 9,
+  "competition_flow": "Raw 6-channel cell images were super-resolved via bicubic interpolation, fed through multiple CNN backbones trained with mixed precision, CosFace loss, and domain adaptation, then post-processed with progressive prediction and class balancing to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Bicubic super-resolution (up to 960x960)",
+    "Mixed precision training",
+    "Gradual layer unfreezing (20% of head layers per epoch for 5 epochs)",
+    "Gradient normalization",
+    "Batch size 16 with accumulation up to 32"
+  ],
+  "features_engineering": [],
+  "models": [
+    "seresnet50",
+    "senet154",
+    "xception",
+    "inceptionresnetv2",
+    "densenet161",
+    "densenet201"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "CosFace loss",
+    "Focal loss (gamma=32)"
+  ],
+  "cv_strategy": "3-fold cross-validation by experiments",
+  "ensembling": "Ensembling details are not explicitly provided, but the pipeline leverages multiple backbone architectures and a 3-fold CV strategy, with post-processing applied via prediction balancing and progressive class removal.",
+  "insights": [
+    "Bicubic super-resolution significantly outperformed GAN-based methods for small cell images.",
+    "Gradual layer unfreezing is essential to prevent divergence when using mixed precision training.",
+    "Predicting distinct vectors for cell types drastically improves convergence.",
+    "Cyclic linear scale annealing effectively guides metric learning loss scaling.",
+    "Unsupervised domain adaptation via gradient reversal helps align plate and cell type distributions."
+  ],
+  "critical_findings": [
+    "GAN-based super-resolution (ESRGAN) performed worse than vanilla bicubic interpolation.",
+    "Adam, Lookahead, and Ranger optimizers failed to improve validation scores over SGD with momentum.",
+    "Concatenating two sites into a 12-channel image did not work."
+  ],
+  "what_did_not_work": [
+    "Mix-up",
+    "ArcFace",
+    "AdaCos",
+    "Deformable ConvNet",
+    "Deep Supervision",
+    "Weight Standardisation",
+    "Concatenation of two sites together to make 12-channel image"
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "AdaCos",
+      "url": "https://arxiv.org/abs/1905.00292",
+      "arxiv_id": "1905.00292"
+    },
+    {
+      "title": "Unsupervised Domain Adaptation by Backpropagation",
+      "url": "https://arxiv.org/abs/1409.7495",
+      "arxiv_id": "1409.7495"
+    },
+    {
+      "title": "Deformable ConvNet",
+      "url": "https://arxiv.org/pdf/1811.11168.pdf",
+      "arxiv_id": "1811.11168"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Prediction balancing implementation reference",
+      "url": "https://www.kaggle.com/c/quickdraw-doodle-recognition/discussion/73803#latest-438270"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110366"
+}

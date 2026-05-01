@@ -1,0 +1,48 @@
+{
+  "summary": "The authors developed a single-stage video classification model that combines 2.5D and 3D techniques to efficiently capture temporal information. They processed grayscale video frames by stacking three neighboring frames as channels and feeding five temporal steps through an EfficientNetV2 backbone, applying 3D convolutions only at the final block. Training utilized binary cross-entropy with hard labels concentrated in a small window around events, and pre-training on Soccernet data provided a measurable boost. Inference was optimized through resolution scaling, CPU threading, and alternating predictions between two models, followed by false positive reduction.",
+  "extensive_summary": "## Validation & Data Strategy\nThe team used a fixed train/validation split to tune their models, specifically reserving four validation videos (4ffd5986_0, 407c5a9e_1, 9a97dae4_1, and ecf251d4_0). They noted strong correlation between their local validation score (0.857) and the public leaderboard, and followed a standard practice of retraining the final model on all available labeled data.\n\n## Model Architecture & Training\nThe solution relies on a single-stage architecture that merges 2.5D and 3D approaches. Input frames were converted to grayscale and stacked as channels over three neighboring time steps. The backbone utilized either EfficientNetV2_b0 or EfficientNetV2_b1, as larger variants quickly overfitted on the limited dataset. To capture temporal dynamics without heavy computation, the model passed five distinct time steps (each with three stacked channels) through the 2.5D backbone, applying 3D convolution layers only in the final block and before pooling. This design preserved fast inference times with caching while still aggregating temporal context. The final submission combined 15 frames across the 2.5D and 3D domains. Training employed Mixup augmentation and binary cross-entropy with three target columns. The team found that hard labels within a small window around the actual event outperformed soft labeling strategies. Pre-training on Soccernet labels improved performance by ~0.02, whereas pseudo-label pre-training on unlabeled regions yielded no gains.\n\n## Inference & Optimization\nInference was heavily optimized: resolution was increased by 128 pixels, and the prediction kernel was threaded across CPU cores to maximize throughput. Instead of processing every frame, they predicted every second frame and blended results from two models by alternating them frame-by-frame. A final post-processing step filtered false positives. The complete two-model pipeline required roughly 5 hours per video, balancing performance with computational constraints.",
+  "rank": 1,
+  "competition_flow": "Video frames are converted to grayscale, stacked temporally as channels, and passed through a single-stage 2.5D/3D EfficientNetV2 model; inference is optimized via resolution scaling and CPU threading, predictions are blended across two alternating models, and false positives are filtered before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Grayscale conversion",
+    "Stacking three neighboring frames as input channels",
+    "Temporal stacking over five time steps (15 frames total)",
+    "Mixup augmentation",
+    "Increasing inference resolution by 128",
+    "CPU threading for kernel optimization",
+    "Predicting every second frame",
+    "Post-processing to reduce false positives"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetV2_b0",
+    "EfficientNetV2_b1",
+    "single-stage 2.5D/3D model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "binary cross-entropy with three target columns"
+  ],
+  "cv_strategy": "Fixed train/validation split using four specific validation videos (4ffd5986_0, 407c5a9e_1, 9a97dae4_1, ecf251d4_0) with strong correlation to the public leaderboard.",
+  "ensembling": "Blended predictions from two models by alternating between them frame-by-frame during inference, followed by post-processing to reduce false positives.",
+  "insights": [
+    "Grayscale input improved generalization to unseen data and reduced runtime compared to full color.",
+    "Larger backbones overfitted quickly on the small dataset, making EfficientNetV2_b0/b1 optimal.",
+    "Restricting 3D convolutions to the final block and pooling layer enabled fast inference with caching.",
+    "Hard labels in a small window around the event outperformed soft labels.",
+    "Pre-training on Soccernet labels improved the score, while pseudo-label pre-training on unlabeled data did not."
+  ],
+  "critical_findings": [
+    "Grayscale images generalized extremely well to completely unseen private data, contrary to typical color preference.",
+    "Larger model backbones tended to overfit quickly on the small competition dataset.",
+    "Pseudo-label pre-training on unlabeled regions and clips yielded no success despite experimentation."
+  ],
+  "what_did_not_work": [
+    "Pseudo-label pre-training on unlabeled regions and clips."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/359932"
+}

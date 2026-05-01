@@ -1,0 +1,148 @@
+{
+  "overall_summary": "This competition focused on RNA secondary structure prediction and per-nucleotide reactivity under varying environmental conditions, where biological data exhibited significant noise, structural uncertainty, and train/test distribution shifts. Winning approaches largely bypassed novel architecture design in favor of aggressive data preprocessing, multi-tool structural feature engineering, and robust pseudo-labeling pipelines. Success was ultimately driven by large-scale ensembling of heterogeneous sequence and graph models, coupled with careful validation strategies that accounted for sequence similarity and fold uncertainty.",
+  "competition_flows": [
+    "Preprocessing with error-based NaN masking and clustering-derived sample weights, cyclic pseudo-labeling on private test/random data, and clustering-based weighted ensembling",
+    "Pseudo-labeling SN_filter target combined with XGBoost stacking stabilized by Gaussian noise injection on OOF and test predictions",
+    "Converting BPPS matrices to color images for CNN embedding extraction, feeding into GRU/GCN/CNN architectures, and probability-weighted averaging across top 3 RNA foldings",
+    "Replacing structural files with EternaFold outputs, aggregating multi-tool BPPs, training CNN+GNN/GNN+GRU models over grouped CV, and Ridge stacking",
+    "Converting sequences/structures to numerical embeddings and statistical features, training diverse sequence/GNN architectures, and large-scale ensembling",
+    "Processing sequences with custom ARNIE/CapR edge/node features, training AE-GCN-RNN models with SNR-weighted samples across 10 folds, and uniform-weight blending"
+  ],
+  "data_reading": [
+    "BPPS matrices loaded and formatted as color images (RGB channels representing bond types and probabilities)",
+    "RNA sequences and structural info converted into numerical matrices, initially forming a (batch size, sequence length, 3) tensor before passing through an embedding layer"
+  ],
+  "data_processing": [
+    "Replaced SN_filter with NaN masking for high-error positions",
+    "Calculated edit distance for clustering to derive sample weights proportional to 1/sqrt(count_in_cluster)",
+    "Applied column weights [0.3, 0.3, 0.3, 0.05, 0.05]",
+    "Reversed sequences at train and test time with start/end encoding",
+    "Applied random target perturbations proportional to error/STD",
+    "Incorporated external ARNIE-augmented data for diversity",
+    "Skewed and converted BPPS matrices to color images",
+    "Applied CNN convolutions to reduce dimensions while maintaining sequence length",
+    "Averaged predictions across top 3 RNA foldings weighted by probability",
+    "Scaled predictions by a constant factor (e.g., 1.04)",
+    "Replaced original structure/predicted_loop_type/bpps files with EternaFold and its MFE structure",
+    "Added multi-tool BPPs (Vienna, ContraFold, RNAfold) as additional attention channels",
+    "Applied sampling weights based on log(SNR + 1.1)/2 during training",
+    "Clipped final predictions to [-0.5, 100]",
+    "Expanded distance matrices with Gaussian kernels across multiple gamma values",
+    "Diversified training data using SN_filter == 1 and SNR > 1 thresholds",
+    "Restricted evaluation to samples with SN_filter = 1"
+  ],
+  "features_engineering": [
+    "Distance matrix for distance embedding (raw or adjusted for primary pairs)",
+    "Distance to closest paired/unpaired position",
+    "Standard BPP/pairing-based features",
+    "BPPS matrices converted to color images representing bond types and probabilities",
+    "CNN embeddings extracted from BPPS images",
+    "Aggregated BPPS values (max, sum, nb_count, 2ndmax, 3rdmax)",
+    "Multi-tool BPPs as extra attention channels",
+    "Explicit avoidance of distance matrices",
+    "BPPS adjacency matrix",
+    "Sequence statistical features",
+    "Gaussian-expanded distance matrices",
+    "Fixed attention matrices",
+    "Edge features: BPPs from ARNIE/ContraFold2, Manhattan distance matrices",
+    "Node features: period-3 positional encoding, predicted loop type probabilities (CapR), sum/number of zeroes per BPP row, relative frequency probabilities of structure sequences from ARNIE packages"
+  ],
+  "models": [
+    "GRU",
+    "LSTM",
+    "CNN",
+    "Dense",
+    "XGBoost",
+    "Pseudo-label model",
+    "Custom CNN (Conv2D)",
+    "Deep GCN",
+    "AE Pretrain",
+    "GNN Attention CNN",
+    "CNN+GNN",
+    "CNN+GNN+GRU",
+    "Residual Graph Attention",
+    "SE-Residual block (1D conv)",
+    "Modified mrkmakr kernel",
+    "Modified takadaat kernel",
+    "Transformer",
+    "WaveNet",
+    "Self-supervised GNN",
+    "Auto-encoder",
+    "GCN"
+  ],
+  "frameworks_used": [
+    "TensorFlow",
+    "PyTorch"
+  ],
+  "loss_functions": [
+    "Reconstruction Loss/MAE (|y - y_hat|) for the auto-encoder"
+  ],
+  "cv_strategies": [
+    "7-fold StratifiedGroupKFold grouped by sequence similarity using agglomerative clustering with Hamming distance",
+    "10-fold cross-validation"
+  ],
+  "ensembling": [
+    "Clustering-based weighted ensembling (mean within clusters, weights based on intuition)",
+    "XGBoost stacking with Gaussian noise injection on OOF and test predictions",
+    "Probability-weighted averaging across top 3 RNA foldings combined with correlation-based model filtering and architecture-weighted blending",
+    "Ridge stacking using all model columns as features to predict individual targets",
+    "Large-scale heterogeneous model ensembling for robustness against noise and distribution shifts",
+    "Uniform-weight blending of GRU/LSTM combinations, further blended with public notebooks and legacy models"
+  ],
+  "insights": [
+    "Pseudo-labeling the private test set contributed at least 80 bps to the final score.",
+    "Using a \"save and load\" checkpoint mechanism prevents pseudo-labeling from degrading validation scores during later training stages.",
+    "Prioritizing model diversity and correlation over feature/model selection is crucial when pseudo-labeling leaks make cross-validation unreliable.",
+    "Pseudo-labeling a randomly generated dataset alongside the private test set significantly improves final blending diversity.",
+    "Strong correlation between CV and LB scores means extensive leaderboard tuning is unnecessary.",
+    "Adding Gaussian noise to OOF and test predictions effectively stabilizes stacking when out-of-fold fluctuations are drastic.",
+    "RNA structure predictions are inherently uncertain and probabilistic, so leveraging multiple foldings improves robustness.",
+    "Converting BPPS matrices into color images allows standard CNNs to effectively capture base-pairing probabilities.",
+    "Scaling LB predictions by a constant factor (1.04) can significantly improve both public and private leaderboard scores.",
+    "Replacing original structural files with EternaFold and MFE structures provided a substantial performance boost.",
+    "Grouping folds by sequence similarity via Hamming distance clustering is crucial for robust validation in sequence-based tasks.",
+    "Using all five target columns as features during Ridge stacking improves generalization across prediction targets.",
+    "Diversifying training data across different signal-to-noise thresholds is crucial for handling noisy biological sequences.",
+    "GNNs, particularly those leveraging self-supervised learning, are highly effective for capturing RNA structural relationships.",
+    "Large ensembles of heterogeneous models significantly boost generalization when train and test sequence lengths differ.",
+    "Small data sizes hinder neural networks from learning sensible features, making heavy feature engineering essential.",
+    "Replacing provided BPPs with generated ones may be more effective than adding them as extra features.",
+    "Graph-based distances like Dijkstra would likely outperform Manhattan distances for this task."
+  ],
+  "critical_findings": [
+    "Positions 91-130 in the test set exhibited much higher prediction variance than earlier positions, suggesting they are less stable or handled differently by the scoring system.",
+    "Distance features to closest paired/unpaired positions are highly effective for simple models but may actually deteriorate performance in complex models by preventing attention layers from learning them.",
+    "Using blending predictions as pseudo-labels introduces fold leakage, rendering cross-validation untrustworthy and making the public leaderboard the only reliable validation metric.",
+    "Pseudo-label model OOF predictions can exhibit drastic fluctuations that cause overfitting during stacking, which can be mitigated by noise injection.",
+    "The provided RNA structures are only guesses with significant uncertainty, meaning relying on a single structure is suboptimal.",
+    "Multiplying public LB predictions by 1.04 improved the LB score, a counterintuitive but effective post-processing trick.",
+    "MEA-based structures did not improve scores despite initial expectations.",
+    "Pre-training improved public leaderboard scores but had no clear impact on the private leaderboard.",
+    "Scaling predictions based on EternaBench experiments yielded unclear results and was ultimately abandoned.",
+    "Converting RNA sequences and structural data individually rather than together yielded better cross-validation performance.",
+    "The train/test sequence length mismatch (107 vs. 130) is a major source of generalization failure that requires specific mitigation strategies.",
+    "GNNs based on self-supervised learning were a dominant technique among top-performing solutions.",
+    "Blending GRU and LSTM combinations provided a slight but consistent performance boost.",
+    "Using signal-to-noise ratio for sample weighting allowed training on all data while focusing evaluation on high-quality samples.",
+    "3D folding features improved simple LSTMs but deteriorated the AE+LSTM architecture."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling the private dataset and positions 68-107 of the train set initially did not work and showed higher variance, prompting a shift to using only the first 91 positions.",
+    "Converting sequences and structural data together as a single input initially underperformed on CV scores compared to individual conversion.",
+    "Initially excluding GNNs from the pipeline proved suboptimal compared to later integration.",
+    "3D foldings with angle information",
+    "RNAup, Shaker, MXFold",
+    "Spectral representations from a specific biorxiv paper",
+    "Richer graph representations with amino-acid information",
+    "Entropy features",
+    "Atom information"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Pseudo-labeling the private test set contributed at least 80 bps to the final score.",
+    "rank 1 (1st place solution): Using a \"save and load\" checkpoint mechanism prevents pseudo-labeling from degrading validation scores during later training stages.",
+    "rank 2 (2nd Place Solution): Adding Gaussian noise to OOF and test predictions effectively stabilizes stacking when out-of-fold fluctuations are drastic.",
+    "rank 3 (33rd Place - RNA Folding Analysis): Scaling LB predictions by a constant factor (1.04) can significantly improve both public and private leaderboard scores.",
+    "rank 6 (6th place solution (UPDATED)): Grouping folds by sequence similarity via Hamming distance clustering is crucial for robust validation in sequence-based tasks.",
+    "rank 9 (9th solution): The train/test sequence length mismatch (107 vs. 130) is a major source of generalization failure that requires specific mitigation strategies."
+  ]
+}

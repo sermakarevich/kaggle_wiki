@@ -1,0 +1,109 @@
+{
+  "overall_summary": "The HPA v18 competition focused on multi-label organelle classification from high-resolution fluorescence microscopy images, characterized by extreme class imbalance, distribution shifts, and subtle visual distinctions between biologically similar structures. Winning approaches consistently prioritized validation stability through rigorous duplicate removal, label ratio calibration, and adversarial or antibody-ID splits over architectural complexity. Top solutions leveraged diverse CNN ensembles, metric learning corrections, and pragmatic post-processing techniques rather than novel network designs to secure leaderboard gains.",
+  "competition_flows": [
+    "Raw images cleaned/normalized -> DenseNet121 classifier (Focal/Lovasz) -> TTA/calibration -> ResNet50 metric learning NN -> thresholded neighbor replacement -> submission.",
+    "Official/external data split/deduped -> per-image norm/AutoAugment -> ResNet-34/InceptionV3/SE-ResNeXt50 (Adam/focal) -> weight averaging/TTA/proportion-matching thresholding -> submission.",
+    "512x512 RGB loaded/augmented -> 14 CNNs (differential LR/combined losses) -> stacking (LightGBM/linear/voting) -> submission.",
+    "Images resized/cropped -> GAPNet/ResNet18/Dual Loss ResNet34 (weighted BCE/F1 + seg loss) -> thresholding/ensembling (~25 models) -> submission.",
+    "RGB/HPA data -> modified ResNet/Inception (custom 2D-plane pooling) -> weighted averaging + duplicate probability averaging + threshold tuning -> submission.",
+    "External HPA grayscale -> augmentations -> 6 CNNs (NAdam/layer-wise LR/BCE) -> 12 TTA -> fixed threshold 0.205 -> stage 1/2/teammate ensemble -> submission.",
+    "Deduplicated images -> diverse CNNs (gamma correction/heavy aug) -> hybrid expert-model + threshold-tuned top-prediction ensemble -> submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Duplicate removal via hash/phash/ahash/imagehash methods",
+    "Train+test or per-image mean/std normalization",
+    "Multi-scale resizing (256x256, 512x512, 768x768, 1024x1024)",
+    "Geometric/color augmentations (rotations, flips, AutoAugment, brightness, D4, wrap, contrast, affine, add/multiply)",
+    "Test-time augmentation (TTA) averaging or max probability selection",
+    "Label ratio/proportion matching thresholding",
+    "External HPA data integration (RGB, grayscale, RGBY, manual label correction)",
+    "Yellow channel exclusion/inclusion experiments",
+    "Learnable gamma correction per channel",
+    "Test set duplicate detection via pairwise correlation & probability averaging",
+    "Explicit data leak inclusion/exclusion across runs"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet121",
+    "ResNet50",
+    "ResNet-34",
+    "InceptionV3",
+    "SE-ResNeXt50",
+    "InceptionV4",
+    "BN-Inception",
+    "Xception",
+    "LightGBM",
+    "simple neural network",
+    "linear models",
+    "GAPNet",
+    "ResNet18",
+    "SE-Blocks",
+    "Multi Head Attention Module",
+    "GapNet style/Feature Pyramid"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "FocalLoss",
+    "Lovasz Loss",
+    "ArcFaceLoss",
+    "CrossEntropyLoss",
+    "Focal loss (gamma=2)",
+    "LSEP loss",
+    "weighted BCE and F1 loss",
+    "dual loss (classification + segmentation loss)",
+    "BCE loss"
+  ],
+  "cv_strategies": [
+    "Validation split per Kaggle link with fixed class ratios matching training set; public LB as secondary validation; metric learning split by antibody-ID.",
+    "5-fold CV on 9/10 data with 1/10 held out for ensembling.",
+    "Adversarial validation to create an 8K holdout set based on test similarity; folds-inside-folds scheme for stacking.",
+    "5-fold CV with different schemes across models to maximize diversity.",
+    "Standard 5-fold cross-validation."
+  ],
+  "ensembling": [
+    "Single model/fold combined with metric learning correction and label ratio post-processing.",
+    "Weighted averaging ensemble of three models (last 10 checkpoints), 8-fold TTA, per-class proportion-matching thresholds.",
+    "14 CNNs via stacking (linear models/voting for small classes, LightGBM for others), 32-way TTA.",
+    "~25 models ensembled (four 5-fold GAPNet, two 5-fold Dual Loss ResNet), custom thresholding.",
+    "Weighted average of ten models (various ResNet/Inception at 1024x1024/768x768), duplicate probability averaging, class-specific threshold tuning.",
+    "Ensemble of stage 1, stage 2, and teammate models with fixed 0.205 threshold.",
+    "Hybrid strategy: class-specific expert models + one-vote ensembling with heuristic threshold adjustment for top predictions."
+  ],
+  "insights": [
+    "Focal Loss is a more reliable validation metric than F1 for imbalanced medical imaging tasks.",
+    "Fixing predicted class ratios to match the training set stabilizes validation and allows the public LB to serve as a trustworthy validation signal.",
+    "Metric learning can effectively correct rare class predictions and improve scores when standard CNN features are insufficient.",
+    "Label ratio calibration is critical when train/test distributions differ.",
+    "Tracking macro F1 for early stopping can be misleading when class distributions are imbalanced, as rare class improvements may mask degradation in majority classes.",
+    "Macro F1 is highly sensitive to threshold selection in imbalanced settings, making proportion-matching thresholds more reliable than complex search methods.",
+    "Differential learning rates with gradual reduction effectively preserve pretrained ImageNet weights."
+  ],
+  "critical_findings": [
+    "Macro F1 soft loss performs poorly with small batch sizes and rare classes.",
+    "Complex multi-label classification architectures did not outperform a simple DenseNet121.",
+    "Replacing only ~1000-1300 test samples via metric learning thresholding yielded a massive 0.03+ score improvement.",
+    "CNN features alone are inadequate for nearest-neighbor search in this domain.",
+    "Optimizing for macro F1 during training can lead to poor leaderboard performance because it masks the decline in F1 scores for high-proportion classes.",
+    "Global average pooling yielded worse performance than custom weight-map-based logit aggregation for 1024x1024 inputs.",
+    "Mixup augmentation likely failed because the green channel carries critical information that mixup disrupts."
+  ],
+  "what_did_not_work": [
+    "Tried all kinds of network structures from multi-label classification papers without improvement.",
+    "Attempted to adjust rare class counts by 2-5 samples for LB gains, which proved dangerous and unstable.",
+    "Initially tried using raw CNN features for nearest-neighbor search, but found them insufficient.",
+    "Training additional models beyond the final three resulted in worse ensemble performance.",
+    "Complex threshold search methods failed to improve results compared to simple proportion-matching.",
+    "Training on RGBY color space provided no benefit over RGB alone, contradicting initial assumptions about the yellow channel.",
+    "Searching for an optimal threshold was ineffective, so a fixed threshold of 0.205 was adopted instead."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (A CNN classifier and a Metric Learning model,1st Place Solution ): Focal Loss is a more reliable validation metric than F1 for imbalanced medical imaging tasks.",
+    "rank 1 (A CNN classifier and a Metric Learning model,1st Place Solution ): Replacing only ~1000-1300 test samples via metric learning thresholding yielded a massive 0.03+ score improvement.",
+    "rank 3 (3rd place solution with code.): Global average pooling may perform poorly on high-resolution inputs like 1024x1024, necessitating custom logit aggregation layers.",
+    "rank 8 (8 place solution writeup): Biological similarity between organelles like lysosomes and endosomes makes visual distinction nearly impossible for models.",
+    "rank 8 (8 place solution writeup): Mixup augmentation likely failed because the green channel carries critical information that mixup disrupts.",
+    "rank 12 (12th place solution): Learning independent gamma parameters per channel initialized at 1 effectively corrects dark exposures without requiring complex context-aware layers.",
+    "rank 12 (12th place solution): Rare classes were likely eliminated by data leaks, making the detection of even a single sample critically important for the final score."
+  ]
+}

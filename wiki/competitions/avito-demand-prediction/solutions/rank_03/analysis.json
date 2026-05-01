@@ -1,0 +1,78 @@
+{
+  "summary": "The author achieved 3rd place by combining two distinct ensembles: one using a standard 5-fold validation schema and another using a time-series schema that explicitly mimics the gap between training and test data. Key technical choices included extensive feature engineering with TF-IDF, Word2Vec, pretrained FastText, and CNN-derived image features, alongside careful handling of categorical and numerical features. The final solution blended a time-series stack (35%) and a 5-fold stack (65%), with LightGBM and neural networks serving as the primary base models. The approach emphasized stability through a 4-day gap for likelihood calculations and effective stacking to maximize cross-channel information.",
+  "extensive_summary": "## Ensemble Architecture & Validation Strategy\nThe solution relies on averaging two distinct ensembles. The first ensemble follows a standard 5-fold cross-validation schema. The second ensemble addresses the temporal gap between training and test data by implementing a time-series validation scheme. Specifically, the author trained on the first six days of training data and validated on days ten through thirteen, deliberately excluding days six through nine to mimic the real-world gap. For likelihood calculations of categorical features, a fixed 4-day gap was applied to ensure stability, yielding similar cross-validation and leaderboard performance.\n\n## Feature Engineering\nA wide array of features was constructed to capture textual, visual, and numerical patterns. Text features included TF-IDF on words (2-grams for descriptions, 1-grams for params/title) and characters (5-grams), alongside Word2Vec-based features (which outperformed FastText) and pretrained FastText embeddings. Image features were extracted using VGG16, VGG19, ResNet, and Xception models, along with image quality metrics. Numerical and categorical features were processed through binning, group-by aggregations (e.g., average words per user, average display days), text-based counts (uppercase, punctuation, emojis), and location features derived from latitude/longitude. Crucially, likelihoods and counts were computed for almost all 3-way categorical interactions, with user_id interactions excluded in the k-fold approach to prevent overfitting but retained in the time-series approach for a performance boost.\n\n## Model Training & Stacking\nLightGBM served as the primary model, optimized with cross-entropy loss. Neural networks utilized two stacked bidirectional GRUs on text (combining FastText and custom Word2Vec embeddings) alongside numerical features, with categorical features (excluding user_id) mapped to 100-dimensional embedding layers. The objective was binary cross-entropy with a sigmoid output. Additional NNs were run per feature channel (image, text, character) with minimal categorical embeddings and likelihood features to maximize second-level information. Stacking was performed using LightGBM, neural networks with two hidden layers and MSE loss, and sklearn's ExtraTreesRegressor. The final public/private score was achieved by blending 35% of the time-series stack with 65% of the 5-fold stack.",
+  "rank": 3,
+  "competition_flow": "Raw data was processed into textual, visual, and numerical features using TF-IDF, Word2Vec, FastText, and pretrained CNNs, then fed into LightGBM and GRU-based neural networks trained under both 5-fold and time-series validation schemes, with predictions stacked and blended to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Text stemmed using nltk",
+    "Description, title, and params concatenated into one field separated by a dividing character",
+    "Numerical features (e.g., price) binned",
+    "Categorical features mapped to embedding layers",
+    "Image quality metrics extracted"
+  ],
+  "features_engineering": [
+    "TF-IDF on words (2-grams on description, 1-gram on params/title)",
+    "TF-IDF on characters (5-grams)",
+    "Word2Vec-based features on words",
+    "Pretrained FastText features on words",
+    "Image quality features",
+    "VGG16 and VGG19 features",
+    "ResNet prediction features (object top 3)",
+    "Inception prediction features (object top 3)",
+    "Xception prediction features (object top 3)",
+    "Binned numerical features (e.g., price)",
+    "Group-by user type aggregations (average words, average display days)",
+    "Text-based counts (uppercase, punctuation, emojis)",
+    "Location features from latitude and longitude",
+    "Likelihoods and counts on almost all 3-way categorical interactions (user_id excluded for k-fold, included for time-series)"
+  ],
+  "models": [
+    "LightGBM",
+    "Bidirectional GRU",
+    "Ridge",
+    "ExtraTreesRegressor"
+  ],
+  "frameworks_used": [
+    "sklearn",
+    "nltk"
+  ],
+  "loss_functions": [
+    "cross-entropy",
+    "binary cross-entropy with sigmoid",
+    "MSE"
+  ],
+  "cv_strategy": "Standard 5-fold cross-validation; Time-series validation (train on days 0-5, validate on days 10-13, exclude days 6-9 to mimic gap); Time-series validation (train on days 10-11, validate on remaining days)",
+  "ensembling": "The final submission was a blend of two stacked ensembles, combining 35% of the time-series stack and 65% of the 5-fold stack, with LightGBM and neural networks weighted equally in the time-series stack and Ridge/ExtraTreesRegressor used as second-level stackers.",
+  "insights": [
+    "A fixed 4-day gap for calculating categorical feature likelihoods provided stability and aligned CV with LB performance.",
+    "Word2Vec features trained on the dataset outperformed pretrained FastText features.",
+    "Running separate neural networks per feature channel (image, text, character) and stacking them maximized second-level information compared to a single monolithic network.",
+    "User_id likelihoods significantly boosted performance in the time-series approach but caused overfitting in the k-fold approach."
+  ],
+  "critical_findings": [
+    "Excluding user_id interactions in the k-fold approach prevented overfitting, whereas including them in the time-series approach provided a good boost, highlighting the importance of validation schema on feature selection.",
+    "Stacking per-channel neural networks alone yielded a comparatively weak score (~.216) at the second level compared to LightGBM, showing that channel-specific models complement rather than replace ensemble stacking."
+  ],
+  "what_did_not_work": [
+    "Stacking the per-channel neural networks alone yielded a comparatively weak score (~.216) at the second level compared to LightGBM.",
+    "Restacking did not improve performance for the time-series approach."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Image features and quality ideas",
+      "url": "https://www.kaggle.com/shivamb/ideas-for-image-features-and-image-quality"
+    },
+    {
+      "description": "VGG16 train features",
+      "url": "http://%20https://www.kaggle.com/bguberfain/vgg16-train-features"
+    },
+    {
+      "description": "Extract Avito image features via Keras VGG16",
+      "url": "http://%20https://www.kaggle.com/classtag/extract-avito-image-features-via-keras-vgg16"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/avito-demand-prediction/discussion/59885"
+}

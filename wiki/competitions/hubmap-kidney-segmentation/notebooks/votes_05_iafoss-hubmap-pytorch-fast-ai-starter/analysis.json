@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook provides a starter training pipeline for the HuBMAP kidney tissue segmentation competition using fast.ai and PyTorch. It demonstrates a custom U-shaped architecture (UneXt50) that integrates a semi-supervised ResNeXt50 backbone, Feature Pyramid Network (FPN), Atrous Spatial Pyramid Pooling (ASPP), and pixel shuffle upsampling to efficiently capture multi-scale features and large receptive fields. The author emphasizes preventing data leakage by grouping tiles from the same source image during cross-validation, and introduces a symmetric Lov\u00e1sz loss combined with threshold-optimized Dice metrics for robust training and evaluation. Readers should take away practical tricks for medical image segmentation, including targeted augmentation strategies, architectural modifications for faster convergence, and inference techniques like TTA and dynamic threshold selection.",
+  "purpose": "training",
+  "competition_flow": "Loads 256x256 kidney tissue tiles and masks, splits them into 4 folds while preserving image-level integrity, trains a custom UneXt50 segmentation model with symmetric Lov\u00e1sz loss and threshold-optimized Dice metrics, and generates validation masks using TTA and optimal threshold selection.",
+  "data_reading": [
+    "Custom HuBMAPDataset class loads 256x256 RGB tiles and grayscale masks using cv2.imread, converts images from BGR to RGB, and normalizes pixel values using precomputed mean and standard deviation arrays before converting to PyTorch tensors."
+  ],
+  "data_processing": [
+    "Albumentations pipeline with horizontal/vertical flips, random 90-degree rotation, shift/scale/rotation, optical/grid distortion, and color/brightness/contrast augmentations; Test-Time Augmentation (TTA) with axis flips during inference; dynamic threshold selection to maximize the Dice metric per fold."
+  ],
+  "features_engineering": [],
+  "models": [
+    "UneXt50",
+    "ResNeXt50_32x4d_ssl"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "pytorch",
+    "albumentations",
+    "opencv",
+    "scikit-learn",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "symmetric_lovasz"
+  ],
+  "cv_strategy": "KFold(n_splits=4, shuffle=True, random_state=2020) on image IDs to ensure tiles from the same source image remain in the same fold and prevent leakage.",
+  "ensembling": "The notebook trains four folds independently without explicit averaging, but applies Test-Time Augmentation (TTA) with flips during inference and uses a threshold search to maximize the Dice metric per fold.",
+  "insights": [
+    "Grouping tiles by source image during CV prevents leakage from highly similar patches.",
+    "FPN and ASPP effectively address gradient flow and large receptive field limitations in U-Net architectures.",
+    "Pixel shuffle upsampling avoids the artifacts common with transposed convolutions.",
+    "Semi-supervised ImageNet weights accelerate convergence compared to standard supervised weights.",
+    "Symmetric Lov\u00e1sz loss improves segmentation by penalizing errors on both positive and negative classes."
+  ],
+  "critical_findings": [
+    "Using 256x256 tiles is a computational compromise for a starter code, as 1024x1024 tiles yield a slight CV boost but require more resources.",
+    "The fastai freeze_to(-1) method fails to freeze the encoder, requiring manual parameter iteration instead."
+  ],
+  "what_did_not_work": [
+    "The fastai learn.freeze_to(-1) method does not work as expected for freezing the encoder, necessitating manual iteration through learn.opt.param_groups[0]['params'] to disable gradients."
+  ],
+  "source_url": "https://www.kaggle.com/code/iafoss/hubmap-pytorch-fast-ai-starter",
+  "votes": 610
+}

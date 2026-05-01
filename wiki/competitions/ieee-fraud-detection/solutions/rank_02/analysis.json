@@ -1,0 +1,68 @@
+{
+  "summary": "The author joined a team late in the competition and focused on adding model diversity through custom feature engineering and a specialized time-series cross-validation scheme. They engineered frequency encodings to align train/test distributions, derived composite user IDs from transaction sequences, and created aggregate features based on time intervals and amounts between successive transactions. Target encoding of these user IDs and team-derived transaction chains significantly boosted performance. The final score improvement came from leveraging the dataset's inherent property that fraudulent cards tend to remain fraudulent over time, implemented via post-processing overrides.",
+  "extensive_summary": "## Data Cleaning and Cross-Validation\nThe author addressed distribution shifts between train and test by screening features and replacing raw categorical values with frequency encodings to prevent private LB drops. For time-series data with a significant gap between train and test, they implemented a forward-chaining cross-validation scheme mimicking long-term forecasting, training four models per type and averaging validation AUCs. This scheme was used to evaluate features, tune hyperparameters, and select the final feature set.\n\n## Feature Engineering\nInitial feature selection used LightGBM with a modified permutation importance approach, retaining features only if permuting them degraded all four fold predictions. The author derived two composite user IDs (`uid1`, `uid2`) combining transaction day offsets, card IDs, addresses, and email domains. Instead of using these IDs directly, they computed aggregate features over transaction sequences (counts, next transaction time deltas, mean/std/median of time deltas and amounts). Target encoding of these UIDs and team-derived transaction chains pushed the LightGBM model to ~0.9606 public LB.\n\n## Final Blend and Insights\nThe team blended predictions from LightGBM, XGBoost, and CatBoost models alongside teammates' high-performing models. The breakthrough came from recognizing the dataset's temporal fraud persistence property. While lag variables helped, a direct post-processing step that overrode predictions to mark future transactions as fraudulent if a card was previously flagged yielded the final score jump. The author also notes that iterative lag-based stacking failed due to CV/LB divergence, highlighting the risks of temporal leakage in this approach.",
+  "rank": 2,
+  "competition_flow": "Raw transaction data was cleaned via frequency encoding, processed through a forward-chaining time-series CV to select features and tune models, augmented with sequence-based aggregate features and target-encoded user IDs, and finally blended across LightGBM/XGBoost/CatBoost with temporal fraud-persistence post-processing to generate the submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Frequency encoding of categorical features to align train/test distributions",
+    "Discarding raw features that cause distribution shifts",
+    "Forward-chaining cross-validation scheme for time-series data",
+    "Target encoding of derived user IDs and transaction chains",
+    "Post-processing overrides based on temporal fraud persistence"
+  ],
+  "features_engineering": [
+    "Frequency encoding of all features",
+    "Composite user IDs (`uid1`, `uid2`) combining `(day - D1)`, `card1`, `addr1`, and `P_emaildomain`",
+    "Aggregate sequence features over UIDs including transaction counts, next transaction time deltas, and mean/std/median of time deltas and amounts",
+    "Target encoding of UIDs and team-derived transaction chains"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "CatBoost"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "catboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Forward-chaining time-series cross-validation with 4 folds mimicking long-term forecasting (e.g., 0 | 2 3 4 5 6, 0 1 | 3 4 5 6, etc.), averaging AUC scores across folds for evaluation and feature selection.",
+  "ensembling": "The team blended predictions from LightGBM, XGBoost, and CatBoost models alongside teammates' high-performing models, and applied a final post-processing step that overrode predictions to mark future transactions as fraudulent if a card had been previously flagged, leveraging the dataset's temporal fraud persistence property.",
+  "insights": [
+    "Frequency encoding is essential for aligning train/test distributions when test sets contain unseen categorical values.",
+    "Forward-chaining CV effectively mimics long-term forecasting gaps in time-series fraud detection.",
+    "Deriving composite user IDs from transaction sequences and computing aggregate time/amount features significantly boosts model performance.",
+    "Leveraging the inherent temporal property that fraudulent cards tend to remain fraudulent over time can yield substantial score improvements via post-processing."
+  ],
+  "critical_findings": [
+    "Using derived user IDs directly as features initially caused overfitting, but switching to aggregate sequence features and later target encoding resolved it.",
+    "Iterative lag-based stacking (averaging past predictions to create a temporal shift feature) caused CV to skyrocket while LB dropped, highlighting the risk of temporal leakage or distribution shift in this approach."
+  ],
+  "what_did_not_work": [
+    "Iterative lag-based stacking (averaging past predictions to create a temporal shift feature) caused CV to skyrocket and LB to drop by 0.01.",
+    "Not merging low-frequency values (as done in a previous Malware competition) was a missed opportunity due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Team story and collaboration details",
+      "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111159"
+    },
+    {
+      "description": "Methodology for finding card IDs",
+      "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111559"
+    },
+    {
+      "description": "Full team narrative and solution breakdown",
+      "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111554"
+    },
+    {
+      "description": "Discussion on permutation importance technique",
+      "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/107877#latest-635386"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ieee-fraud-detection/discussion/111321"
+}

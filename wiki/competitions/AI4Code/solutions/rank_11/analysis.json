@@ -1,0 +1,64 @@
+{
+  "summary": "The authors propose a \"Nested Transformers\" architecture for the AI4Code competition, consisting of a cell transformer that encodes individual cell tokens and a notebook transformer that models cross-cell interactions via self-attention. Key innovations include a modified input format that explicitly separates code and markdown tokens, hand-crafted cell features (type and code-cell percentile rank) expanded via fully connected layers, and an aggregation attention layer to dynamically weight token and feature embeddings. The model employs a double-head training setup with a pointwise head for percentile rank prediction (L1 loss) and an auxiliary pairwise head for next-cell prediction (cross-entropy loss), with the latter improving validation scores despite being excluded from inference. The final submission is an ensemble of four pre-trained backbones (CodeBERT, DeBERTa-large, DeBERTa-base, DistilBERT) with a minor post-processing step to enforce the known code cell order.",
+  "extensive_summary": "## Architecture Overview\nThe solution introduces \"Nested Transformers,\" a two-level architecture designed to predict the correct ordering of code and markdown cells in a Jupyter notebook. The first level, the **Cell Transformer**, acts as a standard transformer encoder to encode individual cell tokens. The second level, the **Notebook Transformer**, employs a transformer encoder with cell-to-cell self-attention to capture interactions across the entire notebook. The notebook transformer consists of 6 encoder layers with 8 self-attention heads each, adjusting each cell's embedding based on its peers.\n\n## Input Formatting & Features\nThe authors modified the input format to explicitly separate cell types: `<code><sep><source_tokens>` or `<mark><sep><source_tokens>`. To address the unknown ordering of markdown cells versus the known ordering of code cells, they engineered two cell-level features: cell type (1 for code, 0 for markdown) and the percentile rank among code cells (0 for markdown). These features are projected via fully connected layers to match the token embedding dimension and concatenated with the token embeddings. An **Aggregation Attention** layer then learns to weight these token and feature embeddings, normalizing the weights via softmax to produce a final cell embedding.\n\n## Training Objectives & Heads\nThe model employs a double-head architecture. The **Pointwise Head** predicts the percentile rank for each cell using L1 loss. The **Pairwise Head** predicts whether cell B immediately follows cell A using cross-entropy loss. Crucially, only the pointwise head is used for inference, where cells are ranked by their predicted percentile. The pairwise head is strictly auxiliary but was found to boost validation scores by approximately 0.03.\n\n## Post-Processing & Ensembling\nA minor post-processing step corrects predicted code cell orders if they violate the ground truth order by swapping them based on the known sequence. This yielded only marginal gains, as the cell features already taught the model the order effectively. The final submission is an ensemble of four cell transformer backbones: CodeBERT, DeBERTa-large, DeBERTa-base, and DistilBERT.",
+  "rank": 11,
+  "competition_flow": "Raw notebook cells are tokenized and formatted with explicit code/markdown separators, passed through a cell transformer with hand-crafted positional features and aggregation attention, then processed by a notebook transformer with a double-head loss setup; the final submission is an ensemble of four pre-trained backbones with a minor code-order correction post-processing step.",
+  "data_reading": [],
+  "data_processing": [
+    "Input formatted as <code><sep><source_tokens> or <mark><sep><source_tokens>",
+    "Aggregation attention layer normalizes weights via softmax",
+    "Post-inference code order correction swaps cells if predicted ranks violate known order"
+  ],
+  "features_engineering": [
+    "Cell type (code=1, markdown=0)",
+    "Percentile rank among code cells (0 for markdown)",
+    "FC layer expansion to match token embedding dimension",
+    "Concatenation with token embeddings"
+  ],
+  "models": [
+    "Nested Transformers",
+    "CodeBERT",
+    "DeBERTa-large",
+    "DeBERTa-base",
+    "DistilBERT"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "L1 Loss",
+    "Cross-entropy loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final model is an ensemble of four cell transformer backbones (CodeBERT, DeBERTa-large, DeBERTa-base, and DistilBERT), with inference relying solely on the pointwise head's predicted percentile ranks and a minor post-processing step to enforce the known code cell order.",
+  "insights": [
+    "Cell features effectively inform the model about known code cell positions despite unknown markdown ordering.",
+    "Aggregation attention successfully learns to weight token and feature embeddings, improving cell representation.",
+    "The auxiliary pairwise head significantly boosts validation scores even though it is not used during inference."
+  ],
+  "critical_findings": [
+    "The pairwise head boosts validation scores by ~0.03 despite being excluded from inference, suggesting it acts as a strong regularizer or provides useful gradient signals.",
+    "Code order correction via swapping yields only marginal gains because the model already learns the code sequence well from the cell features alone."
+  ],
+  "what_did_not_work": [
+    "Using pairwise head predictions greedily with code order constraints.",
+    "Using pairwise head as a distance matrix solved via LKH for the Sequential Ordering Problem.",
+    "Training two cell transformer backbones end-to-end together and relying on aggregation attention to merge them."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ShinSiangChoong/kaggle_ai4code_nested_transformers",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion comment verifying input format modification",
+      "url": "https://www.kaggle.com/competitions/AI4Code/discussion/343680#1907307"
+    },
+    {
+      "description": "Kaggle discussion comment verifying aggregation attention",
+      "url": "https://www.kaggle.com/competitions/AI4Code/discussion/343680#1909812"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/AI4Code/discussion/343680"
+}

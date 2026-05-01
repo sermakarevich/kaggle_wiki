@@ -1,0 +1,61 @@
+{
+  "summary": "The author generated approximately 10.6 million images from curated and AI-generated prompts to train vision-language models. They utilized a two-stage training pipeline, pretraining on a large, filtered dataset before fine-tuning on a high-quality subset. Key architectural modifications included removing the LLM component from BLIP-2, applying LoRA to bottom layers, and adding a large fully connected layer before the output head. The final submission consisted of a weighted ensemble of embeddings from ViT-Large, ConvNeXt-XXLarge, and BLIP-2.",
+  "extensive_summary": "## Data Curation and Generation\nThe author prioritized diverse, high-quality data by combining DiffusionDB_2M with captioning datasets (COCO Captions, VizWiz, Open Image, ADE20K, Flickr30K, TextCaps). Duplicates were removed based on similarity thresholds (>0.8 for PROMPTS_HQ, >0.3 for PROMPTS_LQ). Approximately 2 million high-quality prompts were generated via ChatGPT under strict rules to form PROMPTS_HQ. COYO-700M was tested for PROMPTS_HQ but failed to improve scores; instead, ~6.6 million filtered samples were used for pretraining as PROMPTS_LQ. All prompts were fed into Stable Diffusion to generate 10.6 million images, accelerated using XFormer, FP16, reduced resolution (512x512), and fewer sampling steps (25).\n\n## Model Architecture and Training Strategy\nTarget vectors were produced using all-MiniLM-L6-v2. The final pipeline relied on ViT-Large, ConvNeXt-XXLarge, and BLIP-2. Key architectural modifications included removing BLIP-2's LLM component (as prompt grammar/sequence proved harmful to supervision) and applying LoRA to the bottom layers. A large fully connected layer (1024 -> 16384 -> 384) was added before the CLIP output head, yielding significant gains. Training followed a two-stage approach: pretraining on PROMPTS_LQ followed by fine-tuning on PROMPTS_HQ. Images from the same prompt were randomly selected once per epoch. Larger image sizes improved scores but were capped at 336x336 for compute efficiency. CLIP models used no augmentation, while BLIP-2 used default augmentation.\n\n## Results and Ensembling\nAblation studies confirmed that combining pretraining data, LoRA, the expanded FC head, and larger image sizes progressively boosted performance. The final submission utilized a weighted ensemble of embeddings from the three core models, achieving a private score of 0.6620 and public score of 0.6634. A secondary ensemble of 11 diverse predictions provided a marginal additional improvement.",
+  "rank": 1,
+  "competition_flow": "Raw image-text pairs from multiple datasets were deduplicated and filtered, then used as prompts to generate 10.6 million images via Stable Diffusion; these images were used to pretrain and fine-tune ViT-Large, ConvNeXt-XXLarge, and BLIP-2 models in a two-stage pipeline, culminating in a weighted ensemble of their embeddings for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Deduplicated prompts with similarity >0.8 for PROMPTS_HQ and >0.3 for PROMPTS_LQ",
+    "Filtered datasets including DiffusionDB_2M, COCO Captions, VizWiz, Open Image, ADE20K, Flickr30K, and TextCaps",
+    "Generated ~2M high-quality prompts using ChatGPT with strict rules",
+    "Generated 10.6M images using Stable Diffusion with accelerated settings (XFormer, FP16, 512x512 resolution, 25 steps)",
+    "Split data into PROMPTS_LQ for pretraining and PROMPTS_HQ for fine-tuning",
+    "Randomly selected one image per prompt per epoch during training",
+    "Applied no augmentation for CLIP models and default augmentation for BLIP-2"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ViT-Large",
+    "ConvNeXt-XXLarge",
+    "BLIP-2",
+    "all-MiniLM-L6-v2",
+    "SWIN",
+    "DinoV2",
+    "CLIP"
+  ],
+  "frameworks_used": [
+    "Stable Diffusion",
+    "XFormer",
+    "PyTorch",
+    "LoRA"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Weighted ensemble of embeddings from ViT-Large, ConvNeXt-XXLarge, and BLIP-2, with a secondary ensemble of 11 diverse predictions providing a marginal score improvement.",
+  "insights": [
+    "Diverse and high-quality data is critical for success in this task.",
+    "Two-stage training (pretraining on large-scale data followed by fine-tuning on high-quality data) effectively boosts model performance.",
+    "Larger image sizes improve scores but require careful computational trade-offs.",
+    "Prompt grammar and sequence are largely irrelevant or potentially harmful for this specific supervision setup."
+  ],
+  "critical_findings": [
+    "Adding COYO-700M to the high-quality prompt set failed to improve the score, but using it for pretraining yielded a significant gain (+0.008~0.01).",
+    "Removing the LLM component from BLIP-2 improved results because prompt grammar and sequence were actually harmful to supervision.",
+    "Adding a large fully connected layer before the output layer brought significant improvement to the CLIP model.",
+    "Training images from the same prompt randomly selected once per epoch performed nearly the same as other sampling strategies."
+  ],
+  "what_did_not_work": [
+    "Designing custom models based on stable diffusion mathematical principles did not yield efficient or effective results.",
+    "Adding COYO-700M to PROMPTS_HQ did not improve the score.",
+    "SWIN and DinoV2 did not demonstrate an advantage within the limited time and resources."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle notebook containing the ensemble of three models",
+      "url": "https://www.kaggle.com/code/bestfitting/en-3models-vit-blip-convnext-notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stable-diffusion-image-to-prompts/discussion/411237"
+}

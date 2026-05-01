@@ -1,0 +1,51 @@
+{
+  "summary": "The author developed a three-stage pipeline for slice- and exam-level medical image analysis. First, a modified CNN extracts a 7-dimensional embedding per slice by predicting fine-grained label combinations. Second, a sequential model processes 31-slice windows of these embeddings using a shallow CNN and bidirectional LSTMs to generate a 32-dimensional slice-level representation. Finally, an exam-level CNN aggregates these slice embeddings (padded or truncated to 1024x32) to predict nine exam-level labels. The approach leverages label consistency through intermediate embeddings and temporal/slice-context modeling.",
+  "extensive_summary": "## Single-Image Embedding Generation\nThe pipeline begins with a single-image CNN trained to predict the `pe_present_on_image` probability for each slice. The architecture is modified by inserting a fully connected layer with 7 units before the final binary prediction layer. This layer functions as an embeddings-generator, where the 7 units correspond to fine-grained label combinations (e.g., `pe_present_on_image` paired with `rv_lv_ratio_gte_1` or `central pe`). The author notes that attempting even finer label granularity yielded no improvement.\n\n## Sequential Slice-Level Modeling\nThe 7-dimensional embeddings from the first stage are concatenated across a 31-slice window (15 preceding, 15 following, with padding at edges) to form a 31-by-7 feature map for each center slice. This feature map is fed into a second-stage module combining a shallow CNN (without pooling) and a sequential model containing two bidirectional LSTM layers. To maximize output diversity, the author applies reversing augmentation and runs both the CNN and LSTM branches, yielding four outputs that are concatenated into a final 32-dimensional slice-level embedding.\n\n## Exam-Level Prediction\nIn the final stage, the 32-dimensional embeddings from all slices within an exam are stacked. The author standardizes the input size to 1024-by-32, applying zero-padding for exams with fewer slices and truncation for those with more. A final CNN processes this stacked representation to predict nine exam-level labels. The overall strategy emphasizes label consistency and contextual slice relationships to improve performance.",
+  "rank": 3,
+  "competition_flow": "Raw slices are processed through a three-stage pipeline: a CNN extracts 7-d fine-grained embeddings per slice, a CNN-LSTM sequential model generates 32-d slice embeddings using 31-slice windows, and a final exam-level CNN aggregates padded/truncated slice embeddings to predict nine exam-level labels.",
+  "data_reading": [],
+  "data_processing": [
+    "Reversing augmentation applied during training.",
+    "Zero-padding and truncation used to standardize slice sequences to 1024x32 for the exam-level model."
+  ],
+  "features_engineering": [
+    "7-dimensional fine-grained label embeddings generated via an intermediate FC layer.",
+    "31-slice sliding window feature maps (31x7) constructed from slice embeddings.",
+    "32-dimensional slice embeddings formed by concatenating CNN and LSTM outputs with reversing augmentation."
+  ],
+  "models": [
+    "CNN",
+    "shallow CNN",
+    "bidirectional LSTM",
+    "exam-level CNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Four outputs from the slice-level stage (CNN and LSTM branches with reversing augmentation) are concatenated into a 32-d embedding, with no additional post-processing or threshold tuning mentioned.",
+  "insights": [
+    "Using an intermediate FC layer to generate fine-grained label embeddings improves label consistency and performance.",
+    "Modeling slice context via a 31-slice window with bidirectional LSTMs captures sequential dependencies effectively.",
+    "Standardizing sequence lengths via padding/truncation enables efficient batch processing at the exam level."
+  ],
+  "critical_findings": [
+    "Attempting to make the label granularity even finer than 7 units did not yield performance improvements."
+  ],
+  "what_did_not_work": [
+    "Trying to grain the labels finer than 7 units resulted in no performance gain."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/moewiee/RSNA2020-Team-VinBDI-MedicalImaging",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel shared by the author",
+      "url": "https://www.kaggle.com/moewie94/rsna-2020-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/193424"
+}

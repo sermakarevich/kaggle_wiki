@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved a top-7th place finish in the BirdCLEF 2022 competition by centering their approach on custom audio mixing augmentations, specifically `sumix` and `sumup`, which simulate overlapping bird vocalizations by linearly combining audio waves and labels with dynamic coefficients. They trained an ensemble of EfficientNet-B2 and ReXNet150 backbones, enhanced with a custom multi-head self-attention module for temporal awareness, and refined them via knowledge distillation on the full dataset. A key insight was that these mixing augmentations inherently propagate and diversify the competition's existing background noise, rendering explicit noise or SpecAugment techniques redundant. Inference was accelerated using OpenVINO's layer fusion and CPU-specific compilation.",
+  "extensive_summary": "## Core Innovation: Custom Audio Augmentations\nThe solution's primary driver was the introduction of `sumix` and `sumup` augmentations, designed to simulate overlapping bird vocalizations. `sumup` simply adds a permuted audio sample to the current one, while `sumix` applies dynamic coefficients to both the audio waves and labels, mimicking scenarios where one bird is louder than another. The authors found that these augmentations inherently propagate and diversify the competition's existing noise, rendering explicit background noise or Gaussian/colored noise augmentations ineffective.\n\n## Training Pipeline & Models\nTraining relied on a combination of `concatmix` (probability 0.5), `sumix` (probability 1), `mixup` on mel-spectrograms (Beta(1.5, 1.5), probability 1), and `cutmix` on mel-spectrograms (Beta(1.5, 1.5), probability 0.5). Models were trained with `AdamW` (LR 1e-3, weight_decay 1e-2), disabling weight decay on normalization layers, and using an EMA with decay 0.999. The backbone models were `rexnet150` and `efficientnet-b2` (from `torchvision`), both with dropout 0.3 and drop_path 0.2. To capture temporal dependencies, a custom `MultiHeadAttentionClassifier` module was appended to the backbones, distilled from the base models.\n\n## Knowledge Distillation & Inference Optimization\nAfter initial training, models were further refined via knowledge distillation on the full dataset. The distillation loss combined binary cross-entropy with symmetric KL divergence: $L = 0.33 * BceFromTargets + 0.34 * KL(probs_{student} || probs_{teacher}) + 0.33 * KL(probs_{teacher} || probs_{student})$. For inference, the authors leveraged `OpenVINO` to fuse layers and compile for the specific Kaggle CPU, significantly speeding up runtime compared to standard ONNX. All experiments utilized mixed precision with `bfloat16`.",
+  "rank": 7,
+  "competition_flow": "Raw audio clips are split into 5-second segments, converted to mel-spectrograms, augmented with custom mixing techniques (`sumix`, `concatmix`, etc.), fed into an ensemble of EfficientNet-B2 and ReXNet150 backbones enhanced with a custom attention module, trained with knowledge distillation, and finally optimized for inference using OpenVINO before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Random 5 continuous seconds from audio at training, first 5 seconds at validation",
+    "Mel-spectrogram conversion",
+    "Custom augmentations: `sumix` (min_percent=0.3, max_percent=1.0, prob=1), `sumup` (prob=1), `concatmix` (prob=0.5), `mixup` on mel-spectrograms (Beta(1.5, 1.5), prob=1), `cutmix` on mel-spectrograms (Beta(1.5, 1.5), prob=0.5)",
+    "Mixed precision training with `bfloat16`"
+  ],
+  "features_engineering": [],
+  "models": [
+    "rexnet150",
+    "rexnet150-time",
+    "efficientnet-b2",
+    "efficientnet-b2-time",
+    "MultiHeadAttentionClassifier"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "timm",
+    "openvino"
+  ],
+  "loss_functions": [
+    "binary_cross_entropy",
+    "L = 0.33 * BceFromTargets + 0.34 * KL(probs_{student} || probs_{teacher}) + 0.33 * KL(probs_{teacher} || probs_{student})"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission uses an ensemble of 19 models (primarily `rexnet150` and `efficientnet-b2` variants with and without the time-aware attention head), trained with knowledge distillation on the full dataset, with no explicit post-processing or threshold tuning mentioned.",
+  "insights": [
+    "`sumix` augmentation effectively simulates overlapping bird calls and inherently diversifies background noise, making explicit noise augmentations redundant.",
+    "Adding a custom multi-head self-attention module to standard backbones significantly boosts performance by capturing temporal dependencies in audio.",
+    "Knowledge distillation from a base model to a time-aware variant consistently improves generalization and leaderboard scores.",
+    "OpenVINO provides substantial inference speedups over standard ONNX by fusing layers and leveraging CPU-specific compilation."
+  ],
+  "critical_findings": [
+    "Incorporating external background noise or Gaussian/colored noise during training actually failed to improve scores because the competition data already contained sufficient noise that `sumix`/`sumup` naturally propagated.",
+    "Pretraining models on the BirdCLEF 2021/2022 datasets yielded no leaderboard improvements and significantly slowed down experiments, leading the authors to abandon it.",
+    "Traditional learning rate schedulers, focal losses, weighted samplers, and SpecAugment all failed to provide any benefit for this specific task."
+  ],
+  "what_did_not_work": [
+    "Pretraining models on BirdCLEF 2021/2022 datasets.",
+    "Any background noise augmentations.",
+    "Any learning rate schedulers.",
+    "Gaussian or colored noise augmentations.",
+    "`tf_efficientnet_b2_ns` from `timm`.",
+    "`SwinV2`/`ConvNeXt` from `torchvision`.",
+    "Manifold MixUp.",
+    "`focal_loss` and `soft_focal_loss`.",
+    "Weighted samplers.",
+    "`SpecAugment`."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/dazzle-me/birdclef-2022-3rd-place-solution",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412922"
+}

@@ -1,0 +1,93 @@
+{
+  "summary": "The author won the competition by predicting microbusiness density for 3,135 US counties using separate `sklearn.linear_model.LinearRegression` models for 2, 3, and 4-month lookahead horizons. The approach was driven by the insight that the data is highly non-stationary, making recent values the strongest signals and complex models prone to overfitting. Feature selection was tightly controlled via greedy search with early stopping, and validation was strictly confined to the latest non-overlapping time window to prevent feature drift. The author deliberately avoided data cleaning and complex architectures, relying instead on raw historical data, census features, and strict generalization principles.",
+  "extensive_summary": "## Methodology & Models\nThe author approached the forecasting task by systematically eliminating complex modeling strategies. After extensive experimentation with ARIMA libraries, XGBoost, CatBoost, LightGBM, PyTorch neural networks, and hierarchical models, they found that `sklearn.linear_model.LinearRegression` consistently produced the most reliable cross-validation scores. Separate linear regression models were trained for each lookahead horizon (2, 3, and 4 months), with feature sets carefully curated per horizon to match the specific predictive dynamics of each window.\n\n## Feature Engineering & Selection\nFeature construction combined lagged economic indicators with census-derived demographics. Key inputs included lagged unemployment (`uemp`), labor force (`lf`), and unemployment rate (`ur`) metrics, alongside census percentages for college education (`pct_college_2019`, `pct_college_2021`) and broadband access (`pct_bb_2017`). The author engineered shift features to capture month-over-month changes in active domains (`shiftf1_l1_active_logit`) and applied percentage change transformations. Feature selection was performed via a greedy approach with early stopping; validation scores consistently degraded once more than 4-5 features were added, making early stopping a critical safeguard against overfitting.\n\n## Validation Strategy & Insights\nA core insight was treating the dataset as highly non-stationary, which made the most recent time window the strongest predictive signal. Consequently, validation was strictly confined to the last non-overlapping window (2, 3, or 4 months respectively) to prevent feature drift, though this increased error variance and required careful monitoring. The author emphasized data sufficiency, refusing to clean or modify the known 2021 data break, as attempts to fix it degraded results. Rounding predictions based on active domains and population was deemed essential, while clipping proved unnecessary. The author also noted that overfitting the public leaderboard is highly risky when leaderboard data contains significant errors, as demonstrated by the December 2022/January 2023 data issue.\n\n## What Did Not Work\nComplex models (XGBoost, CatBoost, LightGBM, PyTorch/NN, ARIMA, hierarchical models) and auto-tuning (grid search, Optuna) consistently overfitted. Per-county models were abandoned due to insufficient validation data. Cleaning the 2021 data break, clipping predictions, and exploring zone files, whois databases, or web scraping all failed to improve results or were deemed impractical.",
+  "rank": 1,
+  "competition_flow": "Load historical microbusiness density and external economic/census data via pandas, engineer lag and shift features, select features via greedy search with early stopping and last-window CV, train separate `sklearn.linear_model.LinearRegression` models for each lookahead horizon, apply rounding based on active domains and population, and submit predictions.",
+  "data_reading": [
+    "CSV files via pandas (e.g., pd.read_csv for submission and revealed test data), with row IDs parsed to extract county FIPS codes and dates"
+  ],
+  "data_processing": [
+    "Removed 3 problematic counties",
+    "Left the 2021 data break intact without modification",
+    "Applied rounding based on active domains and population",
+    "Tried clipping but found it unhelpful",
+    "Used raw historical data up to the lag window without cleaning"
+  ],
+  "features_engineering": [
+    "Lag features (l#_ for pct_change, l# for shift)",
+    "Shift features (shiftf1_l1_active_logit for month-over-month change)",
+    "Census-derived features (pct_college_2019, pct_college_2021, pct_bb_2017)",
+    "External economic indicators (uemp, lf, ur from a shared dataset)"
+  ],
+  "models": [
+    "sklearn.linear_model.LinearRegression"
+  ],
+  "frameworks_used": [
+    "sklearn",
+    "pandas",
+    "pytorch",
+    "unspecified arima libraries"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Greedy feature selection with early stopping, validated on the last possible non-overlapping time window (2, 3, or 4 months respectively) to account for non-stationarity and prevent feature drift.",
+  "ensembling": "",
+  "insights": [
+    "Non-stationary time series data makes the most recent values the strongest predictive signals.",
+    "Linear regression consistently outperformed complex models by providing more reliable cross-validation scores.",
+    "Using the latest validation window prevents feature drift but increases variance, requiring careful early stopping.",
+    "Data sufficiency and avoiding over-engineering are critical for generalization in this domain."
+  ],
+  "critical_findings": [
+    "Overfitting the public leaderboard fails catastrophically when the leaderboard data contains significant errors.",
+    "Feature selection overfits quickly beyond 4-5 features, making early stopping essential.",
+    "Cleaning the known 2021 data break actually degraded performance, proving that raw data preservation sometimes beats correction."
+  ],
+  "what_did_not_work": [
+    "Complex models (XGBoost, CatBoost, LightGBM, PyTorch/NN, ARIMA, hierarchical models) and auto-tuning (grid search, Optuna).",
+    "Per-county models due to insufficient validation data.",
+    "Cleaning the 2021 data break.",
+    "Clipping predictions.",
+    "Zone files, whois databases, and web scraping."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Formal model submit file for prize distribution",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/425000"
+    },
+    {
+      "description": "First place code notebook",
+      "url": "https://www.kaggle.com/kaggleqrdl/first-place-code"
+    },
+    {
+      "description": "Microbusiness density definition discussion",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/374293"
+    },
+    {
+      "description": "Shared external dataset (uemp/lf/ur)",
+      "url": "https://www.kaggle.com/datasets/kaggleqrdl/gd2022datasets"
+    },
+    {
+      "description": "Discussion on Dec 22/Jan 23 data error",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/413974"
+    },
+    {
+      "description": "Explanation of LB probing techniques",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/413109"
+    },
+    {
+      "description": "Early contest discussion on methodology",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/375244"
+    },
+    {
+      "description": "Early contest discussion on methodology",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/378002"
+    },
+    {
+      "description": "Shared submission files",
+      "url": "https://www.kaggle.com/datasets/kaggleqrdl/gd2022-subs"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/395131"
+}

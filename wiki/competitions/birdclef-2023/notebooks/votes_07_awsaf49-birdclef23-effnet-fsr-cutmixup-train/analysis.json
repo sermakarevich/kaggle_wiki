@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook provides a complete training pipeline for the BirdCLEF 2023 competition, demonstrating how to process raw audio recordings into Mel-spectrograms and train a convolutional neural network using TensorFlow. It highlights a custom data pipeline leveraging `tf.data` for efficient audio decoding, augmentation, and spectrogram generation on TPUs. The author implements specialized audio and spectrogram augmentations (MixUp, CutMix, time/frequency masking) alongside class imbalance mitigation via targeted upsampling and cross-validation filtering. Readers learn how to adapt image classification architectures like EfficientNet for audio tasks by treating spectrograms as 2D images, while managing dynamic input shapes and hardware acceleration. The notebook also showcases experiment tracking with Weights & Biases and evaluates performance using a padded macro-averaged average precision metric tailored for multi-label bird call identification.",
+  "purpose": "training",
+  "competition_flow": "Loads raw `.ogg` audio files and metadata, converts them into 3-channel Mel-spectrograms via a `tf.data` pipeline, trains an EfficientNetB0 model with FSR across 5 stratified folds with class upsampling, and generates out-of-fold predictions evaluated via padded cmAP.",
+  "data_reading": [
+    "Reads `train_metadata.csv` for file paths and labels, uses `tf.io.read_file` and `tfio.audio.decode_vorbis` to parse `.ogg` audio files, and maps `primary_label` to integer targets. GCS paths are used for TPU compatibility."
+  ],
+  "data_processing": [
+    "Audio is normalized, cropped/padded to 10 seconds, and converted to Mel-spectrograms (128x384) via STFT and dB scaling. Spectrograms are tiled to 3 channels. Augmentations include Gaussian noise, time shifting, random crop/pad, time/frequency masking, MixUp, and CutMix. Class imbalance is addressed by filtering minority classes (<5 samples) into the training set and upsampling classes with <50 samples."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB0 (with Filter Stride Reduction)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow-io",
+    "tensorflow-addons",
+    "tensorflow-probability",
+    "efficientnet-spec",
+    "librosa",
+    "scikit-learn",
+    "wandb",
+    "kaggle_datasets"
+  ],
+  "loss_functions": [
+    "CategoricalCrossentropy (with label_smoothing=0.05)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42) with custom filtering to ensure minority classes remain in the training set across folds.",
+  "ensembling": "Applies Test Time Augmentation (TTA) during validation inference by repeating the dataset and averaging the resulting predictions across TTA passes.",
+  "insights": [
+    "Audio classification can be effectively framed as a 2D image classification problem by converting raw waveforms to Mel-spectrograms.",
+    "Standard CV augmentations like rotation or flipping should be avoided for spectrograms as they distort temporal-frequency relationships.",
+    "Custom `tf.data` pipelines with `tfio` enable efficient, on-the-fly audio decoding and augmentation directly on TPUs without CPU bottlenecks.",
+    "Padding the ground truth and predictions with dummy positive rows before computing cmAP mitigates the impact of zero true positives for rare species."
+  ],
+  "critical_findings": [
+    "The training data contains weak labels with some classes having only a single sample, necessitating custom filtering and upsampling strategies.",
+    "Test-time audio duration differs from training duration, requiring the model to accept dynamic input shapes rather than fixed dimensions.",
+    "Using a Precision-Recall AUC curve is more appropriate than ROC AUC for this highly imbalanced multi-label classification task."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/awsaf49/birdclef23-effnet-fsr-cutmixup-train",
+  "votes": 316
+}

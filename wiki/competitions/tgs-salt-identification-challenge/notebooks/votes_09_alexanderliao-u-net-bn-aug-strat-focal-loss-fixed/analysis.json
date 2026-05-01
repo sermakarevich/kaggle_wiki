@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook provides a baseline segmentation pipeline for the TGS Salt Identification Challenge, demonstrating how to train a custom U-Net on highly imbalanced binary masks. It emphasizes practical strategies for stabilizing training and evaluation, such as stratifying the validation split by salt coverage and optimizing post-processing thresholds via validation IoU. The author implements and compares multiple custom loss functions to handle class imbalance, highlighting the trade-offs between Dice, Focal, and Lovasz losses. Readers should learn how to properly configure batch normalization with shuffling, avoid validation leakage in skewed datasets, and recognize when certain advanced losses require specific gradient conditions to be effective.",
+  "purpose": "baseline",
+  "competition_flow": "Loads CSV metadata and PNG images/masks, resizes them to 128x128, splits data stratified by salt coverage, trains a batch-normalized U-Net with custom losses in two phases, optimizes a prediction threshold on validation IoU, and generates a run-length encoded submission file.",
+  "data_reading": [
+    "Reads train.csv and depths.csv as pandas DataFrames, joins them by index, and loads grayscale PNG images and masks using keras.preprocessing.image.load_img, normalizing pixel values by dividing by 255."
+  ],
+  "data_processing": [
+    "Resizes 101x101 images and masks to 128x128 using constant mode padding; normalizes pixel values to [0, 1]; applies horizontal flip augmentation via ImageDataGenerator; enables shuffle=True in model.fit_generator to vary batch composition across epochs for better batch normalization."
+  ],
+  "features_engineering": [
+    "Calculates salt coverage ratio from mask pixel sums and discretizes it into 11 coverage classes for stratification; extracts depth (z) metadata from the CSV join."
+  ],
+  "models": [
+    "U-Net (custom implementation with batch normalization, residual connections, depth=5, start_ch=16)"
+  ],
+  "frameworks_used": [
+    "keras",
+    "tensorflow",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn",
+    "skimage",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "bce_dice_loss",
+    "focal_loss",
+    "dice_loss",
+    "lovasz_hinge",
+    "lovasz_softmax",
+    "weighted_bce_loss",
+    "weighted_dice_loss",
+    "weighted_bce_dice_loss"
+  ],
+  "cv_strategy": "train_test_split with stratification on salt coverage classes (test_size=0.2, random_state=1337)",
+  "ensembling": "Single model trained in two phases (BCE-Dice then Focal Loss); post-processing involves grid-searching a prediction threshold on validation IoU rather than model ensembling.",
+  "insights": [
+    "Stratifying the train/validation split by salt coverage prevents validation leakage and ensures representative evaluation for imbalanced segmentation tasks.",
+    "Enabling shuffle=True in model.fit_generator significantly improves batch normalization performance by varying the batch composition across epochs.",
+    "Focal Loss can address class imbalance in segmentation but requires careful fine-tuning due to training instability.",
+    "Lovasz hinge loss may not improve scores if gradient flow is not properly maintained during training."
+  ],
+  "critical_findings": [
+    "Lovasz hinge loss is only beneficial if there is proper gradient flow, which the author did not investigate further.",
+    "Focal Loss is explicitly warned as unstable and requiring fine-tuning.",
+    "Salt coverage is highly skewed, prompting the creation of discrete coverage classes for stratification."
+  ],
+  "what_did_not_work": [
+    "Lovasz hinge loss did not improve scores without proper gradient flow, and the author notes that pretrained encoders outperform trained-from-scratch U-Nets, so further architectural exploration was abandoned."
+  ],
+  "source_url": "https://www.kaggle.com/code/alexanderliao/u-net-bn-aug-strat-focal-loss-fixed",
+  "votes": 331
+}

@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a baseline approach for a medical imaging/tabular competition by combining clinical metadata with image-derived features from pre-trained models. It details extensive feature engineering, patient-level normalization, and heavy class imbalance handling via combined random oversampling and undersampling. The workflow culminates in a soft-voting ensemble of LightGBM, CatBoost, and XGBoost, evaluated using a custom partial AUC metric with StratifiedGroupKFold. Readers should learn how to effectively merge tabular and image features, handle severe class imbalance, and prune features using model importance.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads clinical and 3D imaging metadata, merges it with pre-computed image features from three external models, applies extensive hand-crafted feature engineering and patient-level normalization, handles class imbalance via ROS/RUS, trains a soft-voting ensemble of tree models, and generates a submission CSV.",
+  "data_reading": [
+    "Uses Polars to read CSVs, replaces 'NA' strings with NaN, fills float NaNs with column medians, casts categorical columns, and converts to pandas DataFrames indexed by isic_id."
+  ],
+  "data_processing": [
+    "Median imputation for missing values, patient-level z-score normalization over patient_id, One-Hot Encoding for categorical features, combined RandomOverSampler (0.003) and RandomUnderSampler (0.01) for class imbalance, and feature pruning based on model importance and statistical tests."
+  ],
+  "features_engineering": [
+    "Hand-crafted ratios, differences, and interactions from clinical/TBP metadata (e.g., lesion size/shape indices, color/luminance contrasts, 3D position/volume approximations, symmetry indices), patient-normalized versions of all numerical features, and one-hot encoded anatomical/site categories."
+  ],
+  "models": [
+    "LightGBM",
+    "CatBoost",
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "catboost",
+    "xgboost",
+    "sklearn",
+    "imblearn",
+    "optuna",
+    "polars",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "binary cross-entropy (LightGBM/XGBoost)",
+    "Logloss (CatBoost)"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) grouped by patient_id, evaluated with a custom partial AUC metric (max_fpr=0.20)",
+  "ensembling": "Soft-voting ensemble of LightGBM, CatBoost, and XGBoost classifiers; no additional post-processing beyond standard probability averaging.",
+  "insights": [
+    "Merging pre-trained image model outputs with tabular clinical data provides a strong baseline.",
+    "Patient-level normalization effectively standardizes features across repeated visits.",
+    "Combined ROS/RUS sampling is necessary and effective for severe class imbalance.",
+    "Feature importance analysis reliably identifies and allows pruning of low-value one-hot encoded categories."
+  ],
+  "critical_findings": [
+    "The author explicitly notes that advanced imbalanced sampling techniques (NearMiss, TomekLinks, etc.) were computationally prohibitive and offered no practical advantage over simple RandomUnderSampler.",
+    "Ablation tests show that removing image features drops the CV score significantly (~0.17 vs ~0.187), proving their necessity."
+  ],
+  "what_did_not_work": [
+    "Advanced imbalanced sampling methods (NearMiss, ClusterCentroids, TomekLinks, EditedNearestNeighbours) were abandoned due to excessive computation time.",
+    "Removing image features or altering the sampling strategy resulted in lower cross-validation scores."
+  ],
+  "source_url": "https://www.kaggle.com/code/murashow/tabular-with-image-features-lightgbm",
+  "votes": 680
+}

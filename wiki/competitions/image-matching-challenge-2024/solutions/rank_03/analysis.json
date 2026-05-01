@@ -1,0 +1,82 @@
+{
+  "summary": "The author secured 3rd place in IMC 2024 by integrating the VGGSfM model into a pycolmap-based Structure-from-Motion pipeline to overcome Kaggle's 16 GB GPU memory constraints. Key innovations include using VGGSfM to predict and refine 2D tracks, relocating unregistered images via VGGSfM's camera predictor, and applying orientation checks and ROI extraction for transparent images. The approach significantly improved registration rates and reprojection errors while maintaining computational efficiency through selective track refinement and matcher combination.",
+  "extensive_summary": "## Core Architecture & Pipeline\nThe solution builds upon the IMC2024 Starter baseline, which relies on ALIKED+LightGlue and pycolmap for reconstruction. To address the 16 GB GPU limitation on Kaggle servers, the author integrated VGGSfM (Visual Geometry Grounded Deep Structure From Motion) directly into the pycolmap workflow rather than running it exhaustively across all frames.\n\n## Track Prediction & Refinement\nThe author leveraged VGGSfM's track predictor to generate additional 2D matches by selecting query points via Superpoint and finding corresponding tracks on the N nearest frames (identified via NetVLAD or DINO V2). To refine existing reconstructions, 31x31 patches around valid 3D points were extracted and processed by VGGSfM's fine track predictor. Only the top 4096 tracks with the highest reprojection errors were refined to save time, followed by a global bundle adjustment.\n\n## Missing Image Relocation & Post-Processing\nUnregistered images were relocated by identifying their top 5 registered matches (or nearest frames via DINO V2) and reconstructing them with VGGSfM. An Umeyama alignment transform corrected coordinate system mismatches. Additional robustness was added by checking image orientation (rotating frames 90/180/270 degrees if needed), combining matches from both ALIKED+LightGlue and SP+LightGlue, and using DBSCAN to extract areas of interest for transparent images before re-running keypoint detection.",
+  "rank": 3,
+  "competition_flow": "Raw images are processed through a pycolmap baseline with ALIKED+LightGlue, augmented with VGGSfM-predicted and refined tracks, relocated via VGGSfM camera poses, and post-processed with orientation checks and ROI extraction before final bundle adjustment and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Image rotation checks (90/180/270 degrees) to maximize matches",
+    "DBSCAN-based area of interest extraction for transparent images",
+    "Re-running keypoint detection on extracted ROIs",
+    "Extracting 31x31 patches for track refinement",
+    "Combining matches from ALIKED+LightGlue and SP+LightGlue",
+    "TTA with different image resolutions (tried but discarded)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "VGGSfM (camera predictor, track predictor, fine track predictor)",
+    "ALIKED",
+    "LightGlue",
+    "NetVLAD",
+    "DINO V2",
+    "Superpoint",
+    "DBSCAN"
+  ],
+  "frameworks_used": [
+    "pycolmap",
+    "VGGSfM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Used the training set as the evaluation set with 50 samples.",
+  "ensembling": "Combined matches from ALIKED+LightGlue and SP+LightGlue, applied global bundle adjustment after track refinement, and used Umeyama alignment for coordinate transformation.",
+  "insights": [
+    "VGGSfM effectively complements COLMAP when computational resources are limited.",
+    "Refining only the top SfM tracks with highest reprojection errors balances speed and accuracy.",
+    "Handling image rotation and extracting ROIs for transparent images significantly boosts registration success.",
+    "Reducing GPU memory consumption is critical for running heavy models like VGGSfM on Kaggle clusters."
+  ],
+  "critical_findings": [
+    "Running VGGSfM across all 50 input frames improves mAA by 4% but causes OOM on 16 GB GPUs.",
+    "Refining only the top 4096 SfM tracks takes ~150 seconds per scene and moves the public leaderboard score from ~0.18 to ~0.20.",
+    "Some missing images lack sufficient overlap, causing bundle adjustment to fail and requiring a fallback to raw VGGSfM camera predictor poses."
+  ],
+  "what_did_not_work": [
+    "Histogram equalization or CLAHE",
+    "Disambiguation methods like sfm-disambiguation-colmap and Doppelgangers",
+    "Homography estimation to filter outlier matches",
+    "Adjusting pycolmap hyper-parameters",
+    "Test Time Augmentation with different image resolutions"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ternaus/check_orientation",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/cvg/sfm-disambiguation-colmap",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/RuojinCai/doppelgangers",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "VGGSfM: Visual Geometry Grounded Deep Structure From Motion",
+      "url": "https://vggsfm.github.io/",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "IMC2024 Starter baseline by @nartaa",
+      "url": "https://www.kaggle.com/code/nartaa/imc2024-starter/notebook"
+    },
+    {
+      "description": "Author's code for refining pycolmap tracks with VGGSfM",
+      "url": "https://www.kaggle.com/code/jianyuanv/vggsfm-to-refine-pycolmap-tracks"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2024/discussion/510338"
+}

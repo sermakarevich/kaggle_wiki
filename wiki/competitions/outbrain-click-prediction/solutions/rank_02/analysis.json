@@ -1,0 +1,71 @@
+{
+  "summary": "The team secured 2nd place in the Outbrain Click Prediction competition by prioritizing extensive feature engineering, model diversity, and multi-level stacking. A custom, memory-efficient implementation of Field-aware Factorization Machines (FFM) served as the core for rapid iteration and ultimately became the strongest single model. The pipeline combined diverse base learners (XGBoost, Keras, Vowpal Wabbit, etc.) into meta-predictions, which were blended with bagged models using a geometric mean. Key drivers of success included leveraging temporal leak features, hashing high-cardinality user-document interactions, and maintaining low correlation between ensemble components.",
+  "extensive_summary": "## Feature Engineering & Data Handling\nThe solution heavily relied on temporal and behavioral feature engineering. A critical leak feature was bucketed based on the relationship between the page view document timestamp and the display timestamp (before, 1 hour after, 1 day after, >1 day after). The team hashed individual competing ads per row for FFM input and hashed combinations of document/traffic source clicks per user. To reduce noise, documents appearing fewer than 80 times were dropped. Additional features included hashed sources from document metadata, a \"one hour after clicks\" feature capturing post-ad-click behavior, and interactions between ad and document categories. Temporal features like weekday, hour, and log-transformed time differences between document creation and display were used. Binary flags tracked past/future ad views, publisher/source/category/topic matches, and campaign overlaps.\n\n## Modeling & Architecture\nLevel 1 models included LibFFM, Vowpal Wabbit FTRL (including tingrtu's version), Liblinear, XGBoost, Keras, Logistic regression, and SVC. A custom FFM implementation by Alexey drastically reduced memory usage and accelerated iteration, eventually becoming the top single model (2x bagged).\n\n## Validation & Stacking\nValidation used a ~6M row subset sampled to mirror the test set distribution (2 future days, split 50/50 between common and future days). A ~14M row training subset was used for rapid experimentation. Initially, stacking ~20 L1 models on the validation set yielded a 0.003 gain. As single models improved, stacking gains dropped to ~0.001. Time normalization was added at Level 2 for a marginal gain. Two separate meta-stacks were maintained with low correlation until the competition's end.\n\n## Final Submission\nThe final submission was a geometric mean blend of Alexey's meta-stack, a bagged XGBoost, and a bagged Keras model. Weights were selected via leaderboard scores and intuition due to the lack of out-of-fold predictions for Level 2. The custom FFM ultimately achieved the best single model score.",
+  "rank": 2,
+  "competition_flow": "Raw event and metadata logs were processed into high-cardinality hashed features and temporal flags, fed into a diverse set of L1 models (FFM, XGBoost, Keras, etc.), stacked into meta-predictions, and finally blended via geometric mean with bagged models for the submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Bucketed temporal leak features relative to display timestamps",
+    "Dropped documents with fewer than 80 occurrences",
+    "Computed log-transformed time differences between document creation and display",
+    "Created binary flags for past/future ad views and category/publisher matches"
+  ],
+  "features_engineering": [
+    "Bucketed leak feature relative to display timestamp",
+    "Hashed competing ads per row",
+    "Hashed document/traffic_source click combinations per user",
+    "Hashed page view document sources",
+    "One-hour-after-clicks feature",
+    "ad_doc_category/doc_category interaction",
+    "Weekday/hour features",
+    "Log time differences between doc creation and display",
+    "Flags for past/future ad views",
+    "Same publisher/source/category/topic flags",
+    "Campaign overlap flags"
+  ],
+  "models": [
+    "LibFFM",
+    "Vowpal Wabbit FTRL",
+    "tingrtu's version",
+    "Liblinear",
+    "XGBoost",
+    "Keras",
+    "Logistic regression",
+    "SVC"
+  ],
+  "frameworks_used": [
+    "libffm",
+    "vowpal_wabbit",
+    "liblinear",
+    "xgboost",
+    "keras"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Used a ~6M row validation subset sampled to match test distribution (2 future days, 50% common days / 50% future days rows) and a ~14M row training subset for fast iteration; no common/future days separation for L1 blend; no out-of-fold predictions used for L2 weight optimization.",
+  "ensembling": "Final submission was a geometric mean blend of a meta-stack, bagged XGBoost, and bagged Keras model with weights chosen by leaderboard scores and intuition; the best single model was a 2x bagged custom FFM.",
+  "insights": [
+    "Heavy feature engineering and model diversity were critical to achieving top rankings.",
+    "A custom, memory-efficient FFM implementation enabled rapid iteration and became the strongest single model.",
+    "Maintaining low correlation between separate meta-stacks provided valuable ensemble diversity.",
+    "Time normalization at the meta-level yielded marginal but consistent gains."
+  ],
+  "critical_findings": [
+    "Bucketing a temporal leak feature relative to the display timestamp significantly boosted performance.",
+    "The \"one hour after clicks\" feature acted as a strong implicit leak.",
+    "Weights for the final blend had to be chosen via leaderboard scores and intuition due to the absence of out-of-fold predictions for Level 2."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/alno/kaggle-outbrain-click-prediction",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/alno/batch-learn",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/outbrain-click-prediction/discussion/27977"
+}

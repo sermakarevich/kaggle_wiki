@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook demonstrates an inference pipeline for the Kaggle LLM Science Exam competition, combining Retrieval-Augmented Generation (RAG) with a large language model. It retrieves relevant Wikipedia passages using a FAISS index built from BGE embeddings, then formats these contexts into prompts for the 70B-parameter Platypus2 model. To overcome severe VRAM constraints on Kaggle's T4 GPUs, the author implements a custom sharded inference engine that loads and processes the model layer-by-layer using a thread-safe weight loader. The pipeline scores all multiple-choice options, ranks them by log-probability, and outputs a top-3 prediction submission. Readers should learn how to adapt massive LLMs for constrained hardware via sharding, optimize RAG retrieval for multiple-choice tasks, and manage memory aggressively during inference.",
+  "purpose": "inference",
+  "competition_flow": "Loads test prompts and options, retrieves top-5 Wikipedia passages via FAISS embeddings, formats them into context-augmented prompts, runs Platypus2-70B inference using a custom layer-sharded engine to fit on T4 GPUs, scores options A-E, and generates a top-3 ranked submission.",
+  "data_reading": [
+    "pd.read_csv for test/train CSVs with id as index",
+    "load_from_disk for pre-parsed Wikipedia dataset",
+    "faiss.read_index for the vector search index"
+  ],
+  "data_processing": [
+    "Concatenates prompt with all answer options (A-E) to create richer embedding inputs",
+    "L2-normalizes BGE embeddings for cosine similarity search",
+    "Searches FAISS index for top-5 closest Wikipedia passages per prompt",
+    "Concatenates retrieved passages as context strings",
+    "Tokenizes inputs with truncation and padding to fixed max lengths",
+    "Aggressively cleans RAM/VRAM between retrieval and inference steps"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Platypus2-70B",
+    "bge-small-en-v1.5"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "faiss",
+    "torch",
+    "accelerate",
+    "optimum",
+    "datasets",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Concatenating the prompt with all answer options (A-E) produces superior retrieval embeddings compared to using the prompt alone.",
+    "A custom thread-safe, layer-by-layer weight loader enables running a 70B parameter model on consumer-grade T4 GPUs by streaming weights and freeing memory after each layer.",
+    "Leveraging optimum.bettertransformer for FlashAttention and float16 precision is essential for fitting the model and accelerating inference.",
+    "Aggressive memory management (libc malloc_trim, torch.cuda.empty_cache, gc.collect) is critical to prevent OOM during large-scale RAG and inference steps."
+  ],
+  "critical_findings": [
+    "Using faiss.index_cpu_to_all_gpus causes out-of-memory errors and provides negligible speedup over CPU search in this setup.",
+    "The median retrieved context length is ~1100 tokens, demonstrating that top-5 FAISS retrieval effectively compresses relevant information without overwhelming the context window."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/simjeg/platypus2-70b-with-wikipedia-rag",
+  "votes": 1247
+}

@@ -1,0 +1,162 @@
+{
+  "overall_summary": "The top-voted notebooks predominantly focus on hybrid architectures that combine fine-tuned transformers (especially DeBERTa-v3) with gradient boosting models like LightGBM, emphasizing domain-specific text preprocessing such as automatic spelling correction. They extensively cover feature engineering techniques like n-gram overlaps and length ratios, alongside optimized training and inference pipelines leveraging Kaggle's dual T4 GPUs and distributed data parallelism. Additionally, the collection includes foundational tutorials, tree-based baselines using TensorFlow Decision Forests, and practical utilities for leaderboard tracking and data leakage prevention.",
+  "common_purposes": [
+    "training",
+    "baseline",
+    "inference",
+    "tutorial",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads prompt and summary CSVs, applies spelling correction and hand-crafted feature engineering, trains a fine-tuned DeBERTa-v3-base and a LightGBM model via GroupKFold, averages the fold predictions, and exports a submission CSV.",
+    "Loads prompt and summary CSVs, applies spell autocorrection and computes hand-crafted features, trains a DeBERTa regressor and a LightGBM regressor on separate targets, averages fold predictions, and generates a submission CSV.",
+    "Loads raw prompt and summary CSVs, tokenizes and caches them, runs inference on four transformer models across four folds using DDP on two T4 GPUs, and combines the predictions using learned weights to generate a final submission CSV.",
+    "Loads prompt and summary CSVs, engineers text-similarity features, fine-tunes DeBERTa-v3-base for dual regression targets using GroupKFold, trains LightGBM on the engineered features, averages fold predictions, and exports a submission CSV.",
+    "Loads and merges prompt/summary CSVs, extracts numeric text features, splits data 80/20, trains two separate TensorFlow Decision Forest Random Forest models for regression targets, evaluates via OOB and validation RMSE, and generates a submission CSV.",
+    "Loads and merges prompt/summary CSVs, tokenizes the combined text using multiple transformer models, extracts and compresses embeddings via PCA, and saves the processed data for future training.",
+    "Loads prompt and summary CSVs, applies autocorrect and overlap-based feature engineering, fine-tunes DeBERTa-v3-base for content and wording scores, trains LightGBM on the engineered features plus DNN predictions, and averages fold predictions to produce a final submission CSV.",
+    "Loads the competition's leaderboard CSV from the input directory, displays the top 100 ranked submissions, and saves the complete leaderboard to a local CSV file.",
+    "Loads test prompts and summaries, concatenates them with a separator token, tokenizes the combined text, runs inference through five pre-trained DeBERTa-v3 models using mean pooling, averages the fold predictions, and saves the results to a CSV submission file.",
+    "Loads merged prompt and summary CSVs, tokenizes text with optional prompt context, trains four transformer models across four prompt-grouped folds using Hugging Face Trainer, extracts out-of-fold predictions, and combines them via Optuna-optimized weighting to generate final regression scores."
+  ],
+  "data_reading": [
+    "Reads prompts_train.csv, prompts_test.csv, summaries_train.csv, summaries_test.csv, and sample_submission.csv from /kaggle/input/commonlit-evaluate-student-summaries/ using pandas.read_csv.",
+    "pd.read_csv() on prompts_train.csv, prompts_test.csv, summaries_train.csv, summaries_test.csv, and sample_submission.csv from the Kaggle input directory.",
+    "Reads prompts and summaries CSV files using pandas, merges them on prompt_id, and converts the resulting DataFrame into a Hugging Face Dataset.",
+    "pd.read_csv for prompts_train.csv, prompts_test.csv, summaries_train.csv, summaries_test.csv, and sample_submission.csv.",
+    "pd.read_csv for prompts_train.csv and summaries_train.csv (and test equivalents), merged on prompt_id.",
+    "pd.read_csv() on prompts_train.csv, summaries_train.csv, prompts_test.csv, and summaries_test.csv; Merges train data on prompt_id and drops prompt_id and student_id columns",
+    "pd.read_csv from /kaggle/input/commonlit-evaluate-student-summaries/ for prompts_train, prompts_test, summaries_train, summaries_test, and sample_submission.",
+    "pd.read_csv('../input/evaluate-student-summaries-efficiency-data/leaderboard.csv', index_col='EfficiencyRank')",
+    "Reads prompts_test.csv, summaries_test.csv, and sample_submission.csv from Kaggle inputs using pandas.read_csv, then merges prompts and summaries on prompt_id.",
+    "Reads prompts_train.csv and summaries_train.csv via pandas, merges them on prompt_id, and converts to Hugging Face Dataset objects."
+  ],
+  "data_processing": [
+    "Tokenizes text using nltk.word_tokenize, applies automatic spelling correction via pyspellchecker and autocorrect, filters stop words, merges prompt and summary dataframes, and truncates/pads sequences to max_length=512 using DataCollatorWithPadding.",
+    "Tokenization via nltk.word_tokenize, spell autocorrection using autocorrect and pyspellchecker (with prompt tokens added to the dictionary), text merging with separators, and padding/truncation via DataCollatorWithPadding and AutoTokenizer with max_length=512.",
+    "Tokenizes text with Hugging Face tokenizers using truncation and no padding, sorts sequences by length to minimize padding overhead, and caches the tokenized dataset as a parquet file to avoid redundant processing.",
+    "Merges prompts and summaries on prompt_id; Tokenizes text with AutoTokenizer; Applies padding and truncation to max_length=512; Uses DataCollatorWithPadding; No explicit normalization or augmentation",
+    "Manual 80/20 train/validation split via np.random.rand; Conversion from pandas DataFrame to tf.data.Dataset using tfdf.keras.pd_dataframe_to_tf_dataset; Task explicitly set to tfdf.keras.Task.REGRESSION",
+    "Concatenates prompt and summary text with newline separators; Truncates sequences to model_max_length and pads shorter sequences with spaces; Tokenizes using BertTokenizer, T5Tokenizer, and AutoTokenizer variants; Extracts input_ids or model outputs; Applies PCA to reduce sequence dimensionality",
+    "Text tokenization via nltk.word_tokenize, autocorrect/spell-checking via autocorrect and pyspellchecker, concatenation of prompt title/question with corrected summary text, calculation of word overlap, bigram/trigram co-occurrence counts and ratios, and quote overlap counts.",
+    "Concatenates prompt_question and text with a separator token, tokenizes using AutoTokenizer.encode_plus with truncation, max_length=1024, and max padding. Implements a custom collate function that dynamically truncates padded batches to the maximum sequence length in each batch to save memory.",
+    "Tokenizes text using AutoTokenizer with truncation/padding to max sequence length (512 or 768), optionally concatenates prompt question/text, sorts dataset by length to reduce padding overhead, and saves tokenized outputs as parquet/JSON for reuse."
+  ],
+  "features_engineering": [
+    "Text length, length ratio (summary/prompt), word overlap count (excluding stop words), bigram and trigram co-occurrence counts and ratios, quotes overlap count, and spelling error count.",
+    "Text length, length ratio, word overlap count, bigram/trigram overlap count and ratio, quotes overlap count, spelling error count, and NER overlap counts (defined but commented out).",
+    "Numeric text features: word count, character length, stopword count, punctuation count, and digit count.",
+    "PCA dimensionality reduction applied to transformer sequence embeddings to collapse them into a single vector per sample",
+    "Text length, word overlap count, bigram/trigram overlap counts and ratios, quotes overlap count, spelling error count, and DeBERTa-v3-base predictions (used as tabular features for LightGBM)."
+  ],
+  "models": [
+    "DeBERTa-v3-base",
+    "LightGBM",
+    "TensorFlow Decision Forests (Random Forest)",
+    "BERT-base-cased",
+    "Flan-T5-base-v4",
+    "Falcon-7b",
+    "RoBERTa-base",
+    "DeBERTa-base",
+    "Electra-small-discriminator",
+    "RoBERTa-large"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "LightGBM",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "PyTorch",
+    "datasets",
+    "nltk",
+    "spaCy",
+    "pyspellchecker",
+    "autocorrect",
+    "tensorflow_decision_forests",
+    "TensorFlow",
+    "seaborn",
+    "matplotlib",
+    "tqdm",
+    "optuna",
+    "wandb"
+  ],
+  "loss_functions": [
+    "RMSE",
+    "MCRMSE",
+    "MSE/RMSE (default regression loss in transformers and LightGBM regression objective)",
+    "Mean Columnwise RMSE (mCRMSE)"
+  ],
+  "cv_strategies": [
+    "GroupKFold(n_splits=4) grouped by prompt_id",
+    "4-fold validation grouped by prompt_id (each unique prompt forms a fold)",
+    "Manual holdout split (80% train, 20% validation)"
+  ],
+  "ensembling": [
+    "Averages the predictions from the four GroupKFold splits for both the DeBERTa and LightGBM models before calculating final scores and generating the submission.",
+    "Averages predictions across 4 folds for both the DeBERTa and LightGBM models separately to generate final target scores.",
+    "Predictions are averaged across folds for each model, then combined across models using separate learned weights for the content and wording prediction columns before saving to CSV.",
+    "Averages predictions across 4 GroupKFold folds for both DeBERTa and LightGBM models, with the final submission primarily relying on the averaged DeBERTa outputs.",
+    "Averages predictions across 4 GroupKFold folds for both the DeBERTa regressor and the LightGBM model; the final submission uses the averaged LightGBM predictions.",
+    "Predictions from five independently loaded fold models are averaged element-wise (np.mean) before being merged into the submission file.",
+    "Combines out-of-fold predictions from four transformer models across four folds, first using simple averaging, then applying Optuna to find optimal per-target weights that minimize validation MCRMSE."
+  ],
+  "insights": [
+    "Correcting misspellings before transformer input prevents semantic feature degradation caused by out-of-distribution text.",
+    "Combining deep text representations with explicit linguistic features via LightGBM captures both semantic and structural scoring cues.",
+    "GroupKFold by prompt_id ensures that data leakage across different prompts is prevented during validation.",
+    "Correcting misspellings before inputting text to a transformer model can help it capture semantic features more accurately.",
+    "Combining transformer embeddings with hand-crafted tabular features via LightGBM can improve scoring performance.",
+    "GroupKFold grouped by prompt_id effectively prevents data leakage between train and validation sets.",
+    "Running inference as a script with torchrun enables DDP on Kaggle's dual T4 GPUs, significantly speeding up prediction generation.",
+    "Caching tokenized datasets and sorting inputs by sequence length drastically reduces padding overhead and inference time.",
+    "Using distinct weights for different prediction targets allows fine-grained control over the final ensemble.",
+    "Removing the LGPL-licensed autocorrect library does not degrade model performance compared to using it.",
+    "Jointly learning content and wording scores in a single DeBERTa model is as effective as training separate models and simplifies the workflow.",
+    "Targeted parameter tuning (increasing epochs to 10, adjusting dropout to 0.007, enabling fp16) yields measurable CV and LB improvements.",
+    "Tree-based models like Random Forests provide a strong, interpretable baseline for tabular data without needing complex embeddings.",
+    "Simple numeric text features (length, counts) can be highly effective for regression tasks.",
+    "Out-of-Bag (OOB) evaluation offers a reliable, built-in validation metric for Random Forests.",
+    "Variable importance metrics like NUM_AS_ROOT help identify which features drive model predictions.",
+    "Concatenating prompts and summaries with newline separators allows tokenizers to process them as a unified context.",
+    "Transformer outputs produce high-dimensional sequence embeddings that can be effectively compressed to a single vector using PCA for downstream tabular modeling.",
+    "Different tokenizers employ distinct subword splitting strategies, which directly impacts how text is represented before model ingestion.",
+    "Grouping cross-validation by prompt ID effectively prevents data leakage between training and validation sets.",
+    "Applying autocorrect and spell-checking before transformer input stabilizes text representations and improves robustness.",
+    "Combining deep learning text predictions with hand-crafted linguistic features creates a stronger hybrid pipeline than using either approach alone.",
+    "Participants can programmatically access and export the full competition leaderboard for offline tracking and analysis.",
+    "Concatenating prompt and summary with a separator token allows the model to jointly attend to both text segments.",
+    "Dynamically truncating padded sequences per batch reduces unnecessary computation during inference.",
+    "Averaging predictions across five folds provides a stable baseline without complex post-processing.",
+    "Grouping validation by prompt_id effectively tests generalization to unseen prompts and prevents data leakage.",
+    "Optuna-driven weight optimization yields better cross-validation and leaderboard scores than simple model averaging.",
+    "Adding prompt context significantly increases sequence length, which may impact training efficiency and model performance.",
+    "Dropout regularization can negatively impact regression tasks in similar NLP competitions."
+  ],
+  "critical_findings": [
+    "DeBERTa is pretrained on grammatically correct sentences, so feeding it misspelled student summaries directly compromises its ability to understand meaning and capture relevant features.",
+    "Human evaluators deduct scores for misspellings, so auto-correcting them allows the model to focus on evaluating other textual facets like content and wording.",
+    "The leaderboard test set only contains 13% of the actual test data, so LB improvements should be interpreted cautiously.",
+    "Computing NER overlap features was skipped due to high computational cost.",
+    "The nltk.ngrams function caused submission failures, necessitating a custom n-gram implementation.",
+    "Separating the training and inference phases with similar parameter tuning resulted in worse LB scores (0.487 vs 0.451).",
+    "The author explicitly removed the length_ratio feature compared to the original forked notebook, implying it was detrimental or unnecessary for this task.",
+    "The dataset contains only 4 unique prompts, making prompt-grouped validation critical to avoid leakage.",
+    "Overfitting is highly likely in this regression task, requiring careful regularization and validation monitoring."
+  ],
+  "what_did_not_work": [
+    "The autocorrect library was abandoned due to LGPL licensing concerns violating competition rules.",
+    "NER overlap features were skipped during training due to excessive computation time.",
+    "Separating learning and inference phases led to degraded LB performance.",
+    "The length_ratio feature was dropped from the pipeline after being identified as unnecessary or harmful.",
+    "Dropout regularization was noted to hurt regression performance in a previous similar competition (CommonLit)."
+  ],
+  "notable_individual_insights": [
+    "votes 803 (Tuned Debertav3+LGBM+autocorrect): Correcting misspellings before transformer input prevents semantic feature degradation caused by out-of-distribution text.",
+    "votes 343 (infer 2x T4): Running inference as a script with torchrun enables DDP on Kaggle's dual T4 GPUs, significantly speeding up prediction generation.",
+    "votes 325 (Debertav3+LGBM (no autocorrect)): Removing the LGPL-licensed autocorrect library does not degrade model performance compared to using it.",
+    "votes 323 (CommonLit - Evaluate Student Summaries w/ TFDF): Tree-based models like Random Forests provide a strong, interpretable baseline for tabular data without needing complex embeddings.",
+    "votes 321 (Understanding the Competition | CommonLit): Transformer outputs produce high-dimensional sequence embeddings that can be effectively compressed to a single vector using PCA for downstream tabular modeling.",
+    "votes 227 (train 2x T4): Optuna-driven weight optimization yields better cross-validation and leaderboard scores than simple model averaging."
+  ]
+}

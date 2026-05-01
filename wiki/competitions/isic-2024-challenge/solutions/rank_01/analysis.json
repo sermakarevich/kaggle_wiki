@@ -1,0 +1,82 @@
+{
+  "summary": "The author secured 1st place in the ISIC 2024 competition by ensembling GBDT models (CatBoost, LGBM, XGBoost) with vision models (EVA02-small, EdgeNeXt-base). Key strategies included rigorous cross-validation using t-statistics to filter changes, extensive feature engineering (including Local Outlier Factor scores and patient-relative lesion metrics), and integrating predictions from a pre-trained 3-class classifier on external ISIC data. Despite significant effort into generating synthetic positive examples using a model inspired by Derm-T2IM, the synthetic data ultimately did not improve the final ensemble, leading to a focus on robust tabular-vision integration and careful validation protocols.",
+  "extensive_summary": "## Solution Architecture & Validation Protocol\nThe final solution combined gradient-boosted decision trees (GBDT) with vision models. For validation, the author employed a 5-fold Stratified Group KFold, but crucially ran it 10 times per seed to compute t-statistics via `scipy.stats.ttest_rel`. This statistical filtering prevented overfitting to validation noise, though later in the competition, the p-value threshold was relaxed to 0.2 to chase public leaderboard gains.\n\n## GBDT & Feature Engineering\nCatBoost, LGBM, and XGBoost were trained on GPU with Group K-Fold (5-folds, 10 seeds each), yielding 150 models. Predictions were ranked and averaged with equal weights. Feature engineering heavily borrowed from a public notebook but added absolute lesion area metrics and relative abnormality scores via Local Outlier Factor (LOF) on top CatBoost-imported features. OOF predictions from vision models were standardized per model, averaged by type, and injected into the GBDT pipeline with added Gaussian noise (std=0.1) to mitigate overfitting. A patient-relative ratio feature (individual prediction vs. patient average) also boosted performance.\n\n## Vision Models & External Data Integration\nEVA02-small and EdgeNeXt-base were used, trained with 1:1 class-balanced batches and early stopping. To tackle class imbalance and leverage external knowledge, a 3-class classifier (bkl/melanoma/nevus) was trained on EVA02-small using data from the ISIC CLI repository. Diagnosis mappings were applied to generate pseudo-labels, and these predictions significantly improved both CV and leaderboard scores.\n\n## Synthetic Data & Failed Experiments\nA major time investment went into generating synthetic malignant lesions inspired by Derm-T2IM. While individual models trained on synthetic data showed better CV scores, they failed to improve the final ensemble. Other failed attempts included hard negative mining via OOF LogLoss, pretraining on external data, and TTA-style averaging of augmented samples.",
+  "rank": 1,
+  "competition_flow": "Raw tabular and image data were processed with custom feature engineering and vision model OOF predictions, which were then integrated into a ranked-averaged GBDT ensemble, validated via repeated Stratified Group KFold with t-statistic filtering, and submitted as a final weighted average.",
+  "data_reading": [],
+  "data_processing": [
+    "Class imbalance addressed via 1:1 batch balancing for vision models",
+    "Tabular data used undersampling and oversampling",
+    "Vision augmentations taken from a previous competition",
+    "OOF predictions standardized per model and injected with Gaussian noise",
+    "External data mapped via diagnosis_pr rules for pseudo-labeling"
+  ],
+  "features_engineering": [
+    "Total lesion area per patient and per patient & anatom_site_general",
+    "Local Outlier Factor scores for patient-relative abnormality",
+    "Standardized OOF predictions from vision models",
+    "Ratio of individual prediction to patient average prediction",
+    "Pseudo-labels from 3-class external classifier"
+  ],
+  "models": [
+    "CatBoost",
+    "LGBM",
+    "XGBoost",
+    "EVA02-small (eva02_small_patch14_336.mim_in22k_ft_in1k)",
+    "EdgeNeXt (edgenext_base.in21k_ft_in1k)"
+  ],
+  "frameworks_used": [
+    "scipy",
+    "Optuna",
+    "CatBoost",
+    "LGBM",
+    "XGBoost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold Stratified Group KFold run 10 times per seed; used t-statistic (scipy.stats.ttest_rel) on p-values to filter changes; later relaxed p-value threshold to 0.2.",
+  "ensembling": "GBDT predictions were ranked and averaged with equal weights, while vision model predictions were averaged by type, standardized, and injected into the GBDT pipeline with Gaussian noise; the final submission combined these components but excluded models trained on synthetic data.",
+  "insights": [
+    "Using t-statistics across repeated CV runs effectively filters out noise and prevents overfitting to validation folds.",
+    "Adding patient-relative metrics (like LOF scores and prediction ratios) captures abnormality better than absolute features alone.",
+    "Standardizing OOF predictions per model and adding Gaussian noise helps mitigate vision model overfitting when used as tabular features."
+  ],
+  "critical_findings": [
+    "Increasing the GBDT ensemble size from 45 to 150 models provided minimal gains despite fast training times.",
+    "Relaxing the CV p-value threshold to 0.2 and relying heavily on the public leaderboard improved public scores but slightly hurt private leaderboard performance.",
+    "Models trained on synthetic positive examples consistently showed better CV scores but failed to improve the final ensemble, indicating a domain gap or integration issue."
+  ],
+  "what_did_not_work": [
+    "Clustering moles and calculating Z-scores within clusters.",
+    "Hard negative mining based on OOF LogLoss difficulty.",
+    "Pretraining on data from previous competitions and other sources.",
+    "Averaging model predictions across several variations of augmented samples."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ilyanovo/isic-2024",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ImageMarkup/isic-cli",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Derm-T2IM",
+      "url": "https://arxiv.org/html/2401.05159v1/#bib.bib9",
+      "arxiv_id": "2401.05159"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Public notebook used as starting point",
+      "url": "https://www.kaggle.com/code/greysky/isic-2024-only-tabular-data"
+    },
+    {
+      "description": "Augmentation source discussion",
+      "url": "https://www.kaggle.com/competitions/siim-isic-melanoma-classification/discussion/175412"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/isic-2024-challenge/discussion/533196"
+}

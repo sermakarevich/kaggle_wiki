@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook demonstrates an optimized inference pipeline for a Llama-3 8B sequence classification model, focusing on reducing inference time and handling longer context windows. It introduces dynamic padding and test data sorting by sequence length to minimize redundant computation, while also exploring the impact of increasing the maximum token length on leaderboard performance. The author shows that these optimizations yield a 38% speedup without accuracy degradation, and that extending the context to 2048 tokens further improves results. Readers should learn how to efficiently deploy large language models for inference using PyTorch's attention backends, multi-GPU parallelization, and careful tokenization strategies.",
+  "purpose": "inference",
+  "competition_flow": "Loads test data, tokenizes prompts and responses with dynamic padding and length-based sorting, runs parallel inference across two GPUs using a quantized Llama-3 8B model with LoRA adapters, and generates a CSV submission with predicted probabilities.",
+  "data_reading": [
+    "Reads test.csv via pandas, then parses list-formatted strings in prompt, response_a, and response_b by stripping brackets/quotes and joining with spaces."
+  ],
+  "data_processing": [
+    "Custom tokenization with task-specific prefixes, dynamic padding per mini-batch, sorting test samples by sequence length, and optional truncation strategies. Uses PyTorch's scaled_dot_product_attention with memory-efficient and flash attention backends enabled."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Llama-3 8B (LlamaForSequenceClassification)",
+    "LoRA adapter (r=16, alpha=32, dropout=0.1, targeting o_proj and v_proj)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "transformers",
+    "peft",
+    "bitsandbytes",
+    "numpy",
+    "pandas",
+    "concurrent.futures"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Dynamic padding combined with length-sorted batching significantly reduces inference time without affecting accuracy.",
+    "Extending the maximum sequence length beyond training data distribution improves leaderboard performance.",
+    "Enabling PyTorch's memory-efficient and flash attention backends optimizes VRAM usage and speed.",
+    "Parallelizing inference across multiple GPUs with thread pooling drastically cuts total runtime."
+  ],
+  "critical_findings": [
+    "While 99% of training data is under 1024 tokens, the test set likely contains longer sequences, making a larger max_length beneficial.",
+    "Naively truncating the concatenated prompt and responses can result in prompt-only inputs, causing random guesses, so truncating each component separately or using full concatenation is safer.",
+    "Test-time augmentation by swapping response order did not improve the leaderboard score."
+  ],
+  "what_did_not_work": [
+    "TTA (swapping response_a and response_b and averaging probabilities) failed to improve the leaderboard score.",
+    "Truncating each input component to max_length//3 before concatenation also did not improve performance."
+  ],
+  "source_url": "https://www.kaggle.com/code/emiz6413/llama-3-8b-38-faster-inference",
+  "votes": 572
+}

@@ -1,0 +1,77 @@
+{
+  "summary": "The author secured 2nd place by voting and blending five models trained with a two-stage strategy: first on Kaggle-Persuade data, then fine-tuned on Kaggle-Only data to match the test distribution. A key insight was that the test set closely resembles the Kaggle-Only subset, making direct training on the full dataset detrimental due to distribution shift. The pipeline leveraged ordinal regression with BCE loss, attention pooling, and a threshold search across the full training set to optimize predictions. Ultimately, simple mean blending outperformed complex weighted ensembling, and careful threshold tuning proved critical for boosting both CV and LB scores.",
+  "extensive_summary": "## Core Strategy and Distribution Shift\nThe solution centers on a two-stage training approach to address a critical distribution mismatch: the test set text is highly similar to the Kaggle-Only training subset, not the larger Kaggle-Persuade set. Training directly on the combined dataset causes the model to overfit to Kaggle-Persuade's distribution, hurting performance on Kaggle-Only. By first training on Kaggle-Persuade and then fine-tuning on Kaggle-Only with the same loss, the model retains foundational knowledge while adapting to the target distribution.\n\n## Model Architectures and Training Details\nFive models were developed, primarily using `deberta-v3-large mlm10` as the backbone. Key configurations included differential learning rates (backbone lr: 1e-5 or 2e-5, head lr: 5e-5), attention pooling, and a maximum sequence length of 1024. Training employed either linear or cosine schedulers with 0.1 warmup. The author explicitly used ordinal regression by converting labels to binary targets and training with `BCEWithLogitsLoss`. One experiment scaled scores from 1-6 to 0-1 for BCE training, transforming predictions back via `pred * 5 + 1` during inference. Another model utilized a hierarchical mean-pooling strategy: mean pooling sentences to get paragraph representations, then mean pooling paragraphs for full text representation.\n\n## Threshold Search and Submission Selection\nThreshold optimization was performed using OptimizedRounder. Initial attempts searching thresholds only on Kaggle-Only data improved CV but hurt LB, indicating the hidden test score distribution aligns more closely with the full training set. Consequently, threshold search was conducted on the entire training set, successfully boosting CV, LB, and PB. For submission selection, the author prioritized robustness over perfect CV/LB correlation. While weighted blending was attempted, simple mean blending of high-performing single models (achieving 0.842-0.844) ultimately outperformed complex ensembling.\n\n## Failed Attempts\nSeveral techniques were explicitly tested and discarded. These included standard classification, weighted blending, Reina (a method searching for the most similar text B to focus text A and concatenating them), adding elements of each token, separated head training, stacking, Mixture of Experts (MoE), ranking loss, and AWP.",
+  "rank": 2,
+  "competition_flow": "Raw essay texts from Kaggle-Persuade and Kaggle-Only datasets are loaded and split into 4 SKF folds; models are two-stage trained on DeBERTa-v3-large with ordinal regression and BCE loss, followed by attention or hierarchical mean pooling, threshold optimization on the full training set, and simple mean blending of five model predictions for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Text cleaning via external code",
+    "Score scaling from 1-6 to 0-1 for BCE training",
+    "Prompt formatting applied for specific experiments",
+    "Max sequence length set to 1024"
+  ],
+  "features_engineering": [],
+  "models": [
+    "deberta-v3-large mlm10",
+    "AESRegressionModel",
+    "CoPE"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "optimizedrounders"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "MSE"
+  ],
+  "cv_strategy": "4 folds SKF. Validate on both Kaggle-Persuade and Kaggle-Only data.",
+  "ensembling": "Voting and blending of 5 models; simple mean blending outperformed weighted blending; threshold search applied to single and blended models.",
+  "insights": [
+    "The test set distribution closely matches the Kaggle-Only training subset, making two-stage training essential to prevent distribution shift.",
+    "Threshold optimization should be performed on the full training set rather than just Kaggle-Only data to better align with the hidden test distribution.",
+    "Simple mean blending of high-performing single models can outperform complex weighted ensembling strategies."
+  ],
+  "critical_findings": [
+    "Training directly on the combined dataset causes the model to overfit to Kaggle-Persuade's distribution, degrading performance on Kaggle-Only/test data.",
+    "Searching thresholds exclusively on Kaggle-Only data improves CV but significantly drops LB, revealing a distribution mismatch between Kaggle-Only CV and the hidden test set."
+  ],
+  "what_did_not_work": [
+    "classification",
+    "weighted blend",
+    "Reina",
+    "Add elements of each token",
+    "Separated head training",
+    "Stacking",
+    "MoE",
+    "Ranking loss",
+    "AWP"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rbiswasfc/feedback-ells",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/Syhen/2nd-Place-Solution-Kaggle-Learning-Agency-Lab-Automated-Essay-Scoring-2.0",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "CoPE",
+      "url": "https://arxiv.org/pdf/2405.18719",
+      "arxiv_id": "2405.18719"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "OptimizedRounder discussion",
+      "url": "https://www.kaggle.com/competitions/petfinder-adoption-prediction/discussion/76107"
+    },
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/syhens/aes2-voting?scriptVersionId=184408611"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/516790"
+}

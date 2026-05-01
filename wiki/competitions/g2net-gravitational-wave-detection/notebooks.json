@@ -1,0 +1,137 @@
+{
+  "overall_summary": "The top-voted notebooks for the G2Net competition primarily focus on converting raw 1D gravitational wave time-series data into 2D frequency-domain representations (spectrograms) using Constant Q-Transforms, followed by training CNN-based architectures like EfficientNet-B7 or custom 1D CNNs for binary classification. The community heavily leverages both PyTorch and TensorFlow ecosystems, with a strong emphasis on efficient data pipelines (TFRecords, on-the-fly CQT), class imbalance mitigation, and multi-fold prediction averaging. Several notebooks also explore advanced techniques such as GeM pooling, dynamic label shifting, and group-aware ensemble blending to push public leaderboard performance.",
+  "common_purposes": [
+    "training",
+    "inference",
+    "baseline",
+    "ensemble",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Raw .npy loading + CQT + PyTorch EfficientNet-B7 + 2-fold CV + prediction averaging",
+    "CSV label loading + nnAudio CQT + PyTorch EfficientNet-B7 + StratifiedKFold + W&B/Grad-CAM logging",
+    "External submission loading + group-aware weighted averaging + sequential blending",
+    "GCS TFRecords loading + on-the-fly TF CQT + TPU EfficientNet-B7 + 4-fold CV + OOF predictions",
+    "TFRecords loading + CQT images + TPU EfficientNet-B7 + custom LR schedule + CSV submission",
+    ".npy loading + nnAudio CQT + multi-fold EfficientNet-B7 inference + sigmoid averaging",
+    "TFRecords loading + bandpass filtering + 1D CNN with GeM pooling + 5-fold CV + fold averaging",
+    "Test TFRecords loading + dynamic CQT + multi-fold EfficientNet-B7 inference + prediction averaging",
+    "GCS TFRecords loading + bandpass/scaling + 1D CNN + 5-fold CV + multi-model averaging"
+  ],
+  "data_reading": [
+    "Reads training_labels.csv for IDs and binary targets.",
+    "Loads individual .npy files from nested train/ and test/ directories using np.load().",
+    "Reads CSV labels and sample_submission.csv with pandas, then constructs file paths to load raw .npy waveform arrays.",
+    "Reads seven CSV files from Kaggle datasets using pd.read_csv().",
+    "Reads TFRecord files from GCS using KaggleDatasets().get_gcs_path.",
+    "Parses wave (serialized float64 string reshaped to 3x4096), wave_id, and target using tf.io.parse_single_example.",
+    "Reads TFRecord files containing raw waveform bytes, wave_id, and target labels.",
+    "Reads sample_submission.csv to obtain test IDs, then constructs file paths to load 1D waveform .npy arrays.",
+    "Custom TFRecordDataLoader using tf.data.TFRecordDataset to read GCS paths, parse TFRecords, decode raw bytes to float64, reshape to (3, 4096), and convert to numpy arrays.",
+    "Reads GCS-hosted TFRecords containing serialized wave (raw waveform bytes) and wave_id fields using tf.io.parse_single_example."
+  ],
+  "data_processing": [
+    "Normalizes each time-series channel by its maximum value.",
+    "Applies Constant Q-transform (CQT1992v2 via nnAudio) to convert 1D signals into 2D frequency-time representations.",
+    "Stacks the 3 transformed channels into a single tensor for CNN input.",
+    "Applies albumentations.ToTensorV2().",
+    "Computes on-the-fly CQT via tf.nn.conv1d with precomputed kernels.",
+    "Resizes CQT images to 256x256.",
+    "Applies augmentations: time shift, spectrogram shift, mixup, and rotation.",
+    "Shifts positive labels by 0.99 to mitigate class imbalance.",
+    "Pads waveforms with reflection, stacks channels, resizes to 512x512, and casts to float32.",
+    "Uses tf.data pipeline with shuffling, batching, and prefetching for efficient I/O.",
+    "Normalizes each of the 3 sensor channels by fixed scaling factors, applies a Tukey window, and applies an 8th-order Butterworth bandpass filter (25-1000 Hz, 2048 Hz sampling rate) using scipy.signal.",
+    "Uses gradient accumulation and gradient clipping (max_norm=1000) during training.",
+    "Decodes raw bytes to float64 and normalizes each of the 3 waveform channels by its maximum value.",
+    "Computes on-the-fly CQT using custom convolution kernels with tf.nn.conv1d for real and imaginary components.",
+    "Stacks the CQT results into a 3-channel image and resizes to 256x256.",
+    "Fixed channel-wise scaling by [1.5e-20, 1.5e-20, 0.5e-20], conversion to float32, and application of an 8th-order Butterworth bandpass filter (20-500 Hz) using scipy.signal.sosfilt with frequency normalization."
+  ],
+  "features_engineering": [
+    "On-the-fly Constant-Q Transform (CQT) computed dynamically via custom convolution kernels to convert raw 3-channel waveforms into domain-derived time-frequency representations."
+  ],
+  "models": [
+    "EfficientNet-B7 (pretrained)",
+    "1D CNN with GeM pooling",
+    "Custom 1D CNN (6 Conv1d layers with BatchNorm1d/ELU and pooling, followed by 3 Linear layers with BatchNorm1d/Dropout/ELU)"
+  ],
+  "frameworks_used": [
+    "PyTorch / torch",
+    "TensorFlow / tensorflow_addons / tensorflow_datasets",
+    "timm / efficientnet_pytorch / efficientnet.tfkeras",
+    "nnAudio",
+    "Albumentations",
+    "Weights & Biases (W&B)",
+    "Grad-CAM",
+    "NumPy",
+    "Pandas",
+    "scikit-learn / sklearn",
+    "SciPy / scipy / scipy.signal",
+    "Matplotlib",
+    "Plotly",
+    "Seaborn",
+    "Kaggle Datasets"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy",
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategies": [
+    "StratifiedKFold(n_splits=2, random_state=42, shuffle=True) with validation set truncated to 20,000 samples.",
+    "StratifiedKFold(n_splits=5, shuffle=True, random_state=42).",
+    "KFold(n_splits=4, shuffle=True, random_state=1213) on file IDs.",
+    "StratifiedKFold(n_splits=5).",
+    "KFold(n_splits=5, shuffle=True, random_state=1127802825).",
+    "KFold(n_splits=5, shuffle=True, random_state=42)."
+  ],
+  "ensembling": [
+    "Averages the sigmoid probabilities from the two trained fold models during inference before saving the final submission.",
+    "Sequentially blends seven external submissions using a custom group-aware weighted averaging function where coefficients are adjusted based on the first character of the submission ID, producing six intermediate ensembles and one final submission.",
+    "Averages model predictions across multiple trained folds by loading each fold's saved weights, running inference, applying sigmoid, and computing the mean of the outputs before submission.",
+    "Averages the sigmoid probabilities from models trained on folds 1 and 3 to produce the final submission predictions.",
+    "Averages prediction probabilities from four separate fold models to produce the final submission.",
+    "Averages the sigmoid probabilities from four trained model checkpoints (folds 0-3) to produce the final submission predictions."
+  ],
+  "insights": [
+    "Converting 1D gravitational wave time-series data into 2D images via Constant Q-transforms effectively preserves frequency information suitable for CNN processing.",
+    "Pretrained EfficientNet-B7 can serve as a strong baseline for this binary classification task when paired with a custom PyTorch training loop.",
+    "Stratified K-Fold cross-validation is necessary to handle the class imbalance in the target variable.",
+    "Converting raw 1D gravitational wave signals to 2D spectrograms via Constant Q-Transform enables standard CNN architectures like EfficientNet to process audio/time-series data effectively.",
+    "Integrating Grad-CAM with W&B provides interpretable visualizations of model attention on the spectrograms.",
+    "Using in_chans=1 and replacing the pretrained classifier allows efficient transfer learning for binary classification.",
+    "Conditional weighting based on ID prefixes can effectively tune the contribution of different models across distinct data subsets.",
+    "Sequential blending allows incremental performance gains by integrating new submissions without retraining.",
+    "Visualizing prediction distributions before and after blending provides immediate feedback on ensemble behavior and calibration.",
+    "On-the-fly CQT computation can be efficiently implemented in TensorFlow using tf.nn.conv1d with precomputed kernels, avoiding heavy offline preprocessing steps.",
+    "Shifting positive labels toward 1.0 helps mitigate class imbalance in seismic/waveform classification tasks.",
+    "Combining time-domain shifts with frequency-domain (spectrogram) shifts provides robust augmentation for waveform data.",
+    "Converting raw waveforms to CQT spectrograms effectively captures frequency-domain features for classification tasks.",
+    "Using mixed precision (bfloat16) and TPU distribution strategy significantly accelerates training without sacrificing accuracy.",
+    "A custom learning rate schedule with a warm-up phase and exponential decay helps stabilize convergence and improve final performance.",
+    "Stochastic Weight Averaging (SWA) improves model generalization by averaging weights over the training trajectory.",
+    "Generalized Mean (GeM) pooling acts as a trainable L^p mean that adapts during training and outperforms fixed average or max pooling.",
+    "Using a custom TFRecord loader with tf.data is more efficient than some third-party alternatives.",
+    "Loading the model before iterating the data loader improves code structure and memory management.",
+    "Dynamic on-the-fly CQT computation outperforms pre-computed CQT for equivalent model and image sizes.",
+    "The approach simplifies scaling up model and input dimensions for better single-model performance.",
+    "TPU acceleration significantly speeds up the custom convolution-based CQT pipeline.",
+    "A custom TFRecord loader using native tf.data is significantly faster than third-party alternatives.",
+    "Loading the model into memory before iterating through the data loader during inference reduces overhead and improves speed.",
+    "Fixed physical scaling factors and a standard bandpass filter are sufficient preprocessing steps for this gravitational wave dataset.",
+    "Gradient accumulation and CosineAnnealingLR help stabilize training with limited GPU memory."
+  ],
+  "critical_findings": [
+    "The target variable exhibits significant class imbalance, which is explicitly noted in the code comments and visualization.",
+    "Caching the training dataset in memory requires approximately 50-60GB of RAM, while validation caching needs around 15GB."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 322 ([1] G2Net - Smart Ensembling): Conditional weighting based on ID prefixes can effectively tune the contribution of different models across distinct data subsets.",
+    "votes 234 ([G2Net] 1D CNN+GeM pool PyTorch train+inference): Generalized Mean (GeM) pooling acts as a trainable L^p mean that adapts during training and outperforms fixed average or max pooling.",
+    "votes 209 (G2Net GPU Newbie): Caching the training dataset in memory requires approximately 50-60GB of RAM, while validation caching needs around 15GB.",
+    "votes 296 (G2Net EffB7 100% Seed 21): Stochastic Weight Averaging (SWA) improves model generalization by averaging weights over the training trajectory.",
+    "votes 309 (G2Net: TF On-the-fly CQT TPU Training): Shifting positive labels toward 1.0 helps mitigate class imbalance in seismic/waveform classification tasks.",
+    "votes 217 (G2Net: TF On-the-fly CQT TPU Inference): Dynamic on-the-fly CQT computation outperforms pre-computed CQT for equivalent model and image sizes."
+  ]
+}

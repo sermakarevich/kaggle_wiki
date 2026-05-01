@@ -1,0 +1,59 @@
+{
+  "summary": "The author developed a recurrent neural network (RNN) to predict product reorders in the Instacart basket prediction competition. By generating per-user, per-product training sequences, the model predicts reorder probabilities at each historical step while relying on product, department, and aisle embeddings alongside minimal temporal features. Key technical choices include masking the loss for all orders preceding the first reorder and applying user-level sampling to mitigate class imbalance and prevent prolific users from dominating training. The final submission blends the RNN predictions with a gradient boosting model, optimized for expected F1.",
+  "extensive_summary": "## Model Architecture & Training\nThe core approach uses an RNN implemented in TensorFlow to predict reorders. For each user and each product `p` in their history, a training sequence is generated where the RNN predicts a 0/1 label at each time step indicating whether `p` was ordered. At each step, the RNN receives inputs describing the current order (day of week, hour of day) and the previous order (number of products, whether `p` was included). Product, department, and aisle embeddings are trained jointly within the RNN, with the embedding for `p` repeated at every time step.\n\n## Loss & Optimization Strategies\nTo focus learning on relevant signals, the author applies a mask that zeros out the loss for all orders up to and including the first one containing `p`. Training is done to predict *all* reorders rather than just the final one, as attempting to finetune on only the final order caused exploding/vanishing gradients due to a sparse learning signal. User-level sampling is applied during training, specifically sampling a single product per user per epoch, which is critical for handling class imbalance and preventing the model from being disproportionately trained on prolific users with longer sequences.\n\n## Feature Engineering & Ensembling\nThe recurrent architecture allows the author to use very few hand-crafted features, as the model implicitly learns frequency and recency patterns from the sequence of previous labels. Only about six simple features are used alongside the embeddings. The final submission combines the RNN predictions with a gradient boosting model, blending them with expected F1 optimization. The author also experimented with factorization machines and logistic regression for pairwise interactions but discarded them due to time constraints.",
+  "rank": 50,
+  "competition_flow": "Raw order history is processed into per-user, per-product sequences, fed into an RNN with masked loss and user-level sampling for prediction, then blended with a gradient boosting model and optimized for expected F1 before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Masked loss for orders preceding the first reorder",
+    "User-level sampling (one product per user per epoch) to handle imbalance"
+  ],
+  "features_engineering": [
+    "Day of week",
+    "Hour of day",
+    "Previous order size",
+    "Binary flag for previous order containing product p",
+    "Product/department/aisle embeddings"
+  ],
+  "models": [
+    "RNN",
+    "Gradient Boosting",
+    "Factorization Machines",
+    "Logistic Regression"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [
+    "Masked loss (zeroed for orders before/including first reorder)"
+  ],
+  "cv_strategy": "Single holdout validation set (~10k users held out from the training fold)",
+  "ensembling": "Blended RNN predictions with a gradient boosting model, optimized using expected F1.",
+  "insights": [
+    "RNNs can implicitly learn frequency and recency patterns directly from label sequences, reducing the need for explicit feature engineering.",
+    "User-level sampling is essential to prevent the model from being dominated by prolific users and to handle class imbalance.",
+    "Training the model to predict all reorders yields more stable gradients than focusing only on the final order."
+  ],
+  "critical_findings": [
+    "Attempting to finetune on only the final order caused exploding/vanishing gradients due to a sparse learning signal.",
+    "Naively iterating through the dataset would cause the model to spend orders of magnitude more time on prolific users due to longer sequences and more products."
+  ],
+  "what_did_not_work": [
+    "Factorization machines with libfm",
+    "Logistic regression for learning pairwise product interactions",
+    "Finetuning mode that only counted the final order toward the loss"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tensorflow/magenta",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/colinmorris/instacart-basket-prediction",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/basket-analysis/discussion/38159"
+}

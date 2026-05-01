@@ -1,0 +1,120 @@
+{
+  "overall_summary": "The community's top-voted notebooks for the MoA/LISH-MOA competition primarily establish reproducible multilabel tabular baselines, implement iterative training pipelines, and orchestrate final ensembles. They heavily emphasize handling extreme class imbalance, spiky biological expression distributions, and control-group contamination through techniques like PCA, RankGauss normalization, variance thresholding, and multilabel stratified cross-validation. Final submissions consistently rely on averaging predictions across multiple CV folds and random seeds, with some authors applying weighted ensembles or two-stage pretrain-and-finetune strategies to stabilize performance.",
+  "common_purposes": [
+    "baseline",
+    "training",
+    "eda",
+    "ensemble"
+  ],
+  "competition_flows": [
+    "EDA-focused pipeline with interactive plotting",
+    "PCA + VarianceThreshold + MLP baseline with fold/seed averaging",
+    "RankGauss + PCA + MLP training with drug-aware stratification",
+    "MultiOutputClassifier with independent XGBoost binary classifiers",
+    "Custom Dataset/DataLoader MLP with tensor conversion",
+    "Two-stage pretrain-and-finetune with TabNet/MLP and clustering features",
+    "Permutation importance feature selection with Keras MLP",
+    "Meta-script orchestration for weighted ensemble of external inference runs"
+  ],
+  "data_reading": [
+    "pd.read_csv() on standard Kaggle input paths for train/test features and targets",
+    "Concatenates train and test feature DataFrames for joint analysis",
+    "Converts feature and target columns to numpy arrays by dropping ID columns via .iloc[:,1:]",
+    "Loads CSV omics and metadata files including train_drug.csv"
+  ],
+  "data_processing": [
+    "Filter/remove control vehicle (ctl_vehicle) samples",
+    "Drop cp_type/sig_id columns",
+    "One-hot encode or map categorical metadata (cp_time, cp_dose)",
+    "Apply QuantileTransformer/RankGauss normalization",
+    "Apply VarianceThreshold feature selection",
+    "Apply CountEncoder or integer mapping for categoricals",
+    "Post-process predictions (zero out control samples)",
+    "Min-max normalization",
+    "Convert features to torch tensors",
+    "Apply label smoothing during training"
+  ],
+  "features_engineering": [
+    "PCA dimensionality reduction",
+    "VarianceThreshold feature selection",
+    "KMeans clustering labels",
+    "Statistical aggregations (sum, mean, std, kurtosis, skewness)",
+    "Interaction terms (cell-pair products, squared terms)",
+    "QuantileTransformer n_quantiles tuning",
+    "PCA components appended as new features"
+  ],
+  "models": [
+    "Custom MLP (PyTorch/Keras variants with BatchNorm, Dropout, WeightNorm, LeakyReLU/PReLU)",
+    "XGBClassifier",
+    "TabNetRegressor"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "pytorch/torch",
+    "scikit-learn",
+    "plotly",
+    "matplotlib",
+    "xgboost",
+    "category_encoders",
+    "scipy",
+    "pytorch_tabnet",
+    "tensorflow",
+    "tensorflow_addons",
+    "iterstrat"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "SmoothBCEwLogits (label smoothing)",
+    "log_loss",
+    "binary_crossentropy",
+    "mean log_loss across targets"
+  ],
+  "cv_strategies": [
+    "MultilabelStratifiedKFold (5-7 splits)",
+    "KFold (5 splits)",
+    "MultilabelStratifiedKFold with custom drug-frequency-aware stratification",
+    "MultilabelStratifiedKFold with varying folds per seed"
+  ],
+  "ensembling": [
+    "Average predictions across multiple CV folds and random seeds",
+    "Zero out control vehicle predictions post-averaging",
+    "Two-stage pretrain-and-finetune strategy",
+    "Weighted averaging of external inference runs"
+  ],
+  "insights": [
+    "The dataset exhibits severe multi-label sparsity, with over 50% of samples having exactly one active target and ~40% having none, alongside extreme class imbalance where at least 50 targets have fewer than 20 positive samples.",
+    "Pretraining on all available targets before fine-tuning on scored targets significantly improves generalization, and stratifying CV by drug frequency prevents data leakage.",
+    "Gene and cell expression data exhibit spiky distributions that are safely normalized to approximate normality using RankGauss without losing predictive information.",
+    "Training on control group samples degrades performance and must be excluded, while the leaderboard score is near noise level, indicating minor architectural tweaks rarely yield meaningful gains.",
+    "Running inference as isolated Python scripts prevents state leakage and cache issues, making weighted averaging of diverse model predictions a reliable strategy for final submission optimization.",
+    "Framing multilabel classification as independent binary problems simplifies implementation but sacrifices label correlation information, requiring careful handling of control samples to avoid bias.",
+    "Adaptive learning rate scheduling (OneCycleLR) makes manual learning rate tuning unnecessary, and higher VarianceThreshold values consistently yield better leaderboard scores."
+  ],
+  "critical_findings": [
+    "At least 50 target columns contain fewer than 20 positive samples (~0.1% of the dataset), highlighting extreme class imbalance.",
+    "Certain target columns become perfectly constant (zero) for specific categorical splits like cp_type='ctl_vehicle', cp_time=72, or cp_dose='D2', signaling experimental constraints rather than model failure.",
+    "The highest positive sample count for any single target column is only 3.5%, confirming that standard binary cross-entropy without class weighting or threshold tuning will struggle.",
+    "Labels for ctl_vehicle samples are strictly all zeros, which justifies removing them from both training and testing phases.",
+    "Gene and cell expression data exhibit spiky distributions that are safely normalized to approximate normality using RankGauss.",
+    "Control vehicle (ctl_vehicle) samples must be explicitly filtered out before training and validation.",
+    "The author notes that forcing a near-normal distribution via RankGauss is safe given the inherent shape of the biological data."
+  ],
+  "what_did_not_work": [
+    "Outlier removal, feature normalization, skewness transformation, and binning were abandoned in favor of the current pipeline.",
+    "Pretraining on nonscored targets or training on both scored and nonscored targets.",
+    "Using RAdam or AdamW optimizers.",
+    "Applying weighted loss or focal loss.",
+    "Using SELU or LeakyReLU activations.",
+    "Pseudolabeling."
+  ],
+  "notable_individual_insights": [
+    "votes 1063 (Mechanisms of Action (MoA) Prediction. EDA): The dataset exhibits severe multi-label sparsity, with over 50% of samples having exactly one active target and ~40% having none, alongside extreme class imbalance where at least 50 targets have fewer than 20 positive samples.",
+    "votes 639 (3 MODEL Training and Inference): Pretraining on all available targets before fine-tuning on scored targets significantly improves generalization, and stratifying CV by drug frequency prevents data leakage.",
+    "votes 562 (Pytorch CV|0.0145| LB| 0.01839 | ): Gene and cell expression data exhibit spiky distributions that are safely normalized to approximate normality using RankGauss without losing predictive information.",
+    "votes 487 (keras Multilabel Neural Network v1.2): Training on control group samples degrades performance and must be excluded, while the leaderboard score is near noise level, indicating minor architectural tweaks rarely yield meaningful gains.",
+    "votes 473 (Make Final Submission: the efficient way): Running inference as isolated Python scripts prevents state leakage and cache issues, making weighted averaging of diverse model predictions a reliable strategy for final submission optimization.",
+    "votes 728 (XGBoost baseline - multilabel classification): Framing multilabel classification as independent binary problems simplifies implementation but sacrifices label correlation information, requiring careful handling of control samples to avoid bias.",
+    "votes 756 (MoA: Pytorch-RankGauss-PCA-NN upgrade & 3D visual): Adaptive learning rate scheduling (OneCycleLR) makes manual learning rate tuning unnecessary, and higher VarianceThreshold values consistently yield better leaderboard scores."
+  ]
+}

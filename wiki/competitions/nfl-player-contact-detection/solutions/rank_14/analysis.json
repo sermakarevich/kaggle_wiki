@@ -1,0 +1,63 @@
+{
+  "summary": "The author developed a 14th place solution for a contact detection competition by combining video-based deep learning models with tabular tracking features. They experimented with 3D-CNN and 2.5D3D-CNN architectures using specific frame sampling strategies, alongside a LightGBM model trained on ~1100 hand-crafted player distance and proximity features. Key technical choices included a custom image preprocessing pipeline that painted out bounding boxes, encoded contact types in three colors, and applied aspect-ratio-preserving cropping, as well as label smoothing and a StepLR scheduler with warmup. The final submission used a weighted ensemble of the G and contact predictions.",
+  "extensive_summary": "## Model Architecture & Training\nThe author explored three primary modeling approaches: a 3D-CNN using `r3d_18` from torchvision, a 2.5D3D-CNN adapted from Team Hydrogen's DFL solution using `legacy_seresnet34`, and a LightGBM model. For the CNNs, they sampled 63 frames (at 20fps) to predict 19 steps for the 3D model, and 123 frames to predict 3 frames for the 2.5D3D model, training every 9 steps. Both CNN variants output separate predictions for G and contact scores via linear layers, with a custom forward pass that concatenates sideline and endzone features alongside individual branch outputs. The 2.5D3D model incorporated downsampling (10% for G, 30% for contact) and label smoothing (0.1-0.9).\n\n## Feature Engineering & Tabular Modeling\nThe LightGBM component utilized approximately 1100 features derived from player tracking and helmet data. These included player distances, lag/difference metrics, top-N nearest player distances, and counts of people within specific radii. Groupby aggregations were applied across `game_play`, `is_g`, `is_same_team`, and proximity counts to capture contextual game dynamics.\n\n## Preprocessing & Training Tricks\nA major focus was image preprocessing: bounding boxes were drawn and then painted out, and contact information was encoded using three distinct colors (G, same-team contact, different-team contact). The author implemented an aspect-ratio-preserving crop using fixed ratios (left/right: 4.5, top: 4.5, down: 2.25) relative to the average bounding box size, followed by resizing to 128x96. Training benefited from a StepLR scheduler with warmup (~2 epochs, learning rate decay from 1e-3 to 1e-4). Label smoothing proved highly effective for the 2.5D3D model but degraded performance on the 3D-CNN.\n\n## Ensembling & Results\nThe final submission combined the models via a weighted ensemble, handling G and contact predictions separately. The author also built custom tools to analyze inference errors and generate hypotheses for further improvement.",
+  "rank": 14,
+  "competition_flow": "Raw video frames and tracking data are processed through custom image preprocessing (bbox painting, 3-color encoding, aspect-ratio cropping) and tabular feature extraction, fed into 3D-CNN, 2.5D3D-CNN, and LightGBM models, then combined via a weighted ensemble of G and contact predictions for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Frame sampling: 63 frames (20fps) for 3D-CNN, 123 frames for 2.5D3D-CNN",
+    "Custom image preprocessing: draw bbox -> paint out, encode contact types in 3 colors (g, same team contact, different team contact)",
+    "Aspect-ratio-preserving crop using fixed ratios (left/right: 4.5, top: 4.5, down: 2.25) relative to average bbox size",
+    "Resize to 128x96",
+    "Class downsampling: 10% for G, 30% for contact",
+    "Label smoothing (0.1-0.9)",
+    "StepLR scheduler with warmup (~2 epochs, lr=1e-3/1e-4)",
+    "Explicitly tested and rejected: interpolate bbox"
+  ],
+  "features_engineering": [
+    "~1100 tabular features including player distance (tracking/helmet), lag/diff metrics, top-N nearest player distances, and counts of people within specific radii",
+    "Groupby aggregations on game_play, is_g, is_same_team, and number of people within distance n"
+  ],
+  "models": [
+    "r3d_18",
+    "legacy_seresnet34",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "torchvision",
+    "cv2",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Weighted ensemble of G and contact predictions respectively, with no explicit post-processing or threshold tuning mentioned.",
+  "insights": [
+    "Custom image preprocessing (painting out bboxes, 3-color encoding, aspect-ratio cropping) significantly improved model performance.",
+    "Label smoothing was highly effective for the 2.5D3D-CNN but detrimental to the 3D-CNN.",
+    "A StepLR scheduler with warmup provided stable training dynamics."
+  ],
+  "critical_findings": [
+    "Transformers underperformed LightGBM by 0.02 CV despite extensive tuning and using top feature importances.",
+    "A 2D-to-1D CNN architecture yielded poor G scores compared to 3D/2.5D3D approaches.",
+    "Interpolating bounding boxes failed to improve results."
+  ],
+  "what_did_not_work": [
+    "Transformers",
+    "2D->1D CNN",
+    "interpolate bbox"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/kurupical/nfl_contact_detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "DFL's 1st solution by Team Hydrogen",
+      "url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/359932"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391609"
+}

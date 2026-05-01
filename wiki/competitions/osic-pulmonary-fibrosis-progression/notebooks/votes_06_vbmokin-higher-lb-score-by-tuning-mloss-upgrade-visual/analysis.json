@@ -1,0 +1,63 @@
+{
+  "summary": "This notebook demonstrates a systematic hyperparameter tuning and model optimization workflow for the OSIC Pulmonary Fibrosis Progression competition. It builds upon an existing baseline by replacing the base CNN with EfficientNet variants and training a quantile regression model using a custom composite loss that aligns training objectives with the competition metric. The author tracks dozens of parameter combinations across commits, visualizing their impact on leaderboard scores to identify optimal regularization and weighting settings. Through iterative experimentation, the notebook proves that carefully balancing pinball loss with metric approximation, combined with Gaussian noise augmentation, significantly improves prediction stability. Readers learn how to formulate custom losses for metric alignment, manage hybrid image-tabular architectures, and effectively blend multiple prediction streams for robust submissions.",
+  "purpose": "training",
+  "competition_flow": "Loads train/test CSVs and DICOM images, extracts tabular features and resized grayscale images, trains EfficientNet-based quantile regression models with a custom composite loss across 5 folds, generates predictions, and blends them with a separate tabular regression baseline to produce the final submission.",
+  "data_reading": [
+    "CSV files loaded via pandas (train.csv, test.csv, sample_submission.csv).",
+    "DICOM images read using pydicom.dcmread and converted to pixel arrays.",
+    "Pixel values normalized by dividing by 2^11 and resized to 512x512 using cv2.resize."
+  ],
+  "data_processing": [
+    "Images converted to single-channel grayscale and resized to 512x512.",
+    "Tabular features normalized (Age, min_FVC, base_week, Percent) to [0,1] range.",
+    "Gaussian noise added to tabular inputs during training for regularization.",
+    "Specific patient IDs excluded due to data quality issues.",
+    "Predictions aggregated across quantiles (0.1 to 0.9) and sigma clipped at 70 for metric calculation."
+  ],
+  "features_engineering": [
+    "Linear decay coefficients (slope 'a' and intercept 'b') computed per patient via least-squares regression on FVC vs Weeks.",
+    "Normalized Age, min_FVC, base_week (weeks relative to first visit), and Percent features.",
+    "One-hot encodings for Sex and SmokingStatus.",
+    "Custom demographic vector generation via get_tab() function."
+  ],
+  "models": [
+    "EfficientNetB0-B7 (EfficientNetB5 used in final configuration)",
+    "Custom 2-layer Dense network (100->100) for tabular regression"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "efficientnet.tfkeras",
+    "pydicom",
+    "cv2",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "plotly",
+    "seaborn",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "mloss (composite of qloss and score)",
+    "qloss (pinball/quantile loss for 0.2, 0.5, 0.8 quantiles)",
+    "score (competition metric approximation combining clipped absolute error and log uncertainty)"
+  ],
+  "cv_strategy": "KFold(n_splits=5) on tabular features for the regression model; train_test_split(shuffle=True, train_size=0.8) for EfficientNet validation during quantile tuning.",
+  "ensembling": "Blends predictions from the EfficientNet-based image model and the tabular regression model using weighted averages (FVC_weight=0.5, Confidence_weight=0.5); applies post-processing to confidence scores by clipping uncertainty sigma to 70 and replacing with optimal sigma if mean uncertainty < 70.",
+  "insights": [
+    "Tuning the mloss lambda parameter and quantile weights significantly impacts leaderboard performance, showing that metric-aligned losses outperform standard quantile loss alone.",
+    "Gaussian noise on tabular inputs acts as effective regularization, preventing overfitting in the hybrid architecture.",
+    "Blending image-based and tabular predictions yields better results than either modality alone, highlighting the value of multi-modal fusion.",
+    "The competition metric can be approximated and optimized directly during training, bridging the gap between validation loss and leaderboard score."
+  ],
+  "critical_findings": [
+    "The leaderboard score is highly sensitive to small changes in FVC_weight, Dropout_model, and GaussianNoise_stddev, revealing a narrow optimal hyperparameter region.",
+    "Clipping sigma at 70 is critical for stable metric calculation, as unclipped uncertainties cause metric instability.",
+    "Certain patient IDs must be excluded during training to avoid data leakage or corruption artifacts."
+  ],
+  "what_did_not_work": [
+    "Higher dropout rates (0.35-0.4) and varying FVC/Confidence weight ratios consistently degraded leaderboard scores, indicating the model is sensitive to excessive regularization or unbalanced modality weighting.",
+    "Changing the random seed from 42 to 0 caused a significant drop in LB score, highlighting the instability of the optimization landscape without fixed seeds."
+  ],
+  "source_url": "https://www.kaggle.com/code/vbmokin/higher-lb-score-by-tuning-mloss-upgrade-visual",
+  "votes": 553
+}

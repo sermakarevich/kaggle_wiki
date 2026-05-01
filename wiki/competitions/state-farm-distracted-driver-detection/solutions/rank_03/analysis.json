@@ -1,0 +1,48 @@
+{
+  "summary": "The author placed 3rd in the State Farm Distracted Driver Detection competition by exploiting the sequential nature of the training images. They used nearest-neighbor search on the training set to find temporally adjacent frames, then constructed modified RGB channels using averages or differences of these neighbors to capture driver movement and context. Four diverse CNN models (ResNet-152 and VGG-16) were trained on these modified inputs, and their predictions were blended with neighbor predictions using a custom geometric average function to minimize logloss. A key post-processing insight involved zeroing out near-zero predictions, which would have improved their final score.",
+  "extensive_summary": "## Core Idea: Temporal Proximity via Nearest Neighbors\nThe author recognized that the training images were captured in sequence, meaning consecutive frames share highly similar contexts (driver position, lighting, shadows, vehicle exterior). Although the test set lacked this sequence, they leveraged the training set's order to find the 20 nearest neighbors for each image. The first neighbor achieved a 100% subject hit rate and 99.5% class hit rate, proving the extreme value of temporal proximity.\n\n## Data Processing & Feature Engineering\nInstead of raw images, the author engineered modified RGB inputs by combining the target image with its 5 nearest neighbors:\n- **Modified Images 1:** Channel-wise averaging (e.g., R = (current + nn1)/2, G = (nn2 + nn3)/2, B = (nn4 + nn5)/2) to create redundant, context-rich images. They also attempted steering wheel centering via regression.\n- **Modified Images 2:** Channel-wise differencing (e.g., R = current - nn1, G = nn2 - nn3, B = nn4 - nn5) designed to explicitly capture driver movements and temporal changes.\n\n## Model Training & CV Strategy\nEight CNN models were initially trained, but four were selected for the final submission: two ResNet-152 variants (Caffe and PyTorch backends) and one VGG-16 (Keras). Each was trained over 5-fold cross-validation. The models exhibited high diversity, which contributed to stable predictions.\n\n## Ensembling & Post-Processing\nPredictions were blended at two levels. Level 1 combined the four model predictions with the 20 nearest neighbors' predictions. Level 2 used `scipy.optimize.minimize` with a custom geometric average function to minimize logloss. The final submission was a weighted geometric average of the four models. The author noted that clipping predictions below 0.00001 to zero improved CV scores, a lesson learned too late for the final submission.",
+  "rank": 3,
+  "competition_flow": "The pipeline finds 20 nearest neighbors in the sequential training set to construct modified RGB channels via averaging or differencing, trains four CNNs over 5 folds, blends model and neighbor predictions using a custom geometric average to minimize logloss, and outputs a weighted geometric average as the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Nearest neighbor search on training set sequence to find 20 temporally close images",
+    "Construction of modified RGB channels using channel-wise averaging or differencing of current and 5 nearest neighbors",
+    "Attempted steering wheel centering via regression",
+    "5-fold cross-validation training with unspecified augmentations on select runs"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-152",
+    "VGG-16"
+  ],
+  "frameworks_used": [
+    "caffe",
+    "torch",
+    "keras",
+    "scipy"
+  ],
+  "loss_functions": [
+    "logloss"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "Predictions from four models and twenty nearest neighbors were merged and optimized via a custom geometric average function using scipy minimize to minimize logloss, with the final submission using a weighted geometric average and a missed opportunity to clip near-zero predictions.",
+  "insights": [
+    "Exploiting the sequential nature of the training set via nearest neighbors provides strong contextual and movement cues.",
+    "High model diversity combined with neighbor-blended predictions leads to stable and robust predictions.",
+    "A custom geometric average function optimized via scipy minimize effectively minimizes logloss for ensemble blending."
+  ],
+  "critical_findings": [
+    "The first nearest neighbor in the training sequence achieves a 100% subject hit rate and 99.5% class hit rate, highlighting the extreme value of temporal proximity.",
+    "Replacing predictions below 0.00001 with zero significantly improves CV scores, a post-processing step the author missed for the final submission."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion link referenced for context",
+      "url": "https://www.kaggle.com/titericz/state-farm-distracted-driver-detection/just-relax-and-watch-some-cool-movies"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/state-farm-distracted-driver-detection/discussion/22631"
+}

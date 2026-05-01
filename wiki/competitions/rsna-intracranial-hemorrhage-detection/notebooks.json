@@ -1,0 +1,155 @@
+{
+  "overall_summary": "The top-voted notebooks primarily focus on exploratory data analysis and robust DICOM preprocessing, emphasizing metadata handling, pixel scaling, and class imbalance mitigation. Several entries establish baseline pipelines using pre-trained vision architectures like InceptionV3 and ResNeXt, while others introduce novel normalization techniques and GPU-accelerated preprocessing workflows. Collectively, they highlight the critical importance of metadata-aware pixel conversion, consistent windowing or histogram scaling, and strategic undersampling for medical imaging tasks.",
+  "common_purposes": [
+    "eda",
+    "baseline",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads training CSV and DICOM images, parses metadata and label distributions, extracts subtype information from filenames, and visualizes windowed brain slices for each hemorrhage category.",
+    "Loads DICOM images and CSV labels, applies medical windowing and resizing, trains a pre-trained InceptionV3 model with custom weighted loss and undersampling, and generates a weighted average of epoch predictions for submission.",
+    "Reads CSV metadata and DICOM images, analyzes target distributions and DICOM metadata (HU conversion, pixel spacing, windowing), and prepares preprocessing insights for a subsequent baseline model.",
+    "Loads DICOM images and their metadata, analyzes raw pixel distributions, computes a global histogram-based scaling mapping across different DICOM bit-depth types, and demonstrates how to apply it to normalize inputs for neural networks.",
+    "Loads pre-processed PNG images and CSV labels, applies undersampling and augmentation, trains a fine-tuned ResNeXt-101-32x8d model for 2 epochs using mixed precision, and generates a sigmoid-scaled submission file for the RSNA intracranial hemorrhage detection task.",
+    "Loads precomputed DICOM metadata and labels from feather files, analyzes metadata inconsistencies and pixel value distributions, and demonstrates safe DICOM scaling practices using fastai's medical imaging utilities.",
+    "Reads raw DICOM files and metadata, applies pixel correction, brain ROI cropping, histogram normalization, and class resampling, then exports a standardized 256x256 JPEG dataset for downstream model training."
+  ],
+  "data_reading": [
+    "CSV loaded via pandas read_csv.",
+    "DICOM files loaded via pydicom.dcmread from directory listings, with pixel arrays accessed through .pixel_array.",
+    "Reads CSV labels with pandas",
+    "Parses DICOM files with pydicom",
+    "Extracts pixel arrays and applies RescaleSlope/RescaleIntercept to convert to Hounsfield Units",
+    "Loads stage_1_train.csv and stage_1_sample_submission.csv with pandas.",
+    "Reads DICOM files using pydicom.dcmread() from stage_1_train_images/ and stage_1_test_images/ directories.",
+    "Reads DICOM files using fastai.medical.imaging.dcmread()",
+    "extracts metadata from feather files via pd.read_feather()",
+    "accesses pixel arrays through .scaled_px and .dcmread() attributes",
+    "Reads pre-processed 224x224 PNG images using cv2.imread and loads labels from stage_1_train.csv and stage_1_sample_submission.csv using pandas, pivoting the diagnosis column to create a multi-label format with one row per image.",
+    "Loads precomputed metadata and labels from feather files using pd.read_feather.",
+    "Merges training data and labels using SOPInstanceUID as the join key.",
+    "Reads raw DICOM files via dcmread and accesses pixel arrays via the pixel_array attribute.",
+    "Loads metadata from feather files using pandas.",
+    "Reads DICOM files using fastai.medical.imaging's dcmread() method to extract pixel arrays and attributes like RescaleIntercept, BitsStored, and PixelRepresentation."
+  ],
+  "data_processing": [
+    "Applies DICOM windowing (center, width, intercept, slope) to raw pixel arrays for correct intensity scaling during visualization.",
+    "No model training preprocessing is implemented.",
+    "Applies brain/subdural/soft tissue windowing with specific center/width parameters",
+    "Clips Hounsfield Units to [-50, 450]",
+    "Normalizes pixel values to [0, 1] range",
+    "Resizes images to (256, 256) via bilinear interpolation",
+    "Implements class undersampling during training via a custom Keras Sequence callback",
+    "Converts raw DICOM pixel arrays to Hounsfield Units (HU) using RescaleSlope and RescaleIntercept metadata.",
+    "Clips values below -1024 to -1024 to handle scanner air/background regions.",
+    "Analyzes and applies a custom window center (40) and width (150) to standardize visualization across images.",
+    "Investigates pixel spacing to account for varying physical scan scales across different patients.",
+    "Histogram-based pixel rescaling (freqhist_bins + hist_scaled_px) to equalize pixel value distributions",
+    "global scaling mapping computed from metadata-stratified representative samples",
+    "standard mean/std normalization to zero mean and unit variance",
+    "metadata filtering (BitsStored, PixelRepresentation) to handle DICOM format variations",
+    "Undersamples healthy patients to achieve a 1:1 class balance, filters out missing PNG files, applies training augmentations (CenterCrop 200x200, HorizontalFlip, RandomBrightnessContrast, ShiftScaleRotate) and test CenterCrop 200x200, then converts to tensors.",
+    "Groups data by BitsStored and PixelRepresentation to analyze metadata distributions.",
+    "Identifies extreme pixel value distributions in 16-bit data and suggests clipping.",
+    "Uses fastai's scaled_px attribute to automatically convert pixel data to float and apply DICOM rescaling.",
+    "Applies DICOM windowing (raw, normalized, brain, subdural) for image visualization.",
+    "Fixes signed/unsigned pixel representation mismatches by shifting and wrapping values around 4096.",
+    "Removes slices with <2% brain tissue based on img_pct_window correlation with labels.",
+    "Crops images to brain ROI using Gaussian blur masking and bounding box extraction.",
+    "Applies frequency-binned histogram normalization to preserve pixel distribution.",
+    "Resizes to 256x256 and saves as 3-channel JPEGs (brain window, subdural window, normalized channel).",
+    "Uses GPU batch processing and parallel I/O to accelerate preprocessing."
+  ],
+  "features_engineering": [
+    "Extracts Sub_type and PatientID from the ID column using string splitting on underscores.",
+    "Groups data by Sub_type to aggregate label counts."
+  ],
+  "models": [
+    "InceptionV3",
+    "ResNeXt-101-32x8d (WSL pre-trained)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "pydicom",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "keras",
+    "tensorflow",
+    "cv2",
+    "scikit-learn",
+    "scikit-image",
+    "imgaug",
+    "fastai",
+    "pytorch",
+    "albumentations",
+    "apex",
+    "fastai2",
+    "torch",
+    "kornia",
+    "scipy"
+  ],
+  "loss_functions": [
+    "weighted binary cross-entropy (custom implementation with class weights [2., 1., 1., 1., 1., 1.])",
+    "binary cross-entropy",
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategies": [
+    "ShuffleSplit(n_splits=10, test_size=0.1, random_state=42) - uses only the first split for training and validation."
+  ],
+  "ensembling": [
+    "Averages predictions across multiple training epochs using exponential weights [0, 1, 2, 4, 6] to generate the final submission."
+  ],
+  "insights": [
+    "DICOM files contain critical metadata (window center, width, intercept, slope) that must be applied to raw pixel arrays to visualize brain tissue correctly.",
+    "Hemorrhage subtypes and patient identifiers can be reliably parsed directly from the image filenames using string operations.",
+    "The dataset exhibits a highly imbalanced class distribution across the different intracranial hemorrhage subtypes.",
+    "Medical image windowing must be tailored to specific tissue types to preserve diagnostically relevant contrast.",
+    "Undersampling the majority class during training effectively mitigates class imbalance without requiring complex sample weighting.",
+    "Averaging predictions across multiple epochs can improve generalization compared to relying solely on the final epoch.",
+    "Input resolution and learning rate scheduling are critical hyperparameters for stable convergence in medical imaging tasks.",
+    "The dataset exhibits severe class imbalance, with epidural hemorrhage having less than 1% positive occurrences.",
+    "Raw DICOM pixel values are not in Hounsfield Units and must be scaled using metadata slope and intercept.",
+    "Pixel spacing varies significantly across scans, indicating different physical zoom levels rather than just patient size differences.",
+    "Doctor-applied window centers and widths vary wildly, making a fixed custom window (center=40, width=150) more consistent for model input.",
+    "Neural networks process 32-bit floating-point data with high precision, making traditional radiologist windowing unnecessary for model inputs.",
+    "Raw DICOM pixel distributions are often highly skewed or bimodal, which can negatively impact neural network training if left unnormalized.",
+    "A global histogram-based scaling mapping derived from metadata-stratified representative samples ensures consistent normalization across diverse DICOM files.",
+    "Standard mean/std normalization should be applied after histogram scaling to prepare inputs for deep learning models.",
+    "Weakly supervised ImageNet pre-training provides a strong foundation for medical imaging tasks without requiring domain-specific pre-training.",
+    "Undersampling the majority class can effectively mitigate severe class imbalance in multi-label medical datasets.",
+    "Mixed-precision training with NVIDIA Apex significantly reduces memory usage and training time for large vision models.",
+    "DICOM metadata fields like BitsStored and PixelRepresentation dictate how pixel data must be interpreted and scaled.",
+    "Manually applying RescaleIntercept to unsigned int16 arrays causes integer overflow, making automatic library handling essential.",
+    "Extreme pixel values in 16-bit DICOM data are rare but present in both train and test sets, warranting careful clipping or normalization.",
+    "Using fastai's scaled_px and built-in DICOM windowing utilities safely handles floating-point conversion and GPU acceleration for medical imaging pipelines.",
+    "DICOM signed/unsigned representation mismatches cause pixel value wrap-around that can be corrected by shifting and modulo operations.",
+    "The percentage of brain tissue in a slice strongly correlates with the presence of hemorrhage labels, allowing safe removal of low-information slices.",
+    "Frequency-histogram normalization preserves pixel distribution across medical images without requiring manual windowing or scaling.",
+    "GPU-accelerated batch processing combined with parallel I/O can speed up medical image preprocessing by over 100x compared to CPU-only approaches."
+  ],
+  "critical_findings": [
+    "Certain DICOM files contain corrupted pixel data (BitsStored=12, PixelRepresentation=0) that requires explicit correction to avoid invalid Hounsfield Unit values.",
+    "Values below -1024 HU correspond to the outside region of cylindrical CT scanners and can be safely clipped to -1024.",
+    "The competition host did not provide the specific weights for the weighted multilabel log loss, requiring hyperparameter tuning or probing.",
+    "Human visual limitations (100 contrast levels) drive the need for windowing, but computers and neural networks do not share this constraint.",
+    "Different DICOM files vary in bit depth and pixel representation, requiring metadata-aware sampling to compute a robust global scaling mapping.",
+    "PIL and JPEG formats are unsuitable for this workflow because they only support 8-bit data, whereas neural networks require 32-bit floating-point precision.",
+    "RescaleIntercept values are inconsistent across different PixelRepresentation types, sometimes defaulting to -1024 even when unnecessary, and RescaleSlope is always 1.0, failing to correct extreme 16-bit pixel values.",
+    "Manually rescaling unsigned int16 pixel arrays with RescaleIntercept causes values to wrap around to large positive numbers instead of correctly representing negative Hounsfield units.",
+    "Images with incorrect RescaleIntercept values actually contain valid signed data that was misinterpreted as unsigned, causing pixel values to wrap around 4096.",
+    "Slices containing less than 2% brain tissue have virtually no positive hemorrhage labels, making them safe to discard for prototyping."
+  ],
+  "what_did_not_work": [
+    "Sigmoid-based windowing and adding an extra dense layer before the output did not improve performance, prompting a return to raw HUs with clipping and a simpler architecture."
+  ],
+  "notable_individual_insights": [
+    "votes 956 (Basic EDA +  Data Visualization \ud83e\udde0): DICOM files contain critical metadata (window center, width, intercept, slope) that must be applied to raw pixel arrays to visualize brain tissue correctly.",
+    "votes 818 ([RSNA] InceptionV3 Keras + TF1.14.0): Averaging predictions across multiple epochs can improve generalization compared to relying solely on the final epoch.",
+    "votes 449 (RSNA IH Detection - EDA): Values below -1024 HU correspond to the outside region of cylindrical CT scanners and can be safely clipped to -1024.",
+    "votes 409 (DON'T see like a radiologist! (fastai)): Neural networks process 32-bit floating-point data with high precision, making traditional radiologist windowing unnecessary for model inputs.",
+    "votes 370 (Pytorch ResNeXt 32x8d CenterCrop): Mixed-precision training with NVIDIA Apex significantly reduces memory usage and training time for large vision models.",
+    "votes 326 (Some DICOM gotchas to be aware of (fastai)): Manually applying RescaleIntercept to unsigned int16 arrays causes integer overflow, making automatic library handling essential.",
+    "votes 290 (Cleaning the data for rapid prototyping (fastai)): Slices containing less than 2% brain tissue have virtually no positive hemorrhage labels, making them safe to discard for prototyping."
+  ]
+}

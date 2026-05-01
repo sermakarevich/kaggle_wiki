@@ -1,0 +1,72 @@
+{
+  "summary": "The author developed a hybrid pipeline combining object detection (EfficientDet) and image-encoder/text-decoder models (Donut and Matcha) to extract chart data from images. They used Donut to detect axis labels and EfficientDet to locate data series and chart bounding boxes, enabling coordinate-to-value mapping via cross-multiplication. For other chart types, they switched to a Matcha model, which significantly boosted performance. Key insights included leveraging targeted post-processing, increasing the `max_patches` parameter, and strategically using generated images to reach a public LB score of 0.74.",
+  "extensive_summary": "## Pipeline Architecture & Coordinate Mapping\nThe solution relies on a multi-stage extraction pipeline. Initially, a Donut model (image-encoder/text-decoder) was deployed to extract axis labels, with the author emphasizing that accurately capturing the minimum and maximum axis limits is critical for the subsequent cross-multiplication step. To map pixel coordinates to real numerical values, two EfficientDet object detectors were trained: one to locate the overall chart bounding box and another to detect individual data series bounding boxes. This coordinate mapping approach was particularly vital for scatter plots, where the author manually labeled thousands of images to achieve ~50% exact match accuracy.\n\n## Model Evolution & Matcha Integration\nWhile the initial focus was on object detection, the pipeline evolved to incorporate a Matcha model for `vertical_bar`, `horizontal_bar`, `line`, and `dot` chart types. Performance improved incrementally through systematic tweaks: adjusting post-processing logic (e.g., using the maximum length of xy series instead of the minimum, filling missing values with series means), extending training epochs, and increasing the `max_patches` parameter from 512 to 1024. The shift to Matcha provided a substantial performance jump, demonstrating that end-to-end sequence modeling outperformed pure coordinate-based extraction for most chart types.\n\n## Data Strategy & Training Constraints\nThe author augmented training data using Bartley's generated images, which yielded significant gains across most chart types, though scatter plots with few points saw limited benefit. To secure a reliable validation signal, they eventually trained Matcha on 100% of the extracted images, reserving 25% as a holdout set. Hardware limitations on Kaggle's free tier necessitated Google Colab Pro+ with A100 GPUs to accommodate the VRAM demands of training large vision-language models and running extensive hyperparameter sweeps.",
+  "rank": 40,
+  "competition_flow": "Raw chart images are processed through Donut for axis label extraction and EfficientDet for bounding box detection to enable coordinate-to-value mapping, while a Matcha model directly decodes data series for other chart types to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Used Bartley's generated images for training augmentation",
+    "Experimented with color-related augmentations (RGBShift, RandomBrightness, ColorJitter)",
+    "Reserved 25% of extracted images as a validation holdout set",
+    "Applied post-processing steps like filling missing values with the data series mean and using the maximum length of xy series"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Donut",
+    "Matcha",
+    "EfficientDet",
+    "tf_efficientnetv2_s",
+    "tf_efficientnetv2_l",
+    "Pix2Struct"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "25% holdout validation set from extracted images.",
+  "ensembling": "No explicit ensembling was used; post-processing involved using the maximum length of xy series, filling missing values with series means, and tuning the bounding box confidence threshold to p>0.22.",
+  "insights": [
+    "Getting axis min/max limits correct is critical for accurate cross-multiplication of pixel coordinates to real values.",
+    "Increasing the `max_patches` parameter from 512 to 1024 significantly improved Matcha's performance.",
+    "Using generated images provided substantial performance gains across most chart types, though scatter plots with few points saw less benefit.",
+    "Training a single general model across all chart types outperformed training separate models per chart type due to data scarcity."
+  ],
+  "critical_findings": [
+    "Using pre-trained weights from statista, chartqa, or plotqa for Matcha all yielded worse results than the vanilla matcha-base weights.",
+    "Training separate Matcha models for x-axis and y-axis sequences performed worse than a single combined model, despite the intuition that shorter sequences are easier to predict.",
+    "Adding large amounts of generated images (up to 180k total) hit a point of diminishing returns where model capacity was reached, showing that data quantity alone doesn't guarantee linear gains."
+  ],
+  "what_did_not_work": [
+    "Training separate image-encoder/text-decoder models per chart type",
+    "Using pre-trained weights from statista, chartqa, or plotqa for Matcha",
+    "Training two separate Matcha models for x and y axes",
+    "Training with excessive generated images (180k total) due to diminishing returns",
+    "Using Balance Sampler/Oversampling for minority class",
+    "Applying color-related data augmentations (RGBShift, RandomBrightness, ColorJitter)",
+    "Increasing max_patches to 1536 (increased VRAM/time without score gain)",
+    "Experimenting with different learning rate schedulers",
+    "Using Weighted Boxes Fusion for object detector outputs",
+    "Using larger EfficientDet backbones (tf_efficientnetv2_l)",
+    "Training with bfloat16 mixed precision (no performance gain)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/alejopaullier/benetech-matcha-train-0-74",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/alejopaullier/benetech-matcha-inference-0-74",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on coordinate mapping approach",
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/396773"
+    },
+    {
+      "description": "Discussion on diminishing returns with generated images",
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/415470#2294381"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418331"
+}

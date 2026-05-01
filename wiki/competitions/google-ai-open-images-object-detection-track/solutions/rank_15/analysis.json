@@ -1,0 +1,63 @@
+{
+  "summary": "The author achieved 15th place by splitting the Open Images Challenge 2018 classes into a 5-level hierarchy and training separate RetinaNet models for each level. They implemented a custom Keras data generator to balance class sampling during training and applied targeted augmentations like channel intensity shifts and scale adjustments. Inference was optimized by lowering confidence thresholds and increasing box counts, followed by a custom weighted box merging ensemble that outperformed standard NMS. Key insights highlighted the pitfalls of hierarchical annotation gaps and the disconnect between validation metrics and the leaderboard.",
+  "extensive_summary": "## Class Hierarchy Splitting & Data Preparation\nThe author split the 500 Open Images classes into a 5-level hierarchy to prevent model confusion caused by missing lower-level annotations. For Level 1 (443 classes), they included images with markup for those classes plus negative samples, explicitly excluding images with higher-level markup to reduce false negatives. For Levels 2\u20135, they combined direct and child class markup while excluding higher-level markup, adding disjoint classes as negatives. A custom validation set of ~6.5K images (~25 per class) was created during training to balance classes and speed up validation.\n\n## Model Architecture & Training Strategy\nThe core approach used Keras-RetinaNet with ResNet152 and ResNet101 backbones, trained on image size ranges of 600\u2013800px and 768\u20131024px respectively. The default Keras-RetinaNet generator was heavily modified: the author implemented class-balanced batch sampling by pre-indexing images per class and randomly sampling classes during training, added random channel intensity augmentations, increased scale augmentation factors, and adjusted the ReduceLROnPlateau factor to 0.9 to prevent premature learning rate drops. Training was occasionally restarted with a higher LR (1e-5) when it plateaued.\n\n## Inference & Ensemble Strategy\nDuring inference, the score threshold in the FilterDetections layer was lowered from 0.05 to 0.01, and the maximum box count was increased from 300 to 500 to preserve flexibility. Predictions were generated for both original and horizontally flipped images. Instead of relying solely on standard NMS, the author developed a custom weighted box merging heuristic that matches boxes via IOU (>0.55) and fuses coordinates/confidence scores using dynamic weights. This custom ensemble outperformed both standard NMS (~0.75 threshold) and Soft NMS.\n\n## Key Observations & Limitations\nThe author noted that the metric favors outputting more boxes with lower confidence, and that validation mAP consistently underperformed the LB score due to distribution shifts and equal class weighting. They also highlighted the ~2GB CSV submission limit as a hard constraint on box count. Finally, they suggested dataset improvements for future competitions, such as complete hierarchical markup, actual class names, and clearer handling of group flags.",
+  "rank": 15,
+  "competition_flow": "Raw Open Images Dataset annotations were split by class hierarchy, processed through a custom Keras generator with class-balanced sampling and augmentations, trained on Keras-RetinaNet with ResNet backbones, and submitted via a custom weighted box merging ensemble with horizontal flip TTA.",
+  "data_reading": [
+    "Custom Keras generator for Open Images Dataset (OID) with modifications to support negative samples and class-balanced batch sampling."
+  ],
+  "data_processing": [
+    "Split classes into 5 hierarchy levels; for Level 1, used images with markup for the 443 classes plus negative samples, excluding higher-level markup; for Levels 2-5, included direct and child class markup while excluding higher-level markup; applied random channel intensity augmentation and increased scale augmentation; used image size ranges of 600-800px and 768-1024px; applied horizontal mirror TTA; reduced inference score threshold from 0.05 to 0.01 and increased max boxes from 300 to 500."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Keras RetinaNet + ResNet152",
+    "Keras RetinaNet + ResNet101"
+  ],
+  "frameworks_used": [
+    "Keras 2.2",
+    "Keras-RetinaNet"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Custom holdout set of ~6.5K images (~25 per class) used during training for faster validation instead of the full 41K set.",
+  "ensembling": "Merged predictions from two models with horizontal flip TTA using a custom weighted box merging heuristic (IOU threshold 0.55) and standard NMS (threshold ~0.75), with post-processing threshold tuning and increased box counts for flexibility.",
+  "insights": [
+    "Splitting classes by hierarchy level prevents model confusion caused by missing lower-level annotations in the dataset.",
+    "Validation metrics can be misleading due to distribution shifts between the validation set and the test set.",
+    "Outputting a higher number of boxes with lower confidence scores improves the final mAP score due to the metric's nature."
+  ],
+  "critical_findings": [
+    "Training on images marked only with higher-level classes (e.g., Person) for lower-level classes (e.g., Man/Woman) confuses the model, necessitating their exclusion for Level 1 training.",
+    "The Kaggle CSV submission limit (~2GB) physically restricted the ability to submit more low-confidence boxes, impacting potential score gains.",
+    "Validation mAP consistently underperformed compared to the LB score, likely due to test distribution differences and the metric's equal weighting of rare classes."
+  ],
+  "what_did_not_work": [
+    "Soft NMS performed similarly to default NMS and worse than the custom ensemble approach.",
+    "Training on all 500 classes simultaneously caused model confusion due to missing hierarchical annotations."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZFTurbo/Keras-RetinaNet-for-Open-Images-Challenge-2018",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/fizyr/keras-retinanet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/rbgirshick/fast-rcnn",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/bharatsingh430/soft-nms",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/tensorflow/models",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-ai-open-images-object-detection-track/discussion/64633"
+}

@@ -1,0 +1,58 @@
+{
+  "summary": "The author details a 3rd place solution for a multi-label image classification competition, emphasizing the critical role of threshold tuning and handling train/test labeling distribution shifts. They trained seven CNNs (ResNet50, Xception, InceptionResNetv2) from scratch with heavy augmentations, then optimized per-class thresholds on a tuning set to maximize the F2Beta metric. The final submission used majority voting across models and applied post-processing to handle empty predictions.",
+  "extensive_summary": "## Approach & Data Handling\nThe solution addresses a multi-label classification task with ~7K classes. The author notes that the primary discrepancy between training and test sets stemmed from labeling distributions rather than geographic differences, with train images averaging ~4 labels versus ~2.3 in test. To mitigate overfitting and align with this shift, they adopted a conservative thresholding strategy for stage 2. All training utilized both human and computer-generated labels, with the latter contributing predicted probabilities rather than hard 1.0 targets. A non-uniform stratified split was applied based on class frequency, yielding ~1.7M training and ~14.7K validation images.\n\n## Models & Training\nSeven models were trained from scratch due to competition rules: one ResNet50, one Xception, and five InceptionResNetv2 variants. All shared a final dense layer with ~7K neurons and sigmoid activation. Training employed heavy augmentations via `albumentations` (e.g., Gaussian noise, motion/median blur, shift/scale/rotate, optical/grid distortion, CLAHE, hue/saturation shifts, JPEG compression, elastic transform) and Keras `ImageDataGenerator` for specific architectures. Models were trained for 200-500 epochs using binary crossentropy loss, with validation monitored via F2Beta scores on tuning labels.\n\n## Threshold Tuning & Ensembling\nThreshold optimization was identified as the most crucial step. Using a tuning set with only ~500 active classes, the author iteratively searched per-class thresholds within [MinPS, MaxPS] ranges to maximize F2Beta, starting from 0.5 and adjusting based on minimum entry counts and default probabilities. The final ensemble applied majority voting (\u22654/7 models predicting a class). Post-processing handled empty predictions by taking the union of all model outputs, falling back to the three most frequent training classes if all models predicted nothing.",
+  "rank": 3,
+  "competition_flow": "Images were loaded and split non-uniformly by class frequency, heavily augmented, and fed into seven CNNs trained from scratch with binary crossentropy; predicted probabilities were then optimized via per-class threshold tuning on a tuning set, ensembled via majority voting, post-processed for empty predictions, and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Heavy augmentations via albumentations (Gaussian noise, blur, shift/scale/rotate, distortion, CLAHE, color shifts, JPEG compression, elastic transform) and Keras ImageDataGenerator",
+    "Used probabilities from computer-generated labels instead of fixed 1.0 targets",
+    "Non-uniform stratified split by class counts",
+    "Train/test distribution shift analysis"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet50",
+    "Xception",
+    "Inception ResNet v2"
+  ],
+  "frameworks_used": [
+    "keras",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "binary_crossentropy",
+    "F2Beta"
+  ],
+  "cv_strategy": "Non-uniform stratified split by class counts (~1.7M train / ~14.7K valid), with validation monitored on stage 1 tuning labels.",
+  "ensembling": "Simple majority voting (\u22654 out of 7 models must predict a class), followed by post-processing that unions model predictions for empty rows and falls back to the three most common training classes if all models predict nothing.",
+  "insights": [
+    "Threshold tuning was the most critical component due to the high sensitivity of the F2Beta metric.",
+    "Training from scratch with heavy augmentations was necessary and highly effective under the competition rules.",
+    "A conservative thresholding strategy aligned better with the test set's lower average label count than aggressive optimization."
+  ],
+  "critical_findings": [
+    "The primary train/test discrepancy was labeling distribution (4.08 vs 2.38 labels per image), not geographic location.",
+    "Using predicted probabilities from computer-generated labels instead of fixed 1.0 targets improved training dynamics.",
+    "Local validation scores on tuning labels closely mirrored leaderboard scores, validating the tuning strategy."
+  ],
+  "what_did_not_work": [
+    "ResNet152 on 448x448 images gave worse results.",
+    "MobileNet on 128x128 images did not yield comparable results.",
+    "SE-ResNext101 was very slow and barely converged.",
+    "Label selection/filtering based on class activation maps."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/titu1994/keras-squeeze-excite-network",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/inclusive-images-challenge/discussion/71433"
+}

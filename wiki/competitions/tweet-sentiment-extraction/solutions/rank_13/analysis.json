@@ -1,0 +1,58 @@
+{
+  "summary": "The author achieved 13th place by refining a single TensorFlow RoBERTa-base model for a text span extraction task. Key improvements included preserving extra whitespace for boundary signal, splitting punctuation tokens, underestimating training targets to align with Jaccard scoring, and modifying the architecture to predict the end index before the start index. Additional gains came from label smoothing, masked word replacement during training, a custom learning rate schedule, training on 100% of the data for the final submission, sample weighting, and a custom post-processing step to fix boundary errors.",
+  "extensive_summary": "## Validation Strategy\nDue to limited training data, the team rigorously validated each idea by running local cross-validation 10 times across 5 folds (50 runs total) and averaging the scores. Only changes that increased the average CV by at least 0.001 were implemented.\n\n## Data Preprocessing & Tokenization\nSeveral preprocessing tricks were critical to performance. The authors kept extra whitespace in the text because it contained signal for determining exact span boundaries. They also broke apart common single tokens like `\"...\"`, `\"..\"`, and `\"!!!\"` into individual punctuation tokens to prevent the tokenizer from merging them, allowing the model to predict exact punctuation boundaries. Additionally, they underestimated the training targets (e.g., predicting `\"love\"` instead of `\"Matt love\"`) because the Jaccard score penalizes overestimation more than underestimation.\n\n## Model Architecture & Training\nThe model architecture was modified to predict the end index first, then concatenate those logits with the RoBERTa hidden states to predict the start index. Training utilized label smoothing (0.2) and a custom data loader that randomly masked 5% of words with the `[mask]` token (ID 50264). A step-wise learning rate decay schedule was applied, and sample weights were used to upweight positive and negative targets (weight=2) relative to neutral targets (weight=1).\n\n## Submission & Post-processing\nFor the final submission, the authors trained each fold on 100% of the training data for a fixed number of epochs determined during validation. A custom post-processing function was applied to fix boundary errors where the model incorrectly attached or detached single letters from words, adjusting for whitespace and ensuring predictions remained subsets of the original text. This post-processing alone contributed a 0.0025 score increase.",
+  "rank": 13,
+  "competition_flow": "Raw text data is loaded and preprocessed with custom whitespace and tokenization rules, fed into a modified TensorFlow RoBERTa-base model trained with custom losses, masking, and weighting, then post-processed and submitted as a single model prediction.",
+  "data_reading": [],
+  "data_processing": [
+    "Preserved extra whitespace in text to retain boundary signal",
+    "Split punctuation tokens (e.g., '...', '..', '!!!') into individual tokens",
+    "Underestimated training targets to align with Jaccard scoring penalties",
+    "Randomly replaced 5% of words with [mask] token (ID 50264) during training",
+    "Applied custom post-processing to adjust predicted spans for whitespace and boundary errors",
+    "Ensured predictions remained valid subsets of the original text"
+  ],
+  "features_engineering": [],
+  "models": [
+    "TensorFlow RoBERTa-base",
+    "TFRobertaModel"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy"
+  ],
+  "loss_functions": [
+    "CategoricalCrossentropy with label smoothing (0.2)"
+  ],
+  "cv_strategy": "5-fold cross-validation, each fold run 10 times with different random seeds, scores averaged (50 runs total) to evaluate changes.",
+  "ensembling": "The final submission relies on a single model rather than ensembling; post-processing adjusts predicted spans for whitespace and boundary errors to ensure they remain valid subsets of the input text.",
+  "insights": [
+    "Extra whitespace in text contains valuable signal for determining exact span boundaries.",
+    "Underestimating training targets yields higher Jaccard scores compared to overestimating.",
+    "Predicting the end index first and feeding those logits into the start index head improves span extraction accuracy.",
+    "Training on 100% of the data for the final submission with a fixed epoch count consistently boosts LB scores."
+  ],
+  "critical_findings": [
+    "The Jaccard scoring metric inherently penalizes overestimation more than underestimation, making target underestimation a highly effective training strategy.",
+    "Splitting punctuation tokens prevents the tokenizer from merging them, which is necessary for the model to predict exact punctuation boundaries.",
+    "A simple post-processing step that adjusts span boundaries based on whitespace and subset constraints can independently increase the LB score by 0.0025."
+  ],
+  "what_did_not_work": [
+    "Replacing **** with original curse words.",
+    "Using part of speech or NER model predictions as additional features.",
+    "Comparing test/train text with Jaccard (gained 0.001 on public LB but not private).",
+    "Pretraining on Sentiment140 as MLM or QA.",
+    "Training a BERT to choose best predictions or stacking BERTs.",
+    "Various ensembling ideas like Jaccard expectation, softmax manipulations, and voting ensembles."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public notebook used as the starting point for the solution",
+      "url": "https://www.kaggle.com/cdeotte/tensorflow-roberta-0-705"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/discussion/159505"
+}

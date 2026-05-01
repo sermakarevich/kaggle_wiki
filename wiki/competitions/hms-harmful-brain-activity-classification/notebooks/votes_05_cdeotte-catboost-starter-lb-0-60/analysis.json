@@ -1,0 +1,53 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the HMS Harmful Brain Activity Classification competition using CatBoost on engineered spectrogram features. It shows how to aggregate non-overlapping EEG crops per patient, compute statistical features across multiple time windows from both provided and custom EEG spectrograms, and train a multi-class classifier. The author proves that combining Kaggle's spectrograms with custom EEG-derived spectrograms yields a substantial cross-validation and leaderboard score improvement. Readers should learn how to efficiently handle large-scale time-series data, engineer robust temporal features, and structure a leakage-free validation scheme for EEG classification tasks.",
+  "purpose": "baseline",
+  "competition_flow": "Loads train/test CSVs and spectrogram data, engineers statistical features across multiple time windows from EEG spectrograms, trains a 5-fold CatBoost classifier, averages the fold predictions, and generates a submission CSV.",
+  "data_reading": [
+    "Loads train.csv and test.csv via pd.read_csv",
+    "Reads spectrogram parquet files from Kaggle inputs",
+    "Loads pre-computed spectrogram arrays from external Kaggle datasets using np.load and pd.read_parquet"
+  ],
+  "data_processing": [
+    "Groups training data by eeg_id to ensure non-overlapping crops per patient",
+    "Normalizes multi-label targets by dividing each row by its sum",
+    "Fills NaN values in test EEG signals with column means or zeros",
+    "Optionally denoises signals using wavelet thresholding (disabled by default)",
+    "Converts raw EEG waveforms to mel spectrograms using librosa"
+  ],
+  "features_engineering": [
+    "Computes mean, min, max, and standard deviation of frequency bins across 10-minute and 20-second windows for Kaggle spectrograms",
+    "Computes mean, min, max, and standard deviation of frequency bins across 10-second windows for custom EEG spectrograms",
+    "Reshapes 128x256x4 EEG spectrograms into 512x256 format before aggregation",
+    "Results in 3648 aggregated statistical features per sample"
+  ],
+  "models": [
+    "CatBoostClassifier"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "catboost",
+    "scikit-learn",
+    "librosa",
+    "pywt",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "MultiClass"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) split by patient_id",
+  "ensembling": "Averages the multi-class probability predictions from the five trained CatBoost fold models to produce the final submission.",
+  "insights": [
+    "Grouping by patient_id and using non-overlapping crops prevents data leakage during validation.",
+    "Combining official competition spectrograms with custom EEG-derived spectrograms significantly improves model performance.",
+    "Statistical aggregations (mean, min, max, std) across different temporal windows effectively capture relevant EEG patterns for CatBoost.",
+    "Default CatBoost settings with GPU acceleration provide a strong, fast baseline without manual tuning."
+  ],
+  "critical_findings": [
+    "Kaggle's sample submission using equal 1/6 predictions achieves a much worse LB score (1.09) than even simple train means (0.97), highlighting the need for model-based predictions.",
+    "The competition's test set structure lacks multiple crops per eeg_id, which justifies the strict non-overlapping train/validation split strategy."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cdeotte/catboost-starter-lb-0-60",
+  "votes": 673
+}

@@ -1,0 +1,87 @@
+{
+  "summary": "Team Isamu & Matt secured 1st place in the ASHRAE Energy Prediction competition by combining diverse models trained on carefully cleaned and engineered time-series data. They focused heavily on anomaly detection, timezone correction, and target standardization by square footage to improve model diversity and generalization. Their pipeline leveraged CatBoost, LightGBM, and MLP models trained on various data subsets (per meter, site, or building-meter pair) with rolling window cross-validation. The final score was achieved through a carefully tuned generalized weighted mean ensemble that incorporated both their own models and external leak-free kernels.",
+  "extensive_summary": "## Preprocessing & Data Cleaning\nThe authors emphasized that cleaning unpredictable anomalies was critical to preventing model degradation. They filtered out long streaks of constant values, large positive/negative spikes, and visually identified anomalies, validating cross-site consistency to confirm true anomalies. Missing temperature metadata was imputed using linear interpolation, and a critical timezone mismatch between train/test data and weather metadata was corrected using community insights. For the target variable, they initially predicted `log1p(meter_reading)` but later standardized it by dividing by `square_feet` (predicting `log1p(meter_reading/square_feet)`), which added valuable diversity to their ensemble and improved the score by ~0.002.\n\n## Feature Engineering & Selection\nThe team employed contrasting feature strategies: Isamu used conservative selection while Matt used a brute-force approach. Key features included raw train/test and metadata columns, categorical interactions (e.g., concatenated `building_id` and `meter`), time series features (holiday flags, time of day), frequency counts, and lagged temperature features. They applied Savitzky-Golay filters for smoothed and differentiated temperature features, cyclic encoding for periodic features like hour, and Bayesian target encoding for categorical variables.\n\n## Modeling & Validation\nThey trained CatBoost, LightGBM, and MLP models on three distinct data granularities: one model per meter, one per site_id, and one per (building_id, meter) pair. To ensure model diversity and robust validation, they experimented with multiple rolling window cross-validation schemes using consecutive months as validation sets, shifting the window across the 12-month cycle. This approach prevented overfitting to a single temporal split and allowed them to train heterogeneous models.\n\n## Ensembling & Final Submission\nTo mitigate public leaderboard overfitting, they combined predictions from numerous models using a generalized weighted mean tuned via Optuna. They averaged log-transformed predictions (`expm1(mean(log1p(x)))`) rather than raw values. Crucially, they hedged their ensemble by incorporating predictions from high-performing, leak-free public kernels. Their final submission was a plain average of their top 4 public LB submissions, balancing diversity and robustness.",
+  "rank": 1,
+  "competition_flow": "Raw building and weather data was cleaned of anomalies and timezone mismatches, engineered with time-series and categorical features, fed into diverse CatBoost/LightGBM/MLP models trained on granular subsets with rolling window CV, and combined via a generalized weighted mean ensemble of top public LB submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "Remove anomalies (long streaks, spikes, visual inspection validated across sites)",
+    "Impute missing temperature values using linear interpolation",
+    "Correct timezone mismatch between train/test and weather metadata",
+    "Target transformation: log1p(meter_reading) and log1p(meter_reading/square_feet)",
+    "Cyclic encoding of periodic features"
+  ],
+  "features_engineering": [
+    "Raw train/test, weather, and building metadata",
+    "Categorical interactions (building_id + meter)",
+    "Time series features (holiday flags, time of day)",
+    "Count/frequency features",
+    "Lag temperature features",
+    "Smoothed and 1st/2nd-order differentiated temperature features via Savitzky-Golay filter",
+    "Cyclic encoding of periodic features (e.g., hour_x, hour_y)",
+    "Bayesian target encoding"
+  ],
+  "models": [
+    "CatBoost",
+    "LightGBM",
+    "MLP"
+  ],
+  "frameworks_used": [
+    "Optuna",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "K-Fold CV with rolling consecutive months as validation set, using multiple shifting validation schemes across the 12-month cycle to ensure model diversity.",
+  "ensembling": "They combined predictions using a generalized weighted mean tuned with Optuna, averaged log-transformed values (`expm1(mean(log1p(x)))`), and finalized the submission as a plain average of their top 4 public LB submissions, while also incorporating external leak-free kernels.",
+  "insights": [
+    "Cleaning unpredictable anomalies is critical to prevent model degradation.",
+    "Standardizing the target by square footage adds valuable diversity to ensembles.",
+    "Training models on different data granularities (per meter, site, or building-meter) improves ensemble diversity.",
+    "Using multiple rolling window validation schemes helps train diverse models and reduces overfitting."
+  ],
+  "critical_findings": [
+    "Anomalies consistent across multiple buildings at a site can be confidently removed even if they don't form long constant streaks or large spikes.",
+    "Smoothing final predictions initially helped but eventually hurt the public LB score because the ensemble was already sufficiently smooth."
+  ],
+  "what_did_not_work": [
+    "Ensembling predictions for buildings with the same meter readings did not improve the public LB result.",
+    "Smoothing model predictions beyond a certain point degraded the public LB score."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion post on timezone correction",
+      "url": "https://www.kaggle.com/c/ashrae-energy-prediction/discussion/112841"
+    },
+    {
+      "description": "Discussion post on site 0 unit correction",
+      "url": "https://www.kaggle.com/c/ashrae-energy-prediction/discussion/119261"
+    },
+    {
+      "description": "Discussion post on target standardization by square_feet",
+      "url": "https://www.kaggle.com/c/ashrae-energy-prediction/discussion/122263"
+    },
+    {
+      "description": "Kernel on hierarchical Bayesian target encoding",
+      "url": "https://www.kaggle.com/mmotoki/hierarchical-bayesian-target-encoding"
+    },
+    {
+      "description": "Kernel: ASHRAE: Half and Half",
+      "url": "https://www.kaggle.com/rohanrao/ashrae-half-and-half"
+    },
+    {
+      "description": "Kernel: ASHRAE- KFold LightGBM - without leak (1.08)",
+      "url": "https://www.kaggle.com/aitude/ashrae-kfold-lightgbm-without-leak-1-08"
+    },
+    {
+      "description": "Kernel: Ashrae: simple data cleanup (LB 1.08 no leaks)",
+      "url": "https://www.kaggle.com/purist1024/ashrae-simple-data-cleanup-lb-1-08-no-leaks"
+    },
+    {
+      "description": "Kernel on generalized weighted mean",
+      "url": "https://www.kaggle.com/mmotoki/generalized-weighted-mean"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ashrae-energy-prediction/discussion/124709"
+}

@@ -1,0 +1,73 @@
+{
+  "summary": "The author secured 2nd place in a melanoma classification competition by leveraging EfficientNet-B6 and B7 backbones trained on carefully selected image resolutions. A core strategy involved converting the task from a 2-class to a 3-class problem by pseudo-labeling the 2020 dataset using a model trained on 2019 auxiliary diagnoses, followed by targeted upsampling of malignant samples. The pipeline heavily relied on RandAugment, square cropping for both training and test-time augmentation, and ultimately dropping tabular metadata to qualify for a special prize without sacrificing performance. The final submission was an ensemble of three 5-fold models, with the highest private LB score coming from a single model trained on combined real and pseudo-labeled data.",
+  "extensive_summary": "## Environment & Hardware\nThe author trained on PyTorch 1.6 with automatic mixed precision across 4x Quadro RTX 6000 24GB GPUs, targeting a global batch size of 64 (16/GPU). Gradient accumulation was used when necessary to fit larger resolutions.\n\n## Backbones & Image Resolution\nAfter benchmarking EfficientNet, SE-ResNeXt, ResNeSt, and BiT-ResNet families, EfficientNet proved superior. The author settled on EfficientNet-B6 (initialized with noisy student weights) at 512x512 resolution and EfficientNet-B7 at 640x640 resolution, both configured to support a batch size of 64. Smaller backbones at higher resolutions underperformed, while B8 required too small a resolution.\n\n## Label Strategy & Pseudo-labeling\nTo improve feature representations, the task was reframed from 2-class to 3-class (other, benign nevus, melanoma). A model trained on 2019 data with known auxiliary diagnoses was applied to 2020 unknowns. A threshold was set at the 5th percentile of predictions for known nevi to label them accordingly. During training, 2020 melanomas were upsampled 7x to balance class distribution with 2019 data. Later, soft pseudo-labels were generated for the test set using a 5-fold EfficientNet-B6 model, combined with training data, and melanoma predictions >0.5 were upsampled 7x again.\n\n## Training & Augmentation\nTraining utilized AdamW with cosine annealing with warm restarts (initial LR 3.0E-4). The author preferred 3 snapshots (2-3 epochs each) over one-cycle scheduling to mitigate overfitting. Augmentations centered on RandAugment (N=3, magnitude sampled from Poisson(12)) and square cropping. During inference, 10 spaced square crops were averaged as TTA.\n\n## Metadata & Final Selection\nInitially, tabular metadata (age, sex, location) was embedded and concatenated to the feature vector, but missing values were handled via mean/mode imputation. In the final days, models were retrained without metadata to qualify for a special prize, which unexpectedly yielded the highest private LB scores. The final 2nd place submission was an ensemble of three 5-fold models, though the top private LB score came from a single model trained on the combined real and pseudo-labeled dataset.",
+  "rank": 2,
+  "competition_flow": "Raw images and metadata were processed with RandAugment and square cropping, fed into EfficientNet-B6/B7 models trained on a 3-class pseudo-labeled dataset with targeted upsampling, and combined via 5-fold CV and test-time augmentation to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "RandAugment (N=3, magnitude sampled from Poisson(12))",
+    "square cropping (random during training, 10 crops for TTA)",
+    "upsampling malignant images 7x",
+    "pseudo-labeling thresholding at 5th percentile of known nevi",
+    "mean/mode imputation for missing metadata"
+  ],
+  "features_engineering": [
+    "Embeddings for age, sex, and location mapped to 32-D vectors and concatenated to the final feature vector before the linear classification layer"
+  ],
+  "models": [
+    "EfficientNet-B6",
+    "EfficientNet-B7",
+    "BiT-ResNet",
+    "SE-ResNeXt",
+    "ResNeSt"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "pytorch-image-models",
+    "pytorch-randaugment"
+  ],
+  "loss_functions": [
+    "cross-entropy loss",
+    "soft cross-entropy loss"
+  ],
+  "cv_strategy": "5-fold CV using Chris Deotte\u2019s triple stratified data splits, validated only on 2020 data.",
+  "ensembling": "Ensemble of three 5-fold models (EfficientNet-B6, EfficientNet-B7, and a combined real/pseudo-labeled model) with test-time averaging of 10 square crops applied during inference.",
+  "insights": [
+    "Smaller EfficientNet backbones at higher resolutions underperformed compared to larger backbones at optimized resolutions.",
+    "Dropping tabular metadata unexpectedly yielded the highest private LB scores while qualifying for a special prize.",
+    "CV scores can be misleadingly tight compared to LB scores, so favoring solutions with both reasonably high CV and LB is crucial.",
+    "Pseudo-labeling the test set and upsampling high-confidence melanoma predictions significantly boosted performance on limited positive samples."
+  ],
+  "critical_findings": [
+    "Models trained without metadata outperformed those with metadata on the private LB, contradicting the expectation that tabular features would help.",
+    "The 5-fold CV average did not accurately reflect the blend effect or private LB performance, making single fold or CV-only selection unreliable.",
+    "Using 3 snapshots (2-3 epochs each) with cosine annealing with warm restarts prevented overfitting better than one-cycle scheduling."
+  ],
+  "what_did_not_work": [
+    "Mixup, cutmix, and grid mask augmentations did not improve performance.",
+    "Single validation folds were unstable and unreliable for tracking model adjustments.",
+    "Initial use of tabular metadata embeddings was eventually abandoned as it did not yield the best scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/i-pan/kaggle-melanoma",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ildoonet/pytorch-randaugment",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "cpmpml's implementation of cross entropy in PyTorch for soft pseudo-labels",
+      "url": "https://www.kaggle.com/c/siim-isic-melanoma-classification/discussion/173733"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/siim-isic-melanoma-classification/discussion/175324"
+}

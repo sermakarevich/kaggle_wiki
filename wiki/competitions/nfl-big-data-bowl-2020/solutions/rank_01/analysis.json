@@ -1,0 +1,66 @@
+{
+  "summary": "The authors developed a 2D CNN that predicts NFL rushing play outcomes using only relative location and speed features between the rusher, defenders, and offensive players. By reshaping play data into a defense-versus-offense tensor and applying convolutional blocks with weighted pooling, they captured geometric dependencies without imposing arbitrary player ordering. They established a robust validation strategy using 2018 data for validation and 2017/2018 for training, which strongly correlated with the public leaderboard. The final solution combined bagged model training with Y-coordinate mirroring augmentation and test-time augmentation to achieve first place.",
+  "extensive_summary": "## Solution Motivation & Model Architecture\nThe authors approached the rushing play prediction task by focusing exclusively on the rusher and defenders, treating the interaction as a geometric problem. They reshaped each play into a tensor representing defense versus offense, using relative location and speed vectors as channels. This allowed them to apply a 2D CNN architecture consisting of convolutional blocks, activations, and pooling layers. The first convolutional block learns interactions between defense-offense pairs relative to the rusher, the second block aggregates information per defender, and the final block uses dense layers for prediction. They used a weighted sum of average and max pooling (roughly 0.7 average) and switched to ReLU activations after tuning for speed and comparable performance.\n\n## Training & Optimization\nThe model directly optimizes the CRPS metric, incorporating softmax and cumsum operations. They trained using the Adam optimizer with a one-cycle learning rate scheduler (0.0005 to 0.001) over 50 epochs per fit, using a batch size of 64. To maximize runtime efficiency on Kaggle kernels, they disabled all framework-level multithreading (MKL, PyTorch) and implemented manual multiprocessing at the bag level, allowing them to fit 4 models simultaneously.\n\n## Validation Strategy\nThey discovered a highly robust cross-validation setup: 5-fold GroupKFold on GameId, where validation folds exclusively contain 2018 data while training folds include 2017 and 2018 data. This setup yielded a strong correlation with the public leaderboard. Each fold was bagged 4 times with different random seeds, resulting in a 5-fold CV with 20 total bags.\n\n## Data Processing & Augmentation\nData was standardized to always flow left-to-right, and training targets were clipped to [-30, 50]. Speed (S) was replaced with `Dis * 10`, and acceleration (A) was scaled by `(Dis / S) / 0.1` to correct for a 2017 data leak, after which A was dropped. Since the model relies on relative features, no additional standardization was applied. Training and inference both utilized a 50% Y-coordinate mirroring augmentation and TTA, leveraging the assumption that mirrored runs yield identical outcomes.",
+  "rank": 1,
+  "competition_flow": "Raw play data is adjusted to a left-to-right orientation, relative location and speed vectors are computed and reshaped into a defense-versus-offense tensor, passed through a 2D CNN with weighted pooling and dense layers, optimized via CRPS, and finally ensembled with Y-flip TTA.",
+  "data_reading": [],
+  "data_processing": [
+    "Adjusted data to always be left-to-right",
+    "Clipped training targets to -30 and 50",
+    "Replaced speed (S) with Dis * 10",
+    "Scaled acceleration (A) by (Dis / S) / 0.1 to correct a 2017 leak and subsequently dropped it",
+    "Applied no standardization since the model relies on relative features"
+  ],
+  "features_engineering": [
+    "Computed relative location and speed vectors between the rusher, defenders, and offensive players using X, Y, S, and Dir columns",
+    "Reshaped play data into a defense-versus-offense tensor with these vectors as channels"
+  ],
+  "models": [
+    "2D CNN",
+    "dense layers"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "CRPS"
+  ],
+  "cv_strategy": "5-fold GroupKFold on GameId; validation folds restricted to 2018 data; training folds include 2017 and 2018 data; each fold bagged 4 times with random seeds.",
+  "ensembling": "Bagged 8 models per final submission; applied test-time augmentation using a 50-50 blend of original and Y-flipped inference.",
+  "insights": [
+    "Focusing on relative geometric features between the rusher and defenders is sufficient for high performance without needing explicit player ordering or complex dependencies.",
+    "A validation scheme using only 2018 data for validation while training on 2017+2018 data strongly correlates with the public leaderboard.",
+    "Disabling framework multithreading and manually multiprocessing at the bag level significantly improves runtime on Kaggle kernels.",
+    "Y-coordinate mirroring augmentation and TTA effectively doubles the effective dataset size and improves generalization."
+  ],
+  "critical_findings": [
+    "Acceleration (A) data contains a leak in 2017 and contributes almost no signal after adjustment, making it safe to drop.",
+    "Complex number-based neural networks and explicit offense-offense/defense-defense dependencies performed worse than the simpler relative geometric approach.",
+    "Standard CV tricks like Squeeze-and-Excitation, residual networks, and going deeper/wider did not improve results."
+  ],
+  "what_did_not_work": [
+    "Transformers and multihead attention",
+    "LSTM instead of CNN",
+    "Adding explicit offense-offense and defence-defence dependencies",
+    "Complex numbers based NNs",
+    "Going deeper and wider",
+    "CNN adjustments like Squeeze-and-Excitation layers or residual networks",
+    "Voronoi features",
+    "Weighing 2018 data higher than 2017 data",
+    "Multi-task learning and label smoothing",
+    "Other optimizers, schedulers, lookahead"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Plotting player position kernel",
+      "url": "https://www.kaggle.com/robikscube/nfl-big-data-bowl-plotting-player-position"
+    },
+    {
+      "description": "Competition discussion referencing CV strategy",
+      "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119314"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/discussion/119400"
+}

@@ -1,0 +1,58 @@
+{
+  "summary": "The author achieved 1st place by fine-tuning pre-trained language models on a question-answering task using provided candidate answers. Key technical choices included replacing uniform negative sampling with hard negative sampling, incorporating HTML tags as new tokens, and using a dual-branch classification architecture. The final submission was an ensemble of five models (Bert-base, two Bert-large WWM, and two Albert-xxl v2), with the winning score driven largely by arbitrary threshold tuning on the leaderboard.",
+  "extensive_summary": "## Overview & Sampling Strategy\nThe solution focuses on training models on provided candidate answers rather than sampling from original documents. Initially, uniform sampling of negative candidates was attempted, but it proved unsatisfactory because the negatives were too easy for candidate-level classification, whereas the actual goal was document-level classification. To address this, the author implemented hard negative sampling: a preliminary model was trained with uniform sampling, predictions were made on the entire training set, negative probabilities were normalized per document to form a distribution, and subsequent models sampled negatives from this distribution. This significantly improved performance.\n\n## Tokenization & Preprocessing\nHTML tags were added as new tokens to the tokenizer, specifically the 9 tags listed in the Natural Questions dataset statistics. Other HTML tags were either replaced with a unique token or added as new tokens. The author also mapped token-level span prediction probabilities to word-level (whitespace tokenized) probabilities to facilitate ensembling across different tokenizers. Larger models (Bert-large and Albert-xxl) were pre-tuned on SQUAD data before fine-tuning on the competition data.\n\n## Model Architecture & Training\nThe architecture followed the baseline paper, featuring a 5-class classification branch (\"no_answer\", \"long_answer_only\", \"short_answer\", \"yes\", \"no\") and a span classification branch. Span prediction loss was ignored for candidates without a short answer span. During inference, long answer confidence was calculated as 1.0 - prob(\"no_answer\"), and the candidate with the highest confidence was selected. Short answer scores combined probabilities for \"short_answer\", \"yes\", and \"no\", with the final class determined by the maximum probability.\n\n## Results & Threshold Tuning\nThe final submission was an ensemble of five uncased models: one Bert-base, two Bert-large (WWM), and two Albert-xxl (v2). While the optimized dev set ensemble scored 0.731 long-best-threshold-f1, the public LB score initially hovered around 0.66. The author ultimately won by arbitrarily adjusting thresholds in the final submissions, which unexpectedly boosted the LB score to 0.71, highlighting the volatility of the leaderboard metric.",
+  "rank": 1,
+  "competition_flow": "Raw documents and candidate answers are processed with custom tokenization (including HTML tags), negative candidates are sampled using a hard negative distribution, pre-trained models are fine-tuned with a dual-branch classification architecture, and predictions are threshold-tuned and ensembled to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Hard negative sampling via probability distribution normalization over documents",
+    "HTML tags added as new tokens or replaced with unique tokens",
+    "Token-level span probabilities mapped to word-level probabilities for ensembling",
+    "Pre-tuning on SQUAD data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Bert-base",
+    "Bert-large (WWM)",
+    "Albert-xxl (v2)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission was an ensemble of five models (1 Bert-base, 2 Bert-large, 2 Albert-xxl) with threshold tuning on the dev set and arbitrary threshold adjustments on the LB that unexpectedly improved the final score.",
+  "insights": [
+    "Hard negative sampling is crucial because uniform negatives are too easy for the actual document-level classification goal.",
+    "Adding HTML tags as new tokens meaningfully improves model performance.",
+    "Pre-tuning larger models on related datasets like SQUAD provides a strong foundation for fine-tuning."
+  ],
+  "critical_findings": [
+    "Uniform negative sampling yields poor results because the negatives are \"too easy\" for the candidate-level task, masking the harder document-level objective.",
+    "Arbitrarily tweaking thresholds in the final submissions unexpectedly led to the winning score, revealing significant leaderboard volatility."
+  ],
+  "what_did_not_work": [
+    "Uniform sampling on negative candidates",
+    "Attempting to use TF2.0 due to time constraints",
+    "Implementing the official competition metric"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/transformers",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/google-research-datasets/natural-questions",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Starting point kernel by @sakami",
+      "url": "https://www.kaggle.com/sakami/tfqa-pytorch-baseline"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/discussion/127551"
+}

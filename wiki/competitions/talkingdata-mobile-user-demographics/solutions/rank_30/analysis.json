@@ -1,0 +1,40 @@
+{
+  "summary": "The author splits the dataset into two subsets based on whether devices have event logs. For the subset without events, they train a weighted ensemble of a neural network and XGBoost on phone brand and model. For the subset with events, they engineer categorical, statistical, and text-based features and train a two-layer neural network with sigmoid activation and high dropout. Combining these approaches yields a public LB score of ~2.234, ranking around 30th before the data leak.",
+  "extensive_summary": "The solution divides the training data into two distinct groups: devices with event logs and devices without. For the \"without events\" group, the author trains a neural network and XGBoost solely on phone brand and model, combining them via weighted averaging to achieve a public LB of 2.384. For the \"with events\" group, multiple feature engineering strategies are tested. The best approach uses one-hot encoding for apps, labels, hours, and day of week, alongside entropy and count aggregations. It also includes coordinate statistics (average non-zero longitude/latitude) and a binary flag for missing coordinates. Text features are handled via TF-IDF on app labels and label categories. The optimal model for this subset is a two-layer neural network (1024x128 units) with sigmoid activation and heavy dropout (0.8, 0.5), achieving a 5-fold CV score of 1.918. Merging the predictions from both subsets results in a final public LB of 2.23390. Running the pipeline across 10 different seeds improves the score to 2.23210, placing it around 30th on the pre-leak leaderboard. The author notes that attempting to stack models across feature versions only reached 2.227 LB, likely because stacking was confined to the event data (~30% of the dataset), leaving the non-event data with uniform predictions.",
+  "rank": 30,
+  "competition_flow": "The pipeline splits the dataset into event and non-event subsets, engineers categorical, statistical, and text-based features for each, trains separate neural network and XGBoost models, combines their predictions via weighted averaging and seed variation, and merges the outputs to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Split dataset into two subsets based on event presence",
+    "Applied one-hot encoding and TF-IDF vectorization to categorical and text fields"
+  ],
+  "features_engineering": [
+    "Entropy and count aggregations for apps and labels",
+    "Average non-zero longitude and latitude",
+    "Binary 'missing longitude latitude' flag",
+    "Features for active apps",
+    "Phone brand and model as base features"
+  ],
+  "models": [
+    "Neural Network (1024x128, sigmoid, dropout)",
+    "XGBoost (XGB)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "Combined predictions from the event and non-event subsets, used a weighted average for the non-event models, and improved the final score by averaging across 10 different random seeds.",
+  "insights": [
+    "Splitting the data by event presence allows for more targeted feature engineering and modeling.",
+    "Stacking models only on the event subset degrades performance because the non-event portion receives uniform predictions."
+  ],
+  "critical_findings": [
+    "Confining stacking to a minority data subset (~30%) while ignoring the majority leads to worse leaderboard scores than a simpler single-model approach."
+  ],
+  "what_did_not_work": [
+    "Stacking models across different feature versions using NN and XGB, which only reached 2.227 public LB."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/talkingdata-mobile-user-demographics/discussion/23424"
+}

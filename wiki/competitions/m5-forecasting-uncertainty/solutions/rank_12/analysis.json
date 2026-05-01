@@ -1,0 +1,50 @@
+{
+  "summary": "The author focused on the accuracy metric of the M5 Forecasting competition by training day-to-day LightGBM models for each forecast horizon. A key technical choice was a custom normalization scheme that divides sales by their nonzero mean and removes trends using `maxRollMean(28)` and `laggedRollMean(28, h)` to prevent error propagation across horizons. Due to strict Kaggle kernel compute limits, training data was filtered to specific weekdays and restricted to days after `dstart=1100`. The author also normalized and clipped WSPL weights to stabilize training, though they acknowledge that validating only on two horizons likely caused overfitting.",
+  "extensive_summary": "## Preprocessing & Data Handling\nThe solution processes three main dataframes: calendar, selling prices, and sales. Selling prices are aggregated across hierarchy levels by taking the mean, with additional statistics like `sell_prices_std` computed. Sales data is aggregated for all levels, with a specific strategy for the `state_id` column: if all aggregated time series share the same state, that value is kept; otherwise, it is set to NaN. Holiday outliers (Christmas, Thanksgiving, and others) are removed, and each time series is normalized.\n\n## Custom Normalization & Trend Removal\nA major insight drives the normalization pipeline. Each series is first divided by its nonzero mean. To remove trends without causing error propagation across forecast horizons, the author replaces the standard `rollMean(28)` approach with `laggedRollMean(28, h)`. The final trend-removed series is calculated as `a_trendRemoved[t] = a[t] + maxRollMean(28) - laggedRollMean(28, h)`. The `maxRollMean(28)` term ensures all values remain positive, and cross-validation confirmed this formulation outperformed the intuitive `a[t] - rollMean(28)` alternative.\n\n## Modeling & Compute Constraints\nFor each quantile `q`, a LightGBM model is trained with `objective='quantile'` and `alpha=q` on all time series. Training is constrained by Kaggle's 9-hour wall-clock and RAM limits: only days after `dstart=1100` are used, and only the forecast weekday plus one similar weekday (e.g., Mondays and Fridays for horizon 8) are retained. WSPL weights are normalized to a mean of 1 and clipped between 0.2 and 30 to stabilize training across time series with wildly different weight magnitudes.\n\n## Validation & Lessons Learned\nThe last 28 days are held out for early stopping. For hyperparameter and feature decisions, the author validated only on horizons 8 and 22 using the last three 28-day periods. They note that this likely caused overfitting, as CV scores were significantly higher than the private leaderboard results. Feature selection via leave-one-out retraining showed no stable improvements, making it unnecessary. LGBM parameter tuning also proved ineffective, so public kernel defaults were used.",
+  "rank": 12,
+  "competition_flow": "Raw calendar, selling prices, and sales dataframes are aggregated, cleaned, and normalized using a custom trend-removing scheme; day-to-day LightGBM quantile regression models are trained per forecast horizon with clipped WSPL weights and weekday-filtered training data, validated on the last 28 days, and submitted for the accuracy metric.",
+  "data_reading": [],
+  "data_processing": [
+    "Aggregation of selling prices and sales across hierarchy levels",
+    "state_id filled with NaN if inconsistent across aggregates",
+    "Removal of holiday outliers (Christmas, Thanksgiving, etc.)",
+    "Normalization by nonzero mean",
+    "Custom trend removal using maxRollMean(28) and laggedRollMean(28, h) to prevent error propagation"
+  ],
+  "features_engineering": [
+    "Aggregate selling prices (mean, std)",
+    "state_id consistency flags",
+    "Rolling means",
+    "Target encodings of calendar features",
+    "Custom trend-removed sales series"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "Quantile loss (objective='quantile', alpha=q)"
+  ],
+  "cv_strategy": "Last 28 days held out as validation set for early stopping; for feature/parameter decisions, used the last 3 28-day periods on two specific horizons (8 and 22 days).",
+  "ensembling": "No ensembling or post-processing was explicitly described.",
+  "insights": [
+    "Custom trend removal using maxRollMean(28) and laggedRollMean(28, h) prevents error propagation across horizons while keeping values positive.",
+    "Normalizing and clipping WSPL weights (mean 1, bounds 0.2-30) stabilizes training across time series with vastly different weight magnitudes.",
+    "Filtering training data to only the forecast weekday and one similar weekday drastically reduces compute time without sacrificing performance."
+  ],
+  "critical_findings": [
+    "Validating only on two specific horizons (8 and 22 days) likely caused overfitting, as CV scores were much higher than the private LB results.",
+    "Feature selection via leave-one-out retraining showed no stable improvements, making it unnecessary."
+  ],
+  "what_did_not_work": [
+    "LGBM parameter tuning did not work out.",
+    "Leave-one-out feature selection showed no stable improvements.",
+    "Relying on CV tests for only two specific horizons likely led to overfitting compared to the private leaderboard."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/m5-forecasting-uncertainty/discussion/163151"
+}

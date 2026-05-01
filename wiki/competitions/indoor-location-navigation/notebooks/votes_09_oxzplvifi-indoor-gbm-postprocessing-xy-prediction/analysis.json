@@ -1,0 +1,43 @@
+{
+  "summary": "This notebook demonstrates a complete indoor localization pipeline that predicts floor and XY coordinates using LightGBM models trained on a grid map of WiFi RSSI and magnetic field data. It highlights the importance of aligning heterogeneous sensor timestamps by interpolating magnetic signatures to match WiFi timestamps and leveraging external step-detection and orientation algorithms for trajectory correction. The author shows that postprocessing raw GBM predictions\u2014specifically outlier removal, stride-based position correction, and temporal interpolation\u2014significantly refines the final submission. Readers should learn how to integrate multi-modal sensor data and apply physics-informed postprocessing to improve regression outputs in navigation tasks.",
+  "purpose": "baseline",
+  "competition_flow": "The notebook compiles and runs C++ scripts to preprocess raw sensor logs into a unified grid map, trains separate LightGBM regressors for X and Y coordinates stratified by floor, and applies a multi-step postprocessing pipeline to generate the final submission.",
+  "data_reading": [
+    "Loads CSV/text files from the input directory using pd.read_csv and os.walk; parses building and site IDs via grep and string slicing; reads preprocessed acceleration, magnetic, and WiFi data from custom C++ output directories."
+  ],
+  "data_processing": [
+    "Compiles and executes custom C++ preprocessing scripts for raw sensor logs; fills missing WiFi RSSI values with -99.0; computes magnetic field magnitude from X/Y/Z components; applies a running average and linear interpolation to align magnetic signatures with WiFi timestamps; replaces NaNs with -99.0."
+  ],
+  "features_engineering": [
+    "Computes magnetic field magnitude from accelerometer components; calculates running averages and interpolated magnetic values aligned to WiFi timestamps; derives stride lengths from acceleration peaks and valleys; computes headings from orientation quaternions; calculates relative positions from stride lengths and headings; applies outlier removal based on 3 standard deviations of differences from a running average."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "numpy",
+    "pandas",
+    "scipy",
+    "matplotlib",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "root_mean_squared_error",
+    "rmse"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=10, random_state=0, shuffle=True) stratified by floor",
+  "ensembling": "Averages predictions across 10 StratifiedKFold splits for both X and Y coordinates and applies a multi-step postprocessing pipeline including outlier removal, step detection, stride calculation, orientation correction, temporal downsampling, and linear interpolation to align predictions with submission timestamps.",
+  "insights": [
+    "Aligning heterogeneous sensor timestamps via interpolation is critical for feature consistency.",
+    "Using floor-stratified predictions prevents cross-floor leakage and improves coordinate regression.",
+    "Postprocessing raw regression outputs with physics-informed trajectory correction yields more realistic indoor paths than raw model outputs."
+  ],
+  "critical_findings": [
+    "Raw GBM predictions correspond to WiFi timestamps, not submission timepoints, necessitating a separate interpolation step.",
+    "Keeping all interpolated points creates time intervals too short for the step-detection script to function effectively, requiring downsampling to every third point."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/oxzplvifi/indoor-gbm-postprocessing-xy-prediction",
+  "votes": 252
+}

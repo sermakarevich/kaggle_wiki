@@ -1,0 +1,50 @@
+{
+  "summary": "The author achieved 5th place in the NeurIPS ARIEL 2024 competition by focusing on robust light curve modeling and mitigating distribution shifts between synthetic training and test data. Key steps included detecting and removing artificial polynomial drift, extracting wavelength-dependent absorption features via sliding windows and Gaussian fitting, and dynamically estimating prediction uncertainty using standard deviation scaling and a small fully connected network. To address unseen atmospheric molecules in the test set, they augmented the training data with synthetic absorption spectra generated using Taurex3. The solution emphasizes careful validation strategies and highlights the challenges of generalizing to novel molecular compositions in synthetic exoplanet data.",
+  "extensive_summary": "## Data Preprocessing & Drift Removal\nThe competition utilized synthetic light curve data containing artificial polynomial drift (up to order 4 or 5) over time. The authors identified that detecting and removing this drift was critical for establishing a strong baseline. They implemented interpolation to handle hot and dead pixels, which helped generalize to the distribution shift between training and test sets. Runtime was optimized using GPU and parallel processing, reducing full test dataset preprocessing to about 1 hour.\n\n## Wavelength Feature Extraction & Modeling\nThe training data exhibited wavelength-dependent absorption from H2O, CO2, and CH4. The authors explored two main approaches for feature extraction: a model-less sliding window approach with smoothing and binning, and a model-based approach using 2D Gaussian fitting combined with Markov chain Monte Carlo (MCMC). While MCMC yielded slightly better results, its computational cost prevented kernel submissions. A more practical model-based method involved fitting 5 Gaussians to approximate absorption peaks, splitting the signal, and using aggregates as features for a Linear Regression model. The authors noted that while models easily overfit to the three training molecules, they struggled to generalize to the test set, which contained new, unseen molecules.\n\n## Sigma Estimation & Uncertainty Calibration\nAccurately estimating prediction uncertainty (sigma) proved crucial. The authors discovered a strong correlation between the standard deviation over wavelength (`pred.std(-1)`) and the actual error. Scaling mean sigmas by this factor improved both local validation and LB scores by ~0.030. They also trained a small fully connected neural network to predict sigma and blended these predictions to gain additional points.\n\n## Synthetic Data Augmentation\nTo address the distribution shift caused by unseen test molecules, the authors generated synthetic absorption spectra for 9 additional molecules (CO, NH3, HCN, C2H2, SO2, C2H4, H2S, PH3, TiO) using Taurex3. They augmented the training data by either adding these spectra to existing labels or applying them to clean/mean training signals. Retraining on this augmented data improved the LB score by ~0.020, though local validation slightly decreased due to increased complexity. They observed that adding a few molecules improved both metrics, while adding more only helped the LB score, suggesting the need for precise molecule identification via LB probing.",
+  "rank": 5,
+  "competition_flow": "Raw light curve data was preprocessed to remove polynomial drift and fill dead pixels, followed by wavelength-dependent feature extraction via sliding windows and Gaussian fitting, uncertainty estimation using standard deviation scaling and a small fully connected network, and final model training augmented with Taurex3-generated synthetic absorption spectra for unseen molecules.",
+  "data_reading": [],
+  "data_processing": [
+    "interpolation to fill hot and dead pixels",
+    "detection and removal of artificial polynomial drift (up to order 4 or 5)",
+    "smoothing and binning of wavelength features",
+    "subtracting mean absorption to constrain models",
+    "synthetic data augmentation using Taurex3-generated absorption spectra for 9 additional molecules"
+  ],
+  "features_engineering": [
+    "sliding window absorption extraction with smoothing and binning",
+    "5 Gaussian fits to approximate absorption peaks of H2O, CO2, and CH4",
+    "aggregates from Gaussian fits used as Linear Regression features",
+    "standard deviation over wavelength (pred.std(-1)) for sigma scaling"
+  ],
+  "models": [
+    "Linear Regression",
+    "fully connected neural network",
+    "2D Gaussian",
+    "Markov chain Monte Carlo (MCMC)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "splitting by star for local validation, public Leaderboard (LB) score used as primary validation metric due to distribution shift, clustering by dominant molecule for split experiments",
+  "ensembling": "Blended sigma predictions from a small fully connected network with scaled standard deviation estimates for uncertainty calibration; no model ensembling was used.",
+  "insights": [
+    "Detecting and removing artificial polynomial drift is essential for establishing a strong baseline score.",
+    "Model-based feature extraction easily overfits to training molecules but struggles to generalize to unseen test compositions.",
+    "Public LB score proved to be the most reliable validation metric due to significant distribution shifts between train and test sets.",
+    "Augmenting training data with a few synthetic molecules improves both local and LB scores, while adding many only benefits the LB score."
+  ],
+  "critical_findings": [
+    "The test set contains different hot and dead pixels than training, making interpolation critical for generalization.",
+    "The test set contains entirely new atmospheric molecules not present in the training data, causing severe distribution shift.",
+    "Scaling mean sigma estimates by the standard deviation over wavelength (pred.std(-1)) significantly improved both local validation and LB scores by ~0.030."
+  ],
+  "what_did_not_work": [
+    "Linear combinations of absorption spectra",
+    "Scaling sigma by absolute absorption",
+    "Using a network to predict the absorption directly"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/ariel-data-challenge-2024/discussion/543760"
+}

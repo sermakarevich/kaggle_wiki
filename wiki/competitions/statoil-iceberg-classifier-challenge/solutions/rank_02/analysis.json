@@ -1,0 +1,53 @@
+{
+  "summary": "The author trained hundreds of CNNs (custom architectures and VGG16) on dual-polarization SAR images using a fixed 5-fold CV grouped by incident angle to prevent leakage. Rich statistical features were extracted from CNN predictions and raw incident angle/polarization data, then fed into thousands of XGBoost models trained with conservative hyperparameters to avoid overfitting. The final submission was a weighted model average of the top XGBoost models, prioritizing validation stability over aggressive tuning. This brute-force, ensemble-heavy approach proved more reliable than optimizing single models or applying post-processing tricks.",
+  "extensive_summary": "## Layer 1: CNN Feature Extraction\nThe author trained hundreds of CNNs from scratch on 2-channel dual-polarization inputs, alongside fine-tuned VGG16 models. To prevent data leakage, the 5-fold cross-validation was strictly grouped by incident angle. Training images with missing incident angles were retained for the CNN stage. Data augmentation included flip, flop, zoom, rotation, and shift, with random parameter search applied across preprocessing methods (`mean_std`, `minmax`, `raw`), architecture depths, dropout rates, learning rates, optimizers, and augmentation probabilities. Pseudo-labeling was attempted to double the training set but yielded negligible gains. TTA was planned but ultimately unused.\n\n## Layer 2: XGBoost Modeling\nObservations with missing incident angles were dropped before the tabular stage. The top 5, 10, 15, or 20 models per fold were selected across the three CNN families. Extensive hand-crafted features were engineered, including prediction statistics (min, mean, geomean, median, max, std) from Layer 1, raw incident angle, raw HH/HV statistics, and aggregated metrics across distinct and closest-K incident angle groups, as well as incident angle bins. XGBoost models were trained on these features using the same fixed CV splits, with random parameter search guiding hyperparameter selection.\n\n## Layer 3: Ensembling & Final Submission\nIn the final week, the author shifted to highly conservative XGBoost settings to curb CV overfitting: rounding features to the 3rd decimal, enforcing `min_child_weight >= 3`, limiting `colsample <= 0.5`, capping `max_depth` at 5, and disabling early stopping. The final submission combined a 95% model average of the 100 best XGBoost models with a 5% model average of the 100 best models trained without incident angle features. Post-processing techniques like clipping, geometric mean, and confident prediction rounding were tested but rejected due to instability.\n\n## Environment & Training Strategy\nCNNs were built using Keras with TensorFlow. Due to limited local GPU access, the author rented AWS p2.xlarge EC2 instances with K80 GPUs, leveraging a maintained Deep Learning AMI. The focus was on rapid iteration and training many diverse models rather than optimizing a single architecture.",
+  "rank": 2,
+  "competition_flow": "Dual-polarization SAR images were split into 5 folds by incident angle, fed into hundreds of CNNs to generate predictions, which were combined with raw incident angle and polarization statistics into tabular features for thousands of XGBoost models, finally averaged into a submission.",
+  "data_reading": [],
+  "data_processing": [
+    "preprocessing: mean_std, minmax, raw",
+    "augmentation: flip, flop, zoom, rotation, shift with randomized probabilities",
+    "kept training images with missing incident angles for CNN stage",
+    "dropped observations with missing incident angle for XGBoost stage",
+    "rounded features to 3rd decimal for XGBoost"
+  ],
+  "features_engineering": [
+    "L1 prediction stats (min, mean, geomean, median, max, std)",
+    "Raw inc_angle",
+    "Raw stats for HH and HV (min, mean, median, max, std, quantiles)",
+    "Distinct incident angle groups: Count, train count, ship count, iceberg rate, L1 prediction stats",
+    "Closest K incident angle groups: Distance, Mean Prediction",
+    "Incident angle bins: Mean Prediction, Count, train count, iceberg count"
+  ],
+  "models": [
+    "custom CNNs",
+    "VGG16",
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "keras",
+    "tensorflow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Fixed 5-fold cross-validation grouped by incident angle to prevent data leakage.",
+  "ensembling": "Final submission combined a 95% model average of the 100 best XGBoost models with a 5% model average of the 100 best XGBoost models trained without incident angle features, while rejecting other post-processing techniques due to instability.",
+  "insights": [
+    "Training hundreds of diverse, weaker models with random parameter search yielded more stable validation scores than optimizing a single architecture.",
+    "Grouping cross-validation folds by incident angle effectively prevented data leakage in the validation process.",
+    "Conservative XGBoost settings (feature rounding, higher min_child_weight, lower colsample, disabled early stopping) were critical to prevent CV overfitting and maintain public/private score alignment."
+  ],
+  "critical_findings": [
+    "Doubling the training set via pseudo-labeling provided negligible performance gains.",
+    "Aggressive tuning with larger CNNs and trickier features in the final week failed to improve the public score and caused the author to lose rank."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling did not help much despite doubling the training set.",
+    "Planned TTA was ultimately not used.",
+    "Post-processing techniques like clipping, geometric mean, and rounding for confident predictions did not yield stable improvements.",
+    "Experimenting with bigger CNNs and more XGBoosts in the final week did not improve the public score."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/statoil-iceberg-classifier-challenge/discussion/48294"
+}

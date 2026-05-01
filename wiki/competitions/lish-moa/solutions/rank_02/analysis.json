@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 2nd place by blending three single models: a custom 1D-CNN, TabNet, and a DNN. The core innovation was reshaping tabular genomic data into a multi-channel image format for a 1D-CNN, allowing the network to implicitly learn feature ordering via backpropagation. The pipeline leveraged a leave-drug-out cross-validation strategy to mitigate batch effects and overfitting, combined with sample-wise normalization and quantile transformation. Final predictions were generated via a weighted average of the three models, with the 1D-CNN driving the majority of the performance gain.",
+  "extensive_summary": "## Overview & Core Approach\nThe solution achieves 2nd place by blending three distinct models: a custom 1D-CNN, TabNet, and a DNN. The final submission is generated through a weighted average of the single model outputs. The 1D-CNN is the primary driver of performance, achieving a private LB score of 0.01601, while the blending process only yields a marginal improvement of 0.00002.\n\n## Cross-Validation Strategy\nA critical component of the pipeline is the validation scheme. To address systematic deviations common in genomics and biomedical data (e.g., batch effects, instrument error), the author implements a leave-drug-out cross-validation strategy adapted from a community kernel. This approach is preferred over random k-fold splits to better reflect generalization ability on unseen drugs and reduce the risk of overfitting to specific drug groups.\n\n## Pre-processing & Feature Engineering\nData preparation begins with sample normalization, where gene expression and cell viability distributions are adjusted separately using quantile-based mean subtraction and scaling. Following this, quantile transformation is applied to numerical features. For feature engineering, PCA is applied across all models with varying component counts (50 genes + 15 cells for the 1D-CNN; 600 genes + 50 cells for TabNet and DNN). TabNet and DNN additionally utilize statistical features (sum, mean), combination features, and variance filtering. Dummy variables for cp_time and cp_dose are removed across all architectures.\n\n## Model Architectures & Training\nThe 1D-CNN reshapes tabular data into a multi-channel image format (16x1 size, 256 channels) after an initial FC layer expands the dimensionality. This allows the CNN to learn feature ordering implicitly through backpropagation. The architecture uses 1D-Conv layers with shortcut connections. To improve initialization, the model is pre-trained for one epoch on 33 non-scored targets most correlated with the scored targets. TabNet and DNN are adapted from public kernels, with the DNN additionally utilizing pre-training on all targets followed by fine-tuning on scored targets. All models use BCE loss with label smoothing and a custom positive weight calculated via a logarithmic frequency-based formula to handle target imbalance.",
+  "rank": 2,
+  "competition_flow": "Raw tabular genomic data undergoes sample-wise normalization and quantile transformation, followed by PCA and statistical feature engineering, before being fed into a blended ensemble of a custom 1D-CNN, TabNet, and a DNN trained with frequency-weighted BCE loss and validated via a leave-drug-out strategy.",
+  "data_reading": [],
+  "data_processing": [
+    "Sample normalization using quantile-based mean subtraction and scaling for gene expression and cell viability separately",
+    "Quantile transformation applied to numerical features",
+    "PCA dimensionality reduction with varying component counts per model",
+    "Variance filtering for TabNet and DNN",
+    "Removal of dummy variables (cp_time, cp_dose)"
+  ],
+  "features_engineering": [
+    "PCA features with varying component counts per model",
+    "Statistical features (sum, mean) and combination features for TabNet"
+  ],
+  "models": [
+    "1D-CNN",
+    "TabNet",
+    "DNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE loss with label smoothing and custom positive class weighting (log frequency-based formula)"
+  ],
+  "cv_strategy": "Leave-drug-out cross-validation to mitigate batch effects and overfitting to specific drug groups.",
+  "ensembling": "Final predictions are generated via a weighted average of the three single model outputs, with the 1D-CNN providing the majority of the performance gain.",
+  "insights": [
+    "A leave-drug-out validation strategy is more effective than random k-fold for genomics data to prevent overfitting to specific drug groups.",
+    "Reshaping tabular data into a multi-channel image format allows a 1D-CNN to implicitly learn correct feature ordering through backpropagation.",
+    "Label smoothing effectively reduces overconfident probabilities and mitigates overfitting to specific targets."
+  ],
+  "critical_findings": [
+    "Blending three models only yields a marginal 0.00002 improvement over the standalone 1D-CNN, likely due to insufficient model diversity.",
+    "Pre-training on non-scored targets must be strictly limited to the most correlated targets for a single epoch; using irrelevant targets or extended training degrades performance."
+  ],
+  "what_did_not_work": [
+    "Using irrelevant non-scored targets or extended training steps for pre-training led to unexpected negative consequences.",
+    "2D and 3D CNN architectures performed worse than the 1D-CNN in preliminary experiments."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/baosenguo/Kaggle-MoA-2nd-Place-Solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CV stratification code by @cdeotte",
+      "url": "https://www.kaggle.com/c/lish-moa/discussion/195195"
+    },
+    {
+      "description": "TabNet inference kernel",
+      "url": "https://www.kaggle.com/kushal1506/moa-tabnet-inference"
+    },
+    {
+      "description": "PyTorch transfer learning notebook with k-folds by drug IDs",
+      "url": "https://www.kaggle.com/thehemen/pytorch-transfer-learning-with-k-folds-by-drug-ids/comments"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lish-moa/discussion/202256"
+}

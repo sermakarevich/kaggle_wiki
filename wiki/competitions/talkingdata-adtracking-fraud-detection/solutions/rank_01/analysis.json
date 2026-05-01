@@ -1,0 +1,63 @@
+{
+  "summary": "The author won 1st place in the TalkingData Ad Tracking Fraud Detection competition by leveraging negative down-sampling to handle extreme class imbalance, allowing the use of hundreds of features without excessive training time. They engineered click series-based features across combinations of raw categorical features and applied dimensionality reduction techniques like LDA, NMF, and PCA to create embedding features. The final model combined multiple LightGBM and a neural network via rank-based weighted averaging, achieving a significant public leaderboard score improvement by removing raw categorical features in favor of the embedding representations.",
+  "extensive_summary": "## Strategy & Data Handling\nThe solution addresses the extreme class imbalance inherent in ad fraud detection by heavily relying on negative down-sampling. The authors retain all positive examples (`is_attributed == 1`) and down-sample negatives to match the positive count, discarding roughly 99.8% of the negative data. This approach enables the use of hundreds of features while keeping LightGBM training time under 30 minutes. To mitigate variance from the sampling, they employ bagging across five different random seeds.\n\n## Feature Engineering\nFeature creation begins with five raw categorical features (`ip`, `os`, `app`, `channel`, `device`) and time-based categorical features (`day`, `hour`). The core innovation involves brute-forcing click series-based features across all combinations of the five raw categorical features. For each combination, they generate 31 features per click series, including click counts within 1/6 hours, forward/backward click time deltas, and the average attributed ratio of past clicks. No feature selection is applied; all features are fed directly into the model.\n\n## Embedding & Dimensionality Reduction\nTo capture latent patterns, the authors compute categorical feature embeddings using LDA, NMF, and LSA/PCA. They treat sequences of related categorical values (e.g., apps associated with an IP) as sentences, tokenize them, and apply these algorithms to generate topic vectors. This process is repeated across 20 combinations of the raw features with a topic size of 5, yielding 100 LDA features, plus 200 more from NMF and PCA. Surprisingly, removing the original raw categorical features (keeping only `app`) in favor of these embeddings caused a notable public LB score jump from 0.9821 to 0.9828, though the exact reason remains unexplained.\n\n## Modeling & Ensembling\nThe primary model is LightGBM, trained on day 7 & 8 for validation and day 9 for final submission. A simple three-layer neural network was also implemented but scored worse initially due to insufficient negative samples; it was later bagged three times. The final submission uses rank-based weighted averaging of seven bagged LightGBM models and one bagged neural network, achieving a public LB score of 0.98343 and private LB of 0.98420. Memory usage stayed under 100GB.",
+  "rank": 1,
+  "competition_flow": "Raw click log data is processed into categorical and time-based features, augmented with brute-forced click series metrics and LDA/NMF/PCA embeddings, then trained on bagged LightGBM and neural network models before being combined via rank-based weighted averaging for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Negative down-sampling to match positive class size (discarding ~99.8% of negatives)",
+    "Tokenization of categorical sequences for LDA/NMF/PCA",
+    "Custom features to address duplicate sample problem"
+  ],
+  "features_engineering": [
+    "Five raw categorical features (ip, os, app, channel, device)",
+    "Time categorical features (day, hour)",
+    "Count features",
+    "Click series-based features across all combinations of raw categorical features (click count within 1/6 hours, forward/backward click time delta, average attributed ratio of past clicks)",
+    "LDA/NMF/PCA topic embeddings (100 LDA + 200 NMF/PCA features)",
+    "Higher dimensional LDA features",
+    "Duplicate sample handling features"
+  ],
+  "models": [
+    "LightGBM",
+    "three-layer neural network"
+  ],
+  "frameworks_used": [
+    "LightGBM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Time-based split using day 7 & 8 for training and day 9 for validation to select the best number of iterations for LightGBM.",
+  "ensembling": "The final submission combines seven bagged LightGBM models and one bagged neural network using rank-based weighted averaging.",
+  "insights": [
+    "Negative down-sampling to match the positive class size drastically reduces training time without significant performance loss, enabling the use of hundreds of features.",
+    "Bagging predictors trained on different random seeds of the down-sampled data improves generalization and final score.",
+    "Replacing raw categorical features with LDA/NMF/PCA embeddings surprisingly improved the public leaderboard score, suggesting embeddings capture the underlying signal more effectively."
+  ],
+  "critical_findings": [
+    "Removing all raw categorical features except app after creating embedding features caused a significant public LB score jump from 0.9821 to 0.9828, despite the authors not knowing the exact cause.",
+    "The neural network initially underperformed LightGBM due to insufficient negative samples, highlighting that deep models require more balanced or abundant negative data compared to tree-based models in this setting."
+  ],
+  "what_did_not_work": [
+    "Training the three-layer neural network with only a 0.005 down-sampling rate initially scored worse than LightGBM because it lacked sufficient negative samples, and the authors could not afford to train it on more data due to memory, disk space, and lack of GPU constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/flowlight0/talkingdata-adtracking-fraud-detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Practical Lessons from Predicting Clicks on Ads at Facebook",
+      "url": "http://quinonero.net/Publications/predicting-clicks-facebook.pdf",
+      "arxiv_id": null
+    },
+    {
+      "title": "Ad Click Prediction: a View from the Trenches",
+      "url": "https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/41159.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/talkingdata-adtracking-fraud-detection/discussion/56475"
+}

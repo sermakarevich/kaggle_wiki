@@ -1,0 +1,91 @@
+{
+  "summary": "The author achieved 3rd place using a cascaded 2.5D pipeline that first localizes the lung area with a detector, classifies whether segmentation is needed, and then segments only the positive candidates. The approach relies on a two-stage classification + segmentation architecture built with U-Net variants and EfficientNet backbones, trained with SWA and EMA for stability. Key insights include prioritizing classification accuracy to filter segmentation inputs, applying MixUp/CutMix augmentations, and leveraging larger models with sufficient GPU resources to push the final score higher within tight computational constraints.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a cascaded 2.5D architecture: an EfficientDet-D0 detector first crops the main area, a classification model determines if segmentation is required, and a segmentation model processes only the positive cases. This design significantly reduces computational overhead while maintaining high performance.\n\n## Pre-processing & Detection\nAn EfficientDet-D0 model (size=256, 5 epochs) is used to crop the region of interest. The author notes this detection task is straightforward and even generated additional training samples via image preprocessing to relabel poor bounding boxes.\n\n## Classification & Segmentation Models\nThe pipeline uses two main U-Net variants: `Smp-Unet` and `Timm-Unet`, both with classification branches. Backbones include EfficientNet-B7, EfficientNet-V2-L/M, and EfficientNet-B7NS. Input sizes range from 320 to 416, with slice depths of 3 or 5 to capture 2.5D context. The classification model prioritizes accuracy to filter candidates, while the segmentation model is trained separately on all positive samples to maximize segmentation quality.\n\n## Training Strategy & Losses\nBoth stages use BCE loss for their respective branches, with the segmentation stage additionally employing `ComboLoss({'bce': 0.5, 'dice': 0.5, 'lovasz': 1})`. Training leverages SWA (Stochastic Weight Averaging) and EMA (Exponential Moving Average) for stability. Learning rates start at 3e-4 or 5e-4 over 35 epochs (7 cycles). Data augmentations like MixUp and CutMix are applied to the segmentation models. Model selection relies on TP/(TP+FP+FN) and Dice score metrics.\n\n## Post-processing & Ensembling\nPost-processing removes small artifacts (<25 pixels) and applies a temporal consistency rule: three consecutive positive predictions mark the start, and three consecutive negatives mark the end. The final submission ensembles results across 5 folds, combining classification and segmentation models, with SWA-averaged models providing the strongest gains.\n\n## Lessons Learned\nAdding a detection model drastically cuts training resources. Focusing on classification accuracy and adding dedicated segmentation models for positive samples moved the score from 0.886 to 0.890. SWA yields significant single-fold improvements, though ensemble gains are more modest. Conversely, brightness adjustments, Hausdorff distance loss, external CT datasets, and positive/negative sample balancing did not help. Resource constraints initially limited the author to Kaggle GPUs, but renting GPUs later enabled training larger models that ultimately drove the final score.",
+  "rank": 3,
+  "competition_flow": "Raw CT slices are cropped via an EfficientDet-D0 detector, passed through a classification model to filter candidates, segmented by a U-Net variant trained on positive samples, post-processed with artifact removal and temporal consistency rules, and ensembled across 5 folds.",
+  "data_reading": [],
+  "data_processing": [
+    "Cropping with EfficientDet-D0 detector",
+    "Image preprocessing to generate training samples and relabel bad bounding boxes",
+    "Input resizing to 256, 320, 352, 384, or 416",
+    "Slice depth of 3 or 5 for 2.5D context",
+    "MixUp and CutMix augmentations for segmentation models",
+    "Brightness adjustments (tried but discarded)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientDet-D0",
+    "Smp-Unet",
+    "Timm-Unet",
+    "EfficientNet-B7",
+    "EfficientNet-V2-L",
+    "EfficientNet-V2-M",
+    "EfficientNet-B7NS",
+    "EfficientNet-B3",
+    "EfficientNet-B5"
+  ],
+  "frameworks_used": [
+    "segmentation_models.pytorch",
+    "timm"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "ComboLoss({'bce': 0.5, 'dice': 0.5, 'lovasz': 1})",
+    "Hausdorff distance loss"
+  ],
+  "cv_strategy": "5 Fold cross validation by group splitting case",
+  "ensembling": "The final submission ensembles predictions across 5 folds, combining classification and segmentation models, with SWA-averaged models providing the strongest gains, followed by post-processing that removes small artifacts (<25 pixels) and enforces temporal consistency via consecutive positive/negative prediction thresholds.",
+  "insights": [
+    "Adding a detection model drastically reduces training resource requirements.",
+    "Focusing on classification accuracy to filter segmentation candidates significantly improves pipeline efficiency.",
+    "MixUp and CutMix augmentations are effective for segmentation models.",
+    "SWA yields substantial single-fold improvements, though ensemble gains are more modest.",
+    "Training larger models with sufficient GPU resources is critical for pushing the final score higher."
+  ],
+  "critical_findings": [
+    "Brightness adjustments consumed significant time but provided no benefit.",
+    "Hausdorff distance loss failed to improve results despite its theoretical appeal for segmentation boundaries.",
+    "Using external CT datasets without GAN-based processing did not help, highlighting the difficulty of domain adaptation.",
+    "Positive and negative sample balancing was unnecessary and did not contribute to score improvements."
+  ],
+  "what_did_not_work": [
+    "Brightness adjustments to the data",
+    "Hausdorff distance loss function",
+    "External CT datasets without GAN processing",
+    "Positive and negative sample balancing"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/selimsef/xview3_solution",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/dungnb1333/SIIM-COVID19-Detection",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Bestfitting preprocessing discussion",
+      "url": "https://www.kaggle.com/c/siim-acr-pneumothorax-segmentation/discussion/107981"
+    },
+    {
+      "description": "Guanshuo Xu preprocessing discussion",
+      "url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/194145"
+    },
+    {
+      "description": "SIIM-ACR Solution pipeline reference",
+      "url": "https://www.kaggle.com/c/siim-acr-pneumothorax-segmentation/discussion/108009"
+    },
+    {
+      "description": "Inference code for this solution",
+      "url": "https://www.kaggle.com/code/hesene/3rd-place-winning-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/uw-madison-gi-tract-image-segmentation/discussion/337468"
+}

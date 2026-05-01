@@ -1,0 +1,97 @@
+{
+  "summary": "The author tackled a bird call recognition competition characterized by significant domain shift and noisy/weak labels from user-generated content. They implemented a three-stage training pipeline to progressively correct label noise, starting with a PANNs model on long audio chunks to identify missing labels, followed by an SED model with a ResNeSt encoder and multi-channel spectrogram inputs to refine labels, and finally a third stage using framewise predictions to further correct chunk-level labels. The final submission relied on an ensemble of 11 Exponential Moving Average (EMA) models trained on the extended dataset, leveraging specific attention pooling techniques and waveform augmentations to stabilize predictions and improve the public leaderboard score.",
+  "extensive_summary": "## Motivation & Problem Formulation\nThe competition presented a complex combination of domain shift and noisy labels, typical of real-world UGC data. The author identified three distinct distribution shifts: input space differences (e.g., SNR, recording environment), prior probability shifts in label distributions, and label function shifts (varying annotation criteria between train and test sets). Rather than relying on a fragile local validation scheme, the author adopted a methodology-first approach, trusting the public leaderboard while systematically addressing each shift.\n\n## Three-Stage Training Pipeline\n**Stage 1:** A PANNs model was trained on randomly cropped 30-second chunks to ensure sufficient temporal context for weak labels. The author combined attention pooling and max pooling to balance false positive suppression and impulse noise sensitivity. Loss was computed as a sum of BCE on clipwise outputs and maxpooled outputs. Waveform augmentations (`NoiseInjection`, `PitchShift`, `RandomVolume`) were applied. OOF predictions were used to identify missing labels in samples lacking `secondary_labels` (threshold > 0.9).\n\n**Stage 2:** The architecture shifted to an SED model with a ResNeSt50 encoder. Input was expanded to 3-channel spectrograms: normal log-mel, PCEN, and power-scaled log-mel (`librosa.power_to_db(melspec ** 1.5)`). The attention pooling head was updated to use `torch.tanh` instead of `torch.clamp`. Chunk size was reduced to 20s due to memory constraints. The additional labels from Stage 1 were incorporated, and OOF framewise outputs were saved for the next stage.\n\n**Stage 3:** Label noise was further mitigated by thresholding Stage 2's framewise OOF predictions (thresholds 0.3\u20130.7) along the time axis, applying max pooling for chunk-level predictions, and intersecting them with original labels via `logical_and`. The author experimented with EfficientNet-B0 paired with FocalLoss, which outperformed the ResNeSt+FocalLoss combination. Models were trained on the corrected labels using the full dataset.\n\n## Ensemble & Final Submission\nThe final submission consisted of an ensemble of 11 EMA models trained on the whole/extended dataset. Varying framewise thresholds were used during training to improve robustness. The extended dataset, while not improving individual model scores, significantly boosted the ensemble's public LB performance.\n\n## Key Takeaways\nDomain shift in this competition was multifaceted, requiring a divide-and-conquer strategy rather than a single correction technique. Weak labels from UGC platforms can be effectively treated as noisy labels and progressively refined using model predictions. Combining attention and max pooling creates a more balanced prediction mechanism than relying on either aggregation alone.",
+  "rank": 6,
+  "competition_flow": "Raw waveform audio files are converted into multi-channel spectrograms, processed through a three-stage progressive label-correction pipeline using PANNs and SED architectures, and finally aggregated into an ensemble of 11 EMA models for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Waveform augmentations: NoiseInjection (max amplitude 0.04), PitchShift (max level 3), RandomVolume (max 4 dB)",
+    "Multi-channel spectrogram inputs: normal log-mel, PCEN, and log-mel with librosa.power_to_db(melspec ** 1.5)",
+    "Label correction via OOF framewise predictions with time-axis thresholding (0.3-0.7) and logical_and with original labels",
+    "Use of extended dataset for ensemble training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "PANNs",
+    "SED model",
+    "ResNeSt50",
+    "EfficientNet-B0"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "librosa",
+    "streamlit"
+  ],
+  "loss_functions": [
+    "BCELoss",
+    "FocalLoss"
+  ],
+  "cv_strategy": "5-fold cross-validation for out-of-fold predictions; ignored local validation in favor of trusting the public leaderboard.",
+  "ensembling": "Ensemble of 11 EMA models trained on the full/extended dataset with varying framewise thresholds to stabilize predictions and boost the public LB score.",
+  "insights": [
+    "Domain shift in this competition manifests as shifts in input space, label prior probability, and the label function itself, requiring a divide-and-conquer approach.",
+    "Weak labels from UGC data can be effectively treated as noisy labels and progressively corrected using model predictions.",
+    "Combining attention pooling and max pooling balances the model's tendency to produce false positives and its sensitivity to impulse noise."
+  ],
+  "critical_findings": [
+    "Changing the inference PERIOD parameter drastically changes results, with larger values consistently yielding better scores despite the underlying reason being unclear.",
+    "The combination of ResNeSt encoder and FocalLoss performed poorly, whereas EfficientNet-B0 with FocalLoss worked well on the public LB."
+  ],
+  "what_did_not_work": [
+    "Mixup",
+    "Calltype classification (781 class)",
+    "noisy student training",
+    "Larger EfficientNet models (b1, b2, b3...)",
+    "Combination of ResNeSt encoder and FocalLoss"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/koukyo1994/kaggle-birdcall-6th-place",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/koukyo1994/streamlit-audio",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/fkubota/spectrogram-tree",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on validation scheme expectations",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/181499#1010570"
+    },
+    {
+      "description": "PANDA competition discussion on CV strategy",
+      "url": "https://www.kaggle.com/c/prostate-cancer-grade-assessment/discussion/169230"
+    },
+    {
+      "description": "Extended dataset discussion",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/159970"
+    },
+    {
+      "description": "Author's SED introduction notebook",
+      "url": "https://www.kaggle.com/hidehisaarai1213/introduction-to-sound-event-detection"
+    },
+    {
+      "description": "Discussion on attention/max pooling combination",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/167611"
+    },
+    {
+      "description": "Discussion on weak labels as noisy labels",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/174774#972122"
+    },
+    {
+      "description": "Discussion on multi-channel spectrogram inputs",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/170959"
+    },
+    {
+      "description": "GWD competition discussion on EMA technique",
+      "url": "https://www.kaggle.com/c/global-wheat-detection/discussion/172458"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183204"
+}

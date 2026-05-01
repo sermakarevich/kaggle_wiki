@@ -1,0 +1,90 @@
+{
+  "summary": "The authors achieved 1st place in the RSNA Pneumonia Detection Challenge by implementing a classification-detection pipeline that combined a 10-fold CV ensemble of image-level classifiers with five distinct detection ensembles totaling 50 models. A core insight driving their success was recognizing a distribution shift between single-read training annotations and triple-read test annotations, which they addressed by resizing final bounding box predictions by 87.5% to approximate the intersection process. They further improved performance through extensive TTA, frequency-based box score adjustments, and strategic model ensembling to reduce correlation. Thresholds were tuned exclusively on the stage 1 public leaderboard due to the annotation distribution gap.",
+  "extensive_summary": "## Classification Pipeline\nThe authors built a classification-detection pipeline, starting with a 10-fold CV ensemble of image-level classifiers. They fine-tuned ImageNet-pretrained InceptionResNetV2, Xception, and DenseNet169 architectures on varying resolutions (256-512px) and class configurations (2-class vs 3-class). To bridge the domain gap, they first trained on the NIH ChestX-ray14 dataset before fine-tuning on the pneumonia dataset, which yielded a ~1% local AUC improvement. Train-time augmentations included 50% color inversion, 50% flipping, and 50% random augmentations like contrast enhancement and rotation. Final classification predictions utilized 15x TTA, averaging 150 outputs per model.\n\n## Detection Ensembles\nDetection relied on five distinct 10-fold CV ensembles totaling 50 models. Ensemble 1 used Deformable R-FCN with a ResNet101 backbone trained on positive images only across resolutions 224-512px. Ensemble 2 and 3 adapted Deformable Relation Networks, with Ensemble 3 keeping backbone layers frozen to reduce model correlation. Ensemble 4 and 5 leveraged RetinaNet trained at 384x384 resolution. A key technical choice for RetinaNet was concatenating negative images with positive images from the same fold (384x768px) to balance precision and recall, alongside a custom learning rate schedule and mixed ResNet101/ResNet152 backbones.\n\n## Ensembling & Post-Processing\nBox predictions were merged using IoU thresholding and score adjustments based on the fraction of TTAs or models that predicted each box. Classification scores were multiplied into box scores to filter detections, with thresholds tuned on the stage 1 public LB. The most impactful discovery was resizing final bounding box lengths and widths by 87.5%. This post-processing step approximated the intersection of triple-read test annotations versus single-read training annotations, yielding massive score gains (~0.04-0.05) and proving far more effective than complex intersection calculations or NMS.",
+  "rank": 1,
+  "competition_flow": "Raw X-ray images were processed through a 10-fold CV classification ensemble and five detection ensembles (50 models total), with TTA and box score adjustments applied, followed by an 87.5% bounding box resize and threshold tuning on the public leaderboard to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized images to varying resolutions (224-512px for detection, 256-512px for classification)",
+    "Train-time augmentations: 50% color inversion, 50% horizontal flip, 50% random augmentations (contrast, crop, rotation)",
+    "Concatenated negative images with positive images from the same fold for RetinaNet training (384x768px)",
+    "TTA: 15x for classification, 6x/10x for detection (original, flipped, 80%/120% scaling, multiple resolutions)",
+    "Box score adjustment by fraction of TTAs/models predicting each box",
+    "Final bounding box length/width resized by 87.5%",
+    "Threshold tuning on public LB"
+  ],
+  "features_engineering": [],
+  "models": [
+    "InceptionResNetV2",
+    "Xception",
+    "DenseNet169",
+    "Deformable R-FCN",
+    "Deformable Relation Networks",
+    "RetinaNet",
+    "ResNet101",
+    "ResNet152",
+    "ResNet50"
+  ],
+  "frameworks_used": [
+    "keras",
+    "keras-retinanet",
+    "ensemble-objdet"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "10-fold cross-validation with validation after each epoch; thresholds and model selection were tuned on the stage 1 public leaderboard due to a distribution shift between single-read training and triple-read test data.",
+  "ensembling": "Combined a 10-fold CV classification ensemble with 5 detection ensembles (50 models total), applied TTA, adjusted box scores by prediction frequency, multiplied by classification scores, applied IoU-based box merging, resized boxes by 87.5%, and tuned thresholds on the public LB.",
+  "insights": [
+    "Distribution shift between single-read training and triple-read test data necessitated threshold tuning on the public LB rather than relying on local validation.",
+    "Training RetinaNet on randomly concatenated positive and negative images helped balance precision and recall without needing complex sampling strategies.",
+    "Using lower resolutions for detection models unexpectedly improved public LB scores while reducing training and inference overhead.",
+    "Ensembling diverse model families and configurations effectively reduced correlation and boosted overall performance."
+  ],
+  "critical_findings": [
+    "Resizing final bounding box predictions by 87.5% yielded massive score improvements (~0.04-0.05) by approximating the triple-read annotation intersection process.",
+    "Suppressing overlapping boxes or using SoftNMS reduced scores, as overlapping detections were actually beneficial or expected in this specific medical imaging context.",
+    "Training on concatenated images worked well for the 1-stage RetinaNet detector but failed for the 2-stage Deformable R-FCN and Relation Networks.",
+    "Lower resolutions for detection models improved public LB scores, contrary to the common assumption that higher resolution always yields better results."
+  ],
+  "what_did_not_work": [
+    "Training a secondary classifier on out-of-fold bounding box predictions to classify IoU >0.4 vs <0.4.",
+    "Applying NMS or SoftNMS to suppress overlapping bounding boxes in the final submission.",
+    "Treating AP and PA X-ray views differently with separate thresholds or resizing strategies.",
+    "Combining all TTA and model predictions simultaneously instead of using a stepwise approach.",
+    "Pre-training RetinaNet detector heads or backbones on the pneumonia dataset, which yielded no improvement.",
+    "Using ResNet50 as a backbone for RetinaNet, as ResNet101 and ResNet152 performed better."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ahrnbom/ensemble-objdet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/fizyr/keras-retinanet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/msracver/Deformable-ConvNets",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/msracver/Relation-Networks-for-Object-Detection",
+      "role": "library"
+    },
+    {
+      "url": "https://www.github.com/i-pan/kaggle-rsna18",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "mAP metric implementation",
+      "url": "https://www.kaggle.com/chenyc15/mean-average-precision-metric"
+    },
+    {
+      "description": "Annotation process discussion",
+      "url": "https://www.kaggle.com/c/rsna-pneumonia-detection-challenge/discussion/64723"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-pneumonia-detection-challenge/discussion/70421"
+}

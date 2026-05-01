@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 11th place in the G2Net Detecting Continuous Gravitational Waves competition by prioritizing synthetic data generation and a simplified CNN pipeline. Recognizing the limitations of the provided training data, they generated extensive synthetic STFT spectrograms using the `pyfstat` library and rigorously validated distribution alignment via adversarial validation. The final solution relied on a lightweight ensemble of ~10 CNN models (primarily ConvNeXt-Base) with targeted augmentations and a novel \"soft\" probability boosting technique using segmentation masks to recover hard samples.",
+  "extensive_summary": "## Data Generation & Adversarial Validation\nThe author identified that building a robust deep learning model directly on the provided training data was nearly impossible for validating solutions via Roc-Auc. To address this, they generated synthetic STFT spectrograms using the `pyfstat` library. For negative samples, they extracted timestamps and frequency parameters from the original training set and applied fixed generation kwargs. For positive samples, they sampled parameters like `F1`, `cosi`, `psi`, `phi`, `Alpha`, `Delta`, and `h0` from uniform distributions. A critical insight was shifting the signal during generation to avoid vertical centering. Adversarial validation between generated and original data consistently yielded ~0.5 Roc-Auc, confirming the synthetic data distribution matched the real data. For the test set, which contained nonstationary noise and instrumental artifacts, the author filtered nonstationary samples via standard deviation and adversarial validation, generating duplicates for stationary samples using the same method, and using a multivariate Gaussian distribution for nonstationary ones.\n\n## Data Preprocessing & Modeling\nTwo preprocessing approaches were tested: a baseline binning method (128 bins) and a noise-injection method from another kernel. The noise-injection approach outperformed the baseline but required heavy test-time augmentation (TTA). The core modeling pipeline utilized a simple CNN architecture, with `convnext_base_384_in22ft1k` emerging as the best backbone. Training followed a vanilla image classification setup with Adam and ReduceLROnPlateau. Key augmentations included HorizontalFlip, VerticalFlip, ChannelShuffle, ShiftScaleRotate (Y-axis only), and Mixup. A fine-tuning phase reduced the learning rate tenfold while removing most augmentations.\n\n## Ensembling & Segmentation Integration\nThe final classification ensemble blended nearly 10 models with varying preprocessing, architectures, and augmentations. Inference combined 5-fold averaging with 4-flip and 64-noise TTA. The author also trained segmentation models on generated data to catch hard samples missed by classification. They tested two integration strategies: a \"Hard\" probability boosting approach that led to severe overfitting, and a \"Soft\" approach that ranked segmentation predictions and added them to ranked classification probabilities. The final selected submission used the soft segmentation integration, a large classification ensemble, and 5 blended segmentation models, achieving a 0.776 Public and 0.781 Private LB score.",
+  "rank": 11,
+  "competition_flow": "Raw STFT spectrograms were supplemented with extensive synthetic data generated via `pyfstat` and validated through adversarial matching, then fed into a CNN ensemble with noise-injection preprocessing and soft segmentation-based probability boosting to produce final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Generated 100 duplicates for training negatives and 10 for positives using `pyfstat`",
+    "Applied multivariate Gaussian sampling for nonstationary test samples",
+    "Tested 128-bin spectrogram binning and noise-injection preprocessing",
+    "Applied MinMaxScaler normalization for segmentation training",
+    "Train augmentations: HorizontalFlip, VerticalFlip, ChannelShuffle, ShiftScaleRotate (Y-axis only), Mixup",
+    "Inference TTA: 4-flip and 64-noise TTA"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CNN",
+    "convnext_base_384_in22ft1k",
+    "segmentation models"
+  ],
+  "frameworks_used": [
+    "pyfstat"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Adversarial validation between generated and original datasets to verify distribution alignment; 5-fold averaging used during inference.",
+  "ensembling": "Blended nearly 10 classification models with varying preprocessing and augmentations, averaged 5-fold predictions, applied 4-flip and 64-noise TTA, and integrated segmentation outputs via a soft ranking-based probability boosting scheme.",
+  "insights": [
+    "Generating synthetic data with `pyfstat` and validating it via adversarial matching is crucial when real training data is insufficient for reliable Roc-Auc validation.",
+    "Shifting signals during generation and accounting for nonstationary noise in the test set significantly improves distribution alignment.",
+    "A \"soft\" ranking-based integration of segmentation masks outperforms hard probability boosting, which tends to cause severe overfitting."
+  ],
+  "critical_findings": [
+    "Adversarial validation consistently yielded ~0.5 Roc-Auc between generated and real data, confirming successful distribution matching rather than indicating model failure.",
+    "Hard probability boosting using segmentation masks led to massive overfitting, whereas soft ranking-based addition preserved generalization."
+  ],
+  "what_did_not_work": [
+    "Hard probability boosting approach with segmentation masks led to huge overfitting (0.781 Public / 0.777 Private LB)."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline spectrogram binning preprocessing",
+      "url": "https://www.kaggle.com/code/junkoda/basic-spectrogram-image-classification"
+    },
+    {
+      "description": "Noise injection preprocessing and inference TTA",
+      "url": "https://www.kaggle.com/code/laeyoung/g2net-large-kernel-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/discussion/375981"
+}

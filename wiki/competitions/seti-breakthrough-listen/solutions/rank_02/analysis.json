@@ -1,0 +1,44 @@
+{
+  "summary": "The author developed a two-stage training pipeline for a signal detection task, beginning with supervised training on labeled data and progressing to pseudo-labeling on the test set. Key techniques included using a logical OR formulation for mixup targets to preserve weak signals, and applying strong StochasticDepth and Dropout to mitigate overfitting during pseudo-labeling. The pipeline achieved a PublicLB score of 0.813 by iteratively refining pseudo-labels and averaging the top five leaderboard submissions.",
+  "extensive_summary": "## Overview\nThe solution follows a two-stage approach to close the gap between cross-validation and the leaderboard. The first stage trains exclusively on the provided training data, while the second stage leverages pseudo-labels generated from the test set.\n\n## Stage 1: Supervised Training\nThe initial model is an `efficientnetB5` trained with a carefully selected set of augmentations: vertical flips (`vflip`), `cutout`, and `mixup`. To prevent the model from losing weak signals during augmentation, the author modifies the `mixup` target combination to use a logical OR operation (`y = y + y[index] - (y * y[index])`) instead of standard alpha blending. This formulation also supports soft targets for later stages. Strong regularization via `StochasticDepth` and `Dropout` is applied to prevent overtraining. This stage yields a PublicLB of 0.800.\n\n## Stage 2: Pseudo-Labeling & Refinement\nThe second stage finetunes the Stage 1 model using pseudo-labels on the test data, drawing inspiration from the `NoisyStudent` methodology. To prevent overfitting to these noisy pseudo-labels, `StochasticDepth` and `Dropout` are applied even more aggressively. The pseudo-labeling process is repeated multiple times, ultimately reaching a PublicLB of 0.813.\n\n## Training Stabilization & Inference\nDuring training, the author encountered issues where the loss became `nan` or validation AUC dropped to 0.5. This was resolved by freezing the main weights and training only the classification head and encoder Batch Normalization layers for one epoch to stabilize gradients. For inference, Test-Time Augmentation (TTA) relies solely on `vflip`.\n\n## Ensembling\nThe final submission is constructed by simply averaging the predictions from the five submissions that achieved the highest leaderboard scores.",
+  "rank": 2,
+  "competition_flow": "Raw time-merged images are resized to 512x512, fed into an EfficientNet-B5 with logical OR mixup and strong regularization for supervised training, then iteratively refined using pseudo-labels on test data before averaging the top five leaderboard submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "Input images are merged in the time direction and resized to 512x512.",
+    "Training augmentations include vflip, cutout, and mixup (using logical OR for targets).",
+    "TTA uses vflip.",
+    "Strong StochasticDepth and Dropout are applied for regularization."
+  ],
+  "features_engineering": [],
+  "models": [
+    "efficientnetB5"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averaged predictions from the five submissions with the highest leaderboard scores.",
+  "insights": [
+    "Using a logical OR formulation for mixup targets allows the model to respond strongly to weak signals without alpha blending diluting them.",
+    "Applying strong StochasticDepth and Dropout is critical to prevent overfitting when training on pseudo-labels.",
+    "Freezing main weights and training only the head and encoder Batch Normalization layers for one epoch can stabilize training when loss becomes NaN or validation AUC drops to 0.5."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Unsupervised Domain Adaptation by finetuning only BN",
+    "Adding artificial signal and chi2noise (referencing setigen)",
+    "Using input stem stride=1",
+    "Using old data",
+    "Anomaly detection based metric learning",
+    "Semi Supervised Learning"
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/hirune924/2ndplace-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/seti-breakthrough-listen/discussion/266397"
+}

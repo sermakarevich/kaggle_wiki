@@ -1,0 +1,56 @@
+{
+  "summary": "The authors achieved 12th place using a straightforward 4-model ensemble of EfficientNet variants (B8, B5, B4, B0) trained on 512x512 RGB images. Key technical choices included modifying initial strides to 1 for smaller models, applying concat pooling (global max + average), and using multisample dropout for regularization. Despite lacking novel components, careful model selection, standard training recipes, and significant GPU compute drove strong leaderboard performance. The solution also highlights the importance of reliable validation metrics and the unpredictable nature of test-time augmentations on private leaderboards.",
+  "extensive_summary": "## Model Architecture & Modifications\nThe solution relies on a 4-model ensemble of EfficientNet variants: EfficientNet-B8, EfficientNet-B5, EfficientNet-B4, and EfficientNet-B0. A key architectural modification was applied to the smaller models: the initial stride of 2 was changed to stride 1 for the B5 and B4 models, while the B0 model had its first two stride-2 layers changed to stride 1. All models use concat pooling, which concatenates global max and global average pooling outputs. Multisample dropout with a rate of 0.2 is applied throughout.\n\n## Training Strategy\nModels are trained on original 512x512 RGB inputs with flip augmentation. Initialization uses ImageNet weights. The loss function is vanilla cross-entropy. The primary optimizer is AdamW with cosine decay, starting at an initial learning rate of 5.0e-4 for 50 epochs. The B4 model follows a slightly different schedule: it uses OneCycleLR (30% warmup, peak LR 3.0e-4) for 30 epochs with original striding, then fine-tunes for 30 epochs with the modified initial stride 1.\n\n## Validation & Hardware\nThe validation strategy uses a single 90/10 split. The authors note difficulty in achieving reliable local cross-validation due to a persistent bug in the weighted Area Under the Curve (wAUC) computation, which artificially capped validation scores in the 0.34-0.35 range. Training required significant hardware: B8/B5 models ran on 8x V100 32GB GPUs, while other models used 4x Quadro RTX 6000 24GB GPUs with batch sizes around 32-40.\n\n## Experiments & Lessons Learned\nSeveral additional techniques were tested but ultimately set aside. Test-Time Augmentation (TTA) improved public LB scores but hurt private LB performance for the B0 model. A custom mixup strategy combining cover and stego images from the same source was tried but abandoned due to excessive training time. Alternative architectures like ResNet, ResNeSt, and MixNet were evaluated; while removing max pooling in ResNets helped, EfficientNets consistently outperformed them. The final simple ensemble achieved a public LB score of 0.936 and a private LB score of 0.928.",
+  "rank": 12,
+  "competition_flow": "Raw 512x512 RGB images are loaded, augmented with flips, and passed through modified EfficientNet-B0/B4/B5/B8 models with concat pooling and multisample dropout, trained via AdamW with cosine decay or OneCycleLR on a single 90/10 split, then combined into a simple ensemble for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "flip augmentation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B8",
+    "EfficientNet-B5",
+    "EfficientNet-B4",
+    "EfficientNet-B0",
+    "ResNet",
+    "ResNeSt",
+    "MixNet"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Vanilla cross-entropy loss"
+  ],
+  "cv_strategy": "Single 90/10 split",
+  "ensembling": "A simple 4-model ensemble of EfficientNet variants was used for the final submission; TTA was tested but abandoned due to private leaderboard degradation.",
+  "insights": [
+    "Modifying initial strides to 1 in smaller EfficientNet variants improves performance.",
+    "Concat pooling (global max + global average) effectively captures features.",
+    "Multisample dropout (0.2) provides useful regularization.",
+    "Reliable local cross-validation is essential, though metric bugs can obscure true scores."
+  ],
+  "critical_findings": [
+    "TTA improved public LB scores but degraded private LB performance for the B0 model.",
+    "A persistent wAUC computation bug artificially capped all validation scores to 0.34-0.35.",
+    "Mixup combining cover and stego images from the same source significantly increased training time without clear benefit."
+  ],
+  "what_did_not_work": [
+    "TTA (improved public LB but hurt private LB)",
+    "Mixup strategy (excessive training time)",
+    "ResNet/ResNeSt architectures (EfficientNets outperformed them)",
+    "MixNet (EfficientNets were better overall)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/lukemelas/EfficientNet-PyTorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/alaska2-image-steganalysis/discussion/168507"
+}

@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved 6th place by building a kNN-based retrieval system driven by global image descriptors. They trained CosFace-based global feature models using an ensemble of ResNeSt backbones with GeM pooling and a specific head architecture. A key insight was incorporating non-landmark images sampled from the previous year's test set to effectively handle the non-landmark class and expand the training distribution. The team also explored HOW descriptors with ASMK similarity and blended it with global cosine similarity, though the global-feature-only approach ultimately yielded a better private score.",
+  "extensive_summary": "## Approach Overview\nThe solution centers on a kNN-based retrieval system driven by global image descriptors. Rather than relying solely on local descriptors, the authors focused on training robust global feature models and strategically handling the non-landmark class, which proved critical for the final ranking.\n\n## Model Architecture & Training\nThe core models were trained using CosFace loss with label smoothing. The backbone consisted of an ensemble of ResNeSt101 and ResNeSt200 networks. Feature aggregation was performed using GeM pooling (initially with p=3 during training, switched to p=4 during testing). The feature head followed an FC->BN->L2 normalization pipeline. Training utilized a cosine annealing learning rate schedule with warmup over 30 epochs, followed by a 5-epoch refinement phase. Input resolutions were scaled from 352 during initial training to 640 during refinement. Extensive data augmentation was applied, including HorizontalFlip, RandomResizedCrop, Rotation, RandomGrayScale, ColorJitter, GaussianNoise, Normalize, and GridMask. To efficiently train multi-scale features, Inplace Knowledge Distillation from the MutualNet paper was adopted across all models.\n\n## Descriptor Exploration & Blending\nThe team experimented with the HOW descriptor, which aggregates CNN-based local descriptors into a global descriptor via ASMK. A ResNet50-based HOW model was implemented in PyTorch, achieving a public score of 0.5284. A final submission blended global cosine similarity with ASMK similarity, yielding a higher public score (0.6298). However, the global-feature-only submission ultimately secured a better private score (0.5983 vs 0.5960), demonstrating that the blend did not generalize as well to the private test set.\n\n## Key Insights & Lessons\nHandling the non-landmark class was a decisive factor. The authors sampled 600 non-landmark images from the previous year's recognition competition test set and added them to training, expanding the total class count to 81,314. They also found that simply blending similarity metrics or reranking with local descriptors (like HOW ASMK or DELG) did not outperform the pure global feature approach. Replacing the private training set with GLDv2clean or aggressively undersampling classes proved detrimental.",
+  "rank": 6,
+  "competition_flow": "Raw images are processed through an ensemble of ResNeSt backbones with GeM pooling and CosFace loss to extract global descriptors, which are then used in a kNN retrieval system, with non-landmark handling and similarity blending explored to optimize the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "HorizontalFlip, RandomResizedCrop, Rotation, RandomGrayScale, ColorJitter, GaussianNoise, Normalize, and GridMask augmentations",
+    "Input resizing from 352 during training to 640 during refinement",
+    "Added 600 non-landmark images sampled from the previous year's test set to the training data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeSt101",
+    "ResNeSt200",
+    "ResNet50",
+    "HOW descriptor model",
+    "CosFace global features model"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "CosFace with Label Smoothing"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final models use an ensemble of ResNeSt101 and ResNeSt200 backbones, and one submission blends global cosine similarity with ASMK similarity for retrieval.",
+  "insights": [
+    "Incorporating non-landmark images from the previous year's test set into training effectively handles the non-landmark class and expands the training distribution.",
+    "Global feature models with CosFace loss and GeM pooling outperform local descriptor-based approaches for this retrieval task.",
+    "Blending similarity metrics can improve public scores but may not translate to better private scores."
+  ],
+  "critical_findings": [
+    "Replacing the private training set with GLDv2clean or undersampling classes up to 350 images per class degraded performance.",
+    "Reranking top-k results with HOW ASMK or DELG local descriptors underperformed compared to direct similarity blending or global features alone."
+  ],
+  "what_did_not_work": [
+    "Reranking top-k with HOW ASMK similarity",
+    "Reranking top-k with DELG local descriptors",
+    "DBA",
+    "Replacing the private train set with GLDv2clean",
+    "Undersampling up to 350 images per class",
+    "Removing classes that do not exist in the private train set"
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "MutualNet paper",
+      "url": "https://arxiv.org/pdf/1909.12978.pdf",
+      "arxiv_id": null
+    },
+    {
+      "title": "HOW descriptor",
+      "url": "https://arxiv.org/pdf/2007.13172.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Reference to previous retrieval competition discussion",
+      "url": "https://www.kaggle.com/c/landmark-retrieval-2020/discussion/175472"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2020/discussion/187961"
+}

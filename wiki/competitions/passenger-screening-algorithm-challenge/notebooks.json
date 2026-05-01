@@ -1,0 +1,111 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on foundational EDA and utility pipelines for parsing proprietary millimeter-wave binary scan files, alongside statistical and CNN-based baselines. Contributors emphasize aggressive data reduction, hardcoded geometric masking for threat zone isolation, and header-driven scaling/reshaping to overcome narrow dynamic ranges and severe class imbalance. Simple architectures like AlexNet and zone-level statistical aggregations serve as strong, interpretable starting points before advanced modeling.",
+  "common_purposes": [
+    "eda",
+    "utility",
+    "baseline"
+  ],
+  "competition_flows": [
+    "Parses proprietary HD-AIT binary scan files and labels, segments and crops 17 threat zones across 16 rotational angles, applies histogram equalization and normalization, and outputs isolated, zero-centered image examples ready for model training.",
+    "Reads binary competition image files by parsing a fixed 512-byte header and raw data blocks, applies scaling and reshaping, and outputs NumPy arrays or Matplotlib animations for visualization.",
+    "Loads raw TSA scan files, isolates and preprocesses threat zones into 250x250 grayscale patches, splits the data 80/20, and trains a single-epoch AlexNet CNN to produce validation accuracy metrics.",
+    "Reads custom binary image files and their headers, parses per-zone probability labels, aggregates them into patient-level vectors, and merges everything into a single structured DataFrame for downstream modeling.",
+    "Reads training labels and sample submission, parses IDs to extract zone identifiers, computes the mean probability per zone, and assigns these zone-level averages to all test samples to generate a submission CSV.",
+    "Parses proprietary HD-AIT binary scan files, applies thresholding and CLAHE for contrast enhancement, masks and crops 17 threat zones across 16 rotation angles, normalizes the data, and outputs structured 250x250 image examples ready for model training.",
+    "Loads raw HD-AIT binary scan files and labels, parses headers to extract 16 rotational slices, segments and crops them into 250x250 threat zone images using hardcoded sector coordinates, applies CLAHE and normalization, and outputs preprocessed examples ready for model training.",
+    "Reads binary `.a3d` files, parses headers and raw data with NumPy, normalizes the values, and exports the 3D arrays to VTK format for ParaView visualization."
+  ],
+  "data_reading": [
+    "Custom binary parsing of proprietary headers (512-byte) using `numpy.fromfile` with specific dtypes (int16, int32, float32, uint16, S1) to extract metadata",
+    "Reading raw pixel data blocks starting at offset 512, handling `.aps`, `.a3d`, and `.ahi` extensions",
+    "Reshaping flattened arrays into multi-dimensional/3D/4D grids using Fortran order based on header dimensions (num_x_pts, num_y_pts, num_t_pts)",
+    "Loading labels and submission files via `pandas.read_csv`",
+    "Loading preprocessed batches from `.npy` files using `np.load`",
+    "Using `glob` and `os.path` for file discovery and path manipulation",
+    "Using custom parsing functions (e.g., `tsa.read_data`) for `.aps` files"
+  ],
+  "data_processing": [
+    "Grayscale scaling/rescaling to 0-255 range",
+    "Background thresholding (threshmin=12)",
+    "CLAHE histogram equalization/contrast enhancement (clipLimit=2.0, tileGridSize=(8,8))",
+    "Polygon masking/isolating threat zones using hardcoded sector vertices/ROI coordinates",
+    "Fixed-coordinate cropping to 250x250",
+    "Min-max normalization to [0,1] / normalization by maximum value",
+    "Zero-centering by subtracting a fixed pixel mean (0.014327)",
+    "Applying header-derived `data_scale_factor` to raw data",
+    "Reshaping flattened arrays into multi-dimensional/3D/4D grids using Fortran order",
+    "Separating real/imaginary components for `.ahi` files",
+    "Flipping/swapping axes for visualization",
+    "Aggregating per-zone labels by summing one-hot encoded vectors and computing mean probabilities",
+    "Spectrum spreading for contrast enhancement"
+  ],
+  "features_engineering": [
+    "Extracting ~60 header metadata fields (scanner dimensions, speeds, offsets, resolution) as tabular features",
+    "Aggregating per-image-zone probability vectors into a single 17-dimensional patient-level vector via one-hot summation and mean probability",
+    "Computing mean probability per anatomical zone from training labels as a static feature"
+  ],
+  "models": [
+    "AlexNet"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "opencv",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "scipy",
+    "tensorflow",
+    "tflearn",
+    "scikit-image",
+    "keras",
+    "pyevtk"
+  ],
+  "loss_functions": [
+    "categorical_crossentropy"
+  ],
+  "cv_strategies": [
+    "Holdout split (80/20) of preprocessed .npy batch files"
+  ],
+  "ensembling": [],
+  "insights": [
+    "The dataset contains only ~1200 examples, necessitating aggressive data reduction and augmentation strategies.",
+    "Threat zone 1 (right arm) has the highest hit rate in Stage 1, which may not reflect real-world distributions due to physical/biomechanical constraints.",
+    "Raw scans have a very narrow dynamic range (<125) with significant background noise/ghosting, requiring thresholding and CLAHE for usable contrast.",
+    "Hardcoded sector vertices/polygon mapping reliably isolate threat zones across rotations, whereas automated contour detection methods failed.",
+    "Manually parsing binary headers with NumPy is necessary when standard libraries like PIL or OpenCV do not support proprietary competition formats.",
+    "File extensions dictate both the data layout and the number of channels (real/imaginary for `.ahi`).",
+    "Applying header-derived scaling factors is critical for correct data normalization before visualization or modeling.",
+    "A simple AlexNet trained on isolated threat zone patches achieves 92-96% validation accuracy, slightly outperforming a naive majority-class baseline.",
+    "TFLearn provides a highly intuitive abstraction for defining and training convolutional networks compared to lower-level TensorFlow APIs.",
+    "Preprocessing multi-angle threat zones into standardized 250x250 grayscale patches is a viable strategy for handling large, complex airport scan data.",
+    "Custom binary imaging formats require explicit dtype-aware header parsing and byte-level reading to correctly reconstruct multi-dimensional data.",
+    "Label structures spanning multiple zones per patient can be consolidated into fixed-size vectors via one-hot summation and mean probability calculation.",
+    "Merging file paths, raw header metadata, and aggregated labels into a single DataFrame creates a clean, model-ready input pipeline.",
+    "Zone-level aggregation of training probabilities provides a simple yet effective baseline for this competition.",
+    "Parsing competition IDs can reveal hidden structural groupings that drive performance.",
+    "Simple statistical summaries often outperform complex models when strong spatial priors exist.",
+    "Isolating individual threat zones per rotation angle creates a larger, more manageable pool of training examples than treating full scans as single inputs.",
+    "Binary medical imaging files often store data in flattened arrays that must be reshaped using specific memory orders (e.g., Fortran order) to reconstruct spatial dimensions correctly.",
+    "Header parsing is necessary to determine data types, scaling factors, and dimensional metadata before reading the raw binary stream.",
+    "Converting proprietary formats to VTK enables immediate 3D visualization in ParaView without requiring specialized DICOM or medical imaging libraries."
+  ],
+  "critical_findings": [
+    "Stage 1 labels show a highly skewed distribution with Zone 1 having the highest contraband probability, which may be a dataset artifact rather than reality.",
+    "Raw pixel values are heavily concentrated between 0 and 25, with the full usable range spanning less than ~125, indicating low inherent contrast in the millimeter-wave scans.",
+    "Raw scans exhibit significant ghosting or noise around the core image, likely caused by millimeter wave scattering.",
+    "Automated segmentation methods like Canny, erosion/dilation, and cv2.findContours proved unreliable for recognizing threat zone shapes and sizes.",
+    "The `pyevtk` library may require a source code modification to replace `==None` comparisons with `is None` to avoid type-checking errors."
+  ],
+  "what_did_not_work": [
+    "Automated segmentation approaches (Canny edge detection, erosion/dilation combinations, cv2.findContours) proved unreliable for accurately identifying threat zone boundaries, necessitating hardcoded geometric masks."
+  ],
+  "notable_individual_insights": [
+    "655 (Exploratory Data Analysis and Example Generation): Hardcoded sector vertices reliably isolate threat zones across rotations, whereas automated contour detection methods failed.",
+    "440 (Reading Images): Manually parsing binary headers with NumPy is necessary when standard libraries like PIL or OpenCV do not support proprietary competition formats.",
+    "172 (Preprocessing Pipeline and Convnet Trainer): A simple AlexNet trained on isolated threat zone patches achieves 92-96% validation accuracy, slightly outperforming a naive majority-class baseline.",
+    "60 (Reading and Organizing Images and Outputs): Label structures spanning multiple zones per patient can be consolidated into fixed-size vectors via one-hot summation and mean probability calculation.",
+    "42 (Predictions based on zone means (0.29089)): Parsing competition IDs can reveal hidden structural groupings that drive performance.",
+    "21 (Saving 3d files to .vtr for later visualization): Converting proprietary formats to VTK enables immediate 3D visualization in ParaView without requiring specialized DICOM or medical imaging libraries.",
+    "32 (Exploratory Data Analysis and Example Generation): Raw millimeter-wave scans have a highly concentrated pixel value distribution that requires thresholding and CLAHE to reveal meaningful contrast."
+  ]
+}

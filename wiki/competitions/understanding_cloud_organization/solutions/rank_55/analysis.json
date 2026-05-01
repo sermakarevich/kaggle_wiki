@@ -1,0 +1,49 @@
+{
+  "summary": "The author secured a silver medal (55th place) in the final days by adapting a pipeline from the Severstal Defect Detection competition. The approach uses a two-stage process: first, a multi-task FPN-ResNet34 network classifies and segments to filter out empty masks, followed by a second stage of binary segmentation per class using U-Net models trained exclusively on images containing that class. The pipeline relies on minimal augmentations, early stopping based on validation metrics, checkpoint weight averaging, and flip test-time augmentation to achieve consistent gains with only six submissions.",
+  "extensive_summary": "The solution leverages a streamlined two-stage pipeline originally adapted from the Severstal Defect Detection competition. In the first stage, a multi-task network (`FPN(resnet34) + aux classification output`) is trained on 480x640 images to simultaneously perform classification and segmentation, primarily to filter out images with empty masks. The model is trained for only 6-7 epochs before overfitting begins, with the top 5 checkpoints saved based on the validation metric. Augmentations are kept minimal (`Flip`, `RandomBrightness`), and the segmentation head uses a combined `bce+dice` loss while the classification head uses `bce`. Post-processing involves discarding masks smaller than 10,000 pixels and applying a threshold of 0.6.\n\nThe second stage focuses on binary segmentation for each class. For each class, two `Unet(se_resnext50_34x4d)` models are trained exclusively on images that already contain masks of that specific class. This stage uses the same optimizer (`AdamW`), image size, and augmentations as the first stage, with a lower threshold of 0.4. \n\nEnsembling is handled through straightforward checkpoint weight averaging, which yields a consistent +0.005 to +0.01 improvement on validation, combined with flip test-time augmentation. The author emphasizes that this simplified, fast-converging approach required only six submissions to secure a silver medal in the competition's final days.",
+  "rank": 55,
+  "competition_flow": "Raw images are processed through a 5-fold multi-task FPN-ResNet34 classifier to filter empty masks, followed by per-class binary segmentation using U-Net models trained on class-specific subsets, with checkpoint weight averaging and flip TTA applied before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized to 480x640",
+    "Augmented with Flip and RandomBrightness",
+    "Post-processed by removing masks under 10,000 pixels",
+    "Applied thresholds of 0.6 (step 1) and 0.4 (step 2)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "FPN(resnet34) + aux classification output",
+    "Unet(se_resnext50_34x4d)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "bce+dice",
+    "bce"
+  ],
+  "cv_strategy": "5-fold",
+  "ensembling": "Checkpoint weight averaging (+0.005-0.01 on validation) combined with flip test-time augmentation across all models.",
+  "insights": [
+    "Training the second-stage segmentation models exclusively on images containing the target class significantly improves performance.",
+    "Minimal augmentations and early stopping prevent overfitting while maintaining training speed.",
+    "Simple checkpoint averaging and flip TTA provide reliable validation gains without complex tuning."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/GLambard/AdamW_Keras",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/qubvel/ttach",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/understanding_cloud_organization/discussion/118019"
+}

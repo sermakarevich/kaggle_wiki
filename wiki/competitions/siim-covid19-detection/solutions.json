@@ -1,0 +1,89 @@
+{
+  "overall_summary": "This competition centered on chest X-ray analysis, demanding robust pipelines for classification, segmentation, and detection to handle severe class imbalance and background noise. Winning approaches consistently relied on extensive external pretraining (CheXpert, NIH, RSNA 2018), strategic preprocessing (lung masking, bounding box cropping, histogram equalization), and diverse model architectures spanning EfficientNets, NFNet, Swin Transformers, and YOLO variants. Success was driven by carefully balancing model diversity, weighted loss functions, and simple yet effective ensembling strategies over complex pseudo-labeling or auxiliary training schemes.",
+  "competition_flows": [
+    "The pipeline split training data into 5 patient-based folds, pretrained encoders on external chest X-ray datasets, trained multi-task classification/segmentation models with weighted losses and EMA, generated pseudo-labels via a detection ensemble and lung detector, and combined four diverse segmentation models with weighted ensembling and TTA for the final submission.",
+    "Raw CT images are preprocessed with histogram equalization, custom preprocessing, and lung segmentation channels, then fed into two study-level classification pipelines (NFNet/CaiT and EfficientNetV2m) and separate image-level detection pipelines (YOLOv5, YOLOX, EfficientDet), with all outputs ensembled to produce the final study-level and image-level predictions.",
+    "Raw chest X-rays were preprocessed and cropped using external lung segmentation masks and detection bounding boxes, then fed into hybrid classification-segmentation and multi-model detection networks pretrained on RSNA 2018 and CheXpert, with final predictions combined via simple averaging and Weighted Box Fusion."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Split trainset to 5 folds by patient ID",
+    "Pretrained encoder with CheXpert + Chest14 dataset",
+    "Augmentations: RandomResizedCrop, ShiftScaleRotate, HorizontalFlip, VerticalFlip, Blur, CLAHE, IAASharpen, IAAEmboss, RandomBrightnessContrast, Cutout, Scale, Rotate(maximum 10 degrees), Mosaic, Mixup",
+    "TTA: 8TTA (original, center-crop 80%, horizontal flip, vertical flip, horizontal+vertical flip), 2TTA/3TTA for detection models",
+    "Pseudo-label filtering: negative prediction < 0.3 and max(typical, indeterminate, atypical) > 0.7",
+    "Avoided BiMCV + RiCORD dataset due to duplicates with SIIM COVID train/test",
+    "Input sizes: 512, 448, 768, 1024",
+    "Histogram equalization",
+    "Ben's preprocessing",
+    "Adding a lung segmentation channel",
+    "Resizing to 384x384 or 512x512",
+    "5 different augmentations",
+    "Cropping images using detection bounding boxes (padded by 100 pixels) and lung segmentation masks from VinBigData datasets",
+    "Applying Albumentations augmentations (contrast/brightness adjustment, random noise, scale/shift/rotate)",
+    "Applying mixup (alpha 0.5) for classification",
+    "Converting bounding box labels to ellipses for segmentation ground truth",
+    "Pretraining on external RSNA 2018 and CheXpert datasets"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SeResNet152-Unet",
+    "EfficientNetB5-DeepLabV3+",
+    "EfficientNetB6-LinkNet",
+    "EfficientNetB7-Unet++",
+    "YOLOv5",
+    "YOLOv5X6",
+    "EfficientDet D7",
+    "Faster R-CNN FPN ResNet101",
+    "Faster R-CNN FPN ResNet200",
+    "ECANet-FNet L1",
+    "ECANet-FNet L2",
+    "DM-FNet F2",
+    "DM-FNet F3",
+    "CaiT XS24 384",
+    "EfficientNetV2m",
+    "YOLOX",
+    "EfficientDet D5",
+    "2-class classification model",
+    "Swin Transformer",
+    "DeepLabV3+",
+    "FPN",
+    "EfficientDet D7X",
+    "EfficientDet D6",
+    "Swin Transformer with RepPoints"
+  ],
+  "frameworks_used": [
+    "Segmentation Models PyTorch",
+    "Albumentations",
+    "EfficientDet",
+    "MMDetection"
+  ],
+  "loss_functions": [
+    "Weighted BCE",
+    "Dice",
+    "Focal Loss",
+    "BCE Loss",
+    "CE Loss",
+    "Binary Cross-Entropy with Logits"
+  ],
+  "cv_strategies": [
+    "Split trainset to 5 folds by patient ID",
+    "5-fold cross-validation"
+  ],
+  "ensembling": [
+    "Weighted ensembling of 4 segmentation models (0.3[eb5/deeplabv3] + 0.2[eb6/linknet] + 0.2[eb7/unet++] + 0.3[sr152/unet]) combined with 8TTA and a lung detector, while the detection ensemble used weighted boxes fusion with IoU 0.6.",
+    "Study-level predictions from Pipeline 1 and Pipeline 2 are ensembled, while image-level \"None\" probabilities are combined from a 2-class classifier and both pipelines' outputs, and \"Opacity\" detections are ensembled across YOLOv5, YOLOX, and EfficientDet D5.",
+    "Study-level predictions were combined via simple averaging across both collaborators' models, while image-level detections were fused using Weighted Box Fusion (WBF) with an IoU threshold of 0.6 and uniform weights, alongside mathematical combination of detection confidence and classification outputs to refine 'none' predictions."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Increasing input image size improves modeling performance, but only when paired with a lung detector to reduce background noise.",
+    "rank 1 (1st place solution): Weighting the BCE loss to focus on weaker classes (indeterminate and atypical) improves both CV and LB scores.",
+    "rank 2 (2nd place summary): Pretraining on the NIH dataset significantly improves both cross-validation and leaderboard scores.",
+    "rank 2 (2nd place summary): Omitting auxiliary heads in Pipeline 1 actually improved the cross-validation score, contrary to common practice.",
+    "rank 3 (3rd place solution): Pseudo-labeling and complex ensembling methods like Nelder-Mead or ridge regression consistently caused overfitting rather than improving scores.",
+    "rank 3 (3rd place solution): Mixing detection confidence scores with classification outputs mathematically yielded larger gains than training a multiclass detector or incorporating bounding boxes directly into classification inputs."
+  ]
+}

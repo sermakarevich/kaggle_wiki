@@ -1,0 +1,147 @@
+{
+  "overall_summary": "The community's top-voted notebooks span beginner-friendly EDA, robust baseline pipelines, and advanced ensemble strategies, heavily focusing on adapting vision transformers like Swin and EfficientNet for regression tasks. Authors consistently demonstrate techniques for handling continuous targets through normalization and binning, while exploring hybrid architectures that fuse CNN embeddings with tabular metadata. The collection emphasizes practical implementation details, including stratified cross-validation, test-time augmentation, and multi-head ensembling to maximize leaderboard performance.",
+  "common_purposes": [
+    "training",
+    "tutorial",
+    "baseline",
+    "eda",
+    "ensemble",
+    "inference"
+  ],
+  "competition_flows": [
+    "Loads Petfinder training data, splits it into 5 stratified folds, trains a Swin Transformer Tiny model using PyTorch Lightning with RMSE and BCEWithLogitsLoss, and generates Grad-CAM visualizations for model interpretability.",
+    "Loads pre-trained Swin Transformer fold models, extracts image embeddings and dense features, trains a RAPIDS SVR regressor on each fold, and ensembles the NN and SVR predictions to generate a final submission CSV.",
+    "Loads pet images and CSV metadata, normalizes the continuous target, splits data via stratified K-Fold, trains a Swin Transformer across 10 folds with mixed precision, applies test-time augmentation per fold, averages the predictions, and exports a submission CSV.",
+    "Loads pre-trained Swin-Large models from ten folds, extracts image and tabular features from the test set, runs inference, averages the outputs, scales them to 0-100, and saves a submission CSV.",
+    "Loads train/test CSVs and images, normalizes the target score, trains a Swin Transformer with fastai using a binary cross-entropy loss and TTA, and generates a submission file.",
+    "Loads cleaned CSV and image paths, discretizes the continuous target for stratification, trains a Swin-Large model across 10 stratified folds using fastai with mixup and color augmentations, applies test-time augmentation per fold, averages the results, and exports a submission CSV.",
+    "Loads train/test CSVs and image paths, bins the target for stratification, trains a Swin Transformer across 10 stratified folds with basic augmentations, applies TTA per fold, and averages the predictions to generate a submission.",
+    "Loads a pre-folded CSV and image paths, constructs a PyTorch dataset combining images and 12 dense features, trains a pre-trained EfficientNet-B0 with a custom fusion head on a single fold for 20 epochs, and saves the best model based on validation RMSE.",
+    "Loads image paths and metadata from CSV, constructs a hybrid Swin Transformer/CNN model, trains it for 5 epochs using 5-fold cross-validation, and saves the best validation RMSE model weights.",
+    "Loads competition metadata and image paths, visualizes target distributions and feature characteristics, and inspects raw image dimensions to inform future modeling strategies."
+  ],
+  "data_reading": [
+    "Reads train.csv with pandas, constructs image paths by concatenating the root directory, train/ prefix, and .jpg suffix, and loads tensors via torchvision.io.read_image within a custom PyTorch Dataset.",
+    "Reads train/test metadata via pd.read_csv; Loads images using cv2.imread and converts them to RGB tensors; Dense tabular features are loaded directly from DataFrames",
+    "Reads train.csv and test.csv with pandas, constructs absolute image paths by mapping the Id column to the input directory, and drops the Id column.",
+    "Reads the test CSV with pandas, constructs image paths from the Id column, and loads images using cv2.imread.",
+    "pd.read_csv for train and test CSVs; image paths constructed by concatenating dataset root, 'train/' or 'test/', and the 'Id' column with '.jpg' extension.",
+    "Reads train.csv and test.csv via pandas, maps Id columns to image file paths using pathlib, and drops the Id column.",
+    "pd.read_csv for train.csv and test.csv; Image paths constructed by concatenating dataset root, 'train'/'test' folder, and Id with .jpg extension",
+    "Reads a pre-folded CSV (train_10folds.csv) using pandas. Constructs image paths from the Id column and extracts 12 dense feature columns directly from the DataFrame.",
+    "Reads train.csv with pandas, generates file paths from the Id column, and loads images using cv2.imread with BGR-to-RGB conversion.",
+    "pd.read_csv() for train/test CSVs; glob() to collect .jpg file paths; plt.imread() to load images as numpy arrays"
+  ],
+  "data_processing": [
+    "Resizes images to 224x224/256x256/384x384/448x448 with ImageNet normalization",
+    "Applies color/augmentation transforms (Brightness, Contrast, Hue, Saturation, flips, affine, jitter)",
+    "Normalizes target scores to [0, 1] by dividing by 100",
+    "Bins/discretizes continuous targets using Rice or Sturges' rule for stratification",
+    "Converts BGR to RGB and transposes channels to CHW format",
+    "Applies Mixup regularization (alpha=0.5)",
+    "Scales targets by 100.0 for NN head",
+    "Uses raw numerical tabular features",
+    "Handles varying image dimensions via resizing",
+    "Shuffles dataframes and applies 80-20 random splits"
+  ],
+  "features_engineering": [
+    "12 dense tabular features: 'Subject Focus', 'Eyes', 'Face', 'Near', 'Action', 'Accessory', 'Group', 'Collage', 'Human', 'Occlusion', 'Info', 'Blur'",
+    "Concatenation of tabular features with CNN embeddings before the final prediction layer"
+  ],
+  "models": [
+    "Swin Transformer Tiny (swin_tiny_patch4_window7_224)",
+    "Swin Transformer Large (swin_large_patch4_window7_224)",
+    "Swin Transformer Large (swin_large_patch4_window12_384)",
+    "RAPIDS SVR (cuml.svm.SVR)",
+    "EfficientNet-B0 (tf_efficientnet_b0_ns)",
+    "EfficientNet-B4 (tf_efficientnet_b4_ns)",
+    "Hybrid Swin Transformer + CNN"
+  ],
+  "frameworks_used": [
+    "pytorch-lightning",
+    "timm",
+    "torch",
+    "torchvision",
+    "grad-cam",
+    "tez",
+    "cuml",
+    "albumentations",
+    "pandas",
+    "numpy",
+    "cv2",
+    "matplotlib",
+    "pickle",
+    "fastai",
+    "scikit-learn",
+    "opencv",
+    "wandb"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "BCEWithLogitsLossFlat",
+    "MSELoss",
+    "RMSE (sqrt of MSE)",
+    "Regression (SVR head)"
+  ],
+  "cv_strategies": [
+    "StratifiedKFold (5 or 10 folds) on binned/discretized targets",
+    "10-fold cross-validation via pre-computed kfold column",
+    "80-20 random holdout split",
+    "Fastai IndexSplitter on discretized bins"
+  ],
+  "ensembling": [
+    "Averages predictions across 5-10 cross-validation folds",
+    "Combines NN head with RAPIDS SVR head using tuned ensemble weights (e.g., 50/50 or 20/80)",
+    "Applies 5-step test-time augmentation (TTA) per fold",
+    "Applies sigmoid scaling to map outputs to 0-100 range"
+  ],
+  "insights": [
+    "Mixup regularization can be efficiently integrated into a Lightning training loop to improve regression stability.",
+    "Swin Transformers require a custom tensor reshape transform to correctly compute Grad-CAM attention maps.",
+    "Combining a classification-based NN head with a regression-based SVR head on extracted embeddings creates valuable model diversity that improves CV scores.",
+    "RAPIDS SVR provides a fast and effective way to train a second head on frozen image embeddings without retraining the backbone.",
+    "Optimal ensemble weights often differ between cross-validation and public leaderboard, requiring separate tuning strategies.",
+    "Stratifying a continuous regression target via binning enables effective cross-validation splits.",
+    "Test-time augmentation significantly stabilizes predictions in vision regression tasks.",
+    "Mixed precision and early stopping on a custom metric improve training efficiency and prevent overfitting.",
+    "Tez simplifies multi-model inference and training pipelines by abstracting away boilerplate PyTorch code.",
+    "Combining pretrained vision backbones with lightweight tabular feature branches is an effective strategy for hybrid data formats.",
+    "Simple arithmetic averaging of ten fold-specific models provides a robust and reproducible baseline submission.",
+    "RMSE must be computed globally across all validation batches rather than averaged per batch to avoid metric calculation errors.",
+    "Normalizing the regression target to [0, 1] and using BCEWithLogitsLoss is an effective alternative to standard MSE for this competition.",
+    "A single, carefully tuned Swin Transformer model can outperform larger multi-model ensembles when trained with proper callbacks and TTA.",
+    "Discretizing a continuous regression target enables stratified cross-validation, improving fold balance.",
+    "Fixing the random seed for the validation splitter can degrade final scores, suggesting dynamic splitting is preferable.",
+    "Test-time augmentation with beta=0 provides a reliable performance boost without requiring model unfreezing.",
+    "Binning the continuous target enables effective stratified cross-validation for regression tasks.",
+    "Treating a regression problem as classification with BCE loss can be highly effective for bounded scores.",
+    "Demonstrates how to use the tez framework to significantly reduce boilerplate in PyTorch training loops.",
+    "Shows effective multi-modal fusion by concatenating CNN embeddings with tabular features before the final linear layer.",
+    "Highlights the stability of CosineAnnealingWarmRestarts combined with early stopping for image regression tasks.",
+    "Hybrid architectures can effectively combine CNN local feature extraction with Transformer global attention.",
+    "timm provides convenient utilities for creating custom hybrid models.",
+    "Experiment tracking tools like W&B streamline debugging and iteration in Kaggle competitions.",
+    "EDA is a critical first step to understand dataset characteristics and set realistic modeling expectations.",
+    "Visualizing target distributions per feature helps quickly identify weak predictors.",
+    "Raw image datasets often contain varying dimensions that must be standardized before model training.",
+    "Helper functions can streamline the inspection of data subsets linked to specific target values."
+  ],
+  "critical_findings": [
+    "The SVR head improved CV scores on 8 out of 10 folds but failed to help folds 3 and 6.",
+    "Using a 50% SVR weight optimized for CV did not improve the public leaderboard, necessitating a weight reduction to 20%.",
+    "The Pawpularity score is an integer, meaning the task can be framed as either regression or a 100-class classification problem.",
+    "The test images provided in the sample submission are just noise, so validation metrics are the only reliable performance indicator during training.",
+    "Averaging RMSE per batch during validation is a common pitfall that incorrectly inflates or deflates the metric.",
+    "The model struggles to learn beyond the first epoch, indicating potential issues with the current learning rate schedule or training strategy."
+  ],
+  "what_did_not_work": [
+    "Training the hybrid model jointly from scratch without separate pretraining or better learning rate scheduling resulted in minimal learning after the first epoch."
+  ],
+  "notable_individual_insights": [
+    "1077 (train Swin_T[pytorch lightning]): Mixup regularization can be efficiently integrated into a Lightning training loop to improve regression stability.",
+    "866 (RAPIDS SVR Boost - [17.8]): Combining a classification-based NN head with a regression-based SVR head on extracted embeddings creates valuable model diversity that improves CV scores.",
+    "741 (Lovely Doggo with Bonky (fastai & timm)): Stratifying a continuous regression target via binning enables effective cross-validation splits.",
+    "529 (Petfinder Pawpularity EDA & fastai starter \ud83d\udc31\ud83d\udc36): RMSE must be computed globally across all validation batches rather than averaged per batch to avoid metric calculation errors.",
+    "393 (Tutorial Part 1: EDA for Beginners): The metadata features exhibit nearly identical target distributions across classes, suggesting they may lack strong predictive power on their own."
+  ]
+}

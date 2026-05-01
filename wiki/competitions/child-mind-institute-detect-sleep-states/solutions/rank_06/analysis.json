@@ -1,0 +1,66 @@
+{
+  "summary": "The author developed a 6th place solution for a sleep state detection competition by processing wearable sensor data into 1-minute buckets and engineering features that capture signal aggregations and repeating temporal patterns. They trained a UNet-style architecture combining Bidirectional LSTMs and Transformer blocks with skip connections to predict event probabilities across multiple time thresholds. Key insights included leveraging the metric's tolerance for multiple predictions per event and offsetting predictions by one minute to avoid exact-threshold penalties. The pipeline culminated in a post-processing step that applies thresholded non-maximum suppression and minute offsets to finalize predictions.",
+  "extensive_summary": "## Data Processing & Feature Engineering\nThe raw time-series data was split into separate days with a 60-minute padding on both ends, shifted by 500 minutes to avoid boundary wakeup/onset events. Eight series with excessive NaNs were discarded, and manual cutoffs were applied to others. Data was resampled to 1-minute buckets, yielding arrays of shape `(1440, n_feats)`. Core features included `anglez`, `enmo`, their product, and `hdcza`, each paired with `min`, `max`, `mean`, and `std` aggregations to form 10 base features. A critical discovery was that event frequencies vary across a 15-minute cycle, prompting the addition of a `(step // 12) % 15` feature. The author also implemented a hashing-based algorithm to detect non-obvious repeating patterns in the signal, creating a binary feature indicating if a segment appeared elsewhere in the series. This feature correlated strongly with sleep (>99%) and was used to null out raw sensor values to prevent overfitting.\n\n## Model Architecture & Training\nFour similar architectures were explored, all centered on Bidirectional LSTMs. The primary model adapted a UNet structure by adding layers in skip connections rather than concatenating them. The pipeline flows through fully connected layers, a BiLSTM, max pooling (sizes 15 and 2), a Transformer block, and upsampling stages with skip connections, ending in fully connected output layers. A minute-mod-15 embedding was injected before and after the UNet, and the `mish` activation was used throughout. Training utilized AdamW (lr=1e-3, weight decay=1e-7) with gradient clipping (norm=1e-2), standard dropout, and a custom segment dropout masking 15-minute windows with 15-25% probability. Models were trained across 4 seeds, with the best seed per architecture selected per fold, and the top 2 architectures were refitted on the full dataset.\n\n## Loss, Postprocessing & Insights\nThe model outputs 10 values per step (onset/wakeup \u00d7 5 thresholds: 0, 1, 3, 5, 7 minutes) using a weighted BCE loss that weights thresholds by `1/(threshold+1)`. Postprocessing concatenates daily predictions, sums probabilities across thresholds, and applies a thresholded non-maximum suppression (nulling predictions within 10 minutes of a high-confidence pick). Crucially, predictions were shifted by \u00b11 minute to avoid the metric's penalty for exact full-minute matches. The author emphasized that allowing multiple predictions per event is highly beneficial and that the repeating-pattern feature provided a significant local CV boost (~0.015).",
+  "rank": 6,
+  "competition_flow": "Raw wearable sensor data is split into padded 1-day sequences, engineered with aggregations and repeating-pattern features, fed into a UNet-style BiLSTM/Transformer model with multi-threshold BCE loss, and post-processed via thresholded NMS and minute offsets to produce sleep onset/wakeup predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Split data into separate days with 60-minute padding on both ends",
+    "Shifted days by 500 minutes to avoid boundary events",
+    "Discarded 8 series IDs with excessive NaN values",
+    "Resampled to 1-minute buckets",
+    "Applied min, max, mean, std aggregations to base signals",
+    "Null out raw sensor values where repeating-pattern feature equals 1"
+  ],
+  "features_engineering": [
+    "anglez, enmo, anglez*enmo, hdcza paired with min, max, mean, std aggregations",
+    "(step // 12) % 15 cycle feature",
+    "Hashing-based repeating pattern binary feature",
+    "minute-mod-15 embedding"
+  ],
+  "models": [
+    "UNet LSTM/Transformer architecture",
+    "Bidirectional LSTM",
+    "Transformer block",
+    "sub-LSTM (180-min intervals with 120-min overlap)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "weighted BCE loss (weights: 1/(threshold+1))"
+  ],
+  "cv_strategy": "6 fold split",
+  "ensembling": "The author selected the best seed per architecture per fold, refitted the top two architectures on the full dataset, and applied thresholded non-maximum suppression with \u00b11 minute offsets during post-processing.",
+  "insights": [
+    "Allowing multiple predictions per event is highly beneficial and avoids heavy metric penalties.",
+    "Shifting predictions by \u00b11 minute maximizes coverage of possible thresholds since exact matches are punished.",
+    "Repeating patterns in the signal strongly indicate sleep and should be used to mask raw features to prevent overfitting."
+  ],
+  "critical_findings": [
+    "A hashing-based repeating pattern feature improved local CV by ~0.015 and correlated with >99% sleep probability.",
+    "The competition metric punishes predictions landing exactly on full-minute thresholds, making \u00b11 minute offsets crucial for score maximization.",
+    "Event frequencies naturally vary across steps in a 15-minute cycle, requiring cycle-aware features."
+  ],
+  "what_did_not_work": [
+    "A decoder model predicting the next event via a probability distribution over future steps failed because it relied on counting the maximum prediction.",
+    "Stacking with LightGBM yielded only tiny improvements.",
+    "Using Pearson correlation loss did not outperform the weighted BCE loss."
+  ],
+  "github_repos": [
+    {
+      "url": "https://gitlab.com/fritz_cremer/cmidss_final",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion post inspiring hdcza feature pairing",
+      "url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/453267"
+    },
+    {
+      "description": "Discussion post highlighting metric threshold punishment and \u00b11 minute offset strategy",
+      "url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/446919#2487136"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/459604"
+}

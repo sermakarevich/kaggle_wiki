@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook provides a complete end-to-end pipeline for training and inference on the RSNA Breast Cancer Detection competition using fast.ai. It demonstrates how to handle severe class imbalance with weighted loss functions, implement patient-level stratified cross-validation, and process DICOM images efficiently during inference. The author documents iterative experiments with different architectures, normalization strategies, and prediction aggregation methods, ultimately showing how to optimize the pfbeta metric and generate a valid submission. Readers should take away practical insights on managing data pipeline bottlenecks, handling multi-image patient records, and the importance of consistent data preprocessing across training and inference.",
+  "purpose": "training",
+  "competition_flow": "Loads preprocessed mammography PNGs and patient-level labels, trains a fast.ai model with weighted cross-entropy loss across 4 stratified folds, processes raw DICOM test images with multiprocessing, averages fold predictions, and aggregates results by patient ID to generate a competition submission.",
+  "data_reading": [
+    "Reads preprocessed PNG images via fastai's DataBlock with ImageBlock and CategoryBlock; during inference, reads raw DICOM files using dicomsdl and pylibjpeg."
+  ],
+  "data_processing": [
+    "Applies horizontal flip augmentation during training; normalizes DICOM pixel data with min-max scaling, inverts MONOCHROME1 images, resizes with OpenCV, and converts to uint8 PNGs; uses multiprocessing for parallel test image processing."
+  ],
+  "features_engineering": [],
+  "models": [
+    "tf_efficientnetv2_s",
+    "resnet18"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "timm",
+    "pytorch",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "dicomsdl",
+    "opencv",
+    "multiprocessing"
+  ],
+  "loss_functions": [
+    "CrossEntropyLossFlat with class weights [1, 50]"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=4) stratified by patient_id",
+  "ensembling": "Averages model predictions across 4 stratified folds and aggregates multiple image predictions per patient by taking the maximum value.",
+  "insights": [
+    "Severe class imbalance (~2% positives) requires explicit loss weighting rather than relying on default sampling.",
+    "Patient-level stratification is critical for valid validation in multi-image medical datasets.",
+    "Aggregating predictions by patient ID (max pooling) aligns better with the competition's evaluation metric than simple mean averaging.",
+    "CPU-bound DICOM processing can become a major inference bottleneck, making multiprocessing a critical optimization."
+  ],
+  "critical_findings": [
+    "Reimplementing the training loop in pure PyTorch failed to replicate fast.ai's training dynamics, highlighting framework-specific data/loss handling differences.",
+    "Standard community normalization (0-1 or zero-centered) may preserve diagnostically relevant information better than custom min-max scaling.",
+    "The dataset contains roughly 2% positive examples, making class imbalance a primary challenge that default samplers cannot easily resolve."
+  ],
+  "what_did_not_work": [
+    "Training on larger images (512px) initially failed to resolve poor model convergence.",
+    "Switching between Sigmoid+BCE and Softmax+NLL loss configurations did not improve training as theoretically expected.",
+    "Cherry-picking validation folds led to overfitting to local cross-validation scores rather than generalizing to the leaderboard."
+  ],
+  "source_url": "https://www.kaggle.com/code/radek1/fast-ai-starter-pack-train-inference",
+  "votes": 839
+}

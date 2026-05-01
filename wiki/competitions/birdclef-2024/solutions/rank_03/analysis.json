@@ -1,0 +1,87 @@
+{
+  "summary": "The team NVBird secured 3rd place in the BirdCLEF 2024 competition by implementing a two-stage model distillation pipeline that leverages pseudo-labeled unlabeled soundscapes. First-level models were trained on labeled data to generate pseudo-labels for 5-second clips, which were then merged with the original training set to fine-tune second-level models. Key technical choices included using efficient CNN backbones like EfficientViT and MNASNet on log mel spectrograms, applying additive mixup, and masking secondary label losses to handle temporal uncertainty. Post-processing steps involving soundscape-level probability aggregation and temporal smoothing further refined the final ensemble predictions.",
+  "extensive_summary": "## Pipeline Overview & Pseudo-Labeling Strategy\nThe core innovation of this solution is a two-stage model distillation pipeline designed to leverage vast amounts of unlabeled soundscape data. First-level models were trained on the official labeled dataset and used to predict pseudo-labels on 5-second clips extracted from unlabelled soundscapes. These pseudo-labeled clips were then merged with the original training data to train a second set of models, which formed the basis of the final submission. This approach effectively expanded the training distribution to better match the test-time soundscape recordings.\n\n## Data Handling & Preprocessing\nThe authors combined the competition's training data with external records from Xeno Canto and previous BirdCLEF years, capping species at 500 samples and upscaling low-frequency classes to at least 10 samples per fold to mitigate severe class imbalance. Input waveforms were normalized to a standard deviation of 1, and 5-second random crops were extracted from the first or last 6 seconds of each recording. For image-based models, log mel spectrograms were computed to yield 224x224 or 288x288 inputs. Training augmentations primarily consisted of time shifting (1-second window) and additive mixup, where primary labels were combined via max pooling and secondary labels via concatenation.\n\n## Model Architecture & Training\nFirst-level models utilized a diverse set of backbones including EfficientViT variants (b0, b1, m3), EfficientNet, MobileNet, TinyNet, MNASNet, MixNet, EfficientNetV2, and waveform-based Aves models. These were trained on full data with multiple seeds. For the second level, the focus shifted to inference speed and diversity, primarily using EfficientViT-b0 and MNASNet-100 on 224x224 spectrograms. To optimize CPU inference, log mel spectrograms were computed once and shared across all ensemble models. Training second-level models involved large batch sizes (128) and mixing pseudo-labeled clips directly into batches. Loss computation used `BCEWithLogitsLoss` without label smoothing, with secondary label losses masked by a factor of 0.8 to account for temporal uncertainty. Optimizers included AdamW and Ranger, with second-level models trained for significantly more epochs (e.g., 88 vs 30).\n\n## Post-Processing & Ensembling\nThe final submission consisted of an ensemble of 14 model weights across three pipelines. Post-processing incorporated soundscape-level context by boosting predictions based on the maximum probability across time slices, followed by temporal smoothing using a convolution kernel `[0.1, 0.2, 0.4, 0.2, 0.1]` over adjacent clips. The ensemble achieved a private score of 0.689970 and public score of 0.742124.",
+  "rank": 3,
+  "competition_flow": "Raw audio recordings are converted to log mel spectrograms, fed into a two-stage ensemble of EfficientViT and MNASNet models trained with pseudo-labeled unlabeled soundscapes, and finally refined via soundscape-level probability boosting and temporal smoothing before submission.",
+  "data_reading": [
+    "Raw audio waveforms normalized to std 1, cropped to 5-second clips, and converted to log mel spectrograms (224x224 or 288x288) for image-based models; waveform-based models process raw audio directly."
+  ],
+  "data_processing": [
+    "Combined competition data with Xeno Canto and previous year records; capped species at 500 samples, upsampled low-frequency classes to min 10 samples/fold; normalized waveforms to std 1; extracted 5-second random crops from first/last 6 seconds; computed log mel spectrograms; applied 1-second time shifting and additive mixup (primary labels via max, secondary via concatenation); masked secondary label loss by 0.8 during training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientViT-b0",
+    "EfficientViT-b1",
+    "EfficientViT-m3",
+    "EfficientNet",
+    "MobileNet",
+    "TinyNet",
+    "MNASNet",
+    "MixNet",
+    "EfficientNetV2",
+    "Aves-base",
+    "Aves-large",
+    "SED model (tf_efficientnetv2_s_in21k)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "ONNX",
+    "OpenVINO"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "Training data cross-validation with historical BirdCLEF train/test analysis, though no reliable local validation scheme correlated with the public leaderboard.",
+  "ensembling": "The final submission combined 14 model weights across three pipelines using soundscape-level probability boosting (adding max time-slice probability scaled by 0.8) and temporal smoothing via a [0.1, 0.2, 0.4, 0.2, 0.1] convolution kernel over adjacent 5-second clips.",
+  "insights": [
+    "Pseudo-labeling unlabeled soundscapes and distilling them into second-level models effectively bridges the gap between controlled training data and real-world test recordings.",
+    "Masking secondary label losses by a factor of 0.8 significantly improves leaderboard scores by accounting for temporal uncertainty in multi-label audio.",
+    "Computing log mel spectrograms once and reusing them across multiple ensemble models drastically reduces CPU inference time without sacrificing accuracy.",
+    "Soundscape-level context boosting and temporal smoothing can provide measurable public leaderboard gains when applied to clip-level predictions."
+  ],
+  "critical_findings": [
+    "Adding all available external data causes severe class imbalance that harms model accuracy, necessitating strict capping at 500 samples per species.",
+    "The Aves waveform-based model consistently improved public leaderboard scores but was detrimental to private leaderboard performance.",
+    "Post-processing based on soundscape max probability initially boosted public scores but later proved detrimental on the best selected submission.",
+    "OpenVINO provided nearly 2x inference speedup over PyTorch but caused a ~0.01 score drop compared to ONNX."
+  ],
+  "what_did_not_work": [
+    "Reliable local validation scheme that correlates with the public leaderboard.",
+    "Soundscape max-probability post-processing (initially worked on public LB but hurt best selected submission).",
+    "Aves waveform-based models (improved public LB but hurt private LB).",
+    "Various augmentations from previous competitions or academic papers.",
+    "ONNX speedup (only ~10% gain).",
+    "Final model selection strategy (excluded high private-score models due to low public scores, which backfired)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/LIHANG-HONG/birdclef2023-2nd-place-solution",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/earthspecies/aves",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/jfpuget/birdclef-2024",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ChristofHenkel/kaggle-birdclef24-3rd-place-solution-dieter",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/TheoViel/kaggle_birdclef2024",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Best selected submission link",
+      "url": "https://www.kaggle.com/cpmpml/birdclef-2024-inf-ens-08"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2024/discussion/511905"
+}

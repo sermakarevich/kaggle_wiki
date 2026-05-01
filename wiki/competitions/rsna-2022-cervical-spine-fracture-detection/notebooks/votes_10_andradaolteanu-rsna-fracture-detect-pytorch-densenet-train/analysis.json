@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook demonstrates a PyTorch and MONAI training pipeline for multi-label cervical spine fracture detection. It handles the competition's unique multi-scan per study structure by stacking CT slices into a single 3D tensor, implements a custom asymmetric weighted competition loss, and applies a gradual warmup followed by cosine annealing learning rate schedule. The author emphasizes proper data grouping to prevent leakage and provides a complete training/validation loop with Weights & Biases tracking. Readers should learn how to structure a multi-target medical imaging task, correctly weight the competition metric during training, and stabilize adaptive optimizer training with LR scheduling.",
+  "purpose": "training",
+  "competition_flow": "Loads a sampled CSV of study IDs, groups them by StudyInstanceUID using GroupKFold, stacks multiple CT slices per study into a 3D tensor, passes them through a 3D DenseNet-121 with a custom weighted competition loss and gradual warmup scheduler, and logs metrics to W&B.",
+  "data_reading": [
+    "Reads train.csv, samples a fraction of StudyInstanceUIDs, uses glob to locate PNG slices per study, loads them with cv2.imread, and stacks them along the depth/channel axis using np.stack."
+  ],
+  "data_processing": [
+    "Applies MONAI Compose transforms: ScaleIntensity, Resize to (100, 100, 50), and ToTensor. Stacks multiple CT slices per study into a single 3D input tensor. No explicit augmentations are implemented (marked as TODO)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "MONAI 3D DenseNet-121 (modified output layer: nn.Linear(1024, 8) + nn.Softmax(dim=1))"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "monai",
+    "wandb",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "cv2",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "nn.BCEWithLogitsLoss(reduction='none')",
+    "custom weighted competition loss (asymmetric BCE with weights [1,2,2,2,2,2,2,7,14] averaged per exam)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by StudyInstanceUID",
+  "ensembling": "",
+  "insights": [
+    "Multiple CT scans per study must be stacked into a single 3D tensor to leverage all available spatial information for a single prediction.",
+    "The competition metric uses asymmetric weights (1, 2, 7, 14) depending on label presence and target level, requiring a custom loss implementation rather than standard BCE.",
+    "Gradual warmup followed by Cosine Annealing Warm Restarts stabilizes training with adaptive optimizers like Adam and prevents early primacy effects.",
+    "GroupKFold is essential to prevent data leakage by ensuring all scans from the same study remain in the same fold during validation."
+  ],
+  "critical_findings": [
+    "The competition loss formula assigns weights of 1, 2, 7, or 14 based on whether the label is present/absent and whether it targets a specific vertebra or the overall patient.",
+    "The Kaggle environment ran out of memory despite lowering batch size and image dimensions, forcing the author to run training locally."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/andradaolteanu/rsna-fracture-detect-pytorch-densenet-train",
+  "votes": 206
+}

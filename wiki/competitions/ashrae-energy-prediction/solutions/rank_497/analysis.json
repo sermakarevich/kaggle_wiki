@@ -1,0 +1,43 @@
+{
+  "summary": "The author achieved a top-500 ranking on the ASHRAE Energy Prediction competition by relying on a single LightGBM model paired with rigorous time-aware validation and manual outlier detection. Key insights included deliberately removing dew temperature to prevent it from overshadowing air temperature, applying over 100 heuristic rules to filter time-series anomalies, and dynamically weighting an ensemble of models based on temporal overlap between training and test periods. Final predictions were refined through clipping and asymmetric piecewise linear adjustments to handle unpredictable zero values before submission.",
+  "extensive_summary": "## Feature Engineering and Selection\nThe final pipeline relied on exactly 18 features after extensive experimentation. Despite dew temperature showing high feature importance, it was deliberately removed because its inclusion degraded cross-validation performance; the author hypothesized that air temperature is more critical and that dew temperature interfered with its contribution. Categorical multiplication features, such as combining `site_id` and `meter`, provided a slight performance boost.\n\n## Validation Strategy\nThe core validation scheme followed a time-based split: training on months 1-6 and validating on months 7-12. This was supplemented by reverse splits (7-12 train, 1-6 valid) and extended training windows (1-9 train, 10-12 valid). After discovering data leakage, the author also implemented site-specific validation on sites 0, 1, 2, and 15 to ensure robustness.\n\n## Outlier Removal\nOutlier detection was identified as the most crucial component. The author manually inspected time-series plots and derived over 100 heuristic rules to filter anomalies. Effective rules targeted specific meter/building combinations, temporal patterns (e.g., \"start before April and long 0 segment\"), and seasonal anomalies (e.g., \"day average is too small in January comparing with December\"). Each rule was evaluated individually against the validation strategy.\n\n## Single Model and Training\nThe primary model was LightGBM (LGBM). Attempts with CatBoost and time-series-based methods were explicitly noted as unsuccessful. Hyperparameter tuning focused on `num_leaves=127` and `feature_fraction=0.6`.\n\n## Ensembling\nThe final submission combined 32 LGBM models. Each base model was averaged across 4 random seeds. The ensemble mixed models trained on [1-6] and [7-12] periods, similar to a half-and-half approach. Crucially, weights were dynamically optimized: models trained on [7-12] received higher weights for test data from July to December, while [1-6] models were weighted higher for test periods with sparse training data due to outlier removal.\n\n## Post-Processing\nBefore submission, the author plotted all time-series predictions and applied targeted post-processing rules. Predictions were clipped to `[0.1, 10.5]` before applying `log1p`. Additionally, a piecewise linear function `f` was applied to reduce specific values (e.g., modifying 9.8 to ~9.7) to account for \"unpredictable 0\" values while preserving larger predictions, yielding a ~0.002 LB improvement.\n\n## Leakage Handling\nLeaked labels for sites 0, 1, 2, 15, and part of site 4 were replaced just before submission. These sites were also used for validation. The author explicitly states no other external data or leakage exploitation was used.",
+  "rank": 497,
+  "competition_flow": "Raw time-series energy data was cleaned using over 100 manually derived outlier rules, reduced to 18 selected features, and fed into a weighted ensemble of 32 LightGBM models trained on split time periods, with final predictions adjusted via clipping and piecewise linear post-processing before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual time-series outlier detection using >100 heuristic rules",
+    "Clipping predictions to [0.1, 10.5] before log1p",
+    "Piecewise linear transformation for post-processing",
+    "Time-based train/val splits for validation"
+  ],
+  "features_engineering": [
+    "Categorical multiplication (e.g., site_id_and_meter)",
+    "Exactly 18 final features selected after extensive testing",
+    "Dew temperature removed despite high importance"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Time-based splits: [1-6] train / [7-12] valid, [7-12] train / [1-6] valid, [1-9] train / [10-12] valid, plus site-specific validation on sites 0, 1, 2, 15.",
+  "ensembling": "The final submission combined 32 LightGBM models averaged across 4 random seeds each, with dynamically optimized weights favoring recent [7-12] training data for later test periods and older [1-6] data for sparse test periods, followed by prediction clipping and piecewise linear adjustments.",
+  "insights": [
+    "Dew temperature should be removed despite high feature importance because it harms the contribution of air temperature and degrades CV performance.",
+    "Categorical multiplication features provide a slight but consistent performance boost.",
+    "Outlier detection via manual time-series inspection and heuristic rules is the most critical component for this competition.",
+    "Weights in the ensemble should be dynamically adjusted based on the temporal overlap between training and test periods."
+  ],
+  "critical_findings": [
+    "Removing a high-importance feature (dew temperature) actually improved cross-validation scores.",
+    "There are more 'unpredictable 0' values than 'unpredictable large values' in the test set, justifying asymmetric post-processing adjustments.",
+    "Aggressive outlier removal creates sparse training windows, necessitating a shift in ensemble weights toward older training periods for those specific test cases."
+  ],
+  "what_did_not_work": [
+    "CatBoost and time-series based methods were tried but did not work."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/ashrae-energy-prediction/discussion/122796"
+}

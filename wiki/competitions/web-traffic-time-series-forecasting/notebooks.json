@@ -1,0 +1,159 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on establishing robust statistical baselines and conducting comparative tutorials for time-series forecasting, with a strong emphasis on handling noisy, event-driven web traffic data. Contributors extensively explore simple aggregation techniques alongside classical models and deep learning architectures, while also providing critical mathematical insights into the competition's SMAPE metric and practical strategies for feature engineering and model selection.",
+  "common_purposes": [
+    "baseline",
+    "tutorial",
+    "eda",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads CSV training data, extracts language codes, aggregates views by language and page, visualizes temporal patterns and periodicity, and tests ARIMA models on select pages to assess predictability.",
+    "Loads web traffic CSV data, flattens and engineers date-based features, then sequentially implements and compares five forecasting methods to predict future daily visits.",
+    "Loads wide-format CSV training data and metadata, parses article language and holiday information, splits each time series into train/validation sets, evaluates multiple forecasting models using SMAPE, and combines the best-performing model per series into a final validation score.",
+    "Loads web view time-series data from a CSV, scales and reshapes it into supervised sequences, trains a single-layer LSTM to forecast the next time step, and visualizes predictions across multiple pages.",
+    "Defines the SMAPE metric, evaluates constant predictions across synthetic target distributions, and analyzes the metric's mathematical properties and optimization challenges.",
+    "Aggregates Wikipedia page view data by language, fits ARIMA models using ACF/PACF-derived parameters, trains per-language LSTM networks with MinMax scaling, and prepares to combine their predictions into a single ensemble forecast.",
+    "Loads a test file and a training file, computes the row-wise median of specific training columns, joins it to the test set, fills NaNs with zero, and exports the result as a submission CSV.",
+    "Loads training and key CSVs, computes a median aggregation over the last 56 time columns for each page, maps the result to the test set via truncated page IDs, and exports a submission CSV.",
+    "Reads training data, computes a golden-ratio-based windowed median statistic for each page, thresholds the result, merges it with test data, and exports a CSV submission."
+  ],
+  "data_reading": [
+    "Loaded via pd.read_csv('../input/train_1.csv') with NaN values immediately filled with 0.",
+    "Reads train_1.csv with pandas",
+    "Melts the wide format (last 50 columns) into a long format with 'Page', 'date', and 'Visits' columns",
+    "Parses the date column to datetime64[ns]",
+    "Data is loaded via pd.read_csv() from train_1.csv, key_1.csv, and sample_submission_1.csv, structured as wide-format time series with one row per article/page and columns representing daily visits.",
+    "pd.read_csv('../input/train_1.csv').fillna(0)",
+    "Reads key_2.csv and train_2.csv using pandas read_csv, applying a string slicing converter to the Page column and selecting specific columns via usecols for the training file.",
+    "pd.read_csv() for key_1.csv, train_1.csv, and sample_submission_1.csv.",
+    "Loads train and test datasets using pandas read_csv from the Kaggle input directory."
+  ],
+  "data_processing": [
+    "Fills missing values with 0, extracts language codes from URLs using regex, splits data by language, computes mean views per page over time, applies FFT for frequency analysis, and calculates autocorrelation/partial autocorrelation. Attempts to downcast columns to integers were commented out due to library compatibility issues.",
+    "Converts dates to datetime",
+    "Extracts year, month, day, and weekday features",
+    "Creates a weekend boolean flag",
+    "Computes page-level mean and median aggregations",
+    "Calculates day-over-day differences",
+    "Applies lagged features (lag 7)",
+    "Clips negative predicted visits to zero",
+    "Checks for rows containing null values, fills NaNs with 0 for ARIMA compatibility, applies np.log1p() transformation for Prophet log models, clips negative predictions to 0, and splits each series into train/validation using a fixed 10% holdout of the final time steps.",
+    "Extracts language codes from page URLs via regex",
+    "Aggregates daily views per language by averaging across pages",
+    "Applies MinMaxScaler for feature scaling",
+    "Reshapes 1D sequences into 3D tensors (samples, timesteps, features) for LSTM input",
+    "Splits data into 70% train and 30% test sets for LSTM validation",
+    "Joins the two datasets on the Page index, computes row-wise median across selected training columns, fills NaN values with 0, and formats output floats as integers.",
+    "Truncates page IDs by slicing off the last 11 characters to create a common mapping key.",
+    "Handles missing values using np.nan_to_num and np.nanmedian, and rounds the final aggregated values.",
+    "Fills NaN values with 0, strips the last 11 characters from test Page IDs, and applies a floor threshold of 1 to all predictions."
+  ],
+  "features_engineering": [
+    "Extracts language codes from page URLs and computes mean views per page aggregated by language to create time-series features.",
+    "Lagged differences (7 lags)",
+    "Weekday, day, year, month, weekend flag",
+    "Page-level median and mean aggregations",
+    "Extracts topic, language, access type, and content type from the Page column using regex, and creates binary holiday/weekend flags based on language-specific public holiday lists and day-of-week indicators.",
+    "Language-aggregated daily view averages per language category",
+    "ARIMA hyperparameters (p, d, q) derived from ACF/PACF analysis",
+    "Computes a target feature by taking the np.nanmedian of the last 56 columns (time windows) from the training data, excluding the 'Page' column.",
+    "Tests alternative aggregations including np.mean and np.median over varying column slices.",
+    "Computes medians over a fixed set of exponentially increasing window sizes (6, 12, 18, 30, 48, 78, 126, 203, 329) and aggregates them into a single median-of-medians feature per page."
+  ],
+  "models": [
+    "ARIMA",
+    "AdaBoostRegressor",
+    "Basic weekday average",
+    "Prophet",
+    "Keras Dense(8)",
+    "Simple Median Model",
+    "Median Model with Holiday/Weekend",
+    "LSTM"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "scipy",
+    "statsmodels",
+    "scikit-learn",
+    "Prophet",
+    "Keras",
+    "re",
+    "math",
+    "glob",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "mean_absolute_error",
+    "SMAPE (Symmetric Mean Absolute Percentage Error)",
+    "mean_squared_error"
+  ],
+  "cv_strategies": [
+    "Holdout validation using the last 10% of each time series as the validation set, implemented via a custom split function and aggregated using an external validation_score.csv file.",
+    "train_test_split with test_size=0.3 for LSTM; ARIMA models are fit on the full aggregated time series without explicit cross-validation."
+  ],
+  "ensembling": [
+    "Implements a simple model-selection ensemble where the author compares validation SMAPE scores of median, holiday_log, and yearly_log models per series and selects the lowest-scoring model, while also computing an oracle lower bound using the minimum score across all models.",
+    "The notebook outlines an intention to combine ARIMA and LSTM predictions into a single ensemble forecast, but cuts off before implementing the actual combination logic or post-processing."
+  ],
+  "insights": [
+    "Wikipedia traffic exhibits strong weekly and bi-weekly periodicities that align with weekday versus weekend browsing habits.",
+    "Sudden traffic spikes are primarily driven by external news events and are largely unpredictable without contextual data.",
+    "Aggregated language-level data smooths out individual page volatility but may not fully represent actual traffic distribution.",
+    "ARIMA models can capture underlying periodic structures but often default to linear trends and struggle with non-stationary, spike-heavy data.",
+    "Simple weekday-average baselines can be highly effective and fast for time series forecasting.",
+    "Lagging the difference between consecutive days with a lag of 7 captures weekly patterns effectively for ML models.",
+    "Checking time series stationarity via the Dickey-Fuller test is a crucial prerequisite before applying ARIMA.",
+    "Prophet provides a rapid, low-code alternative for forecasting with built-in trend and seasonality decomposition.",
+    "Neural networks for time series require careful sequence creation (look-back) and perform best with sufficient historical data.",
+    "SMAPE is highly sensitive to values near zero, making it a harsh metric for low-traffic series and requiring careful interpretation.",
+    "Simple median baselines often outperform complex models like ARIMA for sparse or noisy web traffic data.",
+    "Log-transforming the target variable before fitting Prophet significantly improves performance for skewed traffic distributions.",
+    "Incorporating language-specific holidays and weekend flags provides meaningful signal for median-based forecasting.",
+    "SMAPE asymmetrically penalizes underestimations more than overestimations.",
+    "The SMAPE loss landscape is non-convex for predictions exceeding the true value, creating potential local minima.",
+    "The median serves as a robust constant predictor for SMAPE when targets are continuous and zero-free.",
+    "Target values containing zeros introduce a hard discontinuity at zero, rendering gradient-based optimization from non-zero starting points ineffective.",
+    "ACF and PACF plots effectively guide the selection of ARIMA differencing and lag parameters for different languages.",
+    "Aggregating page-level traffic to language-level averages reduces noise and simplifies the forecasting task.",
+    "Proper tensor reshaping and MinMax scaling are critical prerequisites for training Keras LSTM models on time-series data.",
+    "A simple row-wise median of specific training columns can serve as a quick submission baseline without model training.",
+    "Pandas chaining allows efficient data manipulation and submission generation in a single line.",
+    "Truncating page IDs by removing the last 11 characters effectively aligns training and test data for mapping.",
+    "Using a median statistic over a fixed recent window (56 days) provides a more robust baseline than using the mean of all available columns.",
+    "Iteratively testing window sizes and aggregation functions is a practical way to quickly identify feature engineering directions.",
+    "A simple windowed median aggregation can yield a highly competitive baseline score without any machine learning.",
+    "Using exponentially spaced windows captures multi-scale temporal patterns effectively.",
+    "Thresholding near-zero predictions improves robustness for sparse events."
+  ],
+  "critical_findings": [
+    "The dataset likely double-counts views because it aggregates traffic from multiple independent sources.",
+    "Spanish health-related pages show a distinct ~6-month traffic dip that correlates with periodic medical consultation patterns.",
+    "Some extreme short-term spikes in the data may indicate noise or data quality issues rather than genuine user behavior.",
+    "Blindly applying ARIMA to the entire dataset yields worse results than a simple median baseline.",
+    "Web traffic shows distinct patterns with lower activity on Fridays and Saturdays in November and December, and peaks around late December and mid-November.",
+    "The ML approach requires substantial feature engineering and performs poorly with limited data (e.g., only 2 months of history).",
+    "The ARIMA implementation was left incomplete due to the time series not being directly stationary without transformation.",
+    "ARIMA frequently fails or throws exceptions on many series, making it impractical for this dataset.",
+    "SMAPE scores can be artificially inflated for series with near-zero actual values, and the metric's asymmetry is explicitly visualized.",
+    "Some series show no yearly seasonality, making yearly Prophet models worse than non-seasonal or median baselines.",
+    "For a bimodal target like [1, 9], predicting the median (5) yields a significantly worse SMAPE (~95.24) than predicting either mode (SMAPE = 80).",
+    "SMAPE exhibits a discontinuity at zero where any non-zero prediction yields a value approaching 200, making it mathematically difficult to optimize near zero."
+  ],
+  "what_did_not_work": [
+    "ARIMA models applied to the full dataset performed worse than a basic median baseline, and the statsmodels ARIMA implementation proved too slow for practical use without parallelization.",
+    "The ARIMA model code was commented out and marked as in progress, indicating it did not yield a complete working pipeline in this notebook.",
+    "ARIMA model is noted as slow and prone to exceptions, with the author explicitly abandoning it in favor of median baselines due to lack of promising results.",
+    "Versions using the mean of all columns (Version 2) or median aggregations over shorter/longer windows (Versions 3-11) scored lower than the final selection of the median over the last 56 columns."
+  ],
+  "notable_individual_insights": [
+    "852 (Wikipedia Traffic Data Exploration): Wikipedia traffic exhibits strong weekly and bi-weekly periodicities that align with weekday versus weekend browsing habits.",
+    "803 (Predictive Analysis with different approaches): Simple weekday-average baselines can be highly effective and fast for time series forecasting.",
+    "351 (Web traffic time series forecast with 4 model): SMAPE is highly sensitive to values near zero, making it a harsh metric for low-traffic series and requiring careful interpretation.",
+    "247 (SMAPE Weirdness): Target values containing zeros introduce a hard discontinuity at zero, rendering gradient-based optimization from non-zero starting points ineffective.",
+    "177 (Ensemble of ARIMA and LSTM model for Wiki pages): ACF and PACF plots effectively guide the selection of ARIMA differencing and lag parameters for different languages.",
+    "128 (One Line Solution 2nd stage Final): A simple row-wise median of specific training columns can serve as a quick submission baseline without model training.",
+    "113 (Median Estimation by Fibonacci et al. [LB 44.9]): Using exponentially spaced windows captures multi-scale temporal patterns effectively."
+  ]
+}

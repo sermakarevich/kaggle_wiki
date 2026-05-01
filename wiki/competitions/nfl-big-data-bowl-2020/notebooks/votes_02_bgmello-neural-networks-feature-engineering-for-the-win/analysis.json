@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook demonstrates a complete end-to-end pipeline for the NFL Big Data Bowl 2020 competition, emphasizing aggressive data cleaning, domain-specific feature engineering, and neural network training. It handles highly inconsistent text and categorical fields (stadium, weather, wind, team abbreviations), corrects spatial coordinates based on play direction, and reshapes player-level tracking data into a fixed-width tabular matrix. The author trains a custom Keras dense network with skip connections, Gaussian noise, and a CRPS loss function, optimized via a hand-coded RAdam optimizer with warmup. Finally, 25 models are trained using RepeatedKFold and their cumulative probability predictions are averaged and post-processed to generate the competition submission.",
+  "purpose": "training",
+  "competition_flow": "Loads raw NFL play-by-play CSV data, applies extensive text cleaning and spatial adjustments, reshapes player features into a fixed-width tabular matrix, trains 25 Keras neural networks using RepeatedKFold and a custom CRPS loss, and averages their cumulative probability predictions to generate the competition submission.",
+  "data_reading": [
+    "pd.read_csv('../input/nfl-big-data-bowl-2020/train.csv', dtype={'WindSpeed': 'object'})"
+  ],
+  "data_processing": [
+    "Text cleaning and typo correction for StadiumType, GameWeather, and WindDirection",
+    "Standardization of WindSpeed formats (removing 'mph', averaging ranges/gusts, converting to float)",
+    "Datetime parsing for GameClock, TimeHandoff, TimeSnap, and PlayerBirthDate",
+    "Boolean conversion for PlayDirection and Team",
+    "Spatial coordinate flipping (X, Orientation, Dir) based on PlayDirection",
+    "Reshaping 22-player sequences into flattened fixed-width vectors and concatenating play-level features",
+    "Filling NaNs with -999 and applying StandardScaler normalization"
+  ],
+  "features_engineering": [
+    "DefendersInTheBox_vs_Distance interaction",
+    "HomePossesion, Field_eq_Possession, HomeField boolean flags",
+    "TimeDelta (snap-to-handoff seconds) and PlayerAge (derived from birthdate)",
+    "PlayerBMI calculation",
+    "YardsLeft computation based on YardLine, HomeField, and PlayDirection",
+    "IsRusher flag",
+    "One-hot encoding of OffenseFormation",
+    "Numeric weather encoding (-3 to 3 scale)",
+    "16-bin directional encoding for WindDirection",
+    "Flattened player coordinates/attributes across all 22 players per play"
+  ],
+  "models": [
+    "Custom Keras Dense network with PReLU, BatchNorm, Dropout, GaussianNoise, skip connections, and softmax output (199 classes)"
+  ],
+  "frameworks_used": [
+    "keras",
+    "tensorflow",
+    "scikit-learn",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "CRPS (Custom Keras implementation: K.mean(K.square(y_true - K.cumsum(y_pred, axis=1)), axis=1))"
+  ],
+  "cv_strategy": "RepeatedKFold(n_splits=5, n_repeats=5)",
+  "ensembling": "Averages cumulative probability predictions from 25 models trained via RepeatedKFold, then applies post-processing to zero out impossible yard ranges and clip probabilities to [0, 1].",
+  "insights": [
+    "Messy text features like stadium type, weather, and wind speed require aggressive typo correction and standardization before encoding.",
+    "Spatial coordinates (X, Orientation, Dir) must be flipped based on play direction to maintain consistent feature semantics across plays.",
+    "Player-level data can be effectively flattened into a fixed-width tabular format for neural networks by reshaping across all 22 players per play.",
+    "CRPS loss is effective for ranking-based yardage prediction when outputting a probability distribution over possible yard outcomes."
+  ],
+  "critical_findings": [
+    "Team abbreviations in the dataset contain inconsistencies (e.g., BLT vs BAL, ARZ vs ARI) that must be manually mapped to avoid misalignment.",
+    "The calculated YardsLeft feature occasionally conflicts with the actual Yards target, requiring row filtering to maintain logical consistency.",
+    "Wind speed data contains non-standard formats (ranges, gusts, mph suffixes) that require custom parsing logic to convert to floats."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/bgmello/neural-networks-feature-engineering-for-the-win",
+  "votes": 1149
+}

@@ -1,0 +1,47 @@
+{
+  "summary": "The author achieved 11th place by prioritizing empirical validation on the Hubmap-only leaderboard over standard cross-validation, recognizing that CV on HPA data was unreliable for private LB performance. The core strategy revolved around three pillars: leveraging external GTEx data with carefully curated pseudo-labels, maximizing ensembling and multi-scale TTA, and applying targeted mask shrinking post-processing. Key technical choices included training 12 segmentation models across multiple backbones in TensorFlow, applying stronger-than-usual augmentations, and using OpenCV contour operations to refine predictions for specific organ classes.",
+  "extensive_summary": "## Overview & Validation Strategy\nThe author placed 11th by explicitly noting that standard CV on HPA data was not reliable for predicting private leaderboard improvements. Instead, they validated all experiments using the Hubmap-only LB score. The solution hinged on three main components: external data augmentation, heavy ensembling with TTA, and class-specific post-processing.\n\n## Data & External Sources\nRaw microscopy data was resized to a 0.25x scale, with GTEx data specifically rescaled to a 0.4 um pixel size. To augment the training set, the author downloaded external images from the GTEx Portal, cropped them into tiles, and generated pseudo-labels. Tiles with insufficient mask area or no masks were discarded, and the remaining pseudo-labels were manually verified and corrected. A total of 650 tiles from 40 GTEx samples were mixed with the original labeled data, yielding a ~0.02 improvement on the Hubmap LB.\n\n## Models & Training\nTwelve segmentation models were trained using TensorFlow on TPUs or Colab Pro. The architecture pool included EfficientNet B4/B5/B6/B7 and EfficientNetV2 S/M/L paired with U-Net, ConvNeXt T/S/B with DeepLabV3+, and Swin B/L with U-Net. All backbones were ImageNet-pretrained. Training ran for 120 epochs using the Adam optimizer, cosine decay with warmup, and a combined BCE + Dice loss. Stronger-than-usual augmentations were applied, and all available data was used for training without k-fold CV.\n\n## TTA & Post-Processing\nTest-time augmentation was heavily utilized, scaling predictions across five scales (0.19 to 0.28) and four flip/rotation patterns (original, lr-flip, ud-flip, rot90), resulting in 20 TTAs per model. Runtime constraints forced a reduction from eight to four flip patterns. Post-processing involved morphological shrinking of predicted masks for the spleen and lung classes using OpenCV contour operations, which improved the private LB score despite initial concerns about public LB overfitting.",
+  "rank": 11,
+  "competition_flow": "The pipeline loads and resizes raw microscopy images, mixes original HPA data with pseudo-labeled GTEx tiles, trains 12 segmentation models in TensorFlow with strong augmentations, applies extensive multi-scale TTA, and applies class-specific mask shrinking before final submission.",
+  "data_reading": [
+    "Loaded from .svs files, cropped into tiles, resized to x0.25 scale (GTEx rescaled to 0.4 um pixel size), and randomly cropped to 512x512."
+  ],
+  "data_processing": [
+    "Mixed original data with 650 pseudo-labeled GTEx tiles, applied stronger-than-usual augmentations, applied multi-scale TTA (5 scales x 4 flip/rotation patterns), and applied class-specific mask shrinking for spleen and lung."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet B4/B5/B6/B7 - Unet",
+    "EfficientNetV2 S/M/L - Unet",
+    "ConvNeXt T/S/B - DeeplabV3+",
+    "Swin B/L - Unet"
+  ],
+  "frameworks_used": [
+    "TensorFlow",
+    "OpenCV"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "Dice loss"
+  ],
+  "cv_strategy": "No k-fold CV; validated experiments using Hubmap-only leaderboard score.",
+  "ensembling": "Ensembled 12 models with 20 TTAs each (5 scales x 4 flip/rotation patterns), followed by class-specific mask shrinking for spleen and lung.",
+  "insights": [
+    "Standard CV on HPA data is unreliable for private LB improvement, so Hubmap-only LB should be used for validation.",
+    "External GTEx data with carefully curated pseudo-labels provides a meaningful score boost.",
+    "Heavy ensembling and multi-scale TTA are critical for maximizing performance."
+  ],
+  "critical_findings": [
+    "Shrinking predicted masks for the spleen and lung classes improved the private LB score, despite the author's initial fear that it might overfit to the public leaderboard."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/qubvel/segmentation_models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-organ-segmentation/discussion/354701"
+}

@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 3rd place by combining a globally optimized mean prompt template with predictions from fine-tuned Mistral models. The pipeline generates synthetic training data using external LLMs, clusters prompts via T5 embeddings, and balances the dataset to improve semantic generalization. A gate model filters out blatantly incorrect full prompt predictions, while a tags model captures specific rewrite characteristics. The final submission blends these components, with cluster-based mean prompt selection providing a theoretical score boost despite practical limitations.",
+  "extensive_summary": "## Overview & Mean Prompt Optimization\nThe solution is a hybrid approach combining a globally optimized mean prompt with model-generated full prompts and tags. The mean prompt was derived by generating a dataset of potential rewrite prompts, selecting a subsample matching the public LB distribution, and running a beam search/LBFGS optimization over a few thousand words to maximize the local validation score. This yielded a strong correlation between local CV and LB scores.\n\n## Data Generation & Training Strategy\nTraining data was synthetically generated using Gemini and GPT-3.5 Turbo. The key breakthrough involved generating prompt variations that kept the original text constant but expressed the rewrite intention differently, combined with clustering the prompts using T5 embeddings and HDBSCAN to balance the training set. This forced the model to learn how semantic variations in rewrite instructions translate to rewritten text. Public datasets were also incorporated and processed similarly.\n\n## Model Architecture & Inference Pipeline\nThe core model is a LoRA fine-tuned `MistralForCausalLM` (`mistralai/Mistral-7B-Instruct-v0.2`) trained efficiently with `unsloth`. A separate `MistralForSequenceClassification` acts as a gate to filter out obvious full-prompt errors using positive, easy negative, and hard negative samples. Another `MistralForCausalLM` predicts rewrite tags (e.g., \"shanty\", \"formal tone\"). At inference, unique tags and the full prompt are inserted after the third word of the mean prompt. A 12-cluster KMeans model on T5 embeddings selects the optimal cluster-specific mean prompt, falling back to the global mean prompt if cluster agreement fails.",
+  "rank": 3,
+  "competition_flow": "Synthetic data generation via external LLMs and T5 clustering informs the training of LoRA-finetuned Mistral models, which output full prompts and tags that are filtered by a gate classifier and combined with a globally optimized mean prompt template for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Synthetic data generation using Gemini and GPT-3.5 Turbo",
+    "Prompt variation generation to maintain original text while varying rewrite instructions",
+    "Clustering prompts with T5 embeddings and HDBSCAN",
+    "Dataset balancing by cluster size",
+    "Postprocessing to remove conversational filler (e.g., \"Sure here is...\")",
+    "Incorporation of public competition datasets"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MistralForCausalLM",
+    "MistralForSequenceClassification",
+    "KMeans",
+    "HDBSCAN",
+    "T5",
+    "Gemma 7b-it-quant",
+    "Gemma 2b-it-quant"
+  ],
+  "frameworks_used": [
+    "unsloth",
+    "sklearn"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Local validation set used for LBFGS optimization of the mean prompt and cluster assignment; strong correlation observed between local CV and public LB scores.",
+  "ensembling": "Hybrid combination of a globally optimized mean prompt, predicted tags, and a full prompt prediction (conditional on passing a gate classifier); unique words are appended after the third word of the mean prompt; cluster-specific mean prompts are selected via a classifier, with a conservative fallback to the global mean prompt if cluster agreement fails.",
+  "insights": [
+    "Forcing the model to train on examples where the original text is identical but rewrite instructions vary semantically significantly improves generalization.",
+    "The mean prompt strategy provides a strong baseline that correlates well with LB performance.",
+    "Operating between individual sample prediction and a global mean prompt via clustering offers a flexible trade-off between score potential and task difficulty."
+  ],
+  "critical_findings": [
+    "Using a smaller Gemma 2b-it-quant model to generate training data instead of the 7b version did not negatively impact final results when combined with the mean prompt.",
+    "The combination of prompt variation generation and cluster-based dataset balancing was the decisive breakthrough for reaching a 0.62 standalone score.",
+    "Misassigning test samples to the wrong cluster incurs a high penalty, limiting the practical benefit of the 12-cluster strategy."
+  ],
+  "what_did_not_work": [
+    "Early fine-tuned models failed to exceed a 0.62 standalone score.",
+    "The 12-cluster strategy improved local CV by only ~0.005 and did not push the score past 0.72.",
+    "Attempting to optimize directly in the continuous T5 embedding space via LBFGS yielded a theoretical max of ~0.72 CV but was capped by the discrete nature of word selection."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pedromb/llm-prompt-recovery",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/matheuspf/llm-prompt-recovery",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/arc144/kaggle_llm_prompt_recovery_public",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/llm-prompt-recovery/discussion/494621"
+}

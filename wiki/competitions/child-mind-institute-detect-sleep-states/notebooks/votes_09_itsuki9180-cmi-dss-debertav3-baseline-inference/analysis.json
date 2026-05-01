@@ -1,0 +1,39 @@
+{
+  "summary": "This notebook performs inference for a sleep state detection task using a custom DeBERTaV3-based sequence model. It loads preprocessed time-series data, applies temporal feature engineering, and processes sequences in fixed-size chunks to manage GPU memory. Predictions from five trained model folds are averaged, smoothed with a low-pass filter, and post-processed to extract local maxima as sleep onset and wakeup events. The final output is formatted and saved as a competition submission.",
+  "purpose": "inference",
+  "competition_flow": "Loads test time-series data, applies temporal feature engineering and chunking, runs inference through five averaged DeBERTaV3-based models, applies low-pass filtering and peak detection, and exports a formatted submission CSV.",
+  "data_reading": [
+    "Loads test_series.parquet via pandas, filters by series_id, converts timestamps to datetime, extracts hour features, and loads precomputed enmo_mean.npy and enmo_std.npy for normalization."
+  ],
+  "data_processing": [
+    "Normalizes anglez by 90.0 and enmo using precomputed mean/std; creates lag/shift features (\u00b11, \u00b12, \u00b14, \u00b18, \u00b116 steps); computes rolling mean/std over windows of 17, 33, and 65 steps; pads sequences to multiples of 12 steps; compresses high-frequency data by averaging over 12-step windows; applies a 4th-order Butterworth low-pass filter during post-processing."
+  ],
+  "features_engineering": [
+    "Shifted anglez and enmo (\u00b11, \u00b12, \u00b14, \u00b18, \u00b116 steps); rolling mean and standard deviation of anglez and enmo over windows of 17, 33, and 65 steps; hour-of-day embedding; compression via 12-step mean pooling."
+  ],
+  "models": [
+    "Custom BertEncoder (DeBERTaV3-XSmall encoder + hour embedding + upsampling blocks + FC head)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "scipy",
+    "sklearn",
+    "pandas",
+    "numpy",
+    "timm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions across 5 trained model folds before applying post-processing.",
+  "insights": [
+    "Chunking sequences to MAX_CHUNK_LEN prevents OOM errors during inference.",
+    "Compressing 12 Hz data via mean pooling aligns with the competition's sampling frequency.",
+    "Low-pass filtering and scaling by RMSE decay ratio smooth predictions and preserve signal energy.",
+    "Peak detection with a 6-hour order window effectively isolates sleep onset and wakeup events."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/itsuki9180/cmi-dss-debertav3-baseline-inference",
+  "votes": 294
+}

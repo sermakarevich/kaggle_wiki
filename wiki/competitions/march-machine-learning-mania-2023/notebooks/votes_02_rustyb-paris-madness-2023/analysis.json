@@ -1,0 +1,40 @@
+{
+  "summary": "The notebook demonstrates a baseline approach for predicting NCAA basketball tournament outcomes using historical regular season and tournament data. It constructs team-level features via seasonal aggregations, recent form (last 14 days), and statistical team quality estimates from a Gaussian GLM. A custom XGBoost regressor is trained to predict point differentials, which are then transformed into win probabilities using a monotonic spline and clipped. The author also applies deterministic probability adjustments for historically common seed matchups before generating a submission.",
+  "purpose": "baseline",
+  "competition_flow": "Loads combined men's and women's NCAA regular season and tournament CSVs, engineers team-level statistical and seed features, trains a custom XGBoost regressor on point differentials via repeated 5-fold CV, transforms predictions to win probabilities with splines and seed-based hard rules, and outputs a Kaggle submission CSV.",
+  "data_reading": [
+    "Reads multiple CSV files from the input directory using pandas, concatenating men's and women's datasets along the row axis with ignore_index=True."
+  ],
+  "data_processing": [
+    "Swaps home/away team roles to standardize matchups, renames columns to T1_/T2_ prefixes, converts categorical location to integers (0=Neutral, 1=Home, -1=Away), computes point differential, and standardizes column names across merged datasets."
+  ],
+  "features_engineering": [
+    "Seasonal mean box score statistics per team, last 14 days win ratio, Gaussian GLM-derived team quality scores per season, seed numbers and seed difference, location encoding."
+  ],
+  "models": [
+    "XGBoost (gbtree)"
+  ],
+  "frameworks_used": [
+    "numpy, pandas, xgboost, scikit-learn, scipy, statsmodels, matplotlib"
+  ],
+  "loss_functions": [
+    "Custom Cauchy loss function for regression; MAE used as evaluation metric."
+  ],
+  "cv_strategy": "Repeated K-Fold (KFold(n_splits=5, shuffle=True, random_state=i) repeated 3 times with different random seeds).",
+  "ensembling": "Averages predictions across 3 repeated CV folds; applies a UnivariateSpline to map regression outputs to win probabilities, clips values to [0.025, 0.975], and hard-codes probabilities to 1.0 or 0.0 for specific historical seed matchups.",
+  "insights": [
+    "Using a Gaussian GLM on point differentials captures team strength more effectively than a binomial win/loss model.",
+    "Transforming regression predictions to probabilities via splines improves log-loss calibration.",
+    "Hard-coding probabilities for extreme seed matchups leverages known historical tournament realities."
+  ],
+  "critical_findings": [
+    "The author explicitly notes switching from a Binomial GLM to a Gaussian GLM for team quality estimation.",
+    "Historical upset data is used to manually adjust probabilities for specific seed combinations (e.g., 1v16, 2v15) rather than relying solely on model predictions."
+  ],
+  "what_did_not_work": [
+    "The original Binomial GLM approach for team quality was abandoned in favor of point difference with a Gaussian family.",
+    "Hard-coding upset probabilities in the final submission was commented out, suggesting it was tested but potentially removed or kept as an optional step."
+  ],
+  "source_url": "https://www.kaggle.com/code/rustyb/paris-madness-2023",
+  "votes": 331
+}

@@ -1,0 +1,113 @@
+{
+  "summary": "The team secured 1st place by prioritizing a highly diverse and complex synthetic data mix over complex modeling choices. They curated a 160k-sample datamix combining in-domain human texts with AI-generated essays from proprietary and open-source LLMs, fine-tuned models, and various generation strategies. Key techniques included instruction tuning, span-wise generation, and extensive text augmentations to simulate adversarial attacks and improve generalization. The final submission relied on rank-based ensembling of multiple models, with Mistral-7B (Q)LoRA fine-tuning and a custom DeBERTa-v3 pipeline contributing most to the score.",
+  "extensive_summary": "## Data Strategy & Generation\nThe authors emphasize that their data mix was the primary driver of success, aiming for diversity, complexity, and generalization. They curated a 160k sample dataset (40k human-written) combining in-domain human texts (Persuade corpus, ELLIPSE, NarrativeQA, Wikipedia, NLTK Brown, IMDB) with AI-generated essays. Generated data came from proprietary LLMs (GPT-3.5/4, Claude, Cohere, Gemini, PaLM), open-source LLMs (Llama, Falcon, Mistral, Mixtral), existing datasets (Synthetic T5, DAIGT V2, OUTFOX, Ghostbuster, GPT-2 output), and fine-tuned open models. Fine-tuning strategies included instruction tuning with metadata, holding out one prompt per topic to force new styles, and span-wise generation conditioned on remaining text. They employed diverse generation configs (contrastive search, guidance scale, typical_p, suppress_tokens, high temperature, large top-k) and prompting techniques (fill-in-the-blank, rewrite, no source). Augmentations simulated adversarial attacks: spelling correction, character deletion/insertion/swapping, synonym replacement, obfuscation, back translation, random capitalization, and sentence swapping. A heavily pre-processed variant (lowercase, normalized whitespace, removed special chars) was also created to learn deeper patterns and resist character-level attacks.\n\n## Modeling Approaches\nMultiple modeling strategies were deployed, though the authors note the datamix mattered more than the architecture. Key models included:\n- **LLM (Q)LoRA Fine-tuning:** Mistral-7B-v0.1 fine-tuned with PEFT (LoRA config: r=64, alpha=16, dropout=0.1, targeting q/k/v/o_proj).\n- **DeBERTa-v3 Large (Classification):** Used `AutoModelForSequenceClassification` with BCE loss on continuous labels.\n- **DeBERTa-v3 Small (Custom Tokenizer + MLM + Pseudo-label):** Built a custom tokenizer on train+test data, trained an MLM model, generated pseudo-labels for test essays, and retrained for one epoch to capture hidden test set patterns.\n- **DeBERTa-v3 Large (Ranking):** Trained with pairwise loss and margin.\n- **Ghostbuster Adaptation:** Replaced OpenAI models with Llama-7B and TinyLlama-1.1B. Computed sequence probabilities for unigram/trigram models (trained on NLTK Brown corpus) and performed 10 vector/scalar operations (min, max, mean, median, quantiles, L2 norm, variance) across model ratios, yielding 100 features. These were fed into an SVM and Random Forest ensemble trained with Rapids.\n- **Unsupervised Weak Labeling:** Adapted a neighbor-based approach using confident Mistral predictions, dynamic thresholds, and mean aggregation of similarity scores.\n\n## Ensemble & Submission\nInstead of averaging raw probabilities, the team ranked predictions per model (lowest score = rank 1, highest = rank n), averaged ranks across models, and applied minor weighting based on public LB and intuition, heavily favoring Mistral-7B outputs. The final submission leveraged this rank-based aggregation to maximize robustness and generalization.",
+  "rank": 1,
+  "competition_flow": "Raw human and AI-generated texts were curated into a diverse 160k-sample datamix with heavy augmentations, processed through multiple fine-tuned LLMs and DeBERTa variants, and combined via rank-based ensembling to produce the final AI-generated text classification submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Heavy pre-processing (removed special characters, normalized whitespace, changed to all lowercase) for one datamix variant",
+    "Custom tokenizer derived from train + test essays",
+    "Augmentations: spelling correction, deletion/insertion/swapping of characters, synonym replacement, obfuscation, back translation, random capitalization, sentence swapping",
+    "Diverse generation configs: contrastive search, guidance scale, typical_p, suppress_tokens, high temperature, large top-k",
+    "Prompting strategies: fill-in-the-blank, no source texts, rewrite existing essays"
+  ],
+  "features_engineering": [
+    "100 features derived from 10 vector/scalar operations (min, max, mean, median, quantiles, L2 norm, variance) on sequence probabilities of Llama 7B, TinyLlama, unigram, and trigram models, including cross-model ratios"
+  ],
+  "models": [
+    "Mistral-7B-v0.1",
+    "DeBERTa-v3-large",
+    "DeBERTa-v3-small",
+    "Llama 7B",
+    "TinyLlama 1.1B",
+    "SVM",
+    "Random Forest Classifier"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "peft",
+    "autotrain-advanced",
+    "rapids",
+    "sklearn",
+    "nltk"
+  ],
+  "loss_functions": [
+    "BCE loss with continuous labels",
+    "Pairwise loss with margin"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions were converted to ranks per model (lowest score = 1, highest = n), averaged across models, and combined with minor weighting based on public LB and intuition, heavily favoring Mistral-7B outputs.",
+  "insights": [
+    "Data diversity and complexity drove performance more than modeling choices.",
+    "Heavy pre-processing (lowercase, normalized whitespace, removed special chars) helps models learn deeper patterns and resist character-level attacks.",
+    "Rank-based ensembling outperformed raw probability averaging for robustness.",
+    "Fine-tuning LLMs on held-out prompts or using span-wise generation encourages novel writing styles and improves generalization."
+  ],
+  "critical_findings": [
+    "The modeling approach had less impact on overall performance than the datamix quality; individual models were already in the gold medal range.",
+    "The first 25 tokens in a sequence should be ignored for Ghostbuster-style probability features because they lack sufficient context for meaningful representations."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/scrosseye/ELLIPSE-Corpus",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ryuryukke/OUTFOX",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/vivek3141/ghostbuster-data",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/openai/gpt-2-output-dataset",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/scrosseye/persuade_corpus_2.0",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/huggingface/autotrain-advanced",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/vivek3141/ghostbuster",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/rbiswasfc/llm-detect-ai",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Raja's short summary",
+      "url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/470121"
+    },
+    {
+      "description": "Synthetic dataset made by T5",
+      "url": "https://www.kaggle.com/datasets/conjuring92/fpe-processed-dataset?select=mlm_essays_processed.csv"
+    },
+    {
+      "description": "DAIGT V2 subset",
+      "url": "https://www.kaggle.com/datasets/thedrcat/daigt-v2-train-dataset"
+    },
+    {
+      "description": "Inspiration for custom tokenizer",
+      "url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/458522"
+    },
+    {
+      "description": "Ahmet's Unsupervised Approach",
+      "url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/465156"
+    },
+    {
+      "description": "Highest scoring selected submission",
+      "url": "https://www.kaggle.com/code/nbroad/r100-ensemble"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/473295"
+}

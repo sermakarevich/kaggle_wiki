@@ -1,0 +1,47 @@
+{
+  "summary": "The author initially attempted a Python-based FP-Growth frequent pattern mining approach but encountered severe I/O bottlenecks due to Parquet files with single row groups. Pivoting to C++, they engineered a custom search index and reformatted patent data into a specialized binary format with offset mappings for rapid random lookups. An ensemble of four query generators was developed to construct optimized boolean queries per test row, with the highest-scoring query selected for submission. This custom indexing and query optimization pipeline significantly improved execution speed and leaderboard performance.",
+  "extensive_summary": "### Initial Approach and Pivot\nThe author began with a Python-based solution using the FP-Growth algorithm to mine frequent combinations of CPC codes and title terms. Combinations were ranked by target matches inversely weighted by selectivity, yielding a public score of 0.53. However, random lookups proved extremely slow because the Parquet patent files contained only single row groups, forcing full file decompression even for single-patent queries.\n\n### Custom Index and Data Formatting\nTo resolve performance bottlenecks, the author switched to C++ and designed a custom search index. The original Parquet data was converted into a custom uncompressed binary format containing unordered token-to-occurrence mappings for CPC, title, abstract, claims, and descriptions. An auxiliary index file mapped publication numbers to data offsets, enabling fast random access. While initially planning a 200k patent index, the author expanded it to all 13M patents, dropped description terms to save space, and added term match counts to improve top-50 patent sorting.\n\n### Query Execution and Generators\nThe custom searcher supported `<category>:<token>` terms with OR, AND, NOT, and XOR operators. An ensemble of four query generators was implemented:\n1. **Single-term generator**: Tested implementation by selecting terms with the highest target-to-selectivity ratio.\n2. **FP-Growth generator**: Adapted from the original Python submission, now applied to abstract terms.\n3. **Optimizing generator**: The primary contributor, using a greedy algorithm to partition targets into groups and divide available tokens to maximize selectivity, joining terms with implicit ANDs and groups with OR/XOR operators.\n4. **Best-effort generator**: A fallback that iteratively adds low-selectivity terms for unmatched targets.\n\n### Validation and Performance\nLocal validation was performed on the first 2,500 rows of an external neighbor dataset, eventually switching to the full 13M patent index for realistic scoring. The C++ searcher achieved sub-millisecond query execution times, enabling the complex generation pipeline within notebook constraints.",
+  "rank": 13,
+  "competition_flow": "Raw Parquet patent data was reformatted into a custom binary token index, against which an ensemble of C++-based query generators produced optimized boolean queries per test row, with the highest-scoring query submitted for each patent.",
+  "data_reading": [
+    "Parquet patent data files containing single row groups were extracted and decompressed, then converted into a custom uncompressed binary format containing unordered token-to-occurrence mappings and a publication-number-to-offset index file for fast random lookups."
+  ],
+  "data_processing": [
+    "Tokenization of CPC codes, titles, abstracts, claims, and descriptions",
+    "Conversion to custom binary format",
+    "Dropping description terms to reduce index size",
+    "Adding term match counts to the index for improved top-patent sorting"
+  ],
+  "features_engineering": [],
+  "models": [],
+  "frameworks_used": [
+    "Whoosh"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Local validation on the first 2,500 rows of the neighbors data from an external validation index dataset; initially used an in-memory index of 125k targets and 75k related patents, later switched to a full 13M patent index for more realistic scoring.",
+  "ensembling": "An ensemble of four distinct query generators (single-term, FP-Growth, greedy optimization, and best-effort fallback) produced candidate queries per test row, with the single highest-scoring query selected and submitted for each patent.",
+  "insights": [
+    "Reformatting Parquet data into a custom binary format with offset indexing drastically reduced random lookup latency.",
+    "Expanding the search index to all 13M patents and adding term match counts improved top-patent sorting performance.",
+    "A greedy optimization strategy for partitioning targets and dividing tokens across query groups yielded the majority of high-scoring queries."
+  ],
+  "critical_findings": [
+    "Parquet files with single row groups forced full file decompression for even single-patent lookups, necessitating a custom binary format.",
+    "XOR operator parsing behavior differs significantly based on grouping, requiring careful query construction to avoid timeouts or incorrect logic.",
+    "Whoosh's tie-breaking relies on document insertion order, which cannot be replicated in custom searchers, highlighting the need for deterministic tie-breaking in custom implementations."
+  ],
+  "what_did_not_work": [
+    "Single-term generator queries performed poorly and were relegated to a testbed role.",
+    "Initial plan to limit the index to 200k patents was abandoned for the full 13M index to improve coverage.",
+    "Queries with many XOR operators caused parser timeouts and were restricted to a maximum of 5 operators."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jmerle/uspto-explainable-ai",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522359"
+}

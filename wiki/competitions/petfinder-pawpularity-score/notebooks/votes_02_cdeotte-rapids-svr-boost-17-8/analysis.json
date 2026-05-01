@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a technique to boost cross-validation scores by adding a RAPIDS SVR second head to a pre-trained Swin Transformer model. It extracts 128-dimensional image embeddings and 12 dense tabular features from the frozen CNN backbone, then trains a separate SVR regressor on each CV fold. The author shows that averaging predictions from the original NN head and the new SVR head improves the overall CV RMSE, highlighting how different loss functions (classification vs. regression) create model diversity. Readers should learn how to implement a double-headed ensemble and tune ensemble weights to balance CV and public leaderboard performance.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads pre-trained Swin Transformer fold models, extracts image embeddings and dense features, trains a RAPIDS SVR regressor on each fold, and ensembles the NN and SVR predictions to generate a final submission CSV.",
+  "data_reading": [
+    "Reads train/test metadata via pd.read_csv",
+    "Loads images using cv2.imread and converts them to RGB tensors",
+    "Dense tabular features are loaded directly from DataFrames"
+  ],
+  "data_processing": [
+    "Resizes images to 384x384 and normalizes using ImageNet mean/std via Albumentations",
+    "Dense tabular features are used as raw numerical inputs",
+    "Targets are scaled by 100.0 for the NN head"
+  ],
+  "features_engineering": [
+    "12 dense tabular features: 'Subject Focus', 'Eyes', 'Face', 'Near', 'Action', 'Accessory', 'Group', 'Collage', 'Human', 'Occlusion', 'Info', 'Blur'"
+  ],
+  "models": [
+    "Swin Transformer (swin_large_patch4_window12_384)",
+    "RAPIDS SVR (cuml.svm.SVR)"
+  ],
+  "frameworks_used": [
+    "tez",
+    "timm",
+    "torch",
+    "cuml",
+    "albumentations",
+    "pandas",
+    "numpy",
+    "cv2",
+    "matplotlib",
+    "pickle"
+  ],
+  "loss_functions": [
+    "BCE (NN head, per text)",
+    "Regression (SVR head, per text)"
+  ],
+  "cv_strategy": "10-fold cross-validation (kfold column in train CSV)",
+  "ensembling": "Averages predictions from the pre-trained NN head and the fold-specific RAPIDS SVR head, with ensemble weights tuned via CV sweep (initially 50/50, later adjusted to 20% SVR weight to boost public LB).",
+  "insights": [
+    "Combining a classification-based NN head with a regression-based SVR head on extracted embeddings creates valuable model diversity that improves CV scores.",
+    "RAPIDS SVR provides a fast and effective way to train a second head on frozen image embeddings without retraining the backbone.",
+    "Optimal ensemble weights often differ between cross-validation and public leaderboard, requiring separate tuning strategies."
+  ],
+  "critical_findings": [
+    "The SVR head improved CV scores on 8 out of 10 folds but failed to help folds 3 and 6.",
+    "Using a 50% SVR weight optimized for CV did not improve the public leaderboard, necessitating a weight reduction to 20%."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cdeotte/rapids-svr-boost-17-8",
+  "votes": 866
+}

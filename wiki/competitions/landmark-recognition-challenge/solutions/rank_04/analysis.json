@@ -1,0 +1,46 @@
+{
+  "summary": "The authors achieved 4th place by training an ensemble of CNNs and combining their predictions with carefully calibrated confidence heuristics rather than standard averaging. They addressed key competition challenges\u2014few-shot classes, external retrieval challenge images, and non-landmark test images\u2014using separate binary classifiers and a cosine-similarity-based kNN scoring mechanism on hidden layer features. Local crop extraction and rank-based aggregation further boosted high-confidence predictions. Final score merging relied on custom confidence scaling rules to handle class imbalance and data contamination.",
+  "extensive_summary": "The solution tackles a landmark recognition competition characterized by extreme class imbalance and external data contamination. The pipeline begins by training a diverse ensemble of CNNs (ResNet34, ResNet50, ResNet101, ResNet152, ResNeXt101, InceptionResNetV2, DenseNet201) using fast.ai. Training involved aggressive augmentations (random 224x224 crops, resizes, scales, shifts, rotations, flips) and a progressive crop size strategy (starting at 128x128 and increasing to 256x256). To stabilize training, classes with fewer than 10 training samples were discarded, reducing the target space to 8,000 classes. Models were trained until validation accuracy plateaued around 0.975.\n\nTo address test-time challenges, the authors deployed two auxiliary ResNet50 classifiers: one to detect images originating from the Google Landmark Retrieval Challenge, and another to identify non-landmark images trained on Open Images and the competition's training set. Both classifiers used a confidence-scaling heuristic (multiplying confidence by 0.1 if probability > 0.95).\n\nA core innovation was a few-shot learning scoring mechanism. Features were extracted from a hidden CNN layer, and for each test image, the top 5 closest training images were found via cosine similarity. Class scores were computed by summing similarities and normalizing by the minimum of K or the training sample count per class. This was extended to local crops: 100 augmented crops per image were extracted, filtered for landmark presence, and scored independently with K=20. A rank-based aggregation (summing 5 - rank per crop) identified high-confidence predictions, with a reset rule if any rank fell below 5.\n\nPrediction merging relied on custom heuristics rather than standard averaging. Label confidence was calculated as a weighted combination of model agreement and average confidence. Step 5 predictions were boosted with a confidence formula of 1 + confidence/100. The authors also discovered a minor test set filename leak (\"2016-\" or \"2017-\") correlating with absent landmarks. While directly filtering these images degraded performance, applying a 0.1 confidence multiplier to leaky filenames with confidence < 1 yielded a slight improvement.",
+  "rank": 4,
+  "competition_flow": "Trained an ensemble of CNNs on filtered classes, used auxiliary classifiers to flag external/non-landmark images, computed few-shot kNN scores on hidden features and local crops, merged predictions with custom confidence heuristics, and applied filename-based confidence scaling before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered training classes with fewer than 10 samples",
+    "Applied random 224x224 crops, resizes, scales, shifts, rotations, and flips",
+    "Progressively increased crop size from 128x128 to 256x256",
+    "Extracted 100 augmented local crops per image and removed non-landmark crops using an auxiliary classifier"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34",
+    "ResNet50",
+    "ResNet101",
+    "ResNet152",
+    "ResNeXt101",
+    "InceptionResNetV2",
+    "DenseNet201"
+  ],
+  "frameworks_used": [
+    "fast.ai"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Merged predictions from multiple CNNs using a custom confidence formula combining model agreement and average confidence, boosted step 5 predictions with a 1 + confidence/100 scaling, and applied heuristic confidence multipliers (0.1) for external challenge images, non-landmark images, and leaky filenames.",
+  "insights": [
+    "Correctly calibrating confidence scores during prediction merging is as critical as model accuracy.",
+    "Auxiliary classifiers for external data and non-landmark detection significantly clean up test predictions.",
+    "Local crop extraction combined with rank-based kNN aggregation effectively isolates high-confidence predictions."
+  ],
+  "critical_findings": [
+    "Discarding classes with fewer than 10 samples was necessary to stabilize training.",
+    "Directly filtering test images based on a filename leak hurt performance, but scaling their confidence down slightly improved the final score.",
+    "Standard prediction averaging is insufficient; custom confidence heuristics are required to handle class imbalance and external data contamination."
+  ],
+  "what_did_not_work": [
+    "Testing the hypothesis that leaky filenames (\"2016-\" or \"2017-\") directly indicate no landmark caused the score to become worse."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-challenge/discussion/57896"
+}

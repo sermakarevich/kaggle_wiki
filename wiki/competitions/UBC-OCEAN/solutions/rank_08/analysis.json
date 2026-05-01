@@ -1,0 +1,52 @@
+{
+  "summary": "The author tackled a whole-slide image (WSI) and tissue microarray (TMA) classification competition by recognizing that the two data types operate at vastly different physical scales. To bridge this gap, TMA images were downsampled to align with WSI magnification, enabling a shared feature extraction pipeline. The solution splits into two stages: an ArcFace retrieval system handles ~60% of TMAs, while a heavy ensemble of EfficientNet and ConvNeXt models classifies the remainder. For WSIs, the TMA-trained extractor feeds into a DTFD-MIL head, with dynamic synthesis of 'Other' class patches during training and multi-resolution ensembling to mimic pathologist diagnostic practices.",
+  "extensive_summary": "## Core Strategy: Scale Alignment and Dual-Pipeline Design\nThe author recognized that TMA and WSI features exist at vastly different physical scales, prompting a decision to tackle them with completely distinct approaches. To enable code reuse and scale alignment, TMA images (40x magnification) were downsampled by a factor of 2 to match the physical scale of WSI images (20x magnification).\n\n## TMA Approach: ArcFace Retrieval and Heavy Ensembling\nThe TMA pipeline relied heavily on tiling patches using official segmentation masks and training with `healthy` and `dead` patches to identify outliers. An ArcFace head with dynamic margin and subcenter=3 was employed for retrieval, successfully handling approximately 60% of TMAs by matching cosine distances against training templates. Samples falling outside the retrieval thresholds (Top1 at 0.05, Other at 0.2) were routed to a heavy ensemble of six classification models (combinations of Effv2s, Effv2l, Convnext Small, and Convnext Large at 1024-1280 resolutions).\n\n## WSI Approach: TMA-Pretrained Feature Extraction and Dynamic Synthesis\nFor WSIs, the author trained a feature extractor using the TMA pipeline and integrated multiple magnification scales (3072 resized to 768, and 1024 without downsampling). A key innovation was the creation of an `Other pool` containing patches with high `Other` class probability. During DTFD-MIL training, WSIs were dynamically synthesized from this pool each epoch. This approach drastically accelerated convergence compared to ImageNet pretraining, reducing MIL head training to just 1-20 epochs. Multithreading and center-region cropping were used to optimize inference speed.\n\n## Key Insights and Limitations\nThe author emphasizes that MIL methods are insensitive to patch position and quantity, which validates the dynamic synthesis strategy. Ensembling multiple resolutions is critical because pathologists diagnose ovarian cancer subtypes at different magnifications. While larger transformer models like PLIP were tested early on, they yielded poor CV results and were abandoned due to time constraints. Adding higher resolutions (6144 resize to 1024) also caused notebook crashes, highlighting practical compute limits.",
+  "rank": 8,
+  "competition_flow": "Load WSI and TMA images, align scales by downsampling TMA, train a TMA-based feature extractor with ArcFace and classification heads, use it to extract features from WSI patches, dynamically synthesize 'Other' class WSIs during DTFD-MIL training, and ensemble multi-resolution predictions for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Downsampled TMA images by factor of 2 to align with WSI magnification",
+    "Tiled patches using official segmentation masks",
+    "Used center region of 3072 tiles to crop patches once for speed",
+    "Processed WSIs with multithreading",
+    "Dynamically synthesized 'Other' class WSIs during training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Effv2s",
+    "Effv2l",
+    "Convnext Small",
+    "Convnext Large",
+    "DTFD-MIL"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFace"
+  ],
+  "cv_strategy": "Multi-fold validation (2-fold, 3-fold, 4-fold, 5-fold) across different model architectures; used official TMAs for validation and retrieval; pseudo-labeled 300+ WSIs without masks.",
+  "ensembling": "Ensembled 6 classification models for the TMA stage and combined multi-resolution feature extractor predictions for the WSI stage, with ArcFace retrieval thresholds routing samples to appropriate classifiers.",
+  "insights": [
+    "TMA and WSI features operate at vastly different scales, necessitating separate pipelines and magnification alignment.",
+    "ArcFace retrieval efficiently handles ~60% of TMAs, allowing the remaining samples to be processed by a heavy ensemble without timeout.",
+    "Ensembling multiple resolutions mimics pathologist practice and is critical for accurate ovarian cancer subtype classification."
+  ],
+  "critical_findings": [
+    "Using TMA-trained weights for the MIL head reduces convergence to 1-20 epochs, whereas ImageNet pretraining requires up to 200 epochs.",
+    "MIL is robust to patch arrangement, allowing random synthesis of WSIs from an 'Other pool' each epoch without degrading performance."
+  ],
+  "what_did_not_work": [
+    "ImageNet pretraining for DTFD-MIL required up to 200 epochs to converge.",
+    "Adding a 6144 resize to 1024 resolution caused notebook crashes.",
+    "Testing PLIP early yielded poor cross-validation results and was abandoned due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "DTFD-MIL",
+      "url": "https://arxiv.org/abs/2203.12081",
+      "arxiv_id": "2203.12081"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/UBC-OCEAN/discussion/465382"
+}

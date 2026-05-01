@@ -1,0 +1,49 @@
+{
+  "summary": "The author achieved 4th place by improving a starter notebook for a helmet and jersey number tracking competition. Key steps included training a custom YOLOv5 model for helmet detection, tuning DeepSORT parameters and replacing its assignment logic with a greedy minimum distance approach, and building a custom 2-head ResNet34 model for jersey number prediction using targeted augmentations. The final pipeline combined cluster-based ensembling with a linear regression mapping step to assign jersey numbers to tracked helmets.",
+  "extensive_summary": "## Helmet Detection\nThe pipeline begins with helmet detection, where the author replaced the baseline detections with a custom-trained YOLOv5 model. Training involved 15 epochs on provided extra images at 640x640 resolution, followed by 5 epochs of fine-tuning on every 3rd frame of video images at 1280x1280 resolution, explicitly excluding V00 and H00 boxes. Inference on test videos used a 1280 image size with a confidence threshold of 0.03 and an IoU threshold of 0.2. The author notes that training a custom model allowed better control over detection parameters and leveraged video frames for training data.\n\n## Tracking and Assignment\nFor tracking, the author initially tuned DeepSORT parameters and modified the code to return unconfirmed boxes. The starter notebook's merge_asof logic was replaced with a greedy minimum distance assignment to map tracks to helmets. Unassigned helmets formed singleton clusters, and track confidence was computed as the sum of detection confidences within each cluster to select the top ~22 helmets for 2D matching. In the final days, a custom tracking method was tested that combined helmet similarity scores and IoU scores rather than using a thresholded step-by-step approach, with a feature extractor trained within an ArcFace Team Detection model. Although it scored worse on the Public LB due to time constraints, it ultimately became the best Private LB submission.\n\n## Jersey Number Prediction\nTo predict jersey numbers, the author cropped regions around helmets to create a dedicated dataset and trained a 2-head ResNet34 model (one head per digit). Despite the small backbone, the model overfitted quickly, necessitating specific augmentations: Cutmix (40% probability with center/border mixing), synthetic digit placement (20% probability using Times font), and color manipulations (50% probability for both grayscale conversion and color inversion). The resulting model prioritized high precision over recall, leveraging the constraint of ~22 available players to filter impossible predictions. High-confidence predictions from this model overwrote labels from the 2D mapping step.\n\n## Cluster Ensembling and Final Mapping\nThe final assignment phase used a cluster ensembling strategy. For each helmet in a frame, a score was calculated per label prediction within its cluster using the formula `np.log1p(conf[c][label])*conf[c][label]/conf[c].sum()`. Matches were sorted by score and assigned greedily, ensuring no label was duplicated. For unassigned helmets, a Linear Regression model was trained per frame using helmet bounding box coordinates (left, top) as targets and tracking data coordinates (x, y) as features. To prevent the regression from overriding the cluster ensembling, a bias of `100*match_score` was subtracted from the distance matrix for each (label, helmet) pair before performing a final greedy minimum distance assignment.",
+  "rank": 4,
+  "competition_flow": "Raw video frames are processed through a custom YOLOv5 helmet detector, tracked via a modified DeepSORT pipeline, assigned jersey numbers using a 2-head ResNet34 classifier, and finally mapped to tracks through cluster ensembling and a bias-weighted linear regression assignment step.",
+  "data_reading": [],
+  "data_processing": [
+    "Resizing to 640 and 1280 for YOLOv5 training and inference",
+    "Cropping helmet regions to create jersey number dataset",
+    "Cutmix augmentation (40% probability with center/border mixing)",
+    "Synthetic digit placement with Times font (20% probability)",
+    "Grayscale conversion (50% probability)",
+    "Color inversion (50% probability)",
+    "Excluding V00 and H00 boxes during fine-tuning"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5",
+    "DeepSORT",
+    "ResNet34",
+    "Linear Regression",
+    "ArcFace Team Detection model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Cluster ensembling calculates a log-scaled confidence score per helmet-label pair within each track cluster, sorts matches greedily to avoid label duplication, and combines this with a bias-weighted linear regression distance matrix to assign final labels to all helmets.",
+  "insights": [
+    "Training a custom YOLOv5 model on video frames provided better detection control and performance than using baseline helmets.",
+    "A high-precision jersey number model can effectively filter impossible predictions despite low recall, especially when constrained by the known number of players.",
+    "Combining similarity scores and IoU for tracking can outperform traditional thresholded step-by-step approaches, though validation timing is critical."
+  ],
+  "critical_findings": [
+    "A custom tracking method that combined helmet similarity and IoU scores scored worse on the Public LB but ultimately achieved the best Private LB score, highlighting the risk of overfitting to public validation.",
+    "The small ResNet34 backbone overfitted extremely quickly on the jersey number dataset, requiring aggressive synthetic and color augmentations to stabilize training."
+  ],
+  "what_did_not_work": [
+    "The custom tracking method initially scored significantly worse on the Public LB due to lack of time for validation testing, so it was temporarily ignored before later proving superior on the Private LB."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Starter notebook used as baseline",
+      "url": "https://www.kaggle.com/robikscube/helper-code-helmet-mapping-deepsort"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285007"
+}

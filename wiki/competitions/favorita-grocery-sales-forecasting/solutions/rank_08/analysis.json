@@ -1,0 +1,51 @@
+{
+  "summary": "The authors achieved 8th place using a primary neural network model and a secondary LightGBM model for a sales forecasting competition. They handled missing data by filtering to post-2014-03-31 and assuming zero sales for unseen store/item pairs. Key insights included aligning training/validation periods to weekdays to capture strong weekly seasonality, using sales from 364 days prior for yearly seasonality, and implementing a custom time-series cross-validation scheme that groups store/item pairs. The final submission was an unweighted average of three NN runs and one LightGBM model, with careful handling of zero-sales predictions during post-processing.",
+  "extensive_summary": "## Data Handling & Seasonality\nThe authors addressed missing values by restricting the dataset to data after 2014-03-31 and ignoring pre-December 1st 2015 data. They assumed any store/item pair appearing in the data has zero sales for dates it is absent. To capture seasonality, they leveraged strong weekly patterns by aligning all time periods to weekdays, used sales from exactly 364 days prior to model yearly seasonality (avoiding 365 to maintain weekday alignment), and noted a monthly payday effect that they ultimately did not model.\n\n## Cross-Validation Strategy\nA critical component was a custom time-series CV scheme. They defined three validation/test periods in mid-to-late 2017. For each period, they constructed a sliding window of training datasets aligned on weekdays, predicting a 16-day horizon. They trained on all windows except the last for early stopping and used 10-fold CV on the training periods, strictly ensuring that all store/item pairs for a given time series remained within the same fold.\n\n## Feature Engineering & Models\nTarget sales were clipped to be non-negative and log1p transformed. Features included lags with mean, max, proportion of zero entries, and proportion of promotion days; sales for the last 7 days; average sales per weekday over the last 8 weeks; sales and promotion status from 364 days prior; and categorical embeddings for item class and store. The primary model was a feedforward neural network with 3 dense layers (ReLU) and a custom 1D convolutional output layer that dynamically captured the per-day influence of promotions by multiplying the network output with the promotion vector. A secondary LightGBM model was trained with the same features but one model per day. A separate classifier was also built to predict zero vs. non-zero sales.\n\n## Ensembling & Post-Processing\nThe final submission was an unweighted average of three different neural network runs (using different training periods) and one LightGBM model. Post-processing involved carefully handling zero-sales predictions: while the default was to set sales to zero for store/item pairs not in training, they found that pairs with promotions in the test set should retain their predicted values. They also experimented with adding zero-sales rows with onpromotion=False for training items, which improved validation consistency without significantly impacting scores.",
+  "rank": 8,
+  "competition_flow": "Raw sales data was filtered to post-2014, transformed with log1p, and enriched with lagged sales, promotion status, and weekday-aligned seasonal features before being fed into a custom feedforward NN with a 1D convolutional output layer and a secondary LightGBM model, with predictions blended via unweighted averaging and post-processed for zero-sales handling.",
+  "data_reading": [],
+  "data_processing": [
+    "clipped unit sales to be non-negative",
+    "log1p transformed target",
+    "filtered data to post-2014-03-31",
+    "assumed zero sales for missing store/item dates",
+    "added zero-sales rows with onpromotion=False for training store/item pairs"
+  ],
+  "features_engineering": [
+    "lags with mean, max, proportion of zero entries, and proportion of promotion days",
+    "sales for the last 7 days",
+    "average sales per weekday over the last 8 weeks",
+    "sales and promotion status from 364 days prior",
+    "item class and store categorical features"
+  ],
+  "models": [
+    "feedforward neural network with 3 dense layers and ReLU activation",
+    "1D convolutional output layer",
+    "LightGBM",
+    "zero-sales classifier"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "10-fold CV on training periods with strict store/item pair grouping per fold, using sliding window time-series validation aligned on weekdays across three 2017 validation/test periods.",
+  "ensembling": "The final submission was an unweighted average of three neural network runs and one LightGBM model, with post-processing that preserved predicted sales for store/item pairs with test promotions instead of forcing them to zero.",
+  "insights": [
+    "Strong weekly seasonality requires aligning all time periods to weekdays.",
+    "Yearly seasonality can be effectively captured by using sales from exactly 364 days prior to maintain weekday alignment.",
+    "Public leaderboard feedback is unreliable for forecasting tasks as it only reflects early test period behavior.",
+    "A carefully constructed time-series CV scheme is essential for estimating out-of-sample performance on future dates."
+  ],
+  "critical_findings": [
+    "Using 364 days instead of 365 for yearly seasonality is necessary to maintain weekday alignment in weekly cycles.",
+    "Forcing zero sales for unseen store/item pairs during inference should be avoided if those pairs have promotions in the test set.",
+    "Adding zero-sales rows with onpromotion=False for training items improves validation consistency without significantly boosting final scores."
+  ],
+  "what_did_not_work": [
+    "Monthly seasonality due to payday could not be effectively modeled.",
+    "Limited stacking with a single-hidden-layer neural network was attempted but not included in the final submission.",
+    "The standalone zero-sales classifier model was useless on its own but contributed positively when ensembled."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/discussion/47564"
+}

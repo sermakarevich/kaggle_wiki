@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a high-performance, chemically-aware tokenization pipeline for SMILES strings, addressing the challenge of correctly parsing multi-character chemical symbols (e.g., `Br`, `Cl`, `@@`) that naive iteration or regex struggles with. It leverages the Rust-based `tokenizers` library with explicit vocabulary prioritization and `joblib` parallelization to rapidly convert molecular structures into fixed-length integer sequences. The author then trains a lightweight 1D CNN on these encoded features using TensorFlow/Keras to predict protein-ligand binding affinities across three targets. Readers should take away the importance of domain-specific token design, the performance benefits of Rust-backed tokenizers, and the necessity of disabling tokenizer parallelism when using multiprocessing.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Reads raw SMILES data from parquet/CSV files, applies a custom parallelized chemical tokenizer to generate fixed-length integer sequences, trains a 1D CNN model with StratifiedKFold, and outputs a CSV submission with predicted binding affinities.",
+  "data_reading": [
+    "Loads training data from `/kaggle/input/leash-BELKA/train.parquet` (or `.csv` fallback) and test data from `/kaggle/input/leash-BELKA/test.parquet` using `pandas.read_parquet`/`read_csv`, extracting the `molecule_smiles` column."
+  ],
+  "data_processing": [
+    "Applies a custom BPE tokenizer with a hand-crafted chemical vocabulary, prioritizing multi-character tokens like `@@` over `@` and `Br`/`Cl` over single letters.",
+    "Uses `joblib.Parallel` for batch encoding, sets `TOKENIZERS_PARALLELISM=false` to prevent fork crashes, and pads/truncates all sequences to a fixed length of 142, converting them to `np.int8`."
+  ],
+  "features_engineering": [
+    "Hand-crafted chemical tokenization mapping uppercase/lowercase atoms, bond types, stereochemistry, charges, and branching into a fixed vocabulary.",
+    "Encodes SMILES strings into fixed-length (142) integer sequences using a custom BPE tokenizer with explicit multi-character token handling."
+  ],
+  "models": [
+    "Custom 1D CNN (Embedding layer + 3x Conv1D layers + GlobalMaxPooling1D + 3x Dense layers with Dropout)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "tokenizers",
+    "transformers",
+    "joblib",
+    "scikit-learn",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "binary_crossentropy"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=15, shuffle=True, random_state=42) (only fold 0 is trained in the provided code)",
+  "ensembling": "Averages model predictions across the selected folds using `np.mean(all_preds, 0)`.",
+  "insights": [
+    "Using a Rust-based tokenizer with explicit multi-character token prioritization is significantly faster and more accurate than regex or Python iteration for SMILES strings.",
+    "Disabling `TOKENIZERS_PARALLELISM` is critical when using `joblib` to prevent fork-related crashes from global state conflicts.",
+    "Domain-specific token design (e.g., separating `Br` and `Cl` as single tokens) preserves chemical semantics better than naive character splitting."
+  ],
+  "critical_findings": [
+    "Standard character iteration fails on tokens like `Ci` or overlapping symbols like `@` vs `@@`, requiring explicit token ordering during BPE merge operations.",
+    "The `tokenizers` library initializes global states that cause runtime errors when processes fork, necessitating explicit environment variable configuration."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/horikitasaku/0-589-tokenize-in-terms-of-chemical-principles",
+  "votes": 287
+}

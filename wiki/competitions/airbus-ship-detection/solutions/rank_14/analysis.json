@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved 14th place by prioritizing data preparation, metric comprehension, and local validation over complex modeling. Key strategies included creating stratified mosaics from train masks, sliding a 768px window over them, and using a simple ResNet34-based UNet with mixed precision training. The solution heavily relied on post-processing heuristics to filter predictions by ship size and classifier confidence to avoid severe false positive penalties, exploiting the discrepancy between public and private leaderboards.",
+  "extensive_summary": "## Data Preparation and Mosaics\nThe author leveraged the fact that training data overlaps and leaks were available. Instead of using train images for mosaics, they used train masks to create smaller, ship-dense mosaics separated by sea. These were stratified homogeneously using Python hash values of the masks and reassembled by position. A 768px window was slid over these mosaics in 256px steps, generating a 50k image training set split into 5 folds.\n\n## Modeling Approach\nThe core segmentation model was a rudimentary ResNet34-encoded UNet from fast.ai v1, trained directly on 768px images. Training involved 4 frozen epochs followed by 32 unfrozen epochs with a small batch size of 4. The author utilized Leslie Smith's 1cycle policy for learning rate scheduling and mixed precision training on a single 2080 Ti GPU with 8GB memory. Data augmentation included dihedral transformations and limited brightness/contrast adjustments. A simple 256px ResNet34 binary classifier was also trained but was intended for use at the end of the pipeline rather than the start.\n\n## Metric Exploitation and Post-Processing\nA major insight was the severe penalty for false positives (a score of 0) and the discrepancy between the ship-laden public leaderboard and the ship-barren private leaderboard. The author developed a heuristic post-processing step to sieve predictions based on ship size, F2 score, number of ships, circularity, edge placement, and binary classifier confidence. Small ships (<100px) had low validation F2 scores, making them prone to wiping out gains with false positives. Medium ships (>5000px) had higher F2 scores. The author filtered out ~500 medium ships that lacked high confidence and only submitted predictions for 2400 out of 3700 images containing ships, directly exploiting the leaderboard split.\n\n## Ensembling and Lessons Learned\nThe segmentation model was ensembled with ResNet18 and ResNeXt50-SE models, yielding a minor 0.001-2 boost. The author notes that more complex models, additional classifiers, and specialized ship segmentation models did not help as much as understanding the data and metric. They regret not exploring ensembling strategies and threshold tuning further due to public leaderboard disappointment. The solution underscores the importance of trusting local validation over public scores and exploiting data quirks when possible.",
+  "rank": 14,
+  "competition_flow": "Raw train masks were used to create stratified mosaics, which were tiled into 50k 768px images for training a ResNet34-based UNet; predictions were then filtered using a binary classifier and size/confidence heuristics to exploit the metric and leaderboard split before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Dihedral augmentation",
+    "limited brightness/contrast augmentation",
+    "mosaic creation from train masks",
+    "stratified homogenous tiling with 768px window in 256px steps"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34",
+    "UNet",
+    "ResNet18",
+    "ResNeXt50-SE"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fastai"
+  ],
+  "loss_functions": [
+    "dice loss",
+    "focal loss",
+    "BCE loss"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "The segmentation model was ensembled with ResNet18 and ResNeXt50-SE models, followed by heuristic post-processing that filtered predictions by ship size and binary classifier confidence to mitigate false positive penalties and exploit the public/private leaderboard split.",
+  "insights": [
+    "Careful data preparation and exploiting data issues/leaks can be more impactful than complex modeling.",
+    "Understanding the competition metric and its penalties is crucial for designing effective post-processing strategies.",
+    "Local validation results should be trusted over public leaderboard scores, as they can differ significantly due to leaderboard carving.",
+    "Simple, out-of-the-box models are often sufficient if the data and metric are well-understood."
+  ],
+  "critical_findings": [
+    "The public leaderboard was ship-laden while the private leaderboard was ship-barren, allowing the team to exploit the split by submitting fewer predictions.",
+    "Small ships (<100px) had very low validation F2 scores, meaning a single false positive could wipe out any gains, necessitating strict confidence filtering.",
+    "5-fold cross-validation did not help on the private leaderboard despite showing large differences on the public leaderboard."
+  ],
+  "what_did_not_work": [
+    "More complex models",
+    "A 'coast and structures' classifier",
+    "A segmentation model for 20-100px ships",
+    "A Circle Frequency Filter",
+    "Fitting bounding boxes and trying IOU measured bounding boxes over blobs"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/airbus-ship-detection/discussion/71664"
+}

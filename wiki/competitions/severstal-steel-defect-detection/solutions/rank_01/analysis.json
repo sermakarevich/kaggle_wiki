@@ -1,0 +1,50 @@
+{
+  "summary": "The authors secured 1st place by implementing a two-stage pipeline that combines a defect-screening classifier with a multi-model semantic segmentation ensemble. They introduced a custom defect blackout augmentation for the classifier and leveraged highly confident pseudo-labels to expand the training set. The final solution relies on an ensemble of EfficientNet and ResNet models for classification, and U-Net/FPN models from segmentation_models_pytorch for segmentation, with careful threshold tuning and mask post-processing.",
+  "extensive_summary": "## Classification Stage\nThe pipeline begins with a classification model to act as a preliminary screen, filtering out roughly half of the images that contain no defects. This screening step allows the team to ensemble more segmentation models downstream. They trained EfficientNet-B1 and ResNet34 classifiers on random crops of 224x1568 pixels, performing inference on full-size images. A key technical choice was a custom defect blackout augmentation: since ground truth defect locations are known, they randomly blacked out defect components during training and relabeled the image as 0 if all defects were masked. This augmentation improved both local CV and public LB scores. Training used SGD, gradient accumulation to simulate a batch size of 32, and standard albumentations transforms (horizontal/vertical flips, RandomBrightnessContrast).\n\n## Segmentation Stage\nThe segmentation component uses 256x512 cropped training images and an ensemble of U-Net and FPN architectures with EfficientNet-B3 encoders via `segmentation_models_pytorch`. They experimented with BCE loss and a hybrid 0.75*BCE+0.25*DICE loss, applying class weights via `pos_weight`. The final segmentation ensemble combined 1 U-Net (BCE), 3 FPNs (BCE then BCEDice), 2 FPNs (BCE), and 3 U-Nets from mlcomp+catalyst. Training utilized Rectified Adam and gradient accumulation to simulate a batch size of 24. Post-processing involved removing masks with fewer than a model-specific pixel threshold (600-2000) and filtering out small connected components smaller than 150 pixels.\n\n## Pseudo-Labeling & Ensembling\nA major score-driving technique was two rounds of pseudo-labeling. The authors strictly filtered pseudo-labeled images by requiring agreement between the classifier and segmentation networks, only accepting images where classifier probabilities were highly confident (>0.95 or <0.05). This yielded 1,135 high-quality samples added to the training set, pushing the private LB score from ~0.906 to ~0.908. The final submission combines all models with TTA (horizontal/vertical flips), per-model label thresholds (0.6-0.7), pixel thresholds (0.55), and the aforementioned mask size filtering.",
+  "rank": 1,
+  "competition_flow": "Raw images are first passed through an ensemble of EfficientNet/ResNet classifiers to screen for defects, followed by a multi-model segmentation pipeline (U-Net/FPN) that predicts defect masks, which are then filtered by confidence thresholds and post-processed before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Random cropping (224x1568 for classification, 256x512 for segmentation)",
+    "Horizontal and vertical flips",
+    "RandomBrightnessContrast via albumentations",
+    "Custom defect blackout augmentation (randomly masking known defect regions and relabeling as negative)",
+    "Gradient accumulation (simulating batch sizes of 32 and 24)",
+    "Pseudo-label filtering based on classifier confidence (>0.95 or <0.05) and segmentation agreement",
+    "Mask post-processing: removing masks below pixel thresholds (600-2000) and removing small connected components <150 pixels"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B1",
+    "ResNet34",
+    "U-Net (EfficientNet-B3 encoder)",
+    "FPN (EfficientNet-B3 encoder)"
+  ],
+  "frameworks_used": [
+    "albumentations",
+    "segmentation_models_pytorch",
+    "catalyst",
+    "mlcomp"
+  ],
+  "loss_functions": [
+    "BCE",
+    "DICE",
+    "0.75*BCE+0.25*DICE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission combines an ensemble of 4 classifiers and 9 segmentation models with TTA (horizontal/vertical flips), per-model label/pixel thresholds, and mask post-processing (size filtering).",
+  "insights": [
+    "Classification models serve as an effective preliminary screen to filter out non-defect images, allowing more segmentation models to be ensembled.",
+    "Custom defect blackout augmentation leverages known ground truth locations to improve classifier robustness and generalization.",
+    "Pseudo-labeling is highly effective when strictly filtered by high-confidence classifier predictions and consistent segmentation outputs."
+  ],
+  "critical_findings": [
+    "The defect blackout augmentation, which randomly masks out known defect regions and relabels images as negative, surprisingly improves local CV and public LB scores.",
+    "Generating pseudo-labels too early in the competition may be premature, while later rounds yield better quality and score improvements."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/discussion/114254"
+}

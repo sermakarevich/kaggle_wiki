@@ -1,0 +1,85 @@
+{
+  "summary": "The author achieved 4th place in the Lyft Motion Prediction competition by leveraging a large full training dataset and carefully aligning the training data pipeline with the test/validation setup. Key technical choices included updating to l5kit 1.1.0 to fix a rasterization bug, setting min_history=0 and min_future=10 to match the test distribution, and using cosine annealing for learning rate scheduling. The final score was significantly improved by ensembling multiple ResNet-based models using a Gaussian Mixture Model on sampled trajectories.",
+  "extensive_summary": "## Data Handling and Pipeline Alignment\nThe solution centers on using the full training set (`train_full.zarr`), which contains 191M samples for the `AgentDataset`. To handle this scale during distributed training across 8 GPUs, the author pre-calculated `track_id, scene_index, state_index` and cached them as zarr arrays. This drastically reduced on-memory usage and prevented OOM errors caused by multi-process `DataLoader` subprocesses copying large internal attributes.\n\n## Framework Updates and Dataset Configuration\nA critical step was updating `l5kit` to version 1.1.0, which fixed a bug where image rotations were not applied to target values in earlier versions. More importantly, the author aligned the training `AgentDataset` with the chopped validation/test dataset by setting `min_history=0` and `min_future=10`. This intentional deviation from library defaults was highlighted as the most important modification, directly addressing distribution mismatch.\n\n## Training Strategy and Augmentations\nModels were trained for exactly one epoch on the full dataset without downsampling, using a batch size of 96 (12 per GPU). The Adam optimizer paired with cosine annealing (decaying LR close to 0) outperformed exponential decay. Image augmentations (Cutout, Blur, Downscale) were applied via `albumentations`, while rasterizer-level augmentations (randomly dropping agents and scaling extent sizes between 0.9-1.1) were experimented with but yielded minimal gains. Cutout alone provided a notable score boost.\n\n## Validation and Ensembling\nValidation during training was enabled by saving and injecting `agents_mask_orig_bool` from the chopped dataset into `AgentDataset`. While a 10k subsample was used for fast iteration, the full validation set was used for final evaluation. To push the score further, the author sampled trajectories from multiple models and fitted them with a 3-component Gaussian Mixture Model (spherical covariance, fixed sigma=1 to match the competition metric). This GMM-based ensembling improved the public LB score from 10.846 to 10.272.",
+  "rank": 4,
+  "competition_flow": "Raw zarr training data is loaded via a custom AgentDataset with distributed training, processed through a rasterizer with specific history/future frame constraints, fed into ResNet-based models trained with cosine annealing, and finally ensembled via trajectory sampling and Gaussian Mixture Model fitting to produce predictions.",
+  "data_reading": [
+    "Loaded train_full.zarr via l5kit's AgentDataset, with pre-calculated track_id, scene_index, state_index cached as zarr to reduce memory during multi-process loading."
+  ],
+  "data_processing": [
+    "Pre-calculated and cached track_id, scene_index, state_index as zarr to reduce on-memory usage",
+    "Updated l5kit to 1.1.0 to fix target rotation alignment",
+    "Set min_history=0 and min_future=10 in AgentDataset to match test distribution",
+    "Applied image augmentations (Cutout, Blur, Downscale) via albumentations",
+    "Applied rasterizer-level augmentations (random agent dropping, random extent scaling 0.9-1.1)",
+    "Trained for exactly 1 epoch without downsampling"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Resnet18",
+    "Resnet50",
+    "SEResNeXt50",
+    "ecaresnet18"
+  ],
+  "frameworks_used": [
+    "torch.distributed",
+    "l5kit",
+    "albumentations",
+    "scikit-learn"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Used agents_mask_orig_bool from the chopped validation dataset to enable validation during training with AgentDataset; subsampled 10,000 samples for fast validation during training, but used the full validation dataset for final evaluation.",
+  "ensembling": "Sampled trajectories from multiple trained models and fitted them with a 3-component Gaussian Mixture Model (using spherical covariance and fixed sigma=1) to generate final predictions.",
+  "insights": [
+    "Aligning training data constraints (min_history=0, min_future=10) with the test/validation distribution is critical for score improvement.",
+    "Cosine annealing that decays the learning rate close to zero is more effective than exponential decay for final tuning.",
+    "Rasterizer-level augmentations are a viable but potentially less impactful augmentation strategy compared to image-level ones for this task."
+  ],
+  "critical_findings": [
+    "The baseline training pipeline and default rasterizer were already extremely strong, making incremental improvements difficult.",
+    "Updating l5kit to 1.1.0 to fix a target rotation bug caused a massive public LB score jump from ~25.7 to 15.8.",
+    "Setting min_history=0 intentionally ignores library warnings but aligns training with the chopped test set, yielding a score jump to 13.059."
+  ],
+  "what_did_not_work": [
+    "Rasterizer-level augmentations (randomly dropping agents and scaling extent sizes) did not yield significant score improvements.",
+    "The author noted that many other attempts failed to improve scores but deferred specific details to the reply section."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pfnet-research/kaggle-lyft-motion-prediction-4th-place-solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lyft/l5kit",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/albumentations-team/albumentations",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline kernel referenced at the start",
+      "url": "https://www.kaggle.com/corochann/lyft-training-with-multi-mode-confidence"
+    },
+    {
+      "description": "Kernel referenced at the first major update stage",
+      "url": "https://www.kaggle.com/corochann/lyft-prediction-with-multi-mode-confidence"
+    },
+    {
+      "description": "Discussion about l5kit rotation bug",
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/186492"
+    },
+    {
+      "description": "Discussion about validation vs LB score stability",
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/188695"
+    },
+    {
+      "description": "Discussion about ensemble methods",
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/180931"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/discussion/199657"
+}

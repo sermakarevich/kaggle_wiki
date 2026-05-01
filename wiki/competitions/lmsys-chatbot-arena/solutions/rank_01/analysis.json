@@ -1,0 +1,58 @@
+{
+  "summary": "The author secured first place in the LMSYS Chatbot Arena competition by implementing a knowledge distillation pipeline that transfers expertise from large foundation models to a smaller 9B parameter model. The approach involved post-pretraining Llama-3 70B and Qwen2 72B on external datasets, generating logits distributions across a 5-fold split of the training data, and fine-tuning Gemma-2-9B using a custom distillation loss. The final submission averaged LoRA layers from five folds, quantized the model to 8-bit via GPTQ, and applied test-time augmentation during inference. The core insight is that distillation effectively bridges the gap between massive model capabilities and strict competition inference constraints.",
+  "extensive_summary": "## Dataset & Base Models\nThe solution utilizes the Kaggle training data augmented with two external datasets linked via Kaggle discussions. The foundation models selected for the distillation pipeline are Llama-3 70B, Qwen2 72B, and Gemma2-9B, all initialized with `AutoModelForSequenceClassification`.\n\n## Training & Post-Pretraining\nLoRA (rank=64, alpha=128) is applied to the 9B model, while QLoRA is used for Llama-3 and Qwen2, with all linear layers configured for LoRA. Training runs for 2 epochs with a global batch size of 64 and a maximum sequence length of 1024. Before the main distillation phase, the three base models undergo a post-pretraining step, fine-tuned for one epoch on the external dataset with a learning rate of 1e-5.\n\n## Distillation Pipeline\nThe combined training data is partitioned into 5 folds. The larger models are trained on each fold (4/5 Kaggle train data + 33k external data). Once trained, the models generate probability distributions (logits) over the training set. These logits are then used to distill knowledge into the Gemma-2-9B model. The distillation fine-tuning incorporates at least three loss functions with a learning rate of 5e-5.\n\n## Ensembling & Inference\nThe final model is constructed by directly averaging the LoRA layers across the 5 folds. The averaged weights are quantized to 8-bit using GPTQ. During submission, test-time augmentation (TTA) is applied with an extended sequence length of 2000. The author notes strong consistency between cross-validation and leaderboard scores, validating the robustness of the distillation approach under inference limits.",
+  "rank": 1,
+  "competition_flow": "External datasets are merged with Kaggle training data, used to post-pretrain large base models (Llama-3 70B, Qwen2 72B), whose generated logits distributions are then used to distill a Gemma-2-9B model via LoRA fine-tuning, followed by 5-fold LoRA averaging, 8-bit GPTQ quantization, and TTA during inference.",
+  "data_reading": [],
+  "data_processing": [
+    "Merged external datasets (ut dataset and 33k data) with Kaggle training data",
+    "Split training data into 5 folds",
+    "Capped sequence length at 1024 during training and 2000 during TTA",
+    "Applied test-time augmentation (TTA) during submission"
+  ],
+  "features_engineering": [],
+  "models": [
+    "AutoModelForSequenceClassification",
+    "llama3 70b",
+    "qwen2 72b",
+    "gemma2-9b"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "distillation loss"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "The final model is created by directly averaging the LoRA layers across 5 folds, quantized to 8-bit using GPTQ, and enhanced with test-time augmentation (TTA) during submission.",
+  "insights": [
+    "Distillation from larger models is highly effective and promising, especially in competitions where inference constraints limit the use of massive models.",
+    "The cross-validation and leaderboard scores were highly consistent, indicating a robust and reliable validation strategy."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/shyoulala/LMSYS_BlackPearl",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/BlackPearl-Lab/KddCup-2024-OAG-Challenge-1st-Solutions",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "External ut dataset discussion",
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/499756"
+    },
+    {
+      "description": "External 33k data discussion",
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/500973"
+    },
+    {
+      "description": "Inference code reference",
+      "url": "https://www.kaggle.com/code/sayoulala/v7-gemma-gptq?scriptVersionId=191029701"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/527629"
+}

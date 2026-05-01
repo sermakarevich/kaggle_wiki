@@ -1,0 +1,49 @@
+{
+  "summary": "The authors developed a 6th place solution for a medical imaging competition by implementing a U-net-like semantic segmentation architecture built on an ImageNet-pretrained ResNet152 backbone. A core innovation was decoupling bounding box detection into separate predictions for top, bottom, left, and right edges, optimized with a differentiable F1 loss for segmentation and cross-entropy for edges. During inference, they split images vertically, searched for optimal rectangles by maximizing the product of edge probabilities, and merged predictions across a 10-fold CV ensemble using IoU-based intersection logic.",
+  "extensive_summary": "## Architecture & Backbone\nThe solution employs a U-net-like semantic segmentation network using an ImageNet-pretrained ResNet152 as the feature extractor. Input images are resized to 512x512 and processed down to 16x16, then unpooled four times to recover a 256x256 feature map. At each unpooling step, features are concatenated with corresponding ResNet skip connections, followed by two 3x3 convolutions with ReLU. The final output shape is 64x256x256.\n\n## Segmentation & Edge Prediction\nA 1x1 convolution generates a 1-channel 'seg' layer representing pixel-wise confidence of being inside a bounding box. This sigmoid output is concatenated back to the 64-channel features, processed through two 3x3 conv+ReLU blocks, and passed through another 1x1 convolution to produce a 4-channel 'edge' layer. Each channel corresponds to the confidence of a pixel being the topmost, bottommost, leftmost, or rightmost boundary of a box.\n\n## Loss & Training\nThe network is optimized with a combined loss: `1 - f1` (differentiable F1 score) for the seg layer and cross-entropy for the edge layer. To handle class imbalance, negative edge pixels are undersampled, and positive samples are oversampled three times. Training uses Adam with weight decay 1e-4, batch size 10, and 30 epochs. The learning rate is divided by 10 at epochs 20 and 27. The backbone is frozen for the first 200 iterations before fine-tuning. Augmentations include x-flip, 90-degree rotation, zoom-in/out, and random contrast adjustments.\n\n## Inference & Ensemble\nInference splits each image vertically at the weighted average x-coordinate of pixel values. For each half, the algorithm evaluates all rectangles with min 40px dimensions, selecting the one that maximizes the product of geometric means of edge probabilities. Predictions with p >= 0.3 are kept. Test-time augmentation applies x-flip averaging for both layers. The final submission uses a 10-fold CV ensemble where only edge layers are averaged (averaging seg layers degraded scores). Models are split into two groups for independent inference, and the resulting submissions are merged by taking the intersection if IoU > 0.5, otherwise preserving the full bbox.",
+  "rank": 6,
+  "competition_flow": "Raw images are resized to 512x512, passed through a U-net-like ResNet152 backbone to predict segmentation and edge confidence maps, optimized with a combined F1 and cross-entropy loss, and converted to bounding boxes via vertical image splitting and probability maximization before 10-fold CV ensemble merging.",
+  "data_reading": [],
+  "data_processing": [
+    "Resize input images to 512x512",
+    "Data augmentation: x-flip, 90-degree rotation, zoom-in/out, random contrast changes (add k to all pixels, k in [-10, 10])",
+    "Oversample positive samples 3x",
+    "Undersample negative pixels in edge layers"
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-net-like network architecture",
+    "ResNet152"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "1 - f1 (differentiable F1 score)",
+    "cross-entropy loss"
+  ],
+  "cv_strategy": "10-fold cross-validation",
+  "ensembling": "Average edge layers across 10 models (split into two groups for independent inference), then merge submissions by taking the intersection if IoU > 0.5 or keeping the full bbox otherwise; TTA uses x-flip averaging for both layers.",
+  "insights": [
+    "Separately predicting the top, bottom, left, and right edges of bounding boxes is crucial for accurate detection.",
+    "Using a differentiable F1 loss for the segmentation layer allows higher variance in confidence values, which helps the edge layer converge.",
+    "Averaging only the edge layers across models yields better ensemble scores than averaging segmentation layers."
+  ],
+  "critical_findings": [
+    "Averaging segmentation layers across different models actually resulted in worse scores compared to averaging edge layers.",
+    "Predicting image class labels alongside segmentation and edge layers caused training instability and degraded performance.",
+    "Using cross-entropy loss for the segmentation layer significantly slowed convergence compared to the F1 loss."
+  ],
+  "what_did_not_work": [
+    "Predicting class labels alongside seg and edge layers",
+    "Using deconvolutions instead of unpoolings",
+    "Using cross-entropy loss instead of f1-loss for the seg layer"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pfnet-research/pfneumonia",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rsna-pneumonia-detection-challenge/discussion/70650"
+}

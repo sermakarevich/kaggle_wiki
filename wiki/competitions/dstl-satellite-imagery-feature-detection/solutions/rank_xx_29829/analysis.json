@@ -1,0 +1,70 @@
+{
+  "summary": "The author developed a multi-class satellite image segmentation solution using a modified U-Net architecture with batch normalization and dropout. They trained 10 independent models (one per class) using stratified K-Fold cross-validation on image IDs. Preprocessing involved resizing 20-channel multispectral images to 3360x3360, normalizing channels, and splitting into 224x224 patches while addressing severe class imbalance via targeted sliding windows. Inference utilized a sliding window approach with heatmap averaging, followed by thresholding, polygon generation, and post-processing via shapely unions/intersections and class-specific adjustments.",
+  "extensive_summary": "## Data Preprocessing & Handling\nThe input consisted of 20-channel multispectral satellite images per object. All images were resized to 3360x3360 pixels and stacked into a 20x3360x3360 tensor. Channel normalization was performed by dividing each channel by its maximum possible value (2048 for P_3, P_P, P_M; 16384 for P_A), followed by applying a global mean (0.219613) and standard deviation (0.110741). The large images were split into 20x224x224 patches. To combat extreme class imbalance (e.g., ~99% empty masks for class 10), the author augmented the dataset by adding sliding windows centered around non-zero mask points.\n\n## Model Architecture & Training\nThe core architecture was a modified U-Net with 5 max-pooling layers, batch normalization, and dropout. The input size of 224x224 was chosen to align with the 7x7 bottleneck size after pooling and to allow compatibility with pretrained backbones. Ten independent models were trained, one for each class. Training was highly unstable, requiring extensive grid search over optimizers (Adam, SGD), learning rates, rotation augmentations, and model variants. Early stopping with patience 8-15 was used. For class 10 (small objects), a separate 32x32 input U-Net was trained with heavy augmentation and a custom Tversky loss function to penalize false positives.\n\n## Validation & Inference\nValidation was performed using stratified K-Fold splits based on image IDs (5 folds for most classes, 2 for class 7, 4 for class 9). The validation score strongly correlated with the public leaderboard, allowing reliable hyperparameter tuning and threshold selection. Test inference used a sliding window approach over the 3360x3360 image, averaging predictions from 5 folds into a heatmap. The heatmap was thresholded (typically 0.5) and converted to polygons using rasterio and shapely.\n\n## Ensembling & Post-Processing\nSince heatmaps from merged team members were unavailable, ensembling was performed directly on polygons using shapely UNION and INTERSECTION operations. Post-processing included filtering out overly large polygons and subtracting predicted polygons of one class from another (e.g., removing water masks from car masks). Cropping to the central region of the sliding window patch during inference significantly improved edge predictions.",
+  "rank": null,
+  "competition_flow": "Raw 20-channel multispectral satellite images are resized to 3360x3360, normalized, and split into 224x224 patches; 10 independent modified U-Net models are trained via stratified K-Fold; test images are processed via sliding window inference with heatmap averaging; predictions are thresholded, converted to polygons, ensembled via shapely unions/intersections, and post-processed before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized images to 3360x3360 pixels and joined 20 channels along the axis",
+    "Normalized each channel by dividing by its maximum possible value, then applied global mean (0.219613) and stdev (0.110741)",
+    "Split large images into 20x224x224 patches",
+    "Addressed class imbalance by adding sliding windows around non-zero mask points",
+    "Applied heavy augmentation (rotations, shifts) for class 10",
+    "Used center cropping of patches during inference to avoid edge artifacts"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Modified U-Net (with batch normalization and dropout)",
+    "U-Net with dropout 0.1",
+    "Small U-Net (32x32 input for class 10)",
+    "XGBoost (attempted)",
+    "VGG16 (attempted)"
+  ],
+  "frameworks_used": [
+    "Python",
+    "Keras 1.0.8",
+    "Theano",
+    "rasterio",
+    "shapely",
+    "pystruct"
+  ],
+  "loss_functions": [
+    "Jacquard Coefficient",
+    "Tversky index"
+  ],
+  "cv_strategy": "Stratified K-Fold cross-validation split by image ID (5 folds for most classes, 2 for class 7, 4 for class 9); early stopping with patience 8-15 epochs.",
+  "ensembling": "Sliding window heatmap averaging across 5 folds per class; direct polygon ensembling using shapely UNION and INTERSECTION across different model runs; threshold tuning on validation set.",
+  "insights": [
+    "Stratified K-Fold by image ID provides a validation score highly correlated with the leaderboard.",
+    "Cropping to the central region of sliding window patches mitigates poor edge predictions.",
+    "Decreasing sliding step size improves accuracy but scales compute quadratically.",
+    "Tversky loss with high false positive penalty effectively handles small object detection."
+  ],
+  "critical_findings": [
+    "Training was highly unstable, frequently converging to local minima or predicting full-image masks.",
+    "Class imbalance was extreme (up to 99% empty masks for certain classes), requiring targeted data augmentation.",
+    "U-Net predictions degrade significantly at patch boundaries, making center-cropping a critical inference step.",
+    "Validation score correlation with the leaderboard was strong enough to rely on for hyperparameter tuning."
+  ],
+  "what_did_not_work": [
+    "Single XGBoost model on 10x10 squares",
+    "Pre-trained VGG16 for rare class localization",
+    "Pre-trained VGG16 for segmentation (limited by low resolution)",
+    "Automatic segmentation indexes",
+    "CRF methods with pystruct"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/lucasb-eyer/pydensecrf",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Waterway Kernel",
+      "url": "https://www.kaggle.com/resolut/dstl-satellite-imagery-feature-detection/waterway-0-095-lb"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/dstl-satellite-imagery-feature-detection/discussion/29829"
+}

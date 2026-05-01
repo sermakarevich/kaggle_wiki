@@ -1,0 +1,73 @@
+{
+  "summary": "The author submitted a 20th place solution for BirdCLEF 2023 using an ensemble of five audio classification models accelerated with ONNX. The pipeline combined two architectures: a Spectral Embedding Diffusion (SED) model and simple CNNs (EfficientNet, MobileNet, NFNet variants). Key technical choices included using 5-second audio clips with mel spectrograms, applying extensive waveform and spectrogram augmentations, and leveraging pretraining on BirdCLEF 2021/2022 data with 15-second durations. The author also addressed class imbalance via oversampling, added synthetic nocall data, and optimized inference speed by standardizing preprocessing and exporting models to ONNX.",
+  "extensive_summary": "## Overview & Models\nThe final submission ensembled five models: `eca_nfnet_l0` and `tf_efficientnetv2_b0` paired with an SED architecture, plus `tf_efficientnet_b0.ns` and `tf_mobilenetv3_large_100` paired with a simple CNN. The SED model was adapted from a BirdCLEF 2022 notebook. All models were exported to ONNX for inference acceleration, which proved considerably faster than TorchScript.\n\n## Data & Preprocessing\nAudio was processed using Torchaudio into 5-second clips at a 32kHz sample rate. Mel spectrograms were computed with `n_fft=2048`, `win_length=2048`, `hop_length=320`, `f_min=50`, `f_max=14000`, `n_mels=128`, and `top_db=80`. These spectrograms were standardized using ImageNet mean and standard deviation. For clips shorter than 5 seconds, the audio was repeated and concatenated until it exceeded the duration. During validation, only the first 5 seconds were used.\n\n## Training & Augmentation\nTraining used `BCEWithLogitsLoss` with label smoothing (0.0025), AdamW optimizer (lr=1e-3, weight_decay=1e-2), and OneCycleLR scheduler over 30 epochs with batch size 32. Augmentations were split between waveform and mel spectrogram domains. Waveform augmentations included random cropping (50% of the time) or taking the first 5s, plus `audiomentations` for background noise, Gaussian SNR, and Gaussian noise. Background noise was sourced from a BirdCLEF 2022 first-place solution dataset. Spectrogram augmentations applied frequency and time masking (masking 1/5th of the dimension), along with mixup and cutmix (alpha=0.5).\n\n## Pretraining & Imbalance Handling\nModels were pretrained on BirdCLEF 2021 and 2022 data using 15-second durations, which proved superior to 5-second pretraining. To handle class imbalance, the author oversampled classes to ensure at least 50 examples each and added synthetic nocall data by assigning all-zero labels to background noise clips. Secondary labels were used with a soft label weight of 0.5.\n\n## Inference & Optimization\nPost-processing for the SED model involved averaging outputs framewise and clipwise. Preprocessing was standardized across all models and parallelized, with preprocessed data stored in dictionaries to speed up data loading via high `num_workers`.",
+  "rank": 20,
+  "competition_flow": "Raw audio clips were converted to 5-second mel spectrograms, augmented with waveform and frequency/time masking techniques, fed into an ensemble of SED and simple CNN models pretrained on prior BirdCLEF data, and finally accelerated via ONNX export for inference.",
+  "data_reading": [
+    "Torchaudio used to load audio at 32000 Hz sample rate, converted to 5-second mel spectrograms (n_fft=2048, n_mels=128) standardized with ImageNet statistics; short clips were repeated/concatenated to reach 5s."
+  ],
+  "data_processing": [
+    "Waveform: 5s duration, 32kHz sample rate, repeated/concatenated if shorter, normalized with audiomentations.Normalize.",
+    "Mel spectrogram: n_fft=2048, win_length=2048, hop_length=320, f_min=50, f_max=14000, n_mels=128, top_db=80, standardized with ImageNet mean/std.",
+    "Augmentations: random cropping vs first 5s (50/50), audiomentations (AddBackgroundNoise, AddGaussianSNR, AddGaussianNoise), torchaudio FrequencyMasking and TimeMasking (1/5th dimension), mixup (alpha=0.5), cutmix (alpha=0.5).",
+    "External data: BirdCLEF 2021/2022 for pretraining, BirdCLEF 2021 background noise dataset for augmentation.",
+    "Oversampling classes to min 50 samples. Added synthetic nocall data (all-zero labels)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l0",
+    "tf_efficientnetv2_b0",
+    "tf_efficientnet_b0.ns",
+    "tf_mobilenetv3_large_100",
+    "SED",
+    "Simple CNN"
+  ],
+  "frameworks_used": [
+    "torchaudio",
+    "audiomentations",
+    "onnx"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss (label smoothing: 0.0025)"
+  ],
+  "cv_strategy": "StratifiedKFold (n=5, stratify=primary_label)",
+  "ensembling": "The final submission averaged predictions from five models (two SED and three simple CNN variants), with the SED outputs additionally averaged framewise and clipwise, and no explicit threshold tuning or calibration was mentioned.",
+  "insights": [
+    "Using a 15-second duration during pretraining yielded better results than 5-second pretraining.",
+    "Incorporating secondary labels with a soft label weight of 0.5 improved model performance.",
+    "Adding synthetic nocall data (background noise with all-zero labels) helped address class imbalance.",
+    "Standardizing data preprocessing across multiple models and parallelizing it significantly accelerated inference.",
+    "Setting a high number of num_workers in the data loader greatly increased training speed."
+  ],
+  "critical_findings": [
+    "ONNX export provided considerably faster inference speeds compared to TorchScript.",
+    "Using background noise from the BirdCLEF 2022 first-place solution as an augmentation dataset was highly effective.",
+    "Oversampling minority classes to ensure at least 50 examples each was a crucial step for handling data imbalance."
+  ],
+  "what_did_not_work": [
+    "Pink noise and random volume augmentations.",
+    "Focal Loss.",
+    "Training on 2023 data with long durations (15s, 30s, etc.).",
+    "Using 15-second mel spectrograms (5s before and after) for submission prediction, which caused notebook timeouts.",
+    "Moving average and moving weighted average post-processing.",
+    "Large models, geometric mean ensembling, LSTM heads, strong dropout, rank ensembling, and hand labeling (which likely caused overfitting)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/moritake04/birdclef-2023",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/kaerunantoka/birdclef2022-use-2nd-label-f0",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel referenced for SED model architecture",
+      "url": "https://www.kaggle.com/code/kaerunantoka/birdclef2022-use-2nd-label-f0"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412742"
+}

@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook demonstrates a hybrid scoring pipeline that combines a fine-tuned DeBERTa-v3-base transformer with a LightGBM regressor to evaluate student summaries on content and wording. The core innovation is applying automatic spelling correction to raw student text before feeding it into the transformer, addressing the issue that DeBERTa's pretraining on grammatically correct sentences struggles with misspelled inputs. The author engineers several explicit linguistic features (e.g., n-gram overlaps, length ratios, quote counts) and trains separate DeBERTa and LightGBM models for each target metric. By averaging predictions across four GroupKFold splits, the notebook achieves a lower MCRMSE than previous baselines, proving that isolating spelling errors from semantic features improves model performance. Readers should take away the value of domain-specific text preprocessing and hybrid transformer-tabular architectures for NLP scoring tasks.",
+  "purpose": "baseline",
+  "competition_flow": "Loads prompt and summary CSVs, applies spelling correction and hand-crafted feature engineering, trains a fine-tuned DeBERTa-v3-base and a LightGBM model via GroupKFold, averages the fold predictions, and exports a submission CSV.",
+  "data_reading": [
+    "Reads prompts_train.csv, prompts_test.csv, summaries_train.csv, summaries_test.csv, and sample_submission.csv from /kaggle/input/commonlit-evaluate-student-summaries/ using pandas.read_csv."
+  ],
+  "data_processing": [
+    "Tokenizes text using nltk.word_tokenize, applies automatic spelling correction via pyspellchecker and autocorrect, filters stop words, merges prompt and summary dataframes, and truncates/pads sequences to max_length=512 using DataCollatorWithPadding."
+  ],
+  "features_engineering": [
+    "Text length, length ratio (summary/prompt), word overlap count (excluding stop words), bigram and trigram co-occurrence counts and ratios, quotes overlap count, and spelling error count."
+  ],
+  "models": [
+    "DeBERTa-v3-base",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "lightgbm",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "torch",
+    "datasets",
+    "nltk",
+    "spacy",
+    "pyspellchecker",
+    "autocorrect"
+  ],
+  "loss_functions": [
+    "RMSE",
+    "MCRMSE"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=4) grouped by prompt_id",
+  "ensembling": "Averages the predictions from the four GroupKFold splits for both the DeBERTa and LightGBM models before calculating final scores and generating the submission.",
+  "insights": [
+    "Correcting misspellings before transformer input prevents semantic feature degradation caused by out-of-distribution text.",
+    "Combining deep text representations with explicit linguistic features via LightGBM captures both semantic and structural scoring cues.",
+    "GroupKFold by prompt_id ensures that data leakage across different prompts is prevented during validation."
+  ],
+  "critical_findings": [
+    "DeBERTa is pretrained on grammatically correct sentences, so feeding it misspelled student summaries directly compromises its ability to understand meaning and capture relevant features.",
+    "Human evaluators deduct scores for misspellings, so auto-correcting them allows the model to focus on evaluating other textual facets like content and wording."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cody11null/tuned-debertav3-lgbm-autocorrect",
+  "votes": 803
+}

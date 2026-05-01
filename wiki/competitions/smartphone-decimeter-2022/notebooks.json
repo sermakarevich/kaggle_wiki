@@ -1,0 +1,145 @@
+{
+  "overall_summary": "The community's top-voted notebooks focus on deterministic GNSS positioning pipelines, mathematical baselines for coordinate conversion and timestamp alignment, and novel post-processing ensembling techniques using row-wise nearest-neighbor blending. They emphasize signal processing, outlier handling, and adaptive coordinate weighting over complex machine learning architectures. Readers are guided through satellite filtering, carrier smoothing, robust optimization, and proximity-based prediction fusion to maximize leaderboard scores.",
+  "common_purposes": [
+    "baseline",
+    "ensemble",
+    "tutorial",
+    "utility"
+  ],
+  "competition_flows": [
+    "Reads raw GNSS device data, applies satellite filtering and carrier smoothing, estimates position and velocity via robust WLS, refines them with a forward-backward Kalman smoother, and generates a timestamp-aligned latitude/longitude submission file.",
+    "Reads raw ECEF GNSS coordinates from train/test directories, converts them to lat/lng using WGS84 formulas, interpolates them to match ground truth timestamps, evaluates Haversine distances, and saves the converted coordinates as a CSV submission.",
+    "Loads six public submission CSVs, extracts latitude and longitude predictions, applies row-wise nearest-neighbor blending with fixed coefficients, and saves the combined submission.",
+    "Loads raw GNSS and ground truth CSVs per trip, converts ECEF coordinates to lat/long, interpolates positions to match ground truth timestamps, applies a rule-based stop-detection smoothing post-processing step, and generates a submission CSV.",
+    "Downloads raw Android GNSS logs and external base/navigation data, converts them to RINEX format, runs RTKLIB post-processing kinematic solutions, interpolates timestamps to match submission requirements, filters hardware clock discontinuities, and outputs a CSV for Kaggle submission.",
+    "Loads a baseline CSV submission, applies Bayesian-optimized outlier correction and Savitzky-Golay filtering to the latitude/longitude coordinates, evaluates the score on training data, and generates a cleaned submission CSV for the test set.",
+    "Reads raw GNSS device data and ground truth, applies satellite filtering, carrier smoothing, and robust WLS to estimate position and velocity, cleans outliers via thresholding and interpolation, fuses estimates with a forward-backward Kalman smoother, and outputs a latitude/longitude submission file.",
+    "Loads four external submission CSVs alongside a sample submission, extracts latitude and longitude predictions per row, applies a row-wise nearest-neighbor weighted blend using sklearn's NearestNeighbors, and exports the combined submission.",
+    "Loads six pre-generated submission CSVs, extracts latitude and longitude predictions, applies a row-wise nearest-neighbor proximity calculation to blend them, and saves the combined result as a new submission file.",
+    "Loads four public submission files, applies row-wise nearest-neighbor proximity calculations to latitude and longitude separately, dynamically weights the closest predictions, and outputs a new combined submission file."
+  ],
+  "data_reading": [
+    "Loads device_gnss.csv and ground_truth.csv using pandas; extracts ECEF coordinates, pseudoranges, Doppler rates, carrier phase, satellite metadata, and ground truth positions.",
+    "Loads device_gnss.csv and ground_truth.csv from nested train/test directories using pandas.read_csv. Extracts ECEF columns (WlsPositionXEcefMeters, WlsPositionYEcefMeters, WlsPositionZEcefMeters) and utcTimeMillis. Drops duplicates and NaNs by utcTimeMillis before processing.",
+    "Reads sample_submission.csv and six other submission CSVs from Kaggle inputs using pd.read_csv(), then extracts latitude and longitude columns into separate lists/arrays.",
+    "Reads ground_truth.csv, device_gnss.csv, and device_imu.csv per route/phone directory using pd.read_csv, with glob iteration over train and test folders.",
+    "Raw Android GNSS logs are parsed using the android_rinex library to generate RINEX observation files; satellite navigation and base station data are downloaded from NGS/UNAVCO/CDDIS, decompressed via gzip, and converted from CRX to RINEX using crx2rnx.exe. Solution files are read as space-delimited text with a fixed header length, extracting position, quality, and accuracy fields using np.genfromtxt.",
+    "Reads baseline train and test CSVs from a Kaggle dataset input path, and loads ground truth CSVs per trip ID from the competition input directory.",
+    "Loads device_gnss.csv and ground_truth.csv using pandas.read_csv. Groups the GNSS data by utcTimeMillis and satellite/signal type for epoch-wise processing.",
+    "Reads sample_submission.csv and four other submission CSVs from ../input/ using pd.read_csv().",
+    "Reads sample_submission.csv and six external submission CSVs from Kaggle inputs using pandas, then extracts the 3rd and 4th columns (LatitudeDegrees and LongitudeDegrees) into nested lists.",
+    "Reads sample_submission.csv and four other submission.csv files from Kaggle input directories using pandas.read_csv, extracting latitude and longitude columns into nested lists."
+  ],
+  "data_processing": [
+    "Filters satellites by carrier error (<2MHz), elevation (>10\u00b0), C/N0 (>15), and multipath flags; smooths pseudoranges using accumulated delta range while detecting cycle slips; removes velocity/height outliers via fixed thresholds; interpolates NaNs with spline and limit_area methods; converts between ECEF and geodetic coordinates using pymap3d.",
+    "Converts ECEF coordinates to BLH (latitude, longitude, height) using WGS84 semi-major/minor axes and eccentricity constants.",
+    "Applies InterpolatedUnivariateSpline (cubic spline, ext=3) to interpolate lat/lng to match target UnixTimeMillis.",
+    "Converts radians to degrees and computes Haversine distances for evaluation.",
+    "Extracts prediction columns into lists, then applies NearestNeighbors with ball_tree algorithm on latitude and longitude values separately per row to find closest neighbors and compute weighted combinations.",
+    "Converts ECEF to BLH (lat/lng) using WGS84 formulas, interpolates GNSS positions to ground truth timestamps using InterpolatedUnivariateSpline, calculates inter-point distances and speeds, detects stationary periods via distance thresholds and time gaps, and replaces noisy predictions with mean lat/lng during stops.",
+    "Converts raw logs to RINEX format, applies carrier phase and pseudorange observations, runs kinematic PPK processing with specific elevation/SNR masks and ionosphere/troposphere corrections.",
+    "Interpolates solution timestamps to align with reference submission files, and filters/replaces corrupted data points based on hardware clock discontinuity counts and horizontal standard deviation thresholds.",
+    "Flags coordinates as outliers using haversine distance thresholds between consecutive timesteps and replaces them with the mean of adjacent points, then smooths latitude and longitude using a Savitzky-Golay filter.",
+    "Filters satellites using carrier frequency error (<2MHz), elevation angle (>10\u00b0), C/N0 (>15 dB-Hz), and multipath flags.",
+    "Applies carrier smoothing to pseudoranges by detecting cycle slips and merging accumulated delta range with pseudorange offsets.",
+    "Corrects pseudoranges for satellite clock bias, ISRB, ionospheric, and tropospheric delays.",
+    "Estimates position and velocity via robust WLS using scipy.optimize.least_squares.",
+    "Detects outliers using up-velocity and height thresholds, replaces them with NaNs, and interpolates using spline methods.",
+    "Converts ECEF coordinates to geodetic lat/lon using pymap3d.",
+    "Extracts latitude and longitude values into separate lists per submission; no additional cleaning or normalization is applied.",
+    "Extracts latitude and longitude values per row, applies separate nearest-neighbor searches for each coordinate, and computes a weighted blend of the three closest predictions using fixed coefficients (1.13, -0.16, 0.03 for latitude; 1.27, -0.27, 0.00 for longitude).",
+    "None explicitly applied; raw prediction values are extracted from CSV files and stored in lists for nearest-neighbor computation."
+  ],
+  "features_engineering": [
+    "Base station coordinates updated to account for tectonic plate movement.",
+    "RTKLIB configuration tuned for carrier phase/pseudorange weighting, L1+L2+L5 frequency usage, combined forward/backward solution type, elevation mask (5\u00b0), SNR masks per frequency, and ambiguity resolution settings.",
+    "Carrier-smoothed pseudorange (pr_smooth) derived from accumulated delta range and pseudorange offsets.",
+    "Satellite selection flags based on signal quality metrics.",
+    "Corrected pseudorange/pseudorange rate incorporating clock bias, ISRB, and atmospheric delays.",
+    "WLS-derived covariance matrices for Kalman filter weighting."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scipy",
+    "pymap3d",
+    "matplotlib",
+    "scikit-learn",
+    "seaborn",
+    "plotly",
+    "tqdm",
+    "requests",
+    "subprocess",
+    "multiprocessing",
+    "android_rinex",
+    "rtklib-py",
+    "skopt"
+  ],
+  "loss_functions": [
+    "soft_l1"
+  ],
+  "cv_strategies": [
+    ":[",
+    ""
+  ],
+  "ensembling": [
+    "Uses row-wise nearest-neighbor blending where predictions from multiple submissions are combined using fixed coefficients applied to the closest neighbors in prediction space, outperforming standard global weighted averaging.",
+    "The author notes that weighted combinations of multiple RTKLIB solutions using different configuration parameters could outperform single solutions, and mentions merging results from two config files to improve leaderboard scores, though the notebook itself focuses on a single configuration pipeline.",
+    "Applies a row-wise weighted combination of predictions from multiple submissions, using fixed coefficients on the nearest neighbors found via sklearn's NearestNeighbors to adaptively blend latitude and longitude separately.",
+    "Uses row-wise NearestNeighbors to find the closest predictions across six submission files for each sample, then applies a fixed weighted combination of the nearest neighbors' values to generate a blended prediction per row.",
+    "Uses row-wise nearest neighbor proximity to dynamically select and weight predictions from four public submissions, processing latitude and longitude independently with fixed coefficients applied to the closest points."
+  ],
+  "insights": [
+    "Carrier smoothing effectively reduces pseudorange noise by leveraging continuous carrier phase observations.",
+    "Robust optimization with soft_l1 loss handles GNSS outliers more reliably than ordinary least squares.",
+    "Forward-backward Kalman smoothing improves trajectory continuity by fusing position and velocity with their estimated covariances.",
+    "Simple threshold-based outlier detection and spline interpolation provide a practical cleanup step for deterministic positioning pipelines.",
+    "Geodetic coordinate conversion must account for the WGS84 ellipsoid's eccentricity to avoid positional drift.",
+    "Spline interpolation is a robust method for aligning asynchronous GNSS timestamps with ground truth records.",
+    "Simple mathematical transformations can serve as a strong baseline for geospatial localization competitions.",
+    "Global fixed coefficients in ensembling can improve overall scores while worsening individual row predictions.",
+    "Applying nearest-neighbor logic per row allows adaptive combination of submissions based on local prediction proximity.",
+    "Separating latitude and longitude calculations during nearest-neighbor fitting improves accuracy despite increasing computation time.",
+    "Raw GNSS data exhibits significant positional noise during low-speed or stationary driving conditions.",
+    "Interpolating ECEF coordinates to match ground truth timestamps is necessary due to sampling rate mismatches.",
+    "Averaging coordinates during detected stationary periods effectively reduces prediction noise without complex modeling.",
+    "Carrier phase observations combined with differential positioning relative to a known base station significantly reduce satellite orbital, clock, and atmospheric errors compared to absolute baseline solutions.",
+    "Hardware clock discontinuities in raw Android logs corrupt carrier phase measurements and must be detected via log flags and handled point-by-point rather than discarding entire datasets.",
+    "Base station coordinates drift over time due to tectonic plate movement and require periodic updates for accurate differential solutions.",
+    "Timestamp misalignment between RTKLIB outputs and submission templates requires interpolation to avoid submission errors.",
+    "Signal strength weighting and IMU integration offer promising avenues for improving smartphone GNSS accuracy beyond elevation-based weighting.",
+    "Simple signal processing techniques like outlier correction and Savitzky-Golay filtering can significantly improve GNSS trajectory accuracy when combined with hyperparameter optimization.",
+    "Bayesian optimization efficiently searches the joint parameter space for outlier thresholds and filter settings without grid search overhead.",
+    "The scoring metric relies on quantiles (median and 95th percentile) of haversine distances, emphasizing robustness to extreme errors.",
+    "Adaptive per-row weighting based on prediction proximity can outperform static global coefficients in coordinate ensembling.",
+    "Processing latitude and longitude independently during nearest-neighbor matching preserves coordinate alignment and improves blending accuracy."
+  ],
+  "critical_findings": [
+    "Velocity estimation accuracy is device-dependent, requiring increased covariance scaling for XiaomiMi8.",
+    "Carrier phase cycle slips and pseudorange jumps must be explicitly detected and reset to maintain smoothing continuity.",
+    "The competition scoring metric combines median and 95th percentile distance errors, making robustness to large outliers critical.",
+    "The baseline GNSS predictions are particularly noisy when the vehicle is moving slowly or completely stopped.",
+    "The dataset naturally clusters into two distinct geographic regions (San Francisco and Los Angeles) based on latitude.",
+    "Hardware clock discontinuities in the raw Android logs corrupt carrier phase measurements, making RTKLIB solutions worse than Google's baseline for those specific rides if not filtered.",
+    "Multi-day UTC boundaries in training data cause navigation/base station retrieval failures with the provided single-day download script.",
+    "Ignoring receiver-reported cycle slip flags entirely works better than relying on them completely, as consistency checks prove more robust for smartphone receivers.",
+    "The author explicitly notes that velocity estimation is specifically unreliable for the XiaomiMi8 device, necessitating increased variance in the Kalman filter.",
+    "Carrier phase jumps and pseudorange jumps are detected via squared thresholds (1.5m\u00b2 and 22m\u00b2 respectively) to identify and reset cycle slips.",
+    "The competition scoring metric relies on a combination of the median and 95th percentile distance errors rather than a simple mean."
+  ],
+  "what_did_not_work": [
+    "Standard global weighted averaging with fixed coefficients yields worse results and is unsuitable for challenge submission compared to the proposed row-wise coordinate method.",
+    "Relying solely on receiver-reported cycle slip flags is less effective than using internal consistency checks for smartphone receivers.",
+    "Using a single base station for all datasets fails due to geographic spread and tectonic drift.",
+    "The single-day UTC navigation download script fails for training rides crossing UTC day boundaries."
+  ],
+  "notable_individual_insights": [
+    "votes 360 (Carrier Smoothing + Robust WLS + Kalman Smoother): Velocity estimation accuracy is device-dependent, requiring increased covariance scaling for XiaomiMi8.",
+    "votes 321 (GSDC2 - baseline submission): Geodetic coordinate conversion must account for the WGS84 ellipsoid's eccentricity to avoid positional drift.",
+    "votes 260 (GSDC22 - Coordinate with NearestNeighbors): Global fixed coefficients in ensembling can improve overall scores while worsening individual row predictions.",
+    "votes 156 (Getting started with RTKLIB): Hardware clock discontinuities in raw Android logs corrupt carrier phase measurements and must be detected via log flags and handled point-by-point.",
+    "votes 155 (GSDC2 - Savgol Filter + Outlier Removal with BO): Bayesian optimization efficiently searches the joint parameter space for outlier thresholds and filter settings without grid search overhead.",
+    "votes 148 (GSDC22 - Coordinate with NearestNeighbors [V3]): Separating latitude and longitude calculations during nearest-neighbor fitting improves accuracy despite increasing computation time."
+  ]
+}

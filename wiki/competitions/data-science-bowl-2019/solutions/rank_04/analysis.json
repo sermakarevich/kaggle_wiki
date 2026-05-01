@@ -1,0 +1,68 @@
+{
+  "summary": "The author achieved 4th place privately by blending neural networks and tree-based models, prioritizing stability over score maximization due to limited data. A core strategy involved labeling the test set identically to the training set and incorporating it directly into training. The pipeline relied on TF-IDF tokenization of event sequences, hand-crafted temporal and attempt-based features, and a multi-level stacking ensemble. Advanced architectures like Transformers and Graph NNs were explicitly abandoned as they proved unstable or too heavy for the dataset.",
+  "extensive_summary": "## Core Philosophy & Data Strategy\nThe author prioritized model stability over marginal score improvements, noting that the dataset was too small to support complex architectures without risking overfitting. A key strategic move was labeling the test set using the exact same procedure as the training data and incorporating it directly into the training pipeline. To capture temporal dynamics, the author applied TF-IDF on sequences of events, where each `event_id` was tokenized as a combination of `title + event_code + correct_flag + incorrect_flag`. The author observed that while the exact order of events might be less critical, an RNN architecture effectively handled their presence in a user's history.\n\n## Feature Engineering & Model Architecture\nThe primary neural network combined TF-IDF features with an RNN processing the last 64 titles. Additional hand-crafted features included a title embedding (dim=7), counts and ratios of correct/incorrect attempts per title, the log of time in seconds between title starts, and counts/ratios of correct/incorrect attempts in previous similar titles. Although raw counters improved private LB scores, they were ultimately abandoned to preserve stability. Tree-based models (LightGBM, XGBoost, CatBoost) were also trained alongside the neural networks.\n\n## Stacking & Validation Approach\nThe final submission relied on a 3-level stack. The 0-level combined NN folds-in-folds (5 outer, 5 inner), LightGBM, and CatBoost. The 1st level fed into MLP and LightGBM, while the 2nd level applied Ridge regression. Initially, the author attempted complex validation schemes, but ultimately abandoned efforts to correlate validation with the public LB. Instead, they adopted a very simple validation scheme without `installation_id` groups, concluding that if changing column order drastically changed the score, the approach was fundamentally flawed.\n\n## What Failed\nSeveral advanced approaches proved counterproductive. Transformers, GPT-2, and BERT vectors trained on predicting `event_id`, `title`, or `title+accuracy_group` were deemed useless. Graph NNs also failed. Additionally, applying a Transformer directly to a sequence of events was too fat for the small amount of data available.",
+  "rank": 4,
+  "competition_flow": "Raw data is labeled identically for train and test sets, followed by TF-IDF tokenization of event sequences and hand-crafted temporal/attempt features, which feed into a multi-level stacking ensemble of RNNs, tree models, and Ridge regression to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Test set labeled with the same procedure as train and used in training.",
+    "TF-IDF applied to sequences of events where each event_id is coded as title + event_code + correct_flag + incorrect_flag.",
+    "Prioritized model stability over score maximization due to small data size."
+  ],
+  "features_engineering": [
+    "TF-IDF on event sequences.",
+    "Title embedding (dim=7).",
+    "Number of correct/incorrect attempts per title.",
+    "Ratio of correct to incorrect attempts.",
+    "Log of time in seconds between title starts.",
+    "Number of correct/incorrect attempts in previous similar titles.",
+    "Ratio of previous attempts."
+  ],
+  "models": [
+    "RNN",
+    "MLP",
+    "LightGBM",
+    "CatBoost",
+    "Ridge"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "catboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Folds-in-folds (5 outer, 5 inner) for neural networks, combined with a simple validation scheme without installation_id grouping for other models; abandoned efforts to correlate validation with public LB.",
+  "ensembling": "A 3-level stacking pipeline combines 0-level NN folds-in-folds, LightGBM, and CatBoost; 1st-level MLP and LightGBM; and 2nd-level Ridge regression, with the best submission selected from the blend.",
+  "insights": [
+    "The test set can be labeled using the same procedure as the training set and directly used in training.",
+    "When working with limited data, model stability should be prioritized over chasing marginal score gains.",
+    "If altering column order significantly impacts the score, the modeling approach is likely unstable."
+  ],
+  "critical_findings": [
+    "Transformers, GPT-2, and BERT vectors trained on event_id/title/accuracy proved useless for this task.",
+    "Transformers applied to event sequences were too computationally heavy for the small dataset.",
+    "Including raw counters improved private LB scores but was abandoned to maintain stability."
+  ],
+  "what_did_not_work": [
+    "Transformers, GPT-2 and BERT vectors trained on predict event_id, title, title+accuracy_group and so on.",
+    "Graph NN.",
+    "Transformer on a sequence of events."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's kernel on stabilizing coefficients and counters",
+      "url": "https://www.kaggle.com/sergeifironov/bowl-stabilize-coefs-cntrs-all5"
+    },
+    {
+      "description": "Discussion thread on stacking",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2019/discussion/127312"
+    },
+    {
+      "description": "Discussion thread on validation strategy",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2019/discussion/125001"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2019/discussion/127210"
+}

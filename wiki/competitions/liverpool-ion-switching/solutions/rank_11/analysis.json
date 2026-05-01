@@ -1,0 +1,89 @@
+{
+  "summary": "The author achieved 11th place in a signal classification competition by prioritizing rigorous signal preprocessing over complex modeling. Key technical decisions included implementing an auto-tuned 50Hz notch filter to remove AC hum, developing a peak alignment algorithm to synchronize channel distributions across batches, and using unscaled target encoding of binned signals. The final pipeline relied on a WaveNet + LSTM architecture, blending ~40 models, and applying a custom macro-F1 optimizer calibrated on simulated private test distributions to avoid public leaderboard leakage.",
+  "extensive_summary": "## Preprocessing & Signal Cleaning\nThe author began with drift-free data and immediately removed outlier training segments that exhibited extreme noise not present in the test set. A major focus was eliminating the ~50Hz AC hum from the amplifier. Instead of using a fixed frequency, the author computed the FFT per batch, identified the exact peak frequency (which varied slightly between 49.99Hz and 50.01Hz), and applied an auto-tuned scipy `iirnotch` filter with an optimized Q value to minimize variance without distorting surrounding frequencies.\n\n## Peak Alignment & Feature Engineering\nTo address misaligned channel peaks across batches, the author developed a peak alignment routine that minimizes the weighted median difference between a shift group and base groups based on `open_channels`. This step was critical but introduced overfitting risk since test channels were unknown. For features, the signal was binned using `KBinsDiscretizer` and passed through `category-encoders` for target encoding. Crucially, the target encoding was left unscaled while all other features were normalized. Additional features included lags (\u00b11 to \u00b15), squared signal, and DC/50Hz frequency components.\n\n## Model Architecture & Training\nThe core model adapted a WaveNet architecture (originally from a Kaggle kernel) and appended an LSTM layer (size 92 proved optimal) followed by a softmax output. GaussianNoise layers were inserted between WaveNet blocks. Signal flipping was used for both training augmentation and Test-Time Augmentation (TTA). The author extensively ablated hyperparameters, finding that GRUs, different activation functions, varying noise levels, and learning rate schedules yielded no consistent gains.\n\n## Ensembling & Post-Processing\nIn the final phase, ~40 submissions were blended by averaging raw probabilities (or weighting by public LB rank). To handle the macro-F1 metric's sensitivity to class imbalance, the author built a custom `ArgmaxF1Optimizer` that applies a power exponent to class counts using raw probabilities. To safely determine this exponent for the private test set, the author simulated the exact distribution of OOF predictions 100 times, matched them to public/private test splits, and averaged the optimal exponents across simulations. This rigorous calibration prevented over-optimization on the public leaderboard.",
+  "rank": 11,
+  "competition_flow": "Raw drift-free signal data is cleaned via outlier filtering and auto-tuned 50Hz notch filtering, aligned via median-based peak shifting, enriched with binned target encoding and lag features, trained on a WaveNet+LSTM architecture, blended into ~40 models, and post-processed using a macro-F1 optimizer calibrated on simulated private test distributions.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed outlier training data via time-based filtering",
+    "Applied auto-tuned 50Hz notch filter using FFT and scipy to remove AC hum",
+    "Aligned channel peaks by minimizing weighted median differences across batches",
+    "Signal flipping for training augmentation and TTA"
+  ],
+  "features_engineering": [
+    "Target encoding of signal binned via KBinsDiscretizer (unscaled)",
+    "Lag features (\u00b11 to \u00b15 samples)",
+    "Squared signal feature",
+    "DC and 50Hz frequency features"
+  ],
+  "models": [
+    "WaveNet",
+    "LSTM"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "scipy",
+    "category-encoders",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Blended raw probabilities from ~40 models (straight average or weighted by public LB rank), followed by a custom macro-F1 optimizer calibrated on simulated private test distributions.",
+  "insights": [
+    "Target encoding should remain unscaled while other features are normalized to preserve its predictive signal.",
+    "Peak alignment is critical for signal consistency but introduces overfitting risk when test set channels are unknown.",
+    "Post-processing thresholds must be carefully validated against simulated private test distributions to avoid public leaderboard leakage."
+  ],
+  "critical_findings": [
+    "The 50Hz AC noise frequency varies slightly per batch, requiring an auto-tuned notch filter rather than a fixed frequency.",
+    "Rounding the signal to two decimal places effectively acts as binning, which significantly improved target encoding performance."
+  ],
+  "what_did_not_work": [
+    "GRU layers",
+    "GRU + LSTM concatenation",
+    "Changing activation functions",
+    "Varying GaussianNoise levels",
+    "Different LSTM sizes (except 92)",
+    "Different learning rate setups",
+    "Modeling classes separately",
+    "Removing training data to match test distribution",
+    "Adding raw noise to the signal"
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "https://www.researchgate.net/publication/221816197_Model-based_peak_alignment_of_metabolomic_profiling_from_comprehensive_two-dimensional_gas_chromatography_mass_spectrometry",
+      "url": "https://www.researchgate.net/publication/221816197_Model-based_peak_alignment_of_metabolomic_profiling_from_comprehensive_two-dimensional_gas_chromatography_mass_spectrometry",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Public kernel for 5kfold LGBM tracking",
+      "url": "https://www.kaggle.com/robikscube/ion-switching-5kfold-lgbm-tracking"
+    },
+    {
+      "description": "1D CNN U-Net implementation",
+      "url": "https://www.kaggle.com/kmat2019/u-net-1d-cnn-with-keras"
+    },
+    {
+      "description": "WaveNet Keras implementation",
+      "url": "https://www.kaggle.com/siavrez/wavenet-keras"
+    },
+    {
+      "description": "Frequency domain filtering kernel",
+      "url": "https://www.kaggle.com/johnoliverjones/frequency-domain-filtering"
+    },
+    {
+      "description": "Electric noise removal notebook",
+      "url": "https://www.kaggle.com/kakoimasataka/remove-pick-up-electric-noise"
+    },
+    {
+      "description": "Bengali AI CV19 discussion on macro recall",
+      "url": "https://www.kaggle.com/c/bengaliai-cv19/discussion/136021"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/liverpool-ion-switching/discussion/154264"
+}

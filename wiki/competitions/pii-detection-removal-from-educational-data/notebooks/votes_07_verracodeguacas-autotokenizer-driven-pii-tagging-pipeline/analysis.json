@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook implements an end-to-end inference pipeline for token-level PII detection, emphasizing precise token alignment and hybrid post-processing. It details a custom tokenization strategy that reconstructs original text from tokens and trailing whitespace, maps subword predictions back to canonical token indices, and aggregates multi-model outputs via weighted soft voting. The pipeline applies selective confidence thresholding to the highly imbalanced \"O\" label and supplements model predictions with regex-based detection for structured entities like emails and phone numbers. Readers should learn how calibrated thresholding, rigorous alignment, and rule-based supplementation collectively optimize recall for rare PII types under an F0.5 metric.",
+  "purpose": "inference",
+  "competition_flow": "Loads test documents and token sequences, reconstructs text for transformer tokenization, aggregates weighted predictions from multiple fine-tuned models, applies selective thresholding for the \"O\" label, supplements with regex-based entity detection, and formats the output as a CSV submission.",
+  "data_reading": [
+    "pd.read_json and json.load to load train.json and test.json from Kaggle inputs",
+    "Constructs a datasets.Dataset with full_text, document, tokens, and trailing_whitespace columns"
+  ],
+  "data_processing": [
+    "Custom tokenization reconstructing text from tokens and trailing whitespace with character-to-token mapping",
+    "Subword-to-token alignment using offset_mapping and token_map to preserve canonical boundaries",
+    "Selective confidence thresholding for the \"O\" label (threshold=0.99) to override argmax when model certainty is low",
+    "Regex-based matching for emails and phone numbers, mapped back to token spans via spacy and custom find_span"
+  ],
+  "features_engineering": [],
+  "models": [
+    "AutoModelForTokenClassification (DeBERTa/Mixtral)"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "datasets",
+    "torch",
+    "numpy",
+    "scipy",
+    "pandas",
+    "spacy",
+    "re"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Weighted soft voting across multiple transformer models, where predictions are saved to disk, summed, and normalized by total weight to produce a consensus probability distribution.",
+  "insights": [
+    "Precise token alignment is mandatory to avoid unscorable predictions when subword boundaries shift.",
+    "The \"O\" label's class imbalance requires selective thresholding to prevent systematic under-detection of rare entities.",
+    "Weighted ensembling smooths idiosyncratic errors and calibrates uncertainty across diverse model architectures.",
+    "Hybrid rule-based post-processing significantly boosts recall for highly structured PII types that transformers may miss."
+  ],
+  "critical_findings": [
+    "Direct argmax across all labels causes systematic under-detection of rare entities due to the overwhelming prevalence of the \"O\" label.",
+    "Altering token boundaries or normalizing whitespace breaks alignment and renders predictions unscorable regardless of model confidence."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/verracodeguacas/autotokenizer-driven-pii-tagging-pipeline",
+  "votes": 407
+}

@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook demonstrates a baseline multi-class classification pipeline for the PLAsTiCC-2018 astronomy competition using LightGBM. It aggregates time-series photometric measurements by object ID, merges them with metadata, and trains five LightGBM classifiers via stratified 5-fold cross-validation. The author emphasizes handling severe class imbalance through a custom weighted log-loss and implements a specific probability calibration step for the unknown class (99) during inference. Readers should learn how to efficiently process large astronomical time-series data in memory-constrained environments, engineer flux-based aggregations, and manage multi-class probability outputs for rare or unseen classes.",
+  "purpose": "baseline",
+  "competition_flow": "Loads raw photometric time-series and metadata CSVs, aggregates flux features by object ID, trains five LightGBM classifiers with stratified 5-fold CV and a custom weighted log-loss, and generates chunked predictions for the test set with post-processing for the unknown class.",
+  "data_reading": [
+    "Reads training_set.csv, training_set_metadata.csv, test_set.csv, and test_set_metadata.csv using pandas pd.read_csv, with test data loaded in chunks of 5,000,000 rows to manage memory."
+  ],
+  "data_processing": [
+    "Groups time-series data by object_id and applies aggregations (min, max, mean, median, std, var, sum) on flux and passband features, fills missing values with training set means, and processes test data in chunks to prevent memory overflow."
+  ],
+  "features_engineering": [
+    "Computes flux_ratio_sq and flux_by_flux_ratio_sq from raw flux and flux_err, aggregates passband, flux, flux_err, and detected features by object ID, and adds derived features: flux_diff, flux_dif2 (range/mean), flux_w_mean (weighted mean flux), and flux_dif3 (range/weighted_mean)."
+  ],
+  "models": [
+    "LightGBM (LGBMClassifier)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "lightgbm",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "Custom multi-class weighted log loss with class weights derived from target distribution"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=1)",
+  "ensembling": "Averages the probability predictions from the five trained LightGBM models and applies a post-processing step for class 99 by computing the product of (1 - probability) for all other classes and scaling it by 0.14.",
+  "insights": [
+    "Aggregating time-series photometric data by object ID is an effective and memory-efficient approach for multi-class classification in this competition.",
+    "Handling class imbalance requires custom weighted loss functions rather than relying on standard evaluation metrics.",
+    "The unknown class (99) probability should be derived from the complement of other class probabilities and scaled to match the expected distribution.",
+    "Processing large test sets in chunks prevents memory overflow during inference and allows scalable prediction generation."
+  ],
+  "critical_findings": [
+    "Aggregating mjd (time) features was explicitly dropped based on competition advice, indicating they were ineffective or potentially problematic for this task.",
+    "Class 99 is absent from the training set but requires special probability calibration during inference to avoid biased predictions."
+  ],
+  "what_did_not_work": [
+    "Aggregating mjd features was explicitly dropped based on competition advice, indicating they were ineffective or problematic for this task."
+  ],
+  "source_url": "https://www.kaggle.com/code/ogrellier/plasticc-in-a-kernel-meta-and-data",
+  "votes": 259
+}

@@ -1,0 +1,50 @@
+{
+  "summary": "The authors achieved first place by implementing a two-stage pipeline that combines object detection with a classification re-scoring mechanism, followed by temporal post-processing. Instead of introducing novel architectures, they focused on rigorous local cross-validation optimization, specifically tuning the F2 metric throughout the entire process. Key technical choices included patching high-resolution images for detection, binning IoU values for classification targets, and applying aggressive regularization (high dropout/drop_path) to the re-scoring models. The pipeline leveraged an ensemble of YOLOv5 detectors and classification models, refined through consistent metric alignment and temporal IoU boosting.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a strict two-stage approach: object detection followed by classification re-scoring, with a final temporal post-processing step. The team prioritized optimizing their local cross-validation F2 score from day one, ensuring that every modification directly improved the validation metric.\n\n## Object Detection Stage\nThey trained six YOLOv5 models: three on full-resolution images (1280x720) and three on cropped patches (512x320). To prepare the patches, original frames were divided into smaller crops, and bounding boxes near the image boundaries were discarded. YOLO hyperparameters were adjusted (`box=0.2`, `iou_t=0.3`), and augmentations were customized by adding rotation, mixup, and `albumentations.Transpose` while removing HSV shifts. After CV optimization, final models were trained on the full dataset and inferred at their training resolutions. The six detection models were ensembled to achieve a CV of 0.716.\n\n## Classification Re-scoring\nPredicted bounding boxes (confidence > 0.01) were cropped into squares extended by 20% and resized to 256x256 or 224x224. Instead of standard classification labels, the authors binned IoU values into seven categories (0.3 to 0.9) and trained the models using BCELoss. Aggressive regularization was critical, with `dropout_rate=0.7` and `drop_path_rate=0.5` yielding significant performance gains. Augmentations included horizontal/vertical flips, transpose, 45\u00b0 rotation, and cutout. The best classification model boosted CV to 0.727, and further ensembling pushed it past 0.73.\n\n## Post-Processing & Validation\nA temporal smoothing technique was applied: high-confidence boxes in frame N defined an \"attention area,\" and overlapping boxes in subsequent frames (N+1 to N+3) received score boosts proportional to their IoU with that area. A tracking method was also tested but abandoned due to marginal gains (+0.002 CV) and added hyperparameter complexity. The team also discovered metric calculation discrepancies among members and standardized on the lowest F2 score to ensure conservative validation.",
+  "rank": 1,
+  "competition_flow": "Raw video frames are processed through an ensemble of YOLOv5 detectors, cropped predictions are re-scored via IoU-binned classification models, and temporal IoU-based boosting is applied before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Image patching (1280x720 to 512x320)",
+    "Boundary box removal",
+    "Crop extension by 20%",
+    "Resizing to 256x256 or 224x224",
+    "IoU binning (7 bins from 0.3 to 0.9)",
+    "Temporal IoU-based score boosting",
+    "Augmentations: rotation, mixup, albumentations.Transpose, HSV removal, hflip, vflip, transpose, 45\u00b0 rotation, cutout"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5",
+    "classification models"
+  ],
+  "frameworks_used": [
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCELoss"
+  ],
+  "cv_strategy": "3-fold cross validation split by video_id, optimized locally using F2 metric.",
+  "ensembling": "Ensemble of 6 YOLOv5 detection models and multiple classification models, followed by temporal IoU-based score boosting.",
+  "insights": [
+    "Consistently optimizing the local cross-validation F2 metric from start to finish was the primary driver of success.",
+    "High dropout (0.7) and drop_path (0.5) rates significantly improved classification model performance.",
+    "Metric calculation discrepancies can occur across team members; using the lowest score ensures conservative validation."
+  ],
+  "critical_findings": [
+    "Binning IoU into 7 categories (0.3 to 0.9) and averaging bin outputs for classification targets effectively re-scored detections.",
+    "Temporal tracking provided only marginal CV gains (+0.002) but was abandoned due to added hyperparameter complexity."
+  ],
+  "what_did_not_work": [
+    "Temporal tracking method was tested but rejected because it introduced two additional hyperparameters with negligible score improvement."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "F2 evaluation script shared by the author for metric alignment",
+      "url": "https://www.kaggle.com/haqishen/f2-evaluation/script"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/discussion/307878"
+}

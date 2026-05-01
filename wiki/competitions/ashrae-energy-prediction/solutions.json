@@ -1,0 +1,94 @@
+{
+  "overall_summary": "The ASHRAE Energy Prediction competition required forecasting building energy consumption using time-series and metadata features. Winning approaches universally prioritized rigorous data cleaning, anomaly detection, and minimal/stable feature sets over complex engineering. Success was driven by site-specific or granular modeling, careful time-aware cross-validation, and carefully tuned ensembling strategies that balanced diversity with robustness.",
+  "competition_flows": [
+    "Raw data is minified via pickle and type downcasting, followed by EDA, baseline modeling with LightGBM or CatBoost, careful cross-validation, feature engineering with target encoding and recursive selection, and final model blending for submission.",
+    "Raw building and meter data is cleaned by manually removing low-value target noise, processed with a minimal feature set, fed into site-specific bagged XGBoost/LightGBM/CatBoost/FFNN models, post-processed with mean scaling, and combined via a weighted ensemble for submission.",
+    "Raw building and weather data was cleaned of anomalies and timezone mismatches, engineered with time-series and categorical features, fed into diverse CatBoost/LightGBM/MLP models trained on granular subsets with rolling window CV, and combined via a generalized weighted mean ensemble of top public LB submissions.",
+    "Raw time-series energy data was cleaned using over 100 manually derived outlier rules, reduced to 18 selected features, and fed into a weighted ensemble of 32 LightGBM models trained on split time periods, with final predictions adjusted via clipping and piecewise linear post-processing before submission.",
+    "Raw data was preprocessed by trimming leading zeros via cumulative mean thresholds and engineered with a \"feels like\" humidity feature before being fed into a CatBoost model tuned via parameter optimization for a ~1.09 LB submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Data minification using pickle format and careful type downcasting to reduce memory and speed up loading",
+    "Outlier imputation",
+    "Categorisation of features",
+    "Manual removal of low-value target noise rows per building to avoid heuristic edge cases.",
+    "Remove anomalies (long streaks, spikes, visual inspection validated across sites)",
+    "Impute missing temperature values using linear interpolation",
+    "Correct timezone mismatch between train/test and weather metadata",
+    "Target transformation: log1p(meter_reading) and log1p(meter_reading/square_feet)",
+    "Cyclic encoding of periodic features",
+    "Manual time-series outlier detection using >100 heuristic rules",
+    "Clipping predictions to [0.1, 10.5] before log1p",
+    "Piecewise linear transformation for post-processing",
+    "Time-based train/val splits for validation",
+    "Trimmed leading zeros for site_id=0 using an empirical cumulative mean threshold to handle probable outliers.",
+    "Handled gaps/noise in resampled data."
+  ],
+  "features_engineering": [
+    "Target encoding",
+    "Mean encoding",
+    "Outlier imputation",
+    "Categorisation",
+    "Recursive feature elimination",
+    "Recursive feature acceptance",
+    "Permutation importance",
+    "Minimal feature set (<30 features); avoided complex lag features to ensure stability and extrapolation.",
+    "Raw train/test, weather, and building metadata",
+    "Categorical interactions (building_id + meter)",
+    "Time series features (holiday flags, time of day)",
+    "Count/frequency features",
+    "Lag temperature features",
+    "Smoothed and 1st/2nd-order differentiated temperature features via Savitzky-Golay filter",
+    "Cyclic encoding of periodic features (e.g., hour_x, hour_y)",
+    "Bayesian target encoding",
+    "Categorical multiplication (e.g., site_id_and_meter)",
+    "Exactly 18 final features selected after extensive testing",
+    "Dew temperature removed despite high importance",
+    "Engineered a \"feels like\" feature using the meteocalc package to calculate relative humidity from air temperature, dew temperature, and wind speed.",
+    "Dropped site_id and building_id features to improve performance."
+  ],
+  "models": [
+    "LightGBM",
+    "CatBoost",
+    "Linear regression",
+    "XGBoost",
+    "Feed-forward Neural Network",
+    "MLP"
+  ],
+  "frameworks_used": [
+    "LightGBM",
+    "CatBoost",
+    "Optuna",
+    "numpy",
+    "meteocalc"
+  ],
+  "loss_functions": [
+    "RMSLE",
+    "RMSE",
+    "Custom loss function"
+  ],
+  "cv_strategies": [
+    "4/4/4 train/skip/validate split for feature validation; training the final model on all months and all buildings to align with the LB.",
+    "4-fold and 5-fold CV on month from training data, plus validation on leaked data.",
+    "K-Fold CV with rolling consecutive months as validation set, using multiple shifting validation schemes across the 12-month cycle to ensure model diversity.",
+    "Time-based splits: [1-6] train / [7-12] valid, [7-12] train / [1-6] valid, [1-9] train / [10-12] valid, plus site-specific validation on sites 0, 1, 2, 15."
+  ],
+  "ensembling": [
+    "Model blending works and can yield a 1-2% RMSLE improvement, while stacking is noted to overfit heavily on the test set and is generally avoided.",
+    "Weighted average of bagged XGBoost, LightGBM, CatBoost, and FFNN predictions, with weights determined by CV, LB, leak scores, and intuition, applied separately per site and meter combination.",
+    "They combined predictions using a generalized weighted mean tuned with Optuna, averaged log-transformed values (`expm1(mean(log1p(x)))`), and finalized the submission as a plain average of their top 4 public LB submissions, while also incorporating external leak-free kernels.",
+    "The final submission combined 32 LightGBM models averaged across 4 random seeds each, with dynamically optimized weights favoring recent [7-12] training data for later test periods and older [1-6] data for sparse test periods, followed by prediction clipping and piecewise linear adjustments.",
+    "Selected the 2 best solutions without leaked data for final submission."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank null (Energy prediction - small summary): External data (weather, geo, wealth, building condition) is mandatory because the provided features are insufficient.",
+    "rank 2 (2nd Place Solution): Removing noisy low-value target observations significantly boosts model performance.",
+    "rank 1 (1st Place Solution Team Isamu & Matt): Standardizing the target by square footage adds valuable diversity to ensembles.",
+    "rank 497 ([497th place shake down solution] PUBLIC LB 1st place solution): Dew temperature should be removed despite high feature importance because it harms the contribution of air temperature and degrades CV performance.",
+    "rank null (Final findings/thoughts (UPD: site_id=13 public data)): Combining air temperature, dew temperature, and wind speed into a single \"feels like\" feature provides higher feature importance than using the individual metrics separately."
+  ]
+}

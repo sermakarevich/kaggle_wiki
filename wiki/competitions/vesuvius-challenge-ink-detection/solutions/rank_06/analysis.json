@@ -1,0 +1,69 @@
+{
+  "summary": "The author achieved 6th place using an ensemble of EfficientNet and SegFormer models for a document segmentation task. A key insight was that the test data appeared rotated, so they concatenated image fragments, rotated them clockwise for inference, and rotated predictions back, which significantly boosted the leaderboard score. They also incorporated IR images into the training data, which improved both cross-validation and leaderboard scores. The pipeline involved careful threshold tuning using percentile ranking and adjusting the number of CV folds to mitigate overfitting.",
+  "extensive_summary": "## Inference Pipeline & Data Handling\nThe author structured the inference process around the hypothesis that test images were rotated. To address this, fragments A and B of the test images were concatenated along axis 1, rotated clockwise, and passed through the models. Predictions were then rotated counter-clockwise back to their original orientation and split into fragments. This approach eliminated zero-padding artifacts at the fragment boundary and allowed continuous inference, yielding a substantial leaderboard boost (0.58 \u2192 0.74). Inference was skipped for areas where the mask value was 0 to save time.\n\n## Thresholding Strategy\nTo handle signal instability, the author implemented a percentile-based thresholding function that ranks all pixel values and normalizes them. This method provided stable thresholds for both inference and ensembling. While the public LB optimal threshold was 0.96, simulations on partial data revealed that lowering the threshold slightly (to 0.95) better captured text in the majority of the image. Consequently, two submissions were made with different thresholds (0.96 and 0.95).\n\n## Training & Model Architecture\nTraining utilized an ensemble of EfficientNet variants (B4, B6, B7, B8, EfficientNetV2-L) and SegFormer B3. IR images were successfully integrated into the training data, improving both CV and LB scores. Models were trained with a stride of `image size // 4`, Adam optimizer, cosine schedule with warmup (0.1), gradient norm clipping at 10, and `SoftBCEWithLogitsLoss`. Training excluded masked (0) regions. TTA consisted of horizontal flips.\n\n## Cross-Validation & Ensembling\nThe author increased the number of CV folds from 5 to 7, and later to 10, noting that higher fold counts improved both CV and LB scores. Final predictions were combined via simple mean averaging across models.\n\n## Key Lessons & Failed Attempts\nLarger models (ConvNext, Mask2Former, Swin Transformer + PSPNet, BeiT, SegFormer B4/B5) generally overfitted to the CV set but performed poorly on the LB, likely due to limited training data. Only SegFormer B3 maintained high LB scores. Pre-training on IR images and adding EMNIST external data improved CV but degraded LB performance, so they were excluded from the final submission.",
+  "rank": 6,
+  "competition_flow": "Raw image fragments are concatenated and rotated for inference, passed through an ensemble of EfficientNet and SegFormer models with horizontal flip TTA, thresholded via percentile ranking, and averaged to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Concatenated fragments A and B along axis 1",
+    "Rotated images clockwise for inference and counter-clockwise for predictions",
+    "Skipped inference on areas with mask value 0",
+    "Incorporated IR images into training data",
+    "Excluded masked (0) regions during training",
+    "Horizontal flip TTA"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet",
+    "EfficientNetV2-L",
+    "SegFormer",
+    "ConvNext",
+    "Mask2Former",
+    "Swin Transformer + PSPNet",
+    "BeiT",
+    "mobilevit"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "numpy"
+  ],
+  "loss_functions": [
+    "SoftBCEWithLogitsLoss"
+  ],
+  "cv_strategy": "7-fold cross-validation, 10-fold cross-validation, fulltrain",
+  "ensembling": "Final predictions were combined using a simple mean average across all models, with two separate submissions applying different percentile-based thresholds (0.96 and 0.95) to optimize text extraction versus noise reduction.",
+  "insights": [
+    "Rotating concatenated test fragments and rotating predictions back significantly boosted the leaderboard score.",
+    "Increasing the number of CV folds from 5 to 10 improved both cross-validation and leaderboard scores.",
+    "Incorporating IR images into the training data provided a measurable boost in both CV and LB scores.",
+    "Larger segmentation models tend to overfit to the CV set when training data is limited, requiring careful architecture selection."
+  ],
+  "critical_findings": [
+    "While a threshold of 0.96 was optimal for the public LB, lowering it to 0.95 better captured text in the majority of the image and slightly improved the private LB.",
+    "SegFormer B3 was the only version that maintained high LB scores despite larger versions (B4-B5) showing better CV performance, likely due to overfitting on limited data."
+  ],
+  "what_did_not_work": [
+    "Pre-training using IR images improved CV but declined LB scores.",
+    "Including EMNIST external data improved CV but deteriorated LB scores.",
+    "Larger models (ConvNext, Mask2Former, Swin Transformer + PSPNet, BeiT, SegFormer B4/B5) overfitted to CV and performed poorly on LB."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/chumajin/kaggle-VCID",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline notebook for 2.5D segmentation",
+      "url": "https://www.kaggle.com/code/tanakar/2-5d-segmentaion-baseline-training/comments"
+    },
+    {
+      "description": "2nd place solution reference for thresholding",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417255"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417274"
+}

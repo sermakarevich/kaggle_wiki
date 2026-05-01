@@ -1,0 +1,122 @@
+{
+  "summary": "The author secured 1st place by leveraging large-scale pre-trained vision transformers (ViT-L and ViT-H from Laion) and fine-tuning them for image embedding retrieval. Key technical choices included a two-stage fine-tuning process (linear projection head first, then backbone with a lower learning rate), strategic dataset iteration, and specific training tricks like freezing the final FC layer and adding dropout to prevent overfitting. The author also discovered that using fewer dimensions for mean pooling prevents feature vanishing and that ensemble benefits depend on embedding space variance. Final performance was achieved by carefully tuning resolution and patch overlap, ultimately reaching a private LB score of 0.728.",
+  "extensive_summary": "The author began by exploring pre-trained weights without training, discovering that larger datasets (like Laion-400M) yield better embeddings than ImageNet-22K. Initial attempts to improve scores via dimensionality reduction (PCA, t-SNE) or random projection failed on strong weights, but reducing the number of values used for mean pooling prevented feature vanishing and boosted the baseline score.\n\nTransitioning to fine-tuning, the author adopted a two-stage approach: first training only a linear projection head to downsize embeddings to 64-d using ArcFace loss, then unfreezing the backbone with a lower learning rate. To combat severe overfitting when training the full model, the final FC layer was frozen and dropout was added to the fully connected layers. The author also found that iteratively adding datasets (Products-10k, Shopee, MET Artwork, etc.) was more efficient than training from scratch on each, and that Products-10k provided the most significant individual boost.\n\nA key theoretical insight involved the projection layer F(C, X), where rapidly shifting class central embeddings during full-model training disrupted Euclidean distances between classes. This led to the decision to freeze the FC layer during backbone training. For ensembling, the author noted that models with similar F(C,X) spaces do not ensemble well, but fine-tuning with different hyperparameters/resolutions (224 vs 280) created enough variance to boost scores. Ultimately, switching to a larger Laion-2B ViT-H model, training all datasets simultaneously, and applying a 290 resolution with 4-pixel patch overlap yielded the final winning score.",
+  "rank": 1,
+  "competition_flow": "Collect large-scale pre-trained ViT weights, fine-tune with a two-stage process (linear head then backbone) using ArcFace loss, apply dataset iteration and training tricks (dropout, freezing FC, lower LR), adjust resolution and patch overlap, and ensemble models with different resolutions before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Adjusted input resolutions (224, 280, 290) and applied 4-pixel patch overlap",
+    "Used reduced-dimension mean pooling on embedding vectors to prevent feature vanishing"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ViT-Large",
+    "ViT-Huge",
+    "Laion-400M 31ep weights",
+    "Laion-2B ViT-H weights",
+    "linear projection layer (downsize to 64-d)",
+    "ArcFace head",
+    "EfficientNet-B0"
+  ],
+  "frameworks_used": [
+    "open_clip"
+  ],
+  "loss_functions": [
+    "ArcFace (margin 0.5, s=30)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Ensemble of models fine-tuned with different hyperparameters and resolutions (224 and 280) boosted performance, but was dropped for the larger ViT-H model due to compute constraints.",
+  "insights": [
+    "Using fewer values from embedding vectors for mean pooling prevents feature vanishing and boosts score.",
+    "Fine-tuning the entire backbone with a lower learning rate after the linear head converges improves performance.",
+    "Freezing the final FC layer during backbone training prevents overfitting caused by rapidly shifting class central embeddings.",
+    "Adding dropout to FC layers helps mitigate serious overfitting in this setup.",
+    "Iteratively adding datasets to training is more efficient than training from scratch on each."
+  ],
+  "critical_findings": [
+    "Random projection helps weak weights but harms strong weights like ViT-L.",
+    "Training the full model causes linear projection weights to jump sharply, indicating rapid adaptation that disrupts class relationship distances and causes overfitting.",
+    "Ensemble effectiveness depends on embedding space variance; models with similar F(C,X) spaces do not ensemble well."
+  ],
+  "what_did_not_work": [
+    "PCA",
+    "t-SNE",
+    "Random projection on strong weights",
+    "Training on 6+ epochs for the full model",
+    "Ensemble for ViT-H"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mlfoundations/open_clip",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/LouieShao/1st-Place-Solution-in-Google-Universal-Image-Embedding",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "CLIP",
+      "url": "https://arxiv.org/abs/2103.00020",
+      "arxiv_id": "2103.00020"
+    },
+    {
+      "title": "ArcFace",
+      "url": "https://arxiv.org/abs/2009.05132",
+      "arxiv_id": "2009.05132"
+    },
+    {
+      "title": "Model Soups",
+      "url": "https://arxiv.org/abs/2203.05482",
+      "arxiv_id": "2203.05482"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread on pre-trained weights and leaderboard gaps",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/340043"
+    },
+    {
+      "description": "Thread indicating bad performance after training/fine-tuning",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/338505"
+    },
+    {
+      "description": "Notebook on random vs average max dimension reduction",
+      "url": "https://www.kaggle.com/code/moeinshariatnia/random-vs-avg-max-dim-reduction"
+    },
+    {
+      "description": "Discussion on dataset usage rules",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/337384"
+    },
+    {
+      "description": "Landmark Retrieval 2020 discussion on ArcFace",
+      "url": "https://www.kaggle.com/competitions/landmark-retrieval-2020/discussion/176037"
+    },
+    {
+      "description": "Thread clarifying dataset licensing rules",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/344643"
+    },
+    {
+      "description": "Discussion on training full models and overfitting",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/359161"
+    },
+    {
+      "description": "Discussion on why ensembling failed initially",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/337360"
+    },
+    {
+      "description": "Discussion on ensemble mechanics and F(C,X) spaces",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/339554"
+    },
+    {
+      "description": "Discussion on model soups and ensemble variance",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/340546#1876558"
+    },
+    {
+      "description": "Discussion that prompted switching to Laion-2B ViT-H weights",
+      "url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/353768"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/359316"
+}

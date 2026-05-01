@@ -1,0 +1,58 @@
+{
+  "summary": "The author achieved 3rd place by designing a multi-stage pipeline to extract and refine planetary transit spectra from astronomical time-series data. The core methodology relies on dynamic polynomial fitting to detrend temporal signals and estimate transit depths, combined with heuristic post-processing rules that adapt to signal dynamics. A key insight was segregating post-processing based on spectrum dynamics and applying a global detrending polynomial over a wider wavelength range before refining locally. The pipeline concludes with a per-star PCA step to remove residual noise, significantly improving the final score.",
+  "extensive_summary": "## Pipeline Overview\nThe solution is structured into four sequential stages: data preprocessing, raw spectrum extraction, spectrum postprocessing with sigma estimation, and final refinement via PCA. The entire pipeline runs on CPU with 4 processes, taking approximately 1.5 hours on the test set.\n\n## Data Preprocessing & Weighting\nThe authors adapted the organizers' calibration notebook but introduced targeted modifications to enhance the signal-to-noise ratio. Hot pixels are retained to preserve potential signal information, while only the top 50% of highest-intensity pixels are kept to reduce noise by ~4%. Binning is set to 12 for AIRS-CH0 and 144 for FGS1. Wavelengths are weighted by the ratio of the mean out-of-transit signal to its variance, and a penalty factor is applied to AIRS wavelengths when dead pixels are present, with larger penalties for central pixels.\n\n## Spectrum Extraction & Detrending\nTransit depth estimation relies on polynomial fitting (up to degree 5) of the temporal signal, explicitly excluding ingress and egress transitions. The authors use `scipy.optimize.curve_fit` with a custom model function and high uncertainty on transitions. Noise reduction is achieved by averaging the weighted signal over neighboring wavelengths (N=8 for the first 200 wavelengths, N=20 for lower SNR regions). Ingress/egress transitions are detected via convolutions with the first two derivatives of a Gaussian. A dynamic degree selection process evaluates degrees 2, 4, and 5, penalizing higher degrees with RMS error to prevent overfitting. A crucial refinement involves computing a global detrending polynomial over a wider wavelength range (\u00b1100) first, then applying it to a narrower range with only three parameters (offset, magnitude, transit depth).\n\n## Postprocessing & PCA Refinement\nPostprocessing is heavily heuristic, segregating spectra by their dynamics. Low-dynamics spectra receive an average prediction line, while high-dynamics spectra are adapted directly. An offset correction proportional to the average Rp/Rs ratio is applied to counteract artifacts from incomplete transition detection or limb darkening. After a `savgol` filter and clipping, a PCA step is applied per star (keeping the first 5 components) to remove residual noise, dropping training RMSE from 4.3e-5 to 3.3e-5 and boosting the leaderboard score by 0.015.",
+  "rank": 3,
+  "competition_flow": "Raw astronomical data is calibrated and weighted, then transit depths are extracted via dynamic polynomial fitting and Gaussian convolution for transition detection, followed by heuristic post-processing and sigma estimation, and finally refined with per-star PCA to produce the submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Calibration adapted from organizers' notebook with hot pixels retained and top 50% highest-intensity pixels selected",
+    "Binning set to 12 (AIRS-CH0) and 144 (FGS1)",
+    "Wavelength weighting via mean out-of-transit signal to variance ratio",
+    "Dead pixel penalty factors applied based on location",
+    "Dynamic polynomial degree selection (2, 4, 5) with RMS penalization",
+    "Global detrending polynomial computed over \u00b1100 wavelengths before local refinement",
+    "savgol filtering and clipping envelope applied",
+    "Sigma estimation varies by wavelength, transit depth, and spectrum dynamics"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Polynomial fitting (up to degree 5)",
+    "PCA"
+  ],
+  "frameworks_used": [
+    "scipy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Segregating post-processing and sigma estimation based on spectrum dynamics was the primary driver for reaching LB 0.65.",
+    "Applying a global detrending polynomial on a wider wavelength range before refining locally provided a significant precision boost.",
+    "Retaining hot pixels during calibration preserved valuable signal information that would otherwise be lost.",
+    "Offset correction proportional to the average Rp/Rs ratio effectively counteracted artifacts from incomplete transition detection or limb darkening."
+  ],
+  "critical_findings": [
+    "Applying penalty factors to hot pixels degraded performance, contrary to the expectation that they should be mitigated like dead pixels.",
+    "A global detrending polynomial introduced linear drift in some spectra, proving that localized or dynamic detrending was necessary.",
+    "The offset correction was initially attributed to limb darkening but was likely actually compensating for non-representative transition start/end points."
+  ],
+  "what_did_not_work": [
+    "Direct modeling of ingress/egress transitions during curve fitting.",
+    "Incorporating quadratic limb darkening.",
+    "Using a global detrending polynomial, which introduced linear drift in some spectra.",
+    "Using machine learning to estimate sigma based on raw and final spectra."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Organizer's calibration notebook",
+      "url": "https://www.kaggle.com/code/gordonyip/update-calibrating-and-binning-astronomical-data"
+    },
+    {
+      "description": "Kaggle discussion on foreground effects",
+      "url": "https://www.kaggle.com/competitions/ariel-data-challenge-2024/discussion/543853#3034316"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ariel-data-challenge-2024/discussion/543944"
+}

@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a custom Transformer-based regression model for the Ventilator Pressure Prediction competition. It leverages extensive hand-crafted temporal and group-based features, auxiliary targets (derivative and integral of pressure), and a temporal masking strategy to focus loss on u_out=0 time steps. The author highlights that cosine learning rate with restarts and grid-snapping post-processing significantly boost performance. The core takeaway is that a carefully tuned Transformer with auxiliary multi-task learning and metric-aligned masking can achieve gold-medal level results on tabular time-series regression.",
+  "purpose": "training",
+  "competition_flow": "Loads tabular ventilator data, engineers extensive temporal and group-based features, normalizes inputs, trains a 12-layer custom Transformer with auxiliary targets and masked MAE loss across multiple K-Folds, and generates a submission via fold ensembling and grid-snapping post-processing.",
+  "data_reading": [
+    "pd.read_csv for train, test, and sample_submission files from the Kaggle input directory."
+  ],
+  "data_processing": [
+    "RobustScaler normalization (median/IQR), reshaping to (n_samples, 80, n_features), and filling NaN values with 0."
+  ],
+  "features_engineering": [
+    "Cross terms (u_in*u_out, time_step*u_out, time_step*u_in cumsum), forward/backward lags (1-4), group statistics per breath_id (max, mean, diff from max/mean), cumulative counts/means, EWM mean (halflife=9), rolling window stats (window=15), backward lag differences, and one-hot encoding of categorical R and C features."
+  ],
+  "models": [
+    "Custom 12-layer Transformer encoder (MultiHeadAttention, GELU FFN, LayerNorm, skip connections)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "pandas",
+    "numpy",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "MAE with temporal sample weights"
+  ],
+  "cv_strategy": "KFold(n_splits=11 or 32, shuffle=True, random_state=42)",
+  "ensembling": "Predictions across folds are combined via mean and median aggregation, followed by grid-snapping post-processing to constrain predictions to a specific numerical grid.",
+  "insights": [
+    "Auxiliary targets (pressure derivative and integral) substantially improve model performance.",
+    "Cosine learning rate with restarts provides a larger CV boost than a single cosine schedule.",
+    "Masking loss to u_out=0 steps aligns training with the competition metric and improves generalization.",
+    "Grid-snapping post-processing effectively reduces MAE by constraining predictions to plausible values."
+  ],
+  "critical_findings": [
+    "Mixed precision training degrades model performance despite accelerating computation.",
+    "The competition metric heavily depends on u_out=0 time steps, making loss masking critical.",
+    "Grid-snapping post-processing yields a measurable MAE reduction on validation."
+  ],
+  "what_did_not_work": [
+    "Adding a decoder to the Transformer architecture did not improve performance.",
+    "Mixed precision training hurt the model's final score."
+  ],
+  "source_url": "https://www.kaggle.com/code/cdeotte/tensorflow-transformer-0-112",
+  "votes": 500
+}

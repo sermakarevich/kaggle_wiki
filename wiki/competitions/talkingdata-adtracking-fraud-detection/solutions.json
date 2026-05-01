@@ -1,0 +1,138 @@
+{
+  "overall_summary": "This competition focused on ad tracking fraud detection using highly imbalanced, large-scale clickstream data. Winning approaches consistently prioritized rigorous temporal validation schemes, extensive feature engineering (particularly time deltas, aggregations, and matrix factorization embeddings), and strategic negative sampling to manage computational constraints. Successful pipelines typically combined multiple LightGBM and neural network models via advanced ensembling techniques like restacking or rank-based averaging to maximize generalization and leaderboard performance.",
+  "competition_flows": [
+    "Raw click log data processed into categorical/time features, augmented with brute-forced click series metrics and LDA/NMF/PCA embeddings, then trained on bagged LightGBM and neural network models before being combined via rank-based weighted averaging for the final submission.",
+    "Raw data processed with 23 hand-crafted features and click deltas, fed into single LGBM and GRU models, ensembled via weighted average, then used to train a second-level NN on out-of-fold predictions and group-by features for the final submission.",
+    "Concatenated train and test_supplement data, engineered categorical, aggregate, lag, ratio, and matrix factorization features, trained LightGBM models with a strict day-based validation scheme, and submitted an ensemble of averaged logit predictions.",
+    "Raw data split temporally, processed with WoE and time-series features, trained on ~50 models, combined via restacking, and submitted.",
+    "Raw data sub-sampled to 5% negatives, features extracted from full dataset and merged, LightGBM and custom NN trained via 5-fold CV, predictions combined via weighted average ensemble.",
+    "Raw transactional data processed via BigQuery for feature engineering, followed by LightGBM training with validation-driven round determination, culminating in an ensemble of seed-varied models.",
+    "Pipeline involves computing time_to_next_click feature, sorting training/test sets by time and label/click_id to resolve conflicts, followed by standard model training and submission.",
+    "Raw clickstream data processed to extract temporal deltas, categorical count ratios, and lagged target encodings, filtered via LightGBM feature importance before training a LightGBM model and blending predictions with a neural network."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Negative down-sampling/sub-sampling of negatives",
+    "NA imputation (max/mean)",
+    "Log transforms on delta/count/nunique features",
+    "Standard scaling of continuous features",
+    "Categorical embedding with fixed dimensions",
+    "Gaussian/Dropout regularization on embeddings/dense layers",
+    "Concatenation of train/test_supplement sorted by click time",
+    "Storage of features in feather files",
+    "Target encoding normalization with weighted averages for sparse groups",
+    "Sorting time ties to ensure positive labels appear last",
+    "Temporal alignment for lagged target encoding by day",
+    "Handling duplicate samples with conflicting labels via sorting"
+  ],
+  "features_engineering": [
+    "Raw categorical features (ip, os, app, channel, device)",
+    "Time categorical features (day, hour)",
+    "Count & unique-count features",
+    "Click series-based features & time deltas (forward/backward, k=1,2,5)",
+    "Group-by aggregations & second-level group-by features",
+    "LDA/NMF/PCA topic embeddings",
+    "Matrix factorization embeddings (truncated SVD, libFM on ip/app/os/device matrices)",
+    "Weights of Evidence (WoE) features",
+    "Lag features & lagged target mean encoding by day",
+    "Ratios (clicks per ip/app, nunique/top counts)",
+    "Cumcount features",
+    "Mappings of apps/OS/channels per IP",
+    "Leak-capturing features",
+    "time_to_next_click features",
+    "China days for lag alignment"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Network (including three-layer, GRU/CuDNNGRU, dense/embedding layers, dot-product variants)",
+    "libFM",
+    "Factorization Machines (FMs)",
+    "Linear models"
+  ],
+  "frameworks_used": [
+    "LightGBM",
+    "lightgbm",
+    "keras",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "binary_logloss"
+  ],
+  "cv_strategies": [
+    "Time-based split using days 7 & 8 for training and day 9 for validation to select optimal iterations.",
+    "n-fold cross-validation.",
+    "Training on day <= 8, validating on specific day 9 hours; two-validation-set approach; faster filter using 5% of day 9 data; public LB probing for feature retention.",
+    "Time-based split: training on days 7 and 8 to predict day 9 (hours 4-14); training on days 7, 8, and 9 to predict day 10 for test predictions.",
+    "5-fold cross-validation.",
+    "Holdout validation on day 9 data to determine boosting rounds, then combined with training data for final training."
+  ],
+  "ensembling": [
+    "Rank-based weighted averaging of bagged LightGBM and neural network models.",
+    "Weighted average of single LGBM and NN models, followed by training a second-level NN on full train/test predictions and group-by features, then re-ensembled.",
+    "Averaged logit predictions of 6 LightGBM models; attempted restacking but abandoned due to feature limits and lack of model diversity.",
+    "Restacking of ~50 models (LightGBMs, NNs, FMs, linear models) with all original features appended to predictions before final aggregation.",
+    "Weighted average of 6 predictions (3 LightGBM and 3 NN) using weights inferred from public leaderboard scores.",
+    "Ensembling of multiple LightGBM models trained with different random seeds.",
+    "Blending of base LightGBM predictions with a neural network model from a Kaggle discussion."
+  ],
+  "insights": [
+    "Negative down-sampling to match the positive class size drastically reduces training time without significant performance loss, enabling the use of hundreds of features.",
+    "Bagging predictors trained on different random seeds of the down-sampled data improves generalization and final score.",
+    "Replacing raw categorical features with LDA/NMF/PCA embeddings surprisingly improved the public leaderboard score, suggesting embeddings capture the underlying signal more effectively.",
+    "Preprocessing is the most critical factor for making NN models work on tabular data.",
+    "Click deltas are essential for capturing sequential click patterns.",
+    "Distribution variances directly impact score variances, so validation category ratios must closely match the test set.",
+    "Using a stable submission as a proxy for true labels can help estimate private LB performance.",
+    "A robust validation scheme matching test distribution is critical to avoid overfitting to the public leaderboard.",
+    "Hardware constraints forcing strict feature selection can paradoxically improve model quality.",
+    "Matrix factorization embeddings significantly boosted performance and were key to reaching the top 10.",
+    "Persistence pays off, as significant improvements often occur late in the competition regardless of public LB fluctuations.",
+    "WoE features worked surprisingly well for categorical combinations where standard target encoding failed, possibly due to LightGBM's binning behavior.",
+    "Sorting time ties to ensure positive labels appear last within groups provided a significant performance boost.",
+    "The app categorical feature was by far the most important, with certain apps showing drastically higher attribution probabilities.",
+    "Sub-sampling a small fraction of negative samples is essential for handling large, imbalanced datasets within tight RAM constraints.",
+    "Standard, open-source feature engineering techniques are often sufficient, and complex or domain-specific features are rarely necessary.",
+    "Offline cross-validation scores correlate more closely with private leaderboard performance than public leaderboard scores.",
+    "Feature engineering can be effectively driven by a brute-force search approach rather than relying solely on novel techniques.",
+    "Using a dedicated validation set to determine the optimal number of boosting rounds is a practical training strategy.",
+    "The time_to_next_click feature yields the strongest signal when aggregated over [ip, app, device, os] rather than other attributes like channel.",
+    "Aligning data sorting order with the platform's underlying click-to-download mapping logic can resolve label ambiguity without explicit feature leakage.",
+    "Time deltas between consecutive clicks (k=1, 2) are highly predictive.",
+    "Count ratios and top-N categorical mappings effectively capture user behavior patterns.",
+    "Lagged target mean encoding by day captures temporal target trends without leakage.",
+    "Iterative feature selection using model importance is essential when generating thousands of candidate features."
+  ],
+  "critical_findings": [
+    "Removing all raw categorical features except app after creating embedding features caused a significant public LB score jump from 0.9821 to 0.9828, despite the authors not knowing the exact cause.",
+    "The neural network initially underperformed LightGBM due to insufficient negative samples, highlighting that deep models require more balanced or abundant negative data compared to tree-based models in this setting.",
+    "Simulating NN models on partial data revealed they can cause a minor private LB drop in certain scenarios.",
+    "Some test-set categories are absent in training, requiring careful ratio matching in validation.",
+    "App19 is highly important but exhibits significant train/test imbalance.",
+    "The test data was sorted by click time then target value, allowing a ~0.0004-0.0005 score boost by exploiting this leak.",
+    "Target encoding for sparse groups benefits from weighting toward the overall target mean to prevent overfitting.",
+    "Using two validation sets with hours aligned to public/private test data effectively prevented overfitting.",
+    "Standard target encoding completely failed for categorical combinations, making WoE a necessary alternative.",
+    "Ensuring is_attributed==1 is always last when sorting time ties within groups was a crucial, non-obvious step that moved the score.",
+    "Duplicate samples with different labels occur because the platform maps downloads to the latest click on (ip, app, device, os), not the first click.",
+    "The (time, is_attributed) sorting strategy only works with the [ip, app, device, os] time delta; applying it to other time deltas leaks incorrect information.",
+    "Increasing the feature count from 561 to 695 yielded only a marginal score improvement.",
+    "Undetected data leakage from duplicate entries was a major score-limiting factor that the author could not resolve."
+  ],
+  "what_did_not_work": [
+    "Training the three-layer neural network with only a 0.005 down-sampling rate initially scored worse than LightGBM because it lacked sufficient negative samples, and the authors could not afford to train it on more data due to memory, disk space, and lack of GPU constraints.",
+    "Restacking validation predictions as second-level features hit the 50-feature limit, caused excessively long runtimes, and provided minimal gain due to insufficient model diversity.",
+    "Attempting to design a neural network architecture that outperforms LightGBM failed, as the best NN scored slightly lower on the private LB.",
+    "Using public leaderboard scores to determine ensemble weights proved less effective than using offline cross-validation scores.",
+    "Generating over 7,000 features resulted in most experiments failing.",
+    "Attempting to resolve duplicate data leakage was unsuccessful."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Negative down-sampling to match the positive class size drastically reduces training time without significant performance loss, enabling the use of hundreds of features.",
+    "rank 1 (1st place solution): Replacing raw categorical features with LDA/NMF/PCA embeddings surprisingly improved the public leaderboard score, suggesting embeddings capture the underlying signal more effectively.",
+    "rank 3 (My brief summary,a mainly NN based solution(3th)): Preprocessing is the most critical factor for making NN models work on tabular data.",
+    "rank 6 (Solution #6 overview): A robust validation scheme matching test distribution is critical to avoid overfitting to the public leaderboard.",
+    "rank 6 (Solution #6 overview): The test data was sorted by click time then target value, allowing a ~0.0004-0.0005 score boost by exploiting this leak.",
+    "rank 4 (4th place (brief) tips): Sorting time ties to ensure positive labels appear last within groups provided a significant performance boost.",
+    "rank 2 ([2nd Place Solution] from PPP): Offline cross-validation scores correlate more closely with private leaderboard performance than public leaderboard scores."
+  ]
+}

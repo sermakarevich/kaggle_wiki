@@ -1,0 +1,80 @@
+{
+  "summary": "The author achieved 2nd place in the Global Wheat Detection competition by leveraging EfficientDet-D6 with a carefully curated augmentation pipeline and semi-supervised learning techniques to handle severe domain shift and noisy annotations. Key insights included addressing noisy bounding boxes and edge-fractured wheat heads through automatic label correction, and mitigating distribution shifts between original and jigsaw-cropped images using split BatchNorm statistics. The pipeline combined a robust validation strategy based on relative detection loss, empirical augmentation tuning, and a simplified semi-supervised framework to maximize public leaderboard performance.",
+  "extensive_summary": "## Validation and Model Selection Strategy\nThe author prioritized a \"relative detection loss\" on a 20% stratified split with manually inspected bad boxes removed over mAP for model selection. This choice was driven by the wild distribution shift between train and test sets, making mAP unreliable due to NMS hyperparameters and metric ambiguity. The detection loss was used empirically to compare minor pipeline choices rather than across fundamentally different models. Public LB was used cautiously, and time constraints limited large-scale ensemble diversity.\n\n## Data Insights and Noise Handling\nThe dataset exhibited two primary noise sources: noisy bounding boxes from inconsistent annotator guidelines (including an automated Yolov3) and noisy anchors due to cropping 1024x1024 patches from larger images. Edge annotations were only valid if 1/3 of the wheat head was visible, causing models to over- or under-predict at borders. The author also noted extreme source domain differences, where a simple CNN could classify sources with 99.99% accuracy, yet metric learning achieved 80%+ homogeneity across unseen sources.\n\n## Model Architecture and Training Pipeline\nAfter initial attempts with DetectorRS yielded only a 0.72 LB, the author settled on EfficientDet-D6 with COCO-pretrained weights. D6 was chosen as D0-D5 were too small and D7 required 1536px input that didn't fit on the GPU. The backbone used noisy student/AdvProp pretrained cls weights with random-initialized FPN and box/cls heads. Training utilized default huber and focal losses. Augmentations were empirically derived, including RandomSizedCrop, color jitter, flips, rotation, JPEG compression, blur, Cutout, and resizing to 1024x1024. Mixup and CutMix were applied probabilistically during data loading.\n\n## Jigsaw Reconstruction and Semi-Supervised Learning\nTo address distribution shifts and edge-box fragmentation, the author reconstructed full-sized images from jigsaw crops. An automatic procedure corrected fractured edge boxes by pairing and fusing them based on pairwise IoU. To encourage AP gains, images were fed uncropped (resized from 2048x2048) 50% of the time. For semi-supervised learning, jigsaw images were treated as pseudo-labeled data with a different distribution. The loss was a weighted sum of original and jigsaw losses. Crucially, the author implemented split BatchNorm statistics: baseline stats were replicated, allowing original and jigsaw data to pass through separate norms during training, while inference used only the original data distribution. Fancy semi-supervised methods were skipped due to kernel time limits, opting instead for backbone freezing and empirical pseudo-label hyperparameters.",
+  "rank": 2,
+  "competition_flow": "Raw 1024x1024 wheat crop images and bounding boxes were loaded, augmented with an empirical recipe, and fed into an EfficientDet-D6 model trained with focal/huber losses and split BatchNorm for semi-supervised jigsaw data, followed by WBF post-processing and threshold/score filtering for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual removal of bad boxes via inspection",
+    "Automatic correction of fractured edge boxes via pairwise IoU and greedy fusion",
+    "Resizing 2048x2048 to 1024x1024 (50% chance)",
+    "Empirical augmentation pipeline (RandomSizedCrop, color jitter, flips, rotation, JPEG compression, blur, Cutout, resize to 1024x1024)",
+    "Probabilistic Mixup and CutMix during __getitem__",
+    "Split BatchNorm statistics for original vs jigsaw data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientDet-D6",
+    "DetectorRS"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "timm",
+    "Albumentations",
+    "WBF"
+  ],
+  "loss_functions": [
+    "huber loss",
+    "focal loss",
+    "relative detection loss",
+    "weighted sum of original and jigsaw losses"
+  ],
+  "cv_strategy": "20% stratified split with manually inspected bad boxes removed, using relative detection loss for model selection and public LB cautiously.",
+  "ensembling": "The author tuned Weighted Box Fusion (WBF) over 8x TTA, applying sanity checks and filtering out boxes with low scores or extreme sizes.",
+  "insights": [
+    "mAP is unreliable for model selection when train/test distributions are wildly different; detection loss better captures overall classification and regression performance.",
+    "Edge annotations in cropped datasets create a conundrum where models must balance over-confidence and pessimism at borders to maximize AP.",
+    "Split BatchNorm statistics allow models to handle different data distributions (original vs. jigsaw) during training without requiring complex semi-supervised architectures.",
+    "Simplicity and elegance in augmentation and baseline settings often outperform heavily hacked or complex modifications."
+  ],
+  "critical_findings": [
+    "Degrading bounding box coordinates by 5-10% actually dropped model performance, indicating the raw annotations are more informative than typical robust detection benchmarks assume.",
+    "Jigsaw reconstruction creates a fundamentally different image distribution compared to standard 1024px crops, requiring separate BatchNorm statistics to avoid performance degradation.",
+    "Using 1:1 Mixup without beta reweighting worked better than the standard beta version, which yielded worse results."
+  ],
+  "what_did_not_work": [
+    "DetectorRS only managed to pass 0.72 LB.",
+    "KNN clustering of anchors on the training set gave worse results.",
+    "Mixup with beta reweighting during loss calculation yielded worse results.",
+    "Extended split BatchNorm scenarios (7-split by source or averaging splits during inference) improved locally but not on the public LB.",
+    "Semi-supervised methods like STAC, SplitBatchNorm, Pi-Model, Mean Teacher did not fit under the kernel evaluation time frame.",
+    "Detection variant of FixMatch could not fit on the GPU with 1024px image size."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/liaopeiyuan/TransferDet",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "A Simple Semi-Supervised Learning Framework for Object Detection",
+      "url": ""
+    },
+    {
+      "title": "Adversarial Examples Improve Image Recognition",
+      "url": ""
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Previous post link",
+      "url": "https://www.kaggle.com/c/global-wheat-detection/discussion/172433"
+    },
+    {
+      "description": "Discussion hinting at validation strategy",
+      "url": "https://www.kaggle.com/c/global-wheat-detection/discussion/166564#927359"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/global-wheat-detection/discussion/175961"
+}

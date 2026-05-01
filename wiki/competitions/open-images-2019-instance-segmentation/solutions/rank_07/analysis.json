@@ -1,0 +1,59 @@
+{
+  "summary": "The author achieved 7th place by training multiple Cascade MRCNN models on a highly imbalanced 300-class instance segmentation dataset. They addressed class imbalance through aggressive per-class rebalancing and hierarchical label expansion for parent and grandparent classes. The final submission leveraged multiscale Test-Time Augmentation (TTA) with mask-level NMS ensembling across leaf and parent models, along with a strategic increase in the maximum predictions per image.",
+  "extensive_summary": "The solution tackles the Open Images 2019 instance segmentation challenge, which features 300 hierarchical classes (275 leaf, 23 parent, 2 grandparent). The core approach revolves around training multiple Cascade MRCNN models using the mmdetection framework. To combat extreme class imbalance, the author implemented a tiered rebalancing strategy: oversampling rare classes, downsampling frequent ones, and using different random seeds per epoch to maximize data exposure while keeping epoch sizes manageable (~450k for leaf, ~330k for parent models).\n\nTwo strategies were employed for parent and grandparent classes: expanding predictions from the leaf models and training separate models on parent labels with pre-trained hierarchical mask expansion. The author trained three Cascade MRCNN leaf models (varying backbones and deformable modules) and one parent model, all using multiscale training scales [(1333, 640), (1333, 960)] and a stepwise learning rate schedule.\n\nFor inference, the author applied extensive Test-Time Augmentation (TTA) adapted from a previous winning solution. This involved ensembling three leaf models across two scales and horizontal flips, resulting in 12 variants. Predictions were combined via NMS at the RPN and bounding box stages, followed by mean mask aggregation. A crucial insight was applying mask-level NMS (using mask IoU) to fuse expanded leaf predictions with parent model predictions. The final score was further boosted by increasing `max_per_img` to 200, though computational and file size constraints limited this adjustment to roughly half of the test set.",
+  "rank": 7,
+  "competition_flow": "The pipeline loads the Open Images dataset, applies hierarchical class rebalancing, trains multiple Cascade MRCNN models via mmdetection with multiscale augmentation, and generates submissions through multiscale TTA, mask-level NMS ensembling, and threshold tuning.",
+  "data_reading": [],
+  "data_processing": [
+    "Tiered per-class rebalancing (oversampling rare classes, downsampling frequent ones, random seed rotation per epoch)",
+    "Hierarchical mask expansion for parent classes",
+    "Multiscale training scales [(1333, 640), (1333, 960)]",
+    "Mask-level NMS during inference"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Cascade MRCNN (with ResNet-101, ResNet-101 + deformable module)"
+  ],
+  "frameworks_used": [
+    "mmdetection"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "A sampled subset of the official validation set (2844 images for leaf models, 3841 for parent models) was used for learning rate scheduling and checkpoint selection.",
+  "ensembling": "The final submission ensembles three Cascade MRCNN leaf models across two scales and flips via RPN/BB NMS and mean mask aggregation, fuses parent predictions using mask-level NMS, and applies a max_per_img=200 threshold on a subset of test images.",
+  "insights": [
+    "Validation scores are significantly higher than LB but maintain a stable delta, making them reliable for checkpoint selection.",
+    "Hierarchical class expansion requires careful mask handling during training for parent models.",
+    "Dataset imbalance necessitates aggressive per-class rebalancing to maintain manageable epoch sizes."
+  ],
+  "critical_findings": [
+    "Increasing max_per_img to 200 boosted scores but was only feasible for ~48% of test images due to submission file size limits and inference time constraints.",
+    "Mask-level NMS is necessary for ensembling parent/grandparent predictions instead of standard bbox NMS."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/boliu61/open-images-2019-instance-segmentation",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/open-mmlab/mmdetection",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/tensorflow/models",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/amirassov/kaggle-imaterialist",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Miras Amir's winning solution for iMaterialist (Fashion) 2019, used as a reference for TTA implementation.",
+      "url": "https://github.com/amirassov/kaggle-imaterialist"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/open-images-2019-instance-segmentation/discussion/110983"
+}

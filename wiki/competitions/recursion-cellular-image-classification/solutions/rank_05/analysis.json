@@ -1,0 +1,58 @@
+{
+  "summary": "The author addressed a multi-domain bioimage classification challenge by leveraging plate-level domain labels to mitigate batch effects through AdaBN. By enforcing plate-aware batch sampling during training and applying plate-specific batch statistics during inference, they stabilized model convergence and significantly improved validation scores. The pipeline combined multiple CNN backbones with a shared-and-task-specific head, optimized via ArcFace loss, and was further refined using an Exemplar Memory module on external control samples. Final predictions were averaged across sites and resolved with linear assignment, yielding a strong 5th place finish.",
+  "extensive_summary": "## Domain Shift Mitigation via AdaBN\nThe competition featured a multi-source and multi-target domain dataset with explicit domain labels (cell, experiment, or plate). While initial EDA suggested using `domain==experiment`, empirical results demonstrated that `domain==plate` was superior due to underlying batch and plate effects. The author neutralized cross-domain batch challenges by implementing AdaBN (Adaptive Batch Normalization). During training, batches were sampled strictly within the same plate, and during inference, domain-specific batch statistics were applied to the BN layers. This approach transformed the problem into a regular classification task, resulting in smooth convergence and consistent validation/LB scores.\n\n## Model Architecture & Training Strategy\nThe pipeline followed a `Sequential(BatchNorm2d(6), backbone, neck, head)` structure. Backbones included DenseNet201, ResNeXt101_32x8d, HRNet-W18, and HRNet-W30. The neck consisted of Global Average Pooling (gap) or gap+bn, followed by a head with 5 fully connected layers (1 shared and 4 for different cells). Training utilized a 1108-way classifier with treatment-only supervision. Input images (512x512) underwent random cropping to 384, random 90-degree rotations, and horizontal flips. The loss function combined cell-specific and shared FC losses: `loss = 0.5 * loss_fc_cell + 0.5 * loss_fc_shared`.\n\n## Exemplar Memory & Fine-tuning\nTo leverage additional supervision beyond siRNA labels, the author integrated an Exemplar Memory module. Fine-tuning with 19 exemplar memory modules (covering HUVEC-05 and 18 test experiments) provided a ~1% LB boost. It also significantly improved HUVEC-05 validation accuracy from ~35% to ~46% (reaching ~65% with linear assignment via lapjv). No pseudo-labeling was used during training.\n\n## Inference & Post-processing\nDuring prediction, 512x512 inputs were fed through the `fc_cell` head without TTA. Predictions from two sites were averaged, and the `lapjv` algorithm was applied for linear assignment to resolve cell type mappings. The author noted that for the HUVEC-05 experiment, predictions from the shared FC layer (`fc_shared`) consistently outperformed the cell-specific layer (`fc_cell`), highlighting a domain-specific anomaly worth investigating.",
+  "rank": 5,
+  "competition_flow": "Raw multi-site bioimage data is processed with plate-aware batch sampling and augmented, fed into multiple CNN backbones with a shared/task-specific head and ArcFace loss, fine-tuned with exemplar memory, then averaged across sites and linearly assigned for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Input images resized from 512 to 384 via random crop",
+    "Augmented with random 90-degree rotations and random horizontal flips",
+    "Plate-aware batch sampling used during training to mitigate domain shift",
+    "No pseudo-labeling applied"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet201",
+    "ResNeXt101_32x8d",
+    "HRNet-W18",
+    "HRNet-W30"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFaceLoss(s=64, m=0.5)",
+    "ArcFaceLoss(s=64, m=0.3)",
+    "0.5 * loss_fc_cell + 0.5 * loss_fc_shared"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions from two sites and applies the lapjv algorithm for linear assignment; no TTA or threshold tuning was used.",
+  "insights": [
+    "Using plate-level domain labels with AdaBN effectively neutralizes batch effects and stabilizes training for multi-domain bioimage data.",
+    "Fine-tuning with external exemplar memory modules provides valuable additional supervision that boosts LB scores and handles difficult experiments like HUVEC-05.",
+    "For certain challenging experiments, the shared FC layer predictions can outperform task-specific layers, indicating domain-specific feature representations are more robust."
+  ],
+  "critical_findings": [
+    "EDA initially pointed to domain==experiment as the correct grouping, but domain==plate empirically yielded significantly higher validation accuracy due to underlying batch effects.",
+    "For the HUVEC-05 experiment, the shared classifier (fc_shared) consistently outperformed the cell-specific classifier (fc_cell), revealing a domain-specific anomaly."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/timgaripov/swa",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "AdaBN",
+      "url": "https://arxiv.org/abs/1603.04779",
+      "arxiv_id": "1603.04779"
+    },
+    {
+      "title": "Exemplar Memory",
+      "url": "https://arxiv.org/abs/1904.01990",
+      "arxiv_id": "1904.01990"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110362"
+}

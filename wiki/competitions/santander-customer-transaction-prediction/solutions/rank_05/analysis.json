@@ -1,0 +1,62 @@
+{
+  "summary": "The author placed 5th by heavily exploiting two data leakages: fake test data and unique value counts across the combined train and real test sets. They engineered 200 features from these counts, applied aggressive data augmentation with tuned positive/negative ratios, and used specific power transformations for LightGBM and neural networks. The pipeline concluded with pseudo-labeling and stacking, where neural networks significantly outperformed other methods in the meta-learning stage.",
+  "extensive_summary": "## Leakage Exploitation\nThe solution's core driver is the identification and exploitation of two major data leakages. First, half of the test data was fake. Second, calculating the count of unique values for all numerical features across the combined train and real test sets provided a massive signal. The author notes that including the fake data in these calculations completely masks the leakage uplift. Leveraging these 200 extra features allowed a LightGBM model to reach a `0.914x` LB score.\n\n## Feature Engineering & Transformations\nFor LightGBM, the author applied a `minmaxscaler` of (-4,4) to the original features, followed by power transformations: `Xn**countn` and `countn**Xn` (with counts clipped between 1 and 3), plus `xn**-3`. For neural networks, the input was reshaped to `Input(shape=(200,2))` to pair each feature with its associated unique count.\n\n## Augmentation & Training\nSince the features were uncorrelated, the author generated artificial samples by sampling random values from columns and matching them with their corresponding unique counts from the combined train+test dataset. Optimal LB performance was achieved by augmenting positives 20 times and negatives 2 times. Pseudo-labeling was also applied to further boost performance.\n\n## Ensembling\nStacking contributed an additional ~+0.001 to the score, with neural networks proving significantly more effective at stacking than other model types. The author also notes that attempting to build a separate model for each column failed to produce good results.",
+  "rank": 5,
+  "competition_flow": "Raw data is processed to extract unique value counts across train and real test sets, augmented with tuned positive/negative ratios, transformed via power functions and min-max scaling, fed into LightGBM and neural networks, pseudo-labeled, stacked, and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Augmentation by generating artificial samples matching random column values to their unique counts from combined train+test data.",
+    "Positive samples augmented 20x, negatives 2x.",
+    "MinMaxScaler applied to (-4,4).",
+    "Counts clipped between 1 and 3.",
+    "Pseudo-labeling applied."
+  ],
+  "features_engineering": [
+    "200 extra features for unique value counts of numerical features.",
+    "Power transformations: Xn**countn, countn**Xn (clipped 1-3), xn**-3.",
+    "Input reshaping to (200, 2) for NN to pair features with unique counts."
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Networks (NN)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Stacking added approximately +0.001 to the score, with neural networks performing significantly better at stacking than other methods, alongside the application of pseudo-labeling.",
+  "insights": [
+    "Features are uncorrelated, making them highly suitable for generating artificial samples via augmentation.",
+    "Combining leakage exploitation (unique counts) with data augmentation is critical for maximum LB performance.",
+    "Neural networks significantly outperform LightGBM when used as the meta-learner in stacking.",
+    "Pseudo-labeling provides a meaningful score boost when applied to the pipeline."
+  ],
+  "critical_findings": [
+    "Half of the test data was fake, and including it in unique count calculations completely hides the leakage uplift.",
+    "Optimal augmentation requires heavily oversampling positives (20x) compared to negatives (2x) for maximum LB performance.",
+    "Building a separate model for each column failed to produce good results."
+  ],
+  "what_did_not_work": [
+    "Building a different model for each column did not work out very well."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on fake test data leakage",
+      "url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/85125#latest-511175"
+    },
+    {
+      "description": "Discussion on feature uncorrelation",
+      "url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/83882#latest-499474"
+    },
+    {
+      "description": "Kernel demonstrating augmentation technique",
+      "url": "https://www.kaggle.com/jiweiliu/lgb-2-leaves-augment"
+    },
+    {
+      "description": "Discussion on NN architecture and augmentation",
+      "url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/88929#latest-514001"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/discussion/88897"
+}

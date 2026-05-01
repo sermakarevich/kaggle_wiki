@@ -1,0 +1,39 @@
+{
+  "summary": "This notebook provides a complete training and inference pipeline for the G2Net gravitational wave detection competition using a custom 1D CNN. It demonstrates an optimized TFRecord data loader that bypasses slower third-party libraries, applies a fixed bandpass filter and channel-wise scaling to the raw waveform data, and trains the model with gradient accumulation and a cosine annealing learning rate scheduler. The author emphasizes practical GPU efficiency tips, such as loading the model before iterating through the data loader during inference. Readers should take away a reproducible baseline architecture, efficient TFRecord parsing techniques, and a clear example of how to structure a PyTorch training loop for time-series signal data.",
+  "purpose": "baseline",
+  "competition_flow": "Reads gravitational wave TFRecords from GCS, applies bandpass filtering and fixed scaling, trains a custom 1D CNN across 5-fold cross-validation using PyTorch, and averages the predictions from four trained models to generate a submission CSV.",
+  "data_reading": [
+    "Custom TFRecordDataLoader class using tf.data.TFRecordDataset to parse GCS-hosted TFRecord files, decoding raw byte strings into float64 tensors reshaped to (3, 4096) for the three detector channels."
+  ],
+  "data_processing": [
+    "Fixed channel-wise scaling by [1.5e-20, 1.5e-20, 0.5e-20], conversion to float32, and application of an 8th-order Butterworth bandpass filter (20-500 Hz) using scipy.signal.sosfilt with frequency normalization."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Custom 1D CNN (6 Conv1d layers with BatchNorm1d/ELU and pooling, followed by 3 Linear layers with BatchNorm1d/Dropout/ELU)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "tensorflow",
+    "tensorflow_datasets",
+    "scipy",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42)",
+  "ensembling": "Averages the sigmoid probabilities from four trained model checkpoints (folds 0-3) to produce the final submission predictions.",
+  "insights": [
+    "A custom TFRecord loader using native tf.data is significantly faster than third-party alternatives.",
+    "Loading the model into memory before iterating through the data loader during inference reduces overhead and improves speed.",
+    "Fixed physical scaling factors and a standard bandpass filter are sufficient preprocessing steps for this gravitational wave dataset.",
+    "Gradient accumulation and CosineAnnealingLR help stabilize training with limited GPU memory."
+  ],
+  "critical_findings": [
+    "Caching the training dataset in memory requires approximately 50-60GB of RAM, while validation caching needs around 15GB."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/firefliesqn/g2net-gpu-newbie",
+  "votes": 209
+}

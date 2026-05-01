@@ -1,0 +1,84 @@
+{
+  "summary": "The author achieved 1st place in a blood vessel segmentation competition by training a 2.5D ConvNeXt-Tiny UNet with a custom surface-area-aware loss and extensive augmentations. Key innovations include using random 3D rotations during training to generate non-axis-parallel slices, replacing BatchNorm and ReLU with GroupNorm and GELU, adding a convolutional stem, and employing a composite loss that computes foreground, background, and surface dice over 3D cubes. The final submission was an ensemble of two models differing only in augmentation and epoch count, though the best single model actually outperformed the ensemble on the private leaderboard.",
+  "extensive_summary": "## Overview & Modeling\nThe solution centers on a 2.5D ConvNeXt-Tiny UNet architecture. The author modified the standard SMP UNet by replacing BatchNorm and ReLU with GroupNorm and GELU, and added an extra convolutional stem (`nn.Conv2d` followed by `LayerNorm2d`). The input format is 3-channel multi-view slices (x, y, z) resized or cropped to 1536x1536.\n\n## Loss Function & Training\nA composite loss was used: 1.0 focal loss, 1.0 dice loss, 0.01 boundary loss, and a custom surface-area-aware loss. The custom loss computes foreground, background, and surface probabilities by convolving voxel logits with a 3D kernel, then calculates dice scores for each component over 3D cubes. Optimization used AdamW with CosineAnnealingLR (1e-4 to 0 with warmup). Models were trained for 20 epochs (batch size 8, 4 gradient accumulation steps), except the model with 3D slice rotation which ran for 30 epochs.\n\n## Data Preparation & Augmentation\nAll training data, including `kidney_1_voi`, was used. Images were normalized by dividing by 65535.0. The pipeline used Albumentations for extensive augmentations: flips, transpose, affine transforms (scaling, translation, rotation, shear), brightness/contrast adjustments, blur, elastic/grid distortion, and dynamic resizing/padding/cropping to 1536x1536. Crucially, random 3D rotations were applied to generate slices that are not necessarily parallel to the axes, which proved highly beneficial.\n\n## Inference & Ensembling\nInference was performed on 3 axes with 8x Test-Time Augmentation (TTA). The author experimented with different inference resize strategies, ultimately using a dynamic scale factor to maintain a fixed pixel area (`(h*scale)*(w*scale)=3200*3200`) for the selected submission, while the best single model used a fixed 3072x3072 resize. A threshold of 0.4 was applied. `torch.compile()` provided a 2x speedup, enabling high-resolution inference with heavy TTA. The final submission was an ensemble of two ConvNeXt-Tiny UNets differing only in augmentation and epoch count, though the single 3D-rotated model actually achieved the highest private score (0.835).",
+  "rank": 1,
+  "competition_flow": "Raw 3D medical volumes were normalized and split into 3-channel multi-view slices, which were heavily augmented (including random 3D rotations) and fed into a modified ConvNeXt-Tiny UNet trained with a composite loss; inference utilized multi-axis prediction with 8x TTA and dynamic resizing, culminating in an ensemble of two models with thresholded outputs.",
+  "data_reading": [
+    "Multiview slices (x, y, z) from all training data including kidney_1_voi, normalized by dividing by 65535.0, resized or cropped to 1536x1536."
+  ],
+  "data_processing": [
+    "Normalization via `image = image / 65535.0`.",
+    "Whole slices resized/cropped to 1536x1536.",
+    "Extensive Albumentations pipeline: horizontal/vertical flips, transpose, affine (scale, translate, rotate, shear), RandomBrightnessContrast, blur/median blur, elastic/grid distortion, dynamic resize/pad/crop.",
+    "Random 3D rotations applied to generate non-axis-parallel slices.",
+    "Inference resize strategies tested (fixed 3072x3072 vs dynamic scale factor for 3200x3200 area).",
+    "Threshold set to 0.4."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ConvNeXt-Tiny UNet",
+    "SMP UNet"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "albumentations",
+    "segmentation_models_pytorch"
+  ],
+  "loss_functions": [
+    "focal loss",
+    "dice loss",
+    "boundary loss",
+    "custom surface-area-aware loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission was an ensemble of two ConvNeXt-Tiny UNet models differing only in augmentation and epoch count, with outputs thresholded at 0.4; however, the best single model (trained with 3D rotation for 30 epochs) actually outperformed the ensemble on the private leaderboard.",
+  "insights": [
+    "Random 3D rotations during training to generate non-axis-parallel slices significantly improved model performance.",
+    "Replacing BatchNorm and ReLU with GroupNorm and GELU, along with an extra convolutional stem, enhanced training stability and accuracy.",
+    "`torch.compile()` provided a 2x inference speedup, enabling high-resolution predictions with heavy test-time augmentation.",
+    "A custom surface-area-aware loss that computes foreground, background, and surface dice over 3D cubes effectively guided segmentation boundaries."
+  ],
+  "critical_findings": [
+    "The best-scoring submission was actually a single model rather than the intended ensemble, highlighting the risk of over-ensembling or suboptimal combination strategies.",
+    "Stacking more than 3 slices for the 2.5D model did not improve results, suggesting 3-channel multi-view input was optimal.",
+    "External data and pseudo-labels failed to provide any benefit, indicating the original training set was sufficient."
+  ],
+  "what_did_not_work": [
+    "3d models",
+    "External data and pseudo labels",
+    "Transformers",
+    "Stacking more slices (>3) for 2.5d model"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jing1tian/blood-vessel-segmentation",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "boundary loss",
+      "url": "https://arxiv.org/abs/1812.07032",
+      "arxiv_id": "1812.07032"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion post by @hengck23",
+      "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/456118#2583472"
+    },
+    {
+      "description": "Metric implementation by @junkoda",
+      "url": "https://www.kaggle.com/code/junkoda/fast-surface-dice-computation"
+    },
+    {
+      "description": "Final submission ensemble code",
+      "url": "https://www.kaggle.com/code/clevert/sennet-1st-place-solution"
+    },
+    {
+      "description": "3D rotate single model code",
+      "url": "https://www.kaggle.com/code/clevert/sennet-unet-convnext-3d-rotation"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/475522"
+}

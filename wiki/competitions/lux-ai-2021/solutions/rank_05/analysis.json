@@ -1,0 +1,51 @@
+{
+  "summary": "The author developed a 5th place solution for the Lux AI challenge using imitation learning with a Conditioned U-Net to mimic top leaderboard agents. By conditioning the model on both global game state and specific agent identities, the network learned to imitate multiple agents simultaneously, which improved generalization and allowed dynamic switching during inference. Training relied on ~16k matches from agents scoring above 1700, with the model leveraging the significant performance gap between the author's agents and the dominant \"Toad Brigade\" team. The approach demonstrated that imitation learning is highly effective for complex, slow-simulation games where reinforcement learning struggles.",
+  "extensive_summary": "## Core Approach & Data\nThe solution abandons reinforcement learning and rule-based methods in favor of imitation learning, targeting the dominant \"Toad Brigade\" agents that held a ~300 point leaderboard advantage. Training data consisted of approximately 16,000 matches from 82 agents scoring above 1700 on December 1, 2021, with a 10% holdout validation set drawn exclusively from the top agent's matches.\n\n## Features & Conditioning\nInput features are split into 2D map channels and global state vectors. Map features include resource counts, unit/city positions, fuel levels, survival predictions, and obstacle/playable area masks, all normalized. Global features track game step, day/night cycle, era progression, research points, and city/unit differentials. Crucially, a one-hot encoded agent identity is appended to the global features and fed into the conditioning branch, enabling the model to learn multi-agent policies and switch targets during inference.\n\n## Model Architecture & Training\nThe backbone is a Conditioned U-Net (~24M parameters) with four downsampling levels, each containing 512 filters. The network processes a 32x32x28 input and produces four outputs: binary action masks and categorical policies for units (10 actions) and cities (3 actions). Training uses masked losses to only compute gradients when units/cities are active, with loss weights heavily favoring unit outputs (1.0) over city outputs (0.1). The model was trained for 600 epochs with a batch size of 128, learning rate of 0.001, and early stopping with patience 40.\n\n## Inference & Evolution\nDuring prediction, horizontal flip augmentation is applied. The author notes that while imitation learning yields strong agents, ~300 matches are insufficient for perfect copying, highlighting the need for larger datasets. Iterative experiments showed that multi-agent conditioning consistently outperformed single-agent training and architectural scaling.",
+  "rank": 5,
+  "competition_flow": "Raw match data from high-scoring agents is parsed into normalized 2D map and global feature tensors, fed into a masked-loss Conditioned U-Net for imitation learning, and deployed with horizontal flip augmentation for inference.",
+  "data_reading": [
+    "JSON match files loaded via Python scripts and cached as NPZ arrays, then fed into training generators."
+  ],
+  "data_processing": [
+    "All features are normalized. A 10% holdout validation set is created from the best agent's matches. Horizontal flip augmentation is applied during inference. Agent identity is one-hot encoded and injected into the conditioning branch."
+  ],
+  "features_engineering": [
+    "2D map channels (wood, coal, uranium, unit/city counts, fuel, survival predictions, obstacles, playable area) and global features (step, night/day, eras, research points, city/unit diffs). Agent identity added as a one-hot encoding in the conditioning branch."
+  ],
+  "models": [
+    "Conditioned U-Net"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Masked losses for action (sigmoid) and policy (softmax) outputs with weights unit_action=1, city_action=0.1, unit_policy=1, city_policy=0.1."
+  ],
+  "cv_strategy": "10% holdout validation from the best leaderboard agent's matches.",
+  "ensembling": "No explicit ensembling; relies on horizontal flip augmentation during inference.",
+  "insights": [
+    "Imitation learning can produce very strong agents but requires substantial match data to converge.",
+    "Conditioning on agent identity improves generalization by forcing the model to learn better representations.",
+    "Reinforcement learning is impractical for this challenge due to game complexity and slow simulation."
+  ],
+  "critical_findings": [
+    "Toad Brigade agents held a ~300 point leaderboard lead, making them the clear target for imitation.",
+    "Only ~300 matches were insufficient for perfect copying, underscoring data volume needs for IL."
+  ],
+  "what_did_not_work": [
+    "Rule-based agents stalled without improvement after weeks of work.",
+    "Reinforcement learning was abandoned due to game complexity and slow simulation.",
+    "Training on data from only one or a few agents yielded lower scores than multi-agent imitation."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ironbar/luxai",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/gabolsgabs/cunet",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-2021/discussion/293911"
+}

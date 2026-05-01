@@ -1,0 +1,84 @@
+{
+  "summary": "The author secured 2nd place in the BirdCLEF 2023 competition by combining Spectral Energy Distribution (SED) and CNN architectures into a 7-model ensemble. Key strategies included extensive data collection from past BirdCLEF competitions and Xeno-Canto, a two-stage training pipeline (pretraining on all species followed by fine-tuning on competition species), and careful handling of class imbalance via weighted dataloaders. The author emphasized the importance of loss function selection (BCEWithLogitsLoss over CrossEntropyLoss for final scoring), diverse augmentation strategies, and a novel ensemble approach using weighted average on raw logits and rank averaging. Converting PyTorch models to OpenVINO significantly reduced inference time, enabling the practical use of a large ensemble.",
+  "extensive_summary": "## Data Collection & Training Pipeline\nThe author aggregated training data from the 2020, 2021, 2022, and 2023 BirdCLEF competitions, supplemented by additional records from Xeno-Canto containing 2023 competition species in both foreground and background. Records with species only in the background (under 60 seconds) were included. An attempt to use eBird data was abandoned after confirming it was non-public. The training pipeline employed a two-stage approach: pretraining on all 834 species, followed by fine-tuning on the 264 competition species. Class imbalance was addressed by computing weights from primary and secondary labels and applying them to the Dataloader.\n\n## Model Architecture & Training\nThe solution combined SED and CNN architectures. SED models used backbones `tf_efficientnetv2_s_in21k`, `seresnext26t_32x4d`, and `tf_efficientnet_b3_ns`, all trained on 10-second clips. The CNN models (adapted from the 2021 2nd place solution) used `tf_efficientnetv2_s_in21k`, `resnet34d`, `tf_efficientnet_b3_ns`, and `tf_efficientnet_b0_ns`, trained on 15-second clips (with `b0` on 20 seconds). Training utilized `CrossEntropyLoss` initially for faster convergence, then switched to `BCEWithLogitsLoss(reduction='sum')` for better final scores. Models were trained with varying window sizes, mixup rates, and some were fine-tuned on 30-second clips to maximize diversity.\n\n## Augmentations & Pseudo Labeling\nExtensive audio augmentations were applied, including GaussianNoise, PinkNoise, Gain, NoiseInjection, Background Noise (from nocall datasets, rainforest, environment sounds, freefield1010, warblrb, birdvox), PitchShift, TimeShift, FrequencyMasking, TimeMasking, waveform/spectrogram Mixup, probabilistic upper frequency lowering, and self-mixup for background-only species records. Pseudo labels were generated via the SED model and manually verified for ~1800 records, though this yielded no improvement, likely due to high false positive rates in the pseudo labels.\n\n## CV Strategy & Inference\nValidation involved slicing the first 60 seconds of each sample into pieces, predicting each piece, and taking the maximum prediction across pieces. The author noted that CV did not correlate with the leaderboard but served as a reliable guide for pipeline tuning. During inference, the SED model processed 10-second chunks but applied the head only on a centered 5-second reduced CNN image, taking the maximum over time. A 2-second TTA was applied. Converting PyTorch models to OpenVINO reduced inference time by ~40%, making the 7-model ensemble computationally feasible.\n\n## Ensemble & Final Submission\nThe final submission combined models using two methods: weighted averaging on raw logits and rank averaging. Despite differing logit scales, weighted averaging on raw logits performed best on the leaderboard, suggesting absolute logit magnitudes influence the metric. Rank averaging was used as a robust alternative when CV was unreliable, requiring careful 0-indexed percentile conversion to avoid artifacts from submission padding. Similar weights were assigned to models to prioritize diversity over individual performance.",
+  "rank": 2,
+  "competition_flow": "Raw audio waveforms from multiple BirdCLEF competitions and Xeno-Canto are loaded, split into 10-30 second segments, heavily augmented, and fed into a two-stage trained SED/CNN ensemble; predictions are generated via chunked inference with OpenVINO acceleration, then combined using weighted logit averaging and rank averaging for the final submission.",
+  "data_reading": [
+    "Raw audio waveforms loaded and split into 10-second clips; some training samples are constructed by summing 6 overlapping 10-second segments to simulate foreground/background species overlap."
+  ],
+  "data_processing": [
+    "Extensive audio augmentations including GaussianNoise, PinkNoise, Gain, NoiseInjection, Background Noise (from nocall datasets, rainforest, environment sounds, freefield1010, warblrb, birdvox), PitchShift, TimeShift, FrequencyMasking, TimeMasking, waveform/spectrogram Mixup, probabilistic upper frequency lowering, and self-mixup for background-only species records.",
+    "Pseudo labels were generated via the SED model and manually verified for ~1800 records.",
+    "Class imbalance was addressed using a weighted Dataloader based on primary and secondary labels."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SED",
+    "CNN",
+    "tf_efficientnetv2_s_in21k",
+    "seresnext26t_32x4d",
+    "tf_efficientnet_b3_ns",
+    "resnet34d",
+    "tf_efficientnet_b0_ns"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "openvino",
+    "timm",
+    "numpy"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss",
+    "BCEWithLogitsLoss(reduction='sum')"
+  ],
+  "cv_strategy": "For each validation sample, the first 60 seconds are sliced into pieces, each piece is predicted, and the maximum prediction across pieces is taken as the sample score.",
+  "ensembling": "The final submission combines 7 models using both weighted averaging on raw logits and rank averaging (with careful 0-indexed percentile conversion to avoid padding artifacts), leveraging OpenVINO conversion to reduce inference time by 40% and make the large ensemble computationally feasible.",
+  "insights": [
+    "BCEWithLogitsLoss yields better final scores than CrossEntropyLoss despite slower convergence, making it essential for the training stage.",
+    "CV does not correlate with the leaderboard, but pipeline improvements that do not significantly decrease CV generally translate to LB gains.",
+    "The competition metric is sensitive to absolute logit magnitudes, making direct weighted averaging of raw logits effective despite models having different output scales.",
+    "OpenVINO conversion significantly reduces inference time, enabling the practical deployment of large ensembles that would otherwise be too slow."
+  ],
+  "critical_findings": [
+    "Manually labeling ~1800 pseudo-labeled nocall records yielded no improvement, indicating the pseudo labels contained more false positives than false negatives.",
+    "Submission files are padded with 5 rows of 1s, requiring rank-to-percentile conversion to start from 0 to avoid artificially infling rankings and hurting the score.",
+    "Weighted averaging on raw logits outperformed rank averaging on the leaderboard, contradicting the intuition that logit scales should be normalized before ensembling."
+  ],
+  "what_did_not_work": [
+    "contrast",
+    "EMA",
+    "BirdNet",
+    "adjusting logit according to previous and next 5s clip",
+    "q transform"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/asteroid-team/torch-audiomentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/LIHANG-HONG/birdclef2023-2nd-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "2nd place solution from 2021 competition",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "Birdsong Recognition competition discussion on contrast and frequency lowering",
+      "url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183269"
+    },
+    {
+      "description": "2020 additional competition data",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/398318"
+    },
+    {
+      "description": "Discussion asking hosts about eBird data usage",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/393263"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412707"
+}

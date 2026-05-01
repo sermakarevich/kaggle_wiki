@@ -1,0 +1,63 @@
+{
+  "summary": "The author developed a weighted ensemble combining a custom Convolutional Bi-LSTM deep learning model, a median-based baseline, and classic time series forecasts using R's forecastHybrid package. The DL model utilized a simple architecture with Conv1D, max-pooling, and a bi-directional LSTM, optimized with MAE and Nesterov Adam. Key insights included the importance of specific data scaling (log1p followed by StandardScaler with with_std=False), careful hyperparameter tuning, and using a threshold-based fallback to median views for pages where classic models performed poorly.",
+  "extensive_summary": "## Deep Learning Architecture & Training\nThe core of the solution is a Convolutional Bi-LSTM network applied to all pages. The architecture consists of a single Conv1D layer (16 filters, kernel size 3) with `relu` activation, followed by a 1D max-pooling layer (size 2), and a bi-directional LSTM layer (64 neurons per direction, `tanh` activation). The output is a linear layer. The author specifically used `he_uniform` for the LSTM kernel initializer instead of the default `glorot_uniform`. Training utilized `MAE` as the loss function and `Nesterov Adam` as the optimizer. A dropout rate of 0.2 was applied. The model was trained three times with different random seeds, early stopping (10-12 epochs), and a batch size of 256. Adding more layers or neurons was found to cause overfitting without improvement.\n\n## Data Scaling & Preprocessing\nA critical technical choice was the scaling of page views. The author applied `log1p` transformation followed by `StandardScaler`. Notably, the scaler was configured with `with_mean=True` and `with_std=False` to normalize only the mean while preserving the original variance of the time series. This scaling strategy helped maintain a consistent gap between local cross-validation and the public leaderboard.\n\n## Classic Time Series & Ensemble Strategy\nComplementing the DL model, the author used R's `forecastHybrid` package to train one model per page. Each page's model combined `ets`, `thetam`, and `stlm`. To prevent poorly performing pages from degrading the overall SMAPE score, a threshold of 42.0 was applied on a local hold-out (last 62 days). If a page's error exceeded the threshold, its prediction was replaced with the median views of the last 49 days grouped by weekend. The final submission was a weighted ensemble of the three DL models, the median baseline, and the R time series forecasts.",
+  "rank": null,
+  "competition_flow": "Raw page view time series data was scaled using log1p and a custom StandardScaler, then fed into a Convolutional Bi-LSTM network and R's forecastHybrid package, with predictions combined via a weighted ensemble and threshold-based fallback logic.",
+  "data_reading": [],
+  "data_processing": [
+    "Applied log1p transformation to page views followed by StandardScaler(with_mean=True, with_std=False) to normalize mean while preserving original variance.",
+    "Used a local hold-out of the last 62 days for validation and overfitting detection."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Convolutional Bi-LSTM",
+    "ets",
+    "thetam",
+    "stlm"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "R",
+    "forecastHybrid",
+    "tensorflow-cpu"
+  ],
+  "loss_functions": [
+    "MAE"
+  ],
+  "cv_strategy": "Random shuffled local validation set from 10% of pages, plus a local hold-out of the last 62 days for overfitting detection.",
+  "ensembling": "The final submission was a weighted ensemble of three independently trained DL models (different seeds), a median-based baseline, and R's forecastHybrid time series forecasts, with a threshold-based fallback to weekend median views for pages where the classic models exceeded a 42.0 error threshold.",
+  "insights": [
+    "Scaling page views with log1p followed by StandardScaler(with_mean=True, with_std=False) was crucial for aligning local CV with the public leaderboard.",
+    "Using he_uniform initialization for the LSTM kernel yielded better results than the default glorot_uniform.",
+    "Adding more layers or neurons to the DL model caused overfitting without improving performance.",
+    "A 32-core CPU did not provide a significant speedup over a 16-core CPU for this workload."
+  ],
+  "critical_findings": [
+    "StandardScaler should only normalize the mean while keeping the original standard deviation to preserve time series variance.",
+    "Batch normalization produced worse results despite typically being beneficial.",
+    "auto-ARIMA was skipped due to excessively long training times and less promising results compared to the ets/thetam/stlm combination."
+  ],
+  "what_did_not_work": [
+    "Adding more layers and neurons to the DL model caused overfitting.",
+    "Batch normalization produced worse results.",
+    "auto-ARIMA was not selected due to long training time and poor results."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/simaaron/kaggle-Rain",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Aaron Sim's Kaggle profile",
+      "url": "https://www.kaggle.com/aaronsim"
+    },
+    {
+      "description": "How Much Did It Rain? II winners interview",
+      "url": "http://blog.kaggle.com/2016/01/04/how-much-did-it-rain-ii-winners-interview-1st-place-pupa-aka-aaron-sim/"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/web-traffic-time-series-forecasting/discussion/39887"
+}

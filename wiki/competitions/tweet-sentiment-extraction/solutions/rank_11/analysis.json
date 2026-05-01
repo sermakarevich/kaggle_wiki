@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 11th place by focusing on tokenizer modifications and a tailored training strategy to handle annotator noise and data preprocessing artifacts in the Tweet Sentiment Extraction competition. They modified the RoBERTa tokenizer's merge rules to preserve special characters, allowing the model to learn exact character spans rather than merged tokens. The training pipeline used a modified start-end head architecture, RAdam/AdamW with cosine decay, and a two-phase training approach that drops neutral data after the first epoch. Heavy blending across multiple folds and pseudo-labeled models formed the final submission.",
+  "extensive_summary": "## Data Analysis & Tokenization\nThe author identified two distinct noise sources in the data: real annotator variability in selecting special characters (e.g., `!!!` vs `!`) and artificial index shifts caused by the labeling service's preprocessing (HTML escaping and space collapsing). To address the real noise, they modified the RoBERTa tokenizer's `merges.txt` file, removing merges involving special characters like exclamation marks and dots. This allowed the model to predict exact character spans, improving the Jaccard score on the original selected text. Spaces were kept intact to help the model learn the artificial noise patterns.\n\n## Model Architecture & Training\nThe core model was RoBERTa-base pre-trained on SQuAD2, with a standard start/end token prediction head. A key architectural tweak involved concatenating the predicted start token's hidden states to the input of the end token layer, giving the end layer explicit context about the start position. Training used RAdam or AdamW over 5-8 epochs with a starting learning rate of 1e-4. The first epoch was trained on all data, while subsequent epochs dropped neutral samples, training only on positive and negative examples. Neutral data was handled via separate models early-stopped on neutral validation. Cosine decay was applied after epoch 1.\n\n## Validation, Pseudo-tagging & Ensembling\nThe author relied on a 5-fold cross-validation strategy, fitting each fold at least 5 times and blending the results rather than trusting single OOF scores. Pseudo-tagging the public test set was found to be highly prone to memorization, making it ineffective for direct score boosting but useful for model compression (feeding blended predictions back into a new model). The final submission consisted of heavy blends of regular models and pseudo-tagged models, with both approaches using identical neutral data models. An adaptation of JEM was also incorporated, though diversity efforts yielded minimal score differences.",
+  "rank": 11,
+  "competition_flow": "Raw tweet data was processed with a modified RoBERTa tokenizer to preserve special characters, fed into a start-end RoBERTa model trained with a two-phase strategy (all data then positive/negative only) using RAdam/AdamW, with predictions heavily blended across multiple folds and pseudo-labeled models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Modified RoBERTa tokenizer merges to preserve special characters and keep spaces intact",
+    "Dropped neutral data after epoch 1 to focus training on positive/negative examples",
+    "Used pseudo-tagging on public test set for model compression rather than direct score boosting"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-base (SQuAD2 pre-trained)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation, with each fold fitted at least 5 times and blended; early stopping applied on validation sets.",
+  "ensembling": "Heavy blending of multiple model fits across folds, combining regular models and pseudo-tagged models, with identical neutral data models used across both blends.",
+  "insights": [
+    "Modifying tokenizer merges for special characters allows models to learn real annotator noise rather than being forced into merged tokens.",
+    "Blending multiple fits per fold provides a more reliable indicator of test performance than single OOF scores.",
+    "Pseudo-tagging public test data is highly effective for model compression due to strong memorization tendencies."
+  ],
+  "critical_findings": [
+    "The labeling service's preprocessing (HTML escaping and space collapsing) caused index shifts that leaked information into the dataset.",
+    "Models memorize pseudo-labeled test data so strongly that it cannot boost scores directly but can compress model training.",
+    "Diversity in model architectures or submission blends yielded negligible score improvements."
+  ],
+  "what_did_not_work": [
+    "Changing the loss function",
+    "Replacing swear words with original text",
+    "Trying other models",
+    "Pretraining on Twitter data or fine-tuning language models",
+    "Including extra sentiment data",
+    "Any post-processing attempts"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/LiyuanLucasLiu/RAdam",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on tokenizer modifications",
+      "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159364"
+    },
+    {
+      "description": "Reference implementation using RoBERTa-base SQuAD2",
+      "url": "https://www.kaggle.com/philippsinger/roberta-base-squad2"
+    },
+    {
+      "description": "Discussion on start-end head concatenation trick",
+      "url": "https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127545"
+    },
+    {
+      "description": "Discussion on JEM adaptation",
+      "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/158613"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/discussion/159440"
+}

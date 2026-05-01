@@ -1,0 +1,53 @@
+{
+  "summary": "The author developed a graph transformer-based solution for the \"Fast or Slow\" competition, introducing an intermediate fusion strategy to efficiently map configuration inputs to graph nodes without collapsing node-specific information. They split the pipeline into tile and layout models, utilizing linear attention and graph networks like APPNP to handle massive graphs on consumer hardware. Due to severe evaluation instability, they prioritized training with thousands of configurations per batch and combined multiple model configurations to mitigate leaderboard shakeup.",
+  "extensive_summary": "## Core Architecture & Fusion Strategy\nThe solution centers on a graph transformer adapted for consumer-grade hardware, utilizing an **intermediate fusion** approach. Unlike early fusion (computationally inefficient for thousands of configurations) or late fusion (loses node-specific information), intermediate fusion allows the model to process large graphs (up to 10^4 nodes) with 1000s of configurations simultaneously while preserving node-level mapping to configurations.\n\n## Model Design\nThe tile model employs residual graph blocks for local neighborhood representation, followed by global self-attention and cross-attention transformer blocks to retrieve node information for specific configurations. The layout model replaces standard dot-product attention with **linear attention** to achieve linear complexity over tokens, enabling a global receptive field on massive graphs. The MLP components in transformer blocks are substituted with graph networks, with **APPNP** selected over SAGE, GAT, and GPRGNN for slightly better performance. The architecture also incorporates ELU+1 nonlinearities and, in some experiments, 4-6 layer **DiFFormer** modules. Configurable nodes are pooled, concatenated with their configurations, mixed via MLP, and globally pooled for ranking prediction.\n\n## Data Handling & Training\nNode features describing dimensions up to 10^6 are scaled using a log transformation (+3). To avoid RAM bottlenecks, graph features are loaded separately while configurations are sampled in chunks of 1000 and loaded just-in-time during training. Training uses AdamW with cosine annealing (lr=5e-4, wd=1e-2) and the **listMLE** loss, which benefits from the large batch of configurations. XLA and NLP graphs are trained independently due to VRAM and configuration count differences. EMA weight averaging and gradient accumulation were occasionally used.\n\n## Evaluation & Submission Strategy\nEvaluation proved highly unstable across seeds, making ablation studies unreliable. An 11-fold split was designed for precision but only partially executed due to time constraints. The final strategy focused on mitigating leaderboard shakeup by mixing 10-20 configurations across XLA and NLP models. The best public submission combined 2 APPNP XLA and 2 DiFFormer NLP models, while the best private submission used APPNP models with gated units instead of residual sums.",
+  "rank": 10,
+  "competition_flow": "Raw graph features and configuration chunks are loaded on-the-fly, scaled via log transformation, processed through split tile/layout graph transformer models with intermediate fusion and linear attention, trained with listMLE loss, and ensembled via multiple configuration mixes to produce the final ranking predictions.",
+  "data_reading": [
+    "Graph features loaded separately to avoid RAM bottlenecks; configurations sampled in chunks of 1000 and loaded during training in a just-in-time manner."
+  ],
+  "data_processing": [
+    "Log transformation (+3) applied to input features to handle dimensions up to 10^6; split XLA and NLP graphs into independent training sets due to size and configuration count differences."
+  ],
+  "features_engineering": [
+    "Base 140 node features; attempted extraction of 29 additional graph features but discarded as they yielded comparable results to the base set."
+  ],
+  "models": [
+    "Graph Transformer",
+    "residual graph blocks",
+    "self-attention blocks",
+    "cross-attention transformer blocks",
+    "linear attention",
+    "APPNP",
+    "SAGE",
+    "GAT",
+    "GPRGNN",
+    "DiFFormer",
+    "MLP",
+    "graph networks"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "listMLE"
+  ],
+  "cv_strategy": "11-fold split scheme (validation set + 10-fold split of training set); noted that evaluation instability limited full execution.",
+  "ensembling": "Mixed 10-20 different configurations across XLA and NLP models to mitigate leaderboard shakeup, with a final submission combining APPNP and DiFFormer models, and a lucky private submission using APPNP models with gated units.",
+  "insights": [
+    "Intermediate fusion balances computational efficiency and node-specific configuration mapping better than early or late fusion.",
+    "Using ~1000 configurations per batch is critical for sequence ranking losses like listMLE.",
+    "Splitting XLA and NLP graphs into independent model sets addresses their drastic differences in graph size and configuration count."
+  ],
+  "critical_findings": [
+    "Evaluation on the eval set was highly unstable, with nearly all setups showing statistically insignificant differences across different seeds.",
+    "Extracting 29 additional custom graph features yielded comparable results to just using the base 140 features."
+  ],
+  "what_did_not_work": [
+    "Extracting 29 additional graph features via customized organizer's code yielded comparable results to base features.",
+    "Using standard dot product attention for layout models was computationally prohibitive.",
+    "Using SLA in the tile model failed due to difficulties with masking padding tokens."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/456129"
+}

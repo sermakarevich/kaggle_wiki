@@ -1,0 +1,64 @@
+{
+  "summary": "The author developed a custom graph neural network architecture that integrates message passing with multi-head attention layers, drawing inspiration from MPNN and Transformer Encoder papers. After finding that a standard MPNN struggled as a plug-and-play solution, they added angle-based features, separate scalar coupling edges, and Gaussian attention. To overcome memory constraints from cubic parameter growth in the edge network, they redesigned the model into a Transformer-like structure stacking message passing and three attention types, enabling larger hidden dimensions. The final submission combined this Transformer model with an 8-fold MPNN ensemble.",
+  "extensive_summary": "The author began by exploring Graph CNNs and implemented a Message Passing Neural Network (MPNN) from scratch in PyTorch. Initial results were promising but required significant customization to work well for the problem. Key modifications to the MPNN included adding separate message passing for scalar-coupling atom pairs, incorporating angle-based features (dihedrals for 3J, cosine angles for 2J, and nearest neighbor cosine angles), adding attention over incoming messages based on cosine angles, replacing set2set with Gaussian attention, and predicting four scalar coupling contributions separately before summing them. However, the MPNN architecture became overly complex and memory-intensive, as the edge network's weight parameters grew cubically with the hidden dimension (e.g., 300^3 = 27M params), preventing GPU training beyond dimension 300.\n\nTo address this, the author pivoted to a Transformer Encoder-inspired architecture that neatly stacks message passing layers and multi-head attention layers. This new design uses tied message passing parameters across blocks and replaces full matrix multiplication with a fixed kernel size convolution (128) to allow much larger node dimensions. The architecture incorporates three distinct multi-head attention mechanisms: Euclidean distance-based Gaussian attention, graph distance-based attention, and scaled dot-product self-attention. The final write head uses dense skip connections and residual blocks specialized per scalar coupling type.\n\nTraining was handled via fastai using a one_cycle learning rate policy (max LR 5e-4, weight decay 1e-2) for 100 epochs. The final submission utilized a larger model (hidden dim 650, 10 encoder blocks, 10 attention heads) trained on GCP with distributed training across 2 V100 GPUs. The author also tested snapshot ensembling with warm restarts but found it yielded only marginal gains (~0.01). The final LB score was boosted by ~0.05 through ensembling the Transformer model with an 8-fold MPNN submission.",
+  "rank": 6,
+  "competition_flow": "Raw molecular graph data is processed with angle-based edge features and fed into a custom Transformer-GNN architecture trained via fastai, followed by 8-fold cross-validation and ensembling with an MPNN model to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "Angle-based features for scalar coupling edges (dihedrals for 3J, cosine angles for 2J, nearest neighbour cosine angles for all types)",
+    "Separate scalar coupling edge state updated alongside atom states",
+    "Predicting four scalar coupling contributions separately before adding them to the loss function"
+  ],
+  "models": [
+    "MPNN",
+    "Transformer Encoder",
+    "custom GNN architecture combining MPNN and Transformer Encoder"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fastai"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "8-fold cross-validation",
+  "ensembling": "Ensembled the final Transformer model with an 8-fold MPNN submission for a ~0.05 LB boost, and experimented with snapshot ensembling over 40 epochs using a warm restart learning rate schedule (yielding marginal ~0.01 gains).",
+  "insights": [
+    "Message passing and multi-head attention are the most effective components for this molecular prediction task.",
+    "Replacing full matrix multiplication with fixed-kernel convolutions for message passing allows significantly larger hidden dimensions without performance loss in a Transformer-like architecture.",
+    "Predicting individual scalar coupling contributions separately before summing them improves model learning."
+  ],
+  "critical_findings": [
+    "The edge network's final layer weight size grows cubically with the hidden dimension (e.g., 300^3 = 27M params), causing GPU OOM and preventing MPNN scaling beyond dimension 300.",
+    "Using a convolution with a fixed kernel size of 128 for message passing instead of full matrix multiplication enables much larger hidden states in the Transformer architecture while offsetting the loss from less flexible message passing."
+  ],
+  "what_did_not_work": [
+    "Using MPNN as a plug-and-go solution without customization.",
+    "Increasing the MPNN hidden state dimension beyond 300 due to cubic parameter growth causing GPU memory overflow.",
+    "Snapshot ensembling with warm restarts provided only marginal performance gains (~0.01)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/robinniesert/kaggle-champs",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "MPNN model",
+      "url": "https://arxiv.org/pdf/1704.01212.pdf",
+      "arxiv_id": null
+    },
+    {
+      "title": "Transformer Encoder",
+      "url": "https://arxiv.org/pdf/1706.03762.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel of smaller model w 15 epochs of training",
+      "url": "https://www.kaggle.com/robin111/molecule-transformer-w-message-passing"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/champs-scalar-coupling/discussion/106407"
+}

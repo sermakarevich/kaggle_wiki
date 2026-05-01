@@ -1,0 +1,160 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily establish robust financial baselines using LightGBM and Keras neural networks, emphasizing strict chronological data splitting to prevent look-ahead bias. They extensively cover exploratory data analysis, outlier correction, and metadata aggregation from news sources, while demonstrating practical techniques for handling Kaggle's custom environment constraints and competition-specific evaluation metrics.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "tutorial",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads training market and news data via a custom Kaggle environment module, iterates through sequential prediction days to generate placeholder predictions, and writes the output to a CSV file for submission.",
+    "Loads official Two Sigma market and news training data via the Kaggle API, performs EDA and outlier correction, engineers tabular features, trains a LightGBM binary classifier on a 90/10 split, and generates a submission using the environment's prediction loop.",
+    "Loads official market data, generates rolling lag features, trains two LightGBM models on a time-based split, averages their predictions, normalizes confidence scores, and computes the daily competition metric.",
+    "Loads market and news data via Kaggle's API, aggregates news features by time and asset, aligns timestamps, label-encodes categoricals, trains a LightGBM model with a custom sigma_score metric for early stopping, and generates predictions for the competition submission format.",
+    "Loads market data from the Two Sigma environment, preprocesses numerical features with scaling and categorical features with custom encoding, trains a Keras neural network to predict the binary direction of the next market return, and generates a submission file using the environment's prediction loop.",
+    "Loads market and news training data via the Kaggle API, performs EDA and preprocessing on market features, trains a custom Keras neural network to predict binary stock movement, and generates a submission using the competition's prediction loop.",
+    "Loads market and news data via a custom Kaggle environment, preprocesses and aggregates news features by asset and date, merges them with market data, trains a LightGBM classifier on a time-based train/validation split, and implements the required prediction loop to generate a submission file.",
+    "Loads Two Sigma market data, preprocesses it with mean imputation and min-max scaling, optimizes LightGBM hyperparameters via Bayesian optimization, trains two models, averages their predictions, and formats them for the Kaggle submission pipeline.",
+    "Collects all test market observations across prediction days, shifts the returnsOpenPrevMktres10 feature by -11 days to approximate future returns, normalizes the shifted values into a confidence score, and exports the results as a submission CSV.",
+    "Loads market and news data via the Kaggle API, performs statistical EDA and temporal filtering, engineers tabular features and scales inputs, trains a LightGBM classifier, aggregates 20 models via soft voting, and generates a daily confidence submission."
+  ],
+  "data_reading": [
+    "Uses `env.get_training_data()` from the `kaggle.competitions.twosigmanews` module to retrieve `market_train_df` and `news_train_df` as pandas DataFrames.",
+    "Uses kaggle.competitions.twosigmanews.make_env() to fetch market_train_df and news_train_df as pandas DataFrames.",
+    "Uses kaggle.competitions.twosigmanews.make_env().get_training_data() to load market and news DataFrames; converts the time column to dates and filters for records on or after 2010-01-01.",
+    "env.get_training_data() from kaggle.competitions.twosigmanews returns market_train_df and news_train_df; rows are optionally truncated for memory.",
+    "Uses twosigmanews.make_env().get_training_data() to load market data. Extracts specific columns: assetCode, volume, close, open, and 10 return columns.",
+    "Loaded via kaggle.competitions.twosigmanews.make_env().get_training_data(), returning two pandas DataFrames (market_train_df, news_train_df).",
+    "Uses twosigmanews.make_env().get_training_data() to load market_train and news_train DataFrames. Filters rows to include only dates on or after 2009-01-01.",
+    "Uses twosigmanews.make_env().get_training_data() to load market and news DataFrames; extracts market_train_df for tabular features.",
+    "Uses twosigmanews.make_env() and iterates through env.get_prediction_days() to load market observation and prediction template DataFrames, appending them to market_obs_df and pred_df.",
+    "Uses kaggle.competitions.twosigmanews.make_env() and env.get_training_data() to load market and news datasets as pandas DataFrames."
+  ],
+  "data_processing": [
+    "Filters data to start from 2010-01-01 to remove pre-crisis noise, replaces extreme price outliers (close/open ratio >= 2 or <= 0.5) with the asset's historical mean open/close price, applies min-max scaling to features, and drops rows with missing values.",
+    "Fills missing object values with 'other' and numeric values with column means; drops remaining NaNs; maps categorical assetCode to integers; applies custom min-max scaling to features; clips target returns to [-1, 1].",
+    "Truncates timestamps to daily frequency (news shifted by -22h and ceiled, market floored), parses and expands assetCodes strings, aggregates news features (min, max, mean, std) over time windows, converts numeric columns to float32, label-encodes assetCode and assetName, extracts dayofweek and month, clips target to [-1, 1].",
+    "Fills numerical missing values with 0. Applies StandardScaler to numerical columns. Custom dictionary-based integer encoding for assetCode. Clips returns to [-1, 1] during metric calculation. Converts target to binary (>=0).",
+    "Missing values imputed with column mean (numeric) or 'other' (categorical), then numerical columns filled with 0 and scaled using StandardScaler. Categorical assetCode encoded via a custom dictionary mapping built from training indices. Target created by binarizing returnsOpenNextMktres10 >= 0. Returns clipped to [-1, 1] to remove outliers.",
+    "Drops irrelevant columns (audiences, subjects, assetName, headline, firstCreated, sourceTimestamp). Factorizes categorical columns (headlineTag, provider, sourceId). Cleans assetCodes string formatting and explodes nested asset codes into separate rows. Groups by assetCode and date with mean aggregation, casts all features to float32, and applies a time-based holdout split (last 10% of data, shuffle=False).",
+    "Mean imputation for numeric columns and 'other' for object columns; converts time to date; drops rows with NaNs; creates binary target (returns >= 0); applies min-max scaling using training set statistics; splits data 75/25 for validation.",
+    "Shifts returnsOpenPrevMktres10 by -11 days, fills NaNs with 0, casts assetCode to string, converts time to datetime, normalizes predictions using a min/max scaling factor derived from positive/negative values, and fills missing confidence values with 0 before saving.",
+    "Sorts chronologically, extracts date components, fills null market-adjusted returns with raw returns, clips outliers (close/open ratio 0.5-1.5, returns to [-2, 2]), removes specific asset codes, filters to post-2009, clips news features at 2nd/98th percentiles, scales numerical features with StandardScaler, and merges datasets on date and asset code."
+  ],
+  "features_engineering": [
+    "Creates market ratios like returnsOpenPrevRaw10_to_volume and close_to_open, derives news metadata features like sentence_word_count and headlineLen, aggregates news by asset and date using mean and count transforms, and label encodes headlineTag.",
+    "Generates rolling lag features (mean, max, min) over windows [3, 7, 14] for returnsClosePrevMktres10, returnsClosePrevRaw10, open, and close using multiprocessing; merges them back to the original dataset.",
+    "Aggregated news statistics (min, max, mean, std) for urgency, body/word/sentence/company counts, relevance, sentiment features, and novelty/volume counts over 12H, 24H, 3D, 5D, 7D windows; label-encoded asset identifiers; day-of-week and month extracted from time.",
+    "Aggregates news features by assetCode and date using mean. Factorizes categorical text columns into integer codes. Extracts date from timestamp columns for temporal alignment.",
+    "Shifts returnsOpenPrevMktres10 by -11 days to approximate returnsOpenNextMktres10; calculates a scaling factor m from the min/max of positive/negative shifted values; computes a normalized confidence score as m / predictMktres10.",
+    "Computes close-to-open ratio, extracts hour/date from timestamps, calculates asset code list length, maps first asset code, aggregates sentiment counts per asset, calculates audience list length, performs groupby mean aggregation, label-encodes asset codes, and binarizes the regression target."
+  ],
+  "models": [
+    "LightGBM binary classifier.",
+    "LightGBM",
+    "Keras Functional API model with Embedding layer for asset codes, BatchNormalization, and Dense layers (128, 64, 64, 1)",
+    "Custom Keras neural network (Embedding + Dense layers with BatchNormalization and Dropout)",
+    "LightGBM (DART boosting)"
+  ],
+  "frameworks_used": [
+    "kaggle.competitions.twosigmanews",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "scipy",
+    "scikit-learn",
+    "lightgbm",
+    "xgboost",
+    "plotly",
+    "nltk",
+    "wordcloud",
+    "multiprocessing",
+    "keras",
+    "skopt",
+    "joblib",
+    "pickle"
+  ],
+  "loss_functions": [
+    "Binary cross-entropy (objective='binary') evaluated with AUC metric.",
+    "LightGBM default binary cross-entropy (objective='binary')",
+    "regression_l1",
+    "binary_crossentropy",
+    "log_loss",
+    "mean_squared_error"
+  ],
+  "cv_strategies": [
+    "train_test_split with 10% holdout.",
+    "Chronological holdout split at 2015-01-01 (train: before, test: after)",
+    "Chronological holdout split (first 80% train, last 20% validation)",
+    "Holdout split (train_test_split with 0.25 test size, random_state=23)",
+    "Time-based holdout split (last 10% of data, shuffle=False)",
+    "Holdout split (75/25 train/test)",
+    "RandomizedSearchCV with 5-fold cross-validation for hyperparameter tuning; final training uses a fixed 90/10 train-test split."
+  ],
+  "ensembling": [
+    "Averages predictions from two independently trained LightGBM models, then min-max scales the combined confidence scores to [0, 1] and linearly transforms them to [-1, 1] for submission.",
+    "Averages predictions from two LightGBM models trained with slightly different hyperparameters, then min-max scales the combined scores to [-1, 1] for submission.",
+    "Aggregates 20 LightGBM classifiers via a custom soft-voting wrapper, computes confidence as the difference between positive and negative class probabilities, and rescales scores using a StandardScaler fitted on training returns.",
+    "None"
+  ],
+  "insights": [
+    "The custom twosigmanews module enforces a strict sequential data flow to prevent future data leakage.",
+    "Predictions must be made for every asset in the provided template for each prediction day.",
+    "The kernel execution session must be explicitly restarted to re-run the prediction loop due to Kaggle's anti-cheating constraints.",
+    "Financial market returns exhibit high deviation but low mean change, appearing largely as random noise.",
+    "Extreme price spikes in the raw data are often data errors rather than genuine market events.",
+    "Limiting analysis to post-2010 data effectively removes major crisis-era distortions.",
+    "Kernel memory constraints prevent direct text modeling, making metadata aggregation a practical baseline strategy.",
+    "Efficient lag feature generation for financial time-series data can be accelerated using Python's multiprocessing.",
+    "Financial datasets require strict chronological train/test splits to prevent look-ahead bias.",
+    "The competition metric relies on daily aggregated confidence-weighted returns normalized by their standard deviation.",
+    "Aligning news timestamps to market trading days requires shifting and rounding to avoid look-ahead bias.",
+    "Aggregating high-cardinality news features by time and asset significantly reduces dimensionality while preserving signal.",
+    "Using a custom metric like sigma_score directly in the training loop ensures the model optimizes for the competition's actual evaluation criteria rather than standard regression metrics.",
+    "Memory management via float32 conversion and row truncation is essential for handling large financial datasets in a single notebook.",
+    "A simple neural network using only market data can serve as a competitive baseline without news features.",
+    "Proper scaling of numerical features and custom encoding of categorical asset codes are necessary for Keras compatibility.",
+    "The Two Sigma metric requires confidence-weighted returns grouped by day, normalized by mean and standard deviation.",
+    "Early stopping and checkpointing help manage training stability with minimal epochs.",
+    "Demonstrates a practical tabular deep learning baseline for financial prediction by combining categorical and numerical feature branches.",
+    "Shows how to correctly calculate the competition's daily aggregated scoring metric using confidence-weighted returns.",
+    "Illustrates the implementation of Stochastic Weight Averaging and Cosine Annealing learning rate schedules for training stability.",
+    "Time-series financial data requires non-shuffled validation splits to prevent future data leakage.",
+    "Simple mean aggregation of news features serves as a viable baseline before attempting more complex temporal or semantic aggregations.",
+    "The competition's custom evaluation metric differs from standard log-loss, so hyperparameter tuning should ideally use the official metric rather than validation log-loss.",
+    "Consistent feature scaling using training statistics is critical for applying models to live data without distribution shift.",
+    "Bayesian optimization can effectively tune tree-based model hyperparameters with very few iterations.",
+    "Simple averaging of two models with perturbed hyperparameters can stabilize predictions without complex ensembling.",
+    "Shifting a lagged market return feature by exactly -11 days on test data effectively approximates the next-day return, allowing developers to evaluate model behavior on unseen data without violating competition rules.",
+    "Normalizing predictions using a dynamically calculated scaling factor based on the min/max of positive and negative values can stabilize confidence scores across varying market conditions.",
+    "Collecting all test days in memory before processing enables batch operations and consistent scaling across the entire inference period.",
+    "News volume and urgency spike as stock prices drop, while sentiment remains predominantly negative and declines with price.",
+    "Market-adjusted and raw returns are nearly identical, with extreme differences acting as noise.",
+    "Data prior to the 2008 financial crisis exhibits different statistical behavior, justifying a post-2009 filter.",
+    "Most companies map to a single asset code, and the Unknown category aggregates many codes."
+  ],
+  "critical_findings": [
+    "Initial EDA suggested a massive market crash in January 2010, but verification showed it was actually a data error (e.g., Towers Watson & Co price spike to ~10k).",
+    "Urgency level 2 in the news dataset is almost never used.",
+    "Apple appears as the top company for both positive and negative sentiments, indicating sentiment polarity is not strictly company-specific.",
+    "The raw target returns contain extreme outliers that must be clipped to [-1, 1], though their source is not explained.",
+    "The author explicitly clips returnsOpenNextMktres10 to [-1, 1] to remove outliers, questioning their origin.",
+    "Most news headlines are blank, suggesting low predictive value.",
+    "The gap between raw and market-adjusted returns is negligible, with outliers representing noise rather than signal.",
+    "Some companies lack asset codes entirely, and the Unknown category contains 110 distinct codes.",
+    "Trading volume strongly correlates with price bottoms, increasing as prices fall."
+  ],
+  "what_did_not_work": [
+    "Attempting a regression model produced predictions clustered near zero, prompting a switch to binary classification for more stable confidence scores."
+  ],
+  "notable_individual_insights": [
+    "votes 3933 (Two Sigma News Official Getting Started Kernel): The custom twosigmanews module enforces a strict sequential data flow to prevent future data leakage.",
+    "votes 2313 (EDA, feature engineering and everything): Extreme price spikes in the raw data are often data errors rather than genuine market events.",
+    "votes 1096 (eda script 67): Financial datasets require strict chronological train/test splits to prevent look-ahead bias.",
+    "votes 1093 (A simple model - using the market and news data): Using a custom metric like sigma_score directly in the training loop ensures the model optimizes for the competition's actual evaluation criteria rather than standard regression metrics.",
+    "votes 758 (Market Data NN Baseline): A simple neural network using only market data can serve as a competitive baseline without news features.",
+    "votes 359 (Prediction based on test data): Shifting a lagged market return feature by exactly -11 days on test data effectively approximates the next-day return, allowing developers to evaluate model behavior on unseen data without violating competition rules.",
+    "votes 350 (Complete EDA + voting LightGBM): Attempting a regression model produced predictions clustered near zero, prompting a switch to binary classification for more stable confidence scores."
+  ]
+}

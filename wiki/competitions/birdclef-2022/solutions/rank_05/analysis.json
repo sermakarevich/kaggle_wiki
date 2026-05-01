@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved 5th place by reimplementing the BirdCLEF 2021 2nd place solution, focusing on an ensemble of 9 models with different seeds, folds, and CNN backbones. A key technique involved manually splitting training audio files for minority classes into 10-30 second segments and applying targeted waveform and spectrogram augmentations to address class imbalance. The pipeline computed backbone-specific Mel spectrograms, trained models with AdamW and a rating-weighted BCE loss, and applied chunk-wise probability averaging with class-specific threshold optimization for the final submission. The author also explicitly notes that several advanced techniques and architectures failed to improve performance, reinforcing the value of careful data handling over architectural complexity.",
+  "extensive_summary": "## Model Architecture & Ensembling\nThe final submission consists of an ensemble of 9 models, each varying by seed, fold, and backbone. The backbones used include `eca_nfnet_l0` (4x), `tf_efficientnetv2_s_in21k` (2x), `resnet34` (2x), and `convnext_tiny` (1x). All backbones were pretrained on BirdCLEF2021 data, and the training target combined both primary and secondary labels.\n\n## Data Handling & Augmentation\nTo combat class imbalance, the author manually split training files for minority classes (appearing fewer than 20 times) into 10-30 second segments using Audacity. This process generated 5-20 additional samples per target minority class. Waveform augmentations included background noise (from 2020/2021 nocall datasets and freefield1010), Gaussian noise, pink noise, noise injection, random volume shifts, and time shifts. Image augmentations on the spectrograms applied SpecAug, CutOut, Lowpass filtering, and TranslateY (simulating pitch shifts).\n\n## Training Configuration\nMel spectrograms were computed with backbone-specific parameters: `window_size=1024, hop_size=320, fmin=50, fmax=14000, power=2, mel_bins=64, top_db=80` for nfnet, effnet, and convnext, and `window_size=2048, hop_size=512, fmin=16, fmax=16386, power=2, mel_bins=256, top_db=80` for resnet. Training ran for 25-30 epochs using AdamW (LR=1e-3, weight decay=1e-5) with cosine annealing and warmup. The loss function was BCEWithLogitsLoss, weighted by rating. Validation relied on micro-f1@0.1 for scored birds, which surprisingly correlated well with public/private LB scores.\n\n## Post-Processing & Lessons Learned\nPost-processing involved averaging probabilities over adjacent chunks and correcting thresholds using a call/nocall binary classifier. Class-specific thresholds were optimized via percentile calculation (90th percentile per class). The author explicitly notes that several approaches failed to yield improvements: SED models, CoordConv, MC Dropout, label smoothing, undersampling majority classes, and Vision Transformer/Swin backbones.",
+  "rank": 5,
+  "competition_flow": "Raw audio files were manually segmented for minority classes and converted to Mel spectrograms with backbone-specific parameters, then trained on an ensemble of 9 pretrained CNN backbones using weighted BCE loss, followed by chunk-wise probability averaging and class-specific threshold optimization for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual splitting of minority class files into 10-30s segments",
+    "Waveform augmentations: background noise (2020/2021 nocall, freefield1010), GaussianNoise, PinkNoise, NoiseInjection, RandomVolume, TimeShift",
+    "Image augmentations: SpecAug, CutOut, Lowpass, TranslateY",
+    "Mel spectrogram computation with backbone-specific window/hop/fmin/fmax/power/mel_bins/top_db parameters"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l0",
+    "tf_efficientnetv2_s_in21k",
+    "resnet34",
+    "convnext_tiny"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "Weighted loss by rating"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission averages probabilities over adjacent chunks, corrects thresholds using a call/nocall binary classifier, and applies class-specific threshold optimization via the 90th percentile of test predictions.",
+  "insights": [
+    "Manually splitting minority class audio files into shorter segments effectively mitigates class imbalance.",
+    "Combining primary and secondary labels as the training target improves model performance."
+  ],
+  "critical_findings": [
+    "Using micro-f1@0.1 for scored birds as a validation metric surprisingly correlates well with public/private LB scores despite being odd.",
+    "Advanced architectures like ViT/Swin and techniques like SED models, CoordConv, MC Dropout, and label smoothing failed to improve scores, indicating simpler CNN backbones with careful data handling were more effective."
+  ],
+  "what_did_not_work": [
+    "SED models",
+    "CoordConv",
+    "MC Dropout",
+    "Label Smoothing",
+    "Undersampling for majority classes",
+    "ViT / Swin backbone"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ChristofHenkel/kaggle-birdclef2021-2nd-place",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "2nd place solution discussion",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "Baseline submission code",
+      "url": "https://www.kaggle.com/code/julian3833/birdclef-21-2nd-place-model-submit-0-66"
+    },
+    {
+      "description": "Weighted loss training code",
+      "url": "https://www.kaggle.com/code/julian3833/birdclef-21-2nd-place-model-train-0-66"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/327044"
+}

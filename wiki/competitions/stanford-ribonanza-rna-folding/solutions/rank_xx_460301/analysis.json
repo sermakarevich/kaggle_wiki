@@ -1,0 +1,49 @@
+{
+  "summary": "The author, acting as a competition host, shares a single-fold RNAdegformer model that achieves a public MAE of 0.1437 and private MAE of 0.1458. The pipeline leverages RNA sequence and base-pairing probability (bpp) as inputs, with bpp integrated into the self-attention mechanism as a large bias to induce sparse attention and improve generalization to longer sequences. Key technical choices include using a 2D convolved inverse distance matrix for positional encoding, applying flip augmentation during both training and test-time augmentation (TTA), and carefully filtering training data based on signal-to-noise (SN) ratios of 2A3/DMS profiles. The author also explores a sequence-only variant, analyzes pseudo-knot prediction capabilities, and investigates data scaling effects, noting emerging properties like M2 prediction at smaller data fractions.",
+  "extensive_summary": "## Best MAE Model & Architecture\nThe core solution is a single-fold RNAdegformer model, adapted from a published paper with minor modifications: fewer attention heads, inverse distance matrix as the sole positional encoding, and exclusion of MFE/structure/bpRNA features. The model takes two primary inputs: RNA sequence and base-pairing probability (bpp). A critical architectural choice is injecting bpp into the self-attention mechanism as a large bias (gamma=32), which creates a sparse attention pattern with low row-wise entropy, significantly improving generalization to longer sequences. A secondary \"sequence only\" model was also trained for comparison, though it underperformed the bpp variant.\n\n## Data Filtering & Training Strategy\nTraining data was filtered based on signal-to-noise (SN) ratios from 2A3 and DMS profiles. Initially, only sequences where both profiles had SN > 1 were used, but the final submission utilized all profiles with SN > 1 while masking profiles where either 2A3 or DMS had SN \u2264 1. This expanded dataset increased training time from 3 to 5 hours on 2x3090 GPUs but improved the private score. The author notes that the small public/private gap is likely due to the bpp-induced sparse attention generalizing well, though acknowledges potential host bias from seeing private data.\n\n## Augmentation & Positional Encoding\nFlip augmentation proved highly beneficial, yielding a ~0.003 MAE boost for the bpp model and ~0.01 for the sequence-only model. It was applied during training (50% probability of flipping sequence/labels/bpp) and during inference via test-time augmentation (TTA): `pred = (model(input) + flip(model(flip(inputs)))) / 2`. For positional encoding, the author emphasizes the importance of relative encoding that avoids long-range position discrimination, implementing a 2D convolved inverse distance matrix as an attention bias stacked with bpp.\n\n## Pseudo-knots & Long Sequence Generalization\nWhile the bpp model excels at nested secondary structure, it struggles with pseudo-knots (denoted by \"[]\"), which are critical for 3D folding. Interestingly, the sequence-only model captures pseudo-knots better, leading to a 50/50 ensemble that combines both strengths. The author also highlights that absolute positional encoding generalizes poorly to sequences longer than those in training, whereas column-wise standardization (Z-score) helps the sequence model recover short stems and pseudo-knots in longer sequences like R1138/7PTL.\n\n## Data Scaling Insights\nExperiments scaling training data (0.01, 0.1, 1.0 fractions) revealed that the performance gap between the sequence-only and bpp models narrows as data increases. Notably, the model begins learning M2 (mutate-and-map) prediction capabilities at just 10% of the training data, demonstrating emerging properties. However, at the smallest scale (0.01, ~1.4k samples), the model fails to respond to single mutations outside the mutated position, mirroring limitations seen in the OpenVaccine dataset scale.",
+  "rank": null,
+  "competition_flow": "Raw RNA sequences and 2A3/DMS profiling data are filtered by SN ratios, processed into base-pairing probability matrices, and fed into a single-fold RNAdegformer with sparse attention bias and inverse distance positional encoding, followed by flip augmentation and test-time augmentation to produce the final MAE-optimized submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered training data by 2A3/DMS signal-to-noise (SN) ratios, masking profiles where SN \u2264 1",
+    "Applied 50% probability flip augmentation to sequences, labels, and bpp during training",
+    "Used column-wise standardization (Z-score) for normalization",
+    "Implemented test-time augmentation (TTA) by averaging predictions of original and flipped inputs",
+    "Added a 2D convolved inverse distance matrix as positional encoding bias"
+  ],
+  "features_engineering": [
+    "base-pairing probability (bpp) matrix",
+    "2D convolved inverse distance matrix (positional encoding bias)",
+    "2A3/DMS signal-to-noise ratio filtering"
+  ],
+  "models": [
+    "RNAdegformer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "MAE"
+  ],
+  "cv_strategy": "single fold",
+  "ensembling": "The final submission leverages test-time augmentation (TTA) via input flipping, and a 50/50 ensemble of the bpp model and sequence-only model was explored to combine nested structure prediction with pseudo-knot detection.",
+  "insights": [
+    "Injecting bpp as a large bias into self-attention creates sparse attention patterns that generalize well to longer sequences.",
+    "Relative positional encoding that avoids long-range position discrimination is crucial for generalization.",
+    "The performance gap between sequence-only and bpp models narrows as training data scales up.",
+    "Models can exhibit emerging properties like M2 prediction capability at relatively small data fractions (10% of training data)."
+  ],
+  "critical_findings": [
+    "The bpp model completely misses pseudo-knots (hallmarks of 3D structure) despite achieving a lower MAE, while the sequence-only model captures them better.",
+    "Absolute positional encoding generalizes poorly to sequences longer than those in the training set, whereas column-wise standardization helps recover long-sequence features.",
+    "At the smallest training scale (~1.4k samples), the model fails to respond to single mutations outside the mutated position, mirroring OpenVaccine dataset limitations."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion on long sequence predictions",
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/444653"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460301"
+}

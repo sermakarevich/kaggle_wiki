@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook demonstrates a practical ensemble strategy for the Enefit PEBOP competition when GPU resources are constrained. It combines predictions from two pre-trained VotingRegressor models (one for consumption, one for production) with a CatBoostRegressor model, each trained on datasets with differing feature sets. The author details a comprehensive feature engineering pipeline using Polars and pandas, focusing on temporal encodings, lagged target aggregations, weather-to-county mappings, and holiday indicators. Readers should take away how to efficiently structure a time-series forecasting workflow, manage memory with dtype casting, and blend heterogeneous model outputs without retraining. The notebook serves as a tutorial on inference-time ensembling and feature reuse rather than a training recipe.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads pre-trained VotingRegressor and CatBoost models, applies a shared Polars-based feature engineering pipeline to train and test data, blends their predictions with tuned weights, and submits via the enefit environment API.",
+  "data_reading": [
+    "Loaded via polars.read_csv with try_parse_dates=True across multiple CSV files (train, client, gas/electricity prices, forecast/historical weather, station mapping); filters training data to >= 2022-01-01."
+  ],
+  "data_processing": [
+    "Polars-based filtering, type casting (Float32, category), deduplication via .unique(), joining tables on datetime/location keys, aggregating weather data by date/county, converting to pandas for modeling, and casting categorical columns to category dtype."
+  ],
+  "features_engineering": [
+    "Temporal encodings (dayofyear, hour, weekday, month, year) with sin/cos transformations; lagged target features (2h to 14d) aggregated by county/business type; mean/std of recent lags; ratio features (e.g., 7d/14d); global vs. local county-level weather lags; Estonian holiday flags; log transformations for outliers; difference features for weather variables."
+  ],
+  "models": [
+    "VotingRegressor",
+    "CatBoostRegressor"
+  ],
+  "frameworks_used": [
+    "polars",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "catboost",
+    "joblib",
+    "pickle",
+    "holidays",
+    "enefit"
+  ],
+  "loss_functions": [
+    "MAE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Blends predictions from two VotingRegressor models (consumption/production) and a CatBoost model using fixed weights (0.9/0.1 for consumption, 1.0 for production), then combines the two main pipelines with weights 0.49 and 0.51; applies lower-bound clipping at 0.",
+  "insights": [
+    "Ensembling models trained on different feature subsets is a viable workaround for compute constraints.",
+    "Efficient Polars-based feature engineering with dtype casting significantly reduces memory overhead.",
+    "Lagged target aggregations and county-level weather mappings provide strong predictive signals for energy forecasting.",
+    "Categorical columns should be cast to category dtype before model input to optimize memory and speed."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/batprem/enefit-pebop-catboost-added",
+  "votes": 605
+}

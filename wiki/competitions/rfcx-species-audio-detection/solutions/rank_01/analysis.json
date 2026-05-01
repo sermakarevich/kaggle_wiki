@@ -1,0 +1,60 @@
+{
+  "summary": "The authors developed an ensemble of CNNs processing mel spectrograms to predict species presence at both recording and time granularities. A key innovation was masking the loss function to only compute loss on provided annotations, addressing sparse and inconsistent train/test labeling. They further refined predictions using sophisticated probability scaling based on test distribution priors and LB probing. The pipeline combined hard-label models with pseudo-labeling and weak-label models trained with noisy-student concepts to boost diversity and generalization.",
+  "extensive_summary": "## Data Setup & Validation\nThe competition featured a substantial mismatch between training and test labeling, with sparse train annotations and inconsistent labeling strategies. Traditional validation proved impossible, as attempts like masked AUC or treating top-3 predictions as TPs showed no correlation with the public LB. Consequently, the team fully relied on the public LB for model selection and submission feedback.\n\n## Model Architecture & Training\nThe solution centers on an ensemble of CNNs taking log-spectrogram tensors as input. Hard-label models use an EfficientNet backbone with frequency-axis mean pooling, outputting per-species time dimensions. Crucially, BCE loss is computed only on segments with provided TP/FP labels, ignoring the majority of unannotated time steps. Augmentations include mixup (lambda=3), SpecAugment, gaussian noise, and coarse dropout. Weak-label models process full 60-second recordings and incorporate pseudo-labels from stage 1 models, scaled to match expected distributions. To prevent stagnation, they employ noisy-student concepts by randomly sampling pseudo-labels from a pool of stage 1 models during each training step. Backbones include efnetb0, efnetb3, seresnext26, and mobilenetv2_120d, trained on full data with multiple seeds.\n\n## Post-Processing & Blending\nThe final blend combines ~120 models (hard and weak variants), with some utilizing horizontal flip TTA. Because the test label distribution differed significantly from training, the team probed the public LB to estimate the true test distribution. They applied species-specific linear or power scaling to predicted probabilities, optimizing scaling factors by minimizing the error between the top-3 predictions distribution and the estimated test distribution, accounting for variable label counts per recording (1 to 8).\n\n## Failed Attempts\nObject detection using bounding boxes on smaller crops failed to scale. Additionally, raw wave architectures like Res1DNet and wav2vec underperformed compared to spectrogram-based CNNs.",
+  "rank": 1,
+  "competition_flow": "Raw audio recordings are converted to mel spectrograms, fed into an ensemble of CNNs (hard-label and weak-label variants) with masked loss and pseudo-labeling, then post-processed with distribution-aware probability scaling before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "mel spec transformation",
+    "mixup with lambda=3",
+    "SpecAugment",
+    "gaussian noise",
+    "coarse dropout",
+    "horizontal flip TTA",
+    "pseudo-labeling scaled to expected distribution",
+    "masking loss for unannotated segments"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet (efnetb0, efnetb3)",
+    "SEResNeXt26",
+    "MobileNetV2_120d"
+  ],
+  "frameworks_used": [
+    "torchlibrosa"
+  ],
+  "loss_functions": [
+    "BCE loss (masked)",
+    "time-aware loss evaluation"
+  ],
+  "cv_strategy": "No reliable validation setup due to train/test label distribution mismatch; fully relied on public LB for model selection. Tried masked AUC and treating top 3 predictions as TPs, but found no correlation.",
+  "ensembling": "Ensemble of ~120 CNNs (hard-label and weak-label variants) blended together, with some using horizontal flip TTA, followed by species-specific linear or power scaling of predicted probabilities to match estimated test distribution.",
+  "insights": [
+    "Masking the loss to only compute on provided annotations is essential when train/test labeling is sparse and inconsistent.",
+    "Scaling predictions using test distribution priors extracted via LB probing significantly improves calibration and final score.",
+    "Using noisy-student concepts with random pseudo-label sampling during weak-label training boosts model diversity and generalization."
+  ],
+  "critical_findings": [
+    "Train and test data were labeled substantially differently, making traditional validation impossible and forcing reliance on the public LB.",
+    "Adding hand-labeled TP labels for species 18 gave a substantial LB score boost, highlighting the value of targeted manual annotation for diversity.",
+    "The average number of labels per recording varies widely (1 to 8), necessitating dynamic scaling rather than a fixed top-3 assumption."
+  ],
+  "what_did_not_work": [
+    "Object detection based on bounding boxes on smaller crops/settings.",
+    "Raw wave models like Res1DNet and wav2vec did not perform sufficiently well."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/qiuqiangkong/torchlibrosa",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion thread referenced for probability scaling calibration",
+      "url": "https://www.kaggle.com/c/rfcx-species-audio-detection/discussion/220389"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220563"
+}

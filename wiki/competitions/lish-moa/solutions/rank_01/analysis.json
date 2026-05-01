@@ -1,0 +1,138 @@
+{
+  "summary": "The team secured 1st place by blending seven diverse models, including multi-stage stacked neural networks, TabNet, a ResNet variant, and DeepInsight CNNs. Their approach centered on transforming tabular gene and cell data into 2D feature maps for transfer learning, applying multi-stage stacking with non-scored and scored meta-features, and rigorously managing overfitting on a small, imbalanced dataset. Model diversity was prioritized, with blend weights optimized via correlation analysis and automated search. The integration of DeepInsight CNNs provided crucial diversity, significantly boosting the final ensemble performance.",
+  "extensive_summary": "## Pipeline & Data Handling\nThe solution processes raw tabular gene and cell expression features alongside one-hot encoded metadata. For shallow neural networks, features undergo Quantile Transformer scaling, while the ResNet variant uses Standard Scaler. Control group rows are explicitly removed for NN training but retained for CNNs based on host insights about null controls assessing drug efficacy.\n\n## Feature Engineering & DeepInsight\nExtensive feature engineering includes UMAP, PCA, Factor Analysis, and K-Means Clustering, alongside statistical aggregations (mean, skew, kurtosis, std). A key innovation is the DeepInsight technique, which maps correlated features into 2D spatial maps using t-SNE and a convex hull alignment algorithm. Overlapped pixel values are aggregated using mean, min, and max channels to preserve statistical information. Swap Noise augmentation (swapping 15% of features across samples with 10% probability) is applied to CNN inputs to mitigate overfitting.\n\n## Model Architectures & Training\nSeven models form the blend: a 3-stage NN stacking non-scored and scored meta-features, a 2-stage NN+TabNet model, a Simple NN, a 2-heads ResNet, and two DeepInsight CNNs (EfficientNet B3 NS and ResNeSt). Training emphasizes regularization via label smoothing (0.0001\u20130.001) and weight decay (1e-5). The 3-stage NN uses Adam with OneCycleLR, while TabNet employs entmax masking and sparsity loss. CNNs are trained via PyTorch Lightning with RAdam, Cosine Annealing LR, and 16-bit precision.\n\n## Validation & Ensembling\nValidation relies on MultilabelStratifiedKFold (K=5/10) and a novel double stratified CV using drug_id. Out-of-fold (OOF) predictions are analyzed for Pearson correlation to ensure model diversity. Blend weights are manually tuned based on LB scores and correlations, with an alternative CV-optimized blend derived via Optuna (TPE sampler) and Scipy SLSQP. Final submissions use weighted averaging, with inference optimized via batch size tuning and pre-loaded scalers to meet the 2-hour limit.",
+  "rank": 1,
+  "competition_flow": "Raw tabular gene and cell features are normalized and transformed via dimensionality reduction and quantile scaling, then fed into multi-stage stacked neural networks and DeepInsight CNNs that convert features into 2D images for transfer learning, with predictions blended via weighted averaging optimized by Optuna and SLSQP.",
+  "data_reading": [],
+  "data_processing": [
+    "Quantile Transformer scaling",
+    "Norm-2 Normalization (Log Scaler) for CNNs",
+    "Standard Scaler for ResNet",
+    "t-SNE for DeepInsight feature maps",
+    "convex hull algorithm for alignment",
+    "Swap Noise augmentation (10% chance swapping 15% of features)",
+    "label smoothing (0.0001\u20130.001)",
+    "weight decay (1e-5)",
+    "control group row removal for NNs but retention for CNNs"
+  ],
+  "features_engineering": [
+    "UMAP",
+    "Factor Analysis",
+    "PCA",
+    "K-Means Clustering",
+    "statistical features (mean, skew, kurtosis, std)",
+    "447 features selected via Student's t-test",
+    "non-scored and scored meta-features from multi-stage stacking",
+    "DeepInsight 2D feature maps (mean, min, max channels for overlaps)"
+  ],
+  "models": [
+    "3-stage NN",
+    "2-stage NN+TabNet",
+    "Simple NN",
+    "2-heads ResNet",
+    "DeepInsight EfficientNet B3 NS",
+    "DeepInsight ResNeSt"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pytorch-lightning",
+    "optuna",
+    "scipy",
+    "scikit-learn",
+    "tensorflow/keras",
+    "tabnet",
+    "iterative-stratification"
+  ],
+  "loss_functions": [
+    "binary cross entropy loss",
+    "log loss",
+    "sparsity loss",
+    "entmax masking function"
+  ],
+  "cv_strategy": "MultilabelStratifiedKFold (old CV) and new double stratified CV using drug_id, K=5 or 10, multiple seeds, OOF predictions used for weight optimization.",
+  "ensembling": "Weighted average blend of 7 models, weights manually selected based on LB scores and mean prediction correlations, with an alternative CV-optimized blend using Optuna (TPE sampler) and Scipy SLSQP on OOF predictions.",
+  "insights": [
+    "DeepInsight CNNs provide high diversity to shallow NN models, significantly boosting ensemble performance.",
+    "Label smoothing effectively prevents overconfidence and reduces overfitting on small, imbalanced datasets.",
+    "Control group rows contain useful information for modeling relationships between gene expression and cell viability, contrary to common practice of removing them.",
+    "Model diversity with lower correlations (0.52-0.73) than typical (0.85-0.95) can still yield strong ensemble gains."
+  ],
+  "critical_findings": [
+    "Combining OOF files from old and new CVs for weight optimization is difficult due to divergent log loss scores, so only old CV models were used for the best CV blend.",
+    "Using mean, min, and max channels for overlapped feature values in DeepInsight maps significantly boosted performance compared to just using the mean.",
+    "EfficientNet B0/B5/B7 and ImageNet normalization failed, while Norm-2 normalization and Swap Noise worked best for CNNs."
+  ],
+  "what_did_not_work": [
+    "EfficientNet B0, B5, B7 NS",
+    "PCA or Kernel-PCA with Norm-2 Normalization, Quantile Transformer or Standard Scaler",
+    "Higher dropouts in the last FC layers",
+    "ImageNet normalized RGB channels",
+    "Cosine annealing with warm restarts",
+    "Other activation functions like ReLU, SELU, GELU, etc. in the last FC layers"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/trent-b/iterative-stratification",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/dreamquark-ai/tabnet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/jettify/pytorch-optimizer",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/guitarmind/kaggle_moa_winner_hungry_for_gold",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "EfficientNet",
+      "url": "https://arxiv.org/abs/1905.11946",
+      "arxiv_id": "1905.11946"
+    },
+    {
+      "title": "ResNeSt",
+      "url": "https://arxiv.org/abs/2004.08955",
+      "arxiv_id": "2004.08955"
+    },
+    {
+      "title": "DeepInsight",
+      "url": "https://www.nature.com/articles/s41598-019-47765-6"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "DeepInsight CNNs discussion",
+      "url": "https://www.kaggle.com/c/lish-moa/discussion/195378"
+    },
+    {
+      "description": "new double stratified CV",
+      "url": "https://www.kaggle.com/c/lish-moa/discussion/195195"
+    },
+    {
+      "description": "2heads looper super puper plate",
+      "url": "https://www.kaggle.com/demetrypascal/fork-of-2heads-looper-super-puper-plate"
+    },
+    {
+      "description": "t-test pca rfe logistic regression",
+      "url": "https://www.kaggle.com/demetrypascal/t-test-pca-rfe-logistic-regression"
+    },
+    {
+      "description": "deepinsight-transform",
+      "url": "https://www.kaggle.com/markpeng/deepinsight-transform"
+    },
+    {
+      "description": "Swap Noise discussion",
+      "url": "https://www.kaggle.com/c/porto-seguro-safe-driver-prediction/discussion/44629"
+    },
+    {
+      "description": "control rows discussion",
+      "url": "https://www.kaggle.com/c/lish-moa/discussion/180304"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lish-moa/discussion/201510"
+}

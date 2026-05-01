@@ -1,0 +1,97 @@
+{
+  "summary": "The author achieved 5th place by adapting Matterport\u2019s Mask R-CNN implementation for instance segmentation of small nuclei in histology images. Key strategies included tuning RPN anchor sizes and thresholds for small objects, stratifying the training/validation split by image modality, and leveraging external data with heavy augmentation including mosaics and geometric transforms. The pipeline relied on test-time augmentation, mask overlap removal, and morphological post-processing to boost generalizability without retraining on test data.",
+  "extensive_summary": "## Model Architecture & Backbone\nThe solution relies on a modified implementation of Mask R-CNN for instance segmentation, specifically adapted to detect small nuclei across varying image modalities. The backbone encoder is ResNet101, initialized with pre-trained ResNet50 weights from ImageNet. The author fixed a validation bug in the original Matterport implementation that only validated on a single image, ensuring reproducible training.\n\n## Data Preparation & Splitting\nRaw images and masks were cleaned by removing alpha channels and filling holes in the masks. The `stage1_train` dataset was stratified into a 90/10 train-validation split based on five image modalities. To combat the small training set size, an external H&E dataset with mask annotations was incorporated, with large files split into four pieces. Mosaics were generated from training images to further expand the data distribution.\n\n## Training Configuration & Augmentation\nHyperparameters were heavily tuned for small object detection: RPN anchor sizes were reduced, anchor counts and maximum predicted objects were increased, `POST_NMS_ROIS_TRAINING` was raised, and `DETECTION_MASK_THRESHOLD` was lowered to 0.35. Images and masks were resized to 512x512. Training utilized heavy augmentation including random horizontal/vertical flips, 90/-90 degree rotations, random rotations within (-15, 15) degrees, random cropping to 256x256x3, and random scaling between 0.5 and 2.0. The model was trained with the Adam optimizer for 75 epochs using a decaying learning rate schedule (1e-4, 1e-5, 1e-6 for 25 epochs each).\n\n## Post-Processing & Generalization Strategies\nTest-time augmentation was applied by combining predictions on original and horizontally flipped images via mask union and overlap filtering. A fallback strategy scaled down images when no masks were predicted to handle large nuclei. Predicted masks were filtered by objectness score to remove overlaps and small fragments, followed by morphological closing (dilation then erosion). The author explicitly avoided retraining on stage1 test data to prevent overfitting on black-and-white images.",
+  "rank": 5,
+  "competition_flow": "Raw histology images and masks were cleaned and stratified by modality, then fed into a modified Mask R-CNN with ResNet101 backbone trained with heavy augmentation and a decaying learning rate schedule; predictions were combined via TTA, filtered by overlap/objectness, and morphologically closed before submission.",
+  "data_reading": [
+    "Images and masks were resized to 512x512, alpha channels were removed, and large external dataset files were split into 4 pieces."
+  ],
+  "data_processing": [
+    "Removed alpha channels from images and filled holes in masks.",
+    "Stratified `stage1_train` into 90% train and 10% validation sets based on 5 image modalities.",
+    "Incorporated external H&E dataset with mask annotations, split into 4 pieces.",
+    "Generated mosaics from train images.",
+    "Augmentations: random horizontal/vertical flips, random 90/-90 degree rotations, random rotations in (-15, 15) degrees, random cropping to 256x256x3, random scaling in (0.5, 2.0)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Mask R-CNN",
+    "ResNet101",
+    "ResNet50"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "binary cross-entropy"
+  ],
+  "cv_strategy": "Stratified split of `stage1_train` into 90% train and 10% validation sets based on 5 image modalities.",
+  "ensembling": "Combined predictions on actual image and horizontally flipped image by taking unions of masks with maximum overlap and removing false positives; also tested ensembling with vertical flips but it did not improve accuracy.",
+  "insights": [
+    "Mask R-CNN overfits easily without heavy image augmentation.",
+    "Removing false positive mask predictions significantly improves the overall score.",
+    "Predicting masks on scaled images helps with model generalizability due to varying image scales.",
+    "Fixing Matterport's original validation bug made the training process reproducible.",
+    "Adam optimizer reaches a local minima faster than the default SGD optimizer."
+  ],
+  "critical_findings": [
+    "The model struggles with large nuclei despite being configured for small ones, requiring a fallback strategy of scaling down the image and re-predicting if no masks are detected.",
+    "Training with Dice Coefficient Loss yielded comparable results but could not beat the default binary cross-entropy loss on the validation set.",
+    "Adding random Gaussian and Poisson noise for augmentation actually hurt overall model performance.",
+    "Training on preprocessed images with adaptive histogram equalization (CLAHE) caused the model to perform significantly worse."
+  ],
+  "what_did_not_work": [
+    "Trained with Dice Coefficient Loss instead of default binary cross-entropy loss for the mask heads.",
+    "Trained with random Gaussian and Poisson noise for image augmentation.",
+    "Ensembled actual image predictions with horizontal and vertical flip predictions using non-maximum suppression.",
+    "Trained end-to-end without initializing with pre-trained ImageNet weights.",
+    "Trained on preprocessed images with adaptive histogram equalization (CLAHE)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mirzaevinom/data_science_bowl_2018",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/matterport/Mask_RCNN",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/lopuhin/kaggle-dsbowl-2018-dataset-fixes",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/fchollet/deep-learning-models",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Mask-RCNN",
+      "url": "https://arxiv.org/abs/1703.06870",
+      "arxiv_id": "1703.06870"
+    },
+    {
+      "title": "Adam",
+      "url": "https://arxiv.org/abs/1412.6980",
+      "arxiv_id": "1412.6980"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on image modalities",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2018/discussion/48130"
+    },
+    {
+      "description": "Train-test image mosaic notebook",
+      "url": "https://www.kaggle.com/bonlime/train-test-image-mosaic"
+    },
+    {
+      "description": "Discussion on data quality issues",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2018/discussion/47572"
+    },
+    {
+      "description": "Discussion on random augmentations",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2018/discussion/49692"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2018/discussion/56326"
+}

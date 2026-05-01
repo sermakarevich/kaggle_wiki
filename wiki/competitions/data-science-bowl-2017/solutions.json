@@ -1,0 +1,52 @@
+{
+  "overall_summary": "This competition focused on lung nodule detection and malignancy prediction using CT scans from the LIDC and LUNA16 datasets. Top-performing solutions predominantly employed 3D convolutional architectures, such as U-Nets and ResNets, for simultaneous segmentation and classification tasks. Success hinged on rigorous data preprocessing to address severe class imbalance, strategic feature aggregation across multiple zoom levels, and the integration of multitask learning with external clinical labels.",
+  "competition_flows": [
+    "Raw CT scans were scaled and standardized, then fed into a multitask 3D convnet for nodule detection and malignancy prediction alongside a U-Net for strange tissue detection; features were aggregated per patient and passed to an XGBoost classifier, with the final submission averaged with a collaborator's model.",
+    "Raw CT scans are segmented using a UNet to generate 3D probability maps, which are clustered to extract the top 20 candidate regions per patient; these candidates are then processed by a shared-weight 3D ResNet with a max reduction to output a single patient-level cancer probability."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Scaled to 1x1x1 mm and standardized patient orientation across LUNA and NDSB datasets",
+    "Normalized coordinates to 0.0\u20131.0 for scale independence",
+    "Sampled extra negatives from non-lung tissue around mask edges",
+    "Upsampled positives to 1:20 ratio with heavy lossless augmentation",
+    "Predicted at 12 mm stepsize across 3 zoom levels",
+    "Excluded negative labels overlapping unlabeled >3cm masses",
+    "Random 128x128 crop sampling across all three spatial axes for segmentation training",
+    "Thresholding 3D probability maps at 0.2 and iterative clustering to condense clusters to plausible nodule sizes",
+    "Extracting 64x64x64 crops from cluster centers and selecting top 20 candidates by probability sum",
+    "Concatenating segmentation probability maps as a second input channel alongside raw CT pixels"
+  ],
+  "features_engineering": [
+    "Max malignancy score at 3 zoom levels",
+    "Z-location of maximum malignancy",
+    "Per-patient strange tissue count from a U-Net"
+  ],
+  "models": [
+    "C3D (VGG-like)",
+    "U-Net",
+    "XGBoost",
+    "ResNet-like",
+    "3D ResNet"
+  ],
+  "frameworks_used": [
+    "keras",
+    "tensorflow"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [],
+  "ensembling": [
+    "The final submission was created by averaging the author's XGBoost predictions with a collaborator's complementary model."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 2 (Very quick 1st summary of julian's part of 2nd place solution): Combining doctor-labeled malignancy data from LIDC with LUNA16 negatives provided a highly valuable signal for nodule detection.",
+    "Rank 2 (Very quick 1st summary of julian's part of 2nd place solution): Multitask learning for simultaneous nodule detection and malignancy prediction outperformed a two-stage approach.",
+    "Rank 2 (Very quick 1st summary of julian's part of 2nd place solution): Excluding negative labels that overlapped with unlabeled >3cm masses prevented network confusion.",
+    "Rank 7 (7th Place short overview): Permutation-invariant reduction functions are essential to prevent overfitting when combining equivalent candidates with imperfect ordering.",
+    "Rank 7 (7th Place short overview): A simple max reduction function outperformed more complex Noisy-AND and Noisy-OR functions for collapsing candidate probabilities.",
+    "Rank 7 (7th Place short overview): Including segmentation probability maps as a second channel effectively transfers contextual information from larger receptive fields to the candidate classifier."
+  ]
+}

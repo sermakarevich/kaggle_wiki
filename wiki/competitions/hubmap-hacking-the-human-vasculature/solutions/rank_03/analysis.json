@@ -1,0 +1,75 @@
+{
+  "summary": "The author secured 3rd place in the HubMap 2023 competition by implementing a multi-stage training pipeline that effectively leverages noisy annotations before fine-tuning on clean data. They trained an ensemble of five MMdetection-based models, including ViT-Adapter and DetectoRS variants, using high-resolution inputs, heavy augmentations, and architectural diversity. Key technical choices included multi-scale inference, Weighted Box Fusion for ensembling, and a targeted erosion-dilation post-processing step that corrected mask distortions. The solution underscores the importance of staged training and model diversity when working with imperfect medical imaging annotations.",
+  "extensive_summary": "## Multi-Stage Training Strategy\nThe core innovation of this solution is a two-stage training pipeline designed to handle noisy annotations. In Stage 1, a COCO-pretrained model is trained on the noisy annotations (Dataset 2) for approximately 10 epochs using a high learning rate (0.02+), a cosine scheduler, and light augmentations. Stage 2 loads these weights and fine-tunes the model on the clean Dataset 1 for 15-25 epochs with heavy augmentations, higher image resolutions, and a lower learning rate schedule. This approach yielded a consistent 2-3% boost on validation and a 4-6% improvement on the leaderboard.\n\n## Model Architecture & Training Details\nThe final ensemble consists of five models from the MMdetection framework: two ViT-Adapter-L models, one CBNetV2 Base, one DetectoRS ResNeXt-101-32x4d, and one DetectoRS ResNet-50. All models utilize COCO pretrained weights. ViT-Adapter models were trained at 1400x1400 resolution with multi-scale inference (1600x1600, 1400x1400) and a Mask Head loss multiplied by 2x in the decoder. CBNetV2 used 1600x1600 training resolution and 2048x2048 inference. DetectoRS models operated at 2048x2048 resolution, with the Mask Head loss weighted 4x for ResNeXt-101 and 1x for ResNet-50. Optimizers included SGD for most folds and AdamW for the full-data ViT-Adapter model.\n\n## Augmentations & Inference\nTraining augmentations were split into light and heavy pipelines. Light augmentations included RandomFlip, AutoAugment (Shear, Translate, ColorTransform, Equalize), and Albu's ShiftScaleRotate. Heavy augmentations expanded this with PhotoMetricDistortion, MinIoURandomCrop, CutOut, Brightness/Contrast/Rotate transforms, and Albu's ElasticTransform, GridDistortion, and OpticalDistortion. Inference utilized flip-based Test Time Augmentation (TTA) and multi-scale inputs.\n\n## Ensembling & Post-Processing\nPredictions were combined using Weighted Box Fusion (WBF) to maximize diversity, while NMS was retained for TTA. Post-processing involved applying erosion followed by a single iteration of dilation to correct distorted mask predictions, which provided a measurable score boost. Pseudo-labels from Dataset 3 were generated and used during training, though they did not improve leaderboard scores.",
+  "rank": 3,
+  "competition_flow": "Raw WSI images and noisy/clean annotations are loaded, processed through a multi-stage training pipeline with heavy augmentations and high-resolution cropping, then passed through an ensemble of five MMdetection-based segmentation models, combined via WBF, and refined with erosion-dilation post-processing before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Multi-stage training: Stage 1 on noisy Dataset 2 (~10 epochs, high LR, light augmentations), Stage 2 fine-tuning on clean Dataset 1 (15-25 epochs, heavy augmentations, higher resolution)",
+    "High-resolution inputs (1200x1200 to 2048x2048) and multi-scale inference",
+    "Light augmentations: RandomFlip, AutoAugment (Shear, Translate, ColorTransform, Equalize), Albu ShiftScaleRotate",
+    "Heavy augmentations: PhotoMetricDistortion, MinIoURandomCrop, CutOut, Brightness/Contrast/Rotate transforms, Albu ElasticTransform/GridDistortion/OpticalDistortion",
+    "Pseudo-label generation from Dataset 3 for training",
+    "Post-processing: erosion followed by single iteration of dilation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ViT-Adapter-L",
+    "CBNetV2 Base",
+    "DetectoRS ResNeXt-101-32x4d",
+    "DetectoRS ResNet-50"
+  ],
+  "frameworks_used": [
+    "MMdetection",
+    "Albu"
+  ],
+  "loss_functions": [
+    "Mask Head loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Models were combined using Weighted Box Fusion (WBF) to maximize diversity, with NMS retained for TTA, followed by erosion and a single iteration of dilation to correct distorted mask predictions and improve scores.",
+  "insights": [
+    "Multi-stage training (noisy then clean data) provides a significant score boost.",
+    "Architectural diversity (mixing CNN and Transformer encoders) improves ensemble impact.",
+    "Higher image resolutions and multi-scale inference are crucial for medical imaging tasks.",
+    "SGD optimizer consistently outperformed others in this setup."
+  ],
+  "critical_findings": [
+    "Using pseudo-labels from Dataset 3 did not improve leaderboard scores despite being included in the final solution.",
+    "Dilation applied directly to noisy masks is ineffective; fine-tuning on clean data in stage 2 naturally handles mask quality.",
+    "The gap between CV and LB scores widened when models learned on WSIs 3 & 4, highlighting dataset shift or annotation noise distribution."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labels from Dataset 3 did not provide a boost on the leaderboard scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Nischaydnk/HubMap-2023-3rd-Place-Solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/czczup/ViT-Adapter",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/VDIGPKU/CBNetV2",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/joe-siyuan-qiao/DetectoRS",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook and model weights",
+      "url": "https://www.kaggle.com/code/nischaydnk/cv-wala-mega-ensemble-hubmap-2023"
+    },
+    {
+      "description": "COCO annotations dataset",
+      "url": "https://www.kaggle.com/datasets/nischaydnk/hubmap-coco-datasets"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/430242"
+}

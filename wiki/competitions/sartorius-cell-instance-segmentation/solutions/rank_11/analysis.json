@@ -1,0 +1,57 @@
+{
+  "summary": "The author achieved 11th place in the Sartorius competition by training Mask R-CNN based object detection models on high-resolution microscopy images. Key technical choices included removing the first encoder layer stride to preserve resolution, using 256x256 random crops, and fine-tuning models pretrained on the Livecell dataset. The pipeline relied on a three-stage ensembling strategy across proposals, boxes, and masks with test-time augmentation, followed by careful post-processing and mask corruption correction.",
+  "extensive_summary": "## Validation Scheme\nThe author switched to a plate-and-well based validation split two weeks before the competition ended, following the Livecell paper's methodology. This change correlated with a slight drop in private leaderboard performance compared to their previous CV setup, suggesting a potential domain shift in the private test set.\n\n## Models & Training\nThe pipeline utilized Mask R-CNN based architectures (MaskRCNN, Cascade, HTC) with various backbones including ResNet50, ResNeXt101 (32x4 and 64x4), and EfficientNet-B4/B5/B6. Training relied on mmdet strictly for model definitions and augmentations, with the rest of the pipeline hand-crafted for flexibility. Key training tricks included removing the first layer stride of the encoder to increase effective resolution without resizing, using 256x256 random crops, and fine-tuning for 4000 iterations on the training data after pretraining on Livecell.\n\n## Ensembling & Post-Processing\nPredictions were averaged across different models and flips at three distinct stages: feature map proposals, bounding box coordinates/class scores, and final masks before upsampling. This approach avoided complex NMS during ensembling. The author stacked six models per cell type and applied 4-flip TTA. Post-processing involved high-threshold NMS on boxes, low-threshold NMS on masks, removal of small masks, and a crucial step of corrupting astro masks to match the training distribution, which yielded a +0.002 LB improvement.\n\n## Key Observations\nPseudo-labelling proved ineffective despite progressive decay during fine-tuning. Additionally, an implementation quirk in mmdet's RoIAlign caused TTA masks to shift, necessitating a 0.5 pixel box shift to correct alignment. The final score drop on the private leaderboard was attributed to a likely domain shift in the test data.",
+  "rank": 11,
+  "competition_flow": "Raw microscopy images are processed with random crops and encoder stride modifications, fed into Mask R-CNN variants trained with mmdet augmentations, ensembled across three detection stages with TTA, and refined via mask corruption correction and NMS before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Random 256x256 crops during training",
+    "Pretraining on Livecell dataset",
+    "Corrupting astro masks to match training distribution",
+    "Removing small masks post-inference"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MaskRCNN",
+    "Cascade",
+    "HTC",
+    "resnet50",
+    "resnext101_32x4",
+    "resnext101_64x4",
+    "efficientnet_b4",
+    "efficientnet_b5",
+    "efficientnet_b6"
+  ],
+  "frameworks_used": [
+    "mmdet"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Plate-and-well based split (as done in the Livecell paper)",
+  "ensembling": "Averages predictions across proposals, boxes, and masks from six models per cell type with 4-flip TTA, avoiding NMS during ensemble and applying post-inference NMS and mask corruption correction.",
+  "insights": [
+    "Removing the first encoder layer stride effectively increases model resolution without resizing.",
+    "Ensembling at the proposal, box, and mask stages provides a robust alternative to complex NMS-based ensemble methods.",
+    "Correcting corrupted astro masks during inference yields measurable leaderboard improvements."
+  ],
+  "critical_findings": [
+    "Models performed significantly better on the public leaderboard than the private one, indicating a domain shift in the test set.",
+    "The mmdet RoIAlign implementation causes TTA masks to shift, requiring a 0.5 pixel box offset to fix alignment issues."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labelling did not improve performance, even when progressively decaying its proportion during the fine-tuning phase."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/TheoViel/kaggle_sartorius",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's inference code",
+      "url": "https://www.kaggle.com/theoviel/sartorius-inference-final"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/discussion/298038"
+}

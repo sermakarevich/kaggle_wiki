@@ -1,0 +1,40 @@
+{
+  "summary": "The author contributed to a 3rd place solution by developing an ensemble of three model architectures to address a weak-label problem in a cell imaging competition. The first model crops individual cells using a modified HPA Cell Segmenter and applies trainable attention pooling to weight cells and derive a bag-of-cell prediction. The second model extracts local features from full images using fixed cell masks, aggregates them into cell embeddings, and uses attention weighting for image-level prediction. The third is a standard EfficientNet-B7 image-level model, and the ensemble's out-of-fold predictions are further compressed into a lightweight single model.",
+  "extensive_summary": "### Overview\nThe author contributed to a 3rd place solution by developing an ensemble of three distinct model architectures designed to tackle a weak-label problem in a cell imaging competition. Rather than relying on a single approach, the pipeline leverages both cell-level and image-level representations to improve prediction robustness.\n\n### Data & Preprocessing\nEarly in the process, the author fixed the hyperparameters for the HPA Cell Segmenter and slightly modified it to run faster. Masks were generated for all images, and single cell IDs were kept fixed throughout the competition to ensure consistency. For validation, clusters of similar or duplicate images were identified to construct a robust GroupKfold scheme. External data from the Public HPA dataset and the first HPA competition was incorporated to augment the training set.\n\n### Model Architectures\nThe first model type operates on cropped single cells. Batches of `x n_cells` are fed into the network, and trainable attention pooling is used to weight the cells within a bag, deriving a bag-of-cell prediction that is compared against the weak image label. The second architecture processes the complete image but extracts local features using the pre-generated cell masks. The cell mask is resized to 16x16 to map local feature vectors from the backbone output (size `(bs,1024,16,16)`) to individual cells, creating an embedding vector for each cell. Trainable attention then weights these embeddings to produce the final image-level prediction. Backbones for these two types include SE-ResNeXt26 and SE-ResNeXt101 from the timm repository. The third model is a standard EfficientNet-B7 trained purely at the image level, predicting the same label for all cells within an image.\n\n### Training & Compression\nAll models are trained using BCE loss between the image label and the respective predictions. A notable post-processing step involves generating single-cell out-of-fold predictions from the ensemble, which are then used to train a single, lightweight model that achieves a Public LB score of 0.524. The single-cell model proved particularly robust on the private leaderboard, especially in handling high single-cell variance (SCV).",
+  "rank": 3,
+  "competition_flow": "The pipeline starts by generating fixed cell masks using a modified HPA Cell Segmenter, feeds cropped cells or full images through attention-weighted backbone models to derive image-level predictions, and combines these outputs into an ensemble before submitting.",
+  "data_reading": [],
+  "data_processing": [
+    "Modified HPA Cell Segmenter to run faster and generated fixed masks for all images",
+    "Resized cell masks to 16x16 to map local feature vectors",
+    "Incorporated Public HPA data and images from the first HPA competition as external data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "HPA Cell Segmenter",
+    "SE-ResNeXt26",
+    "SE-ResNeXt101",
+    "EfficientNet-B7"
+  ],
+  "frameworks_used": [
+    "timm"
+  ],
+  "loss_functions": [
+    "BCE loss"
+  ],
+  "cv_strategy": "GroupKfold based on clusters of similar/duplicate images",
+  "ensembling": "The author combined predictions from three distinct model types (single-cell attention model, image-level aggregated feature model, and EfficientNet-B7) into an ensemble, and also trained a lightweight single model using out-of-fold predictions from the ensemble.",
+  "insights": [
+    "Trainable attention pooling effectively weights individual cells to derive robust bag-of-cell predictions from weak image labels.",
+    "Using fixed cell masks and IDs throughout the competition stabilizes the pipeline and prevents data leakage or inconsistency.",
+    "The single-cell model architecture proved particularly robust on the private leaderboard, especially in scenarios with high single-cell variance (SCV)."
+  ],
+  "critical_findings": [
+    "The single-cell model turned out to be especially robust on the private leaderboard because it can better handle high single-cell variance (SCV)."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hpa-single-cell-image-classification/discussion/238898"
+}

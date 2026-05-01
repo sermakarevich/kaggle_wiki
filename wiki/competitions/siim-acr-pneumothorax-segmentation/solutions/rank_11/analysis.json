@@ -1,0 +1,55 @@
+{
+  "summary": "The authors merged teams to tackle the Dies irae medical imaging segmentation task, focusing on optimizing training pipelines and post-processing strategies. Key technical choices included using a combined BCE + Dice loss, training with small batch sizes, and employing a hybrid Unet-Linknet architecture with SE-ResNeXt/SENet backbones. They emphasized the importance of large input resolutions (1024px), specific sampling strategies for non-empty batches, and a two-stage optimizer schedule (Adam followed by SGD). Post-processing relied on threshold tuning, dilation based on TTA agreement, and ensembling via union of binary predictions rather than averaging.",
+  "extensive_summary": "## Architecture and Training Strategy\nThe solution employs a hybrid architecture combining Unet and Linknet structures, utilizing a ConvTranspose decoder and a final 2x2 convolution. The backbone networks include se-resnext50, se-resnext101, and SENet154. Training is conducted with a batch size of 2, and the authors explicitly note that no image normalization is applied. A critical training detail is the sampling strategy, which exclusively selects batches containing non-zero samples to handle class imbalance effectively.\n\n## Optimization and Scheduling\nThe optimization process follows a multi-stage schedule: 40 epochs of Adam with CosineAnnealing, followed by 15 epochs of SGD with CyclicLR, and concluding with 16 epochs of Adam with CosineAnnealing. The loss function is a straightforward sum of BCE and Dice losses without weighting or log transformations. The authors found that deep models significantly outperform shallower ones (e.g., ResNet-18/34) and that input resolution is extremely important, with final models trained at 1024x1024.\n\n## Post-Processing and Ensembling\nPost-processing involves a random search for the optimal binarization threshold and the removal of small objects. A key insight is the use of dilation applied conditionally based on TTA cross-agreement (measured via Dice score) for each model. Ensembling is performed via the union of binary predictions from multiple models, requiring agreement above a Dice threshold between at least two models, which proved superior to averaging or voting. Light augmentations (Hflip, RandomRotate90, Transpose, ShiftScaleRotate, ContrastBrightnessGamma) and TTA via horizontal flip are also utilized.",
+  "rank": 11,
+  "competition_flow": "Raw medical imaging data is processed without normalization, fed into a hybrid Unet-Linknet model with SE-ResNeXt/SENet backbones trained via a multi-stage optimizer schedule, and predictions are post-processed with threshold tuning, dilation, and union-based ensembling before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "No image normalization applied.",
+    "Input resolution set to 1024.",
+    "Training augmentations include Hflip, RandomRotate90, Transpose, ShiftScaleRotate, and ContrastBrightnessGamma.",
+    "TTA uses only horizontal flip.",
+    "Batches are sampled to ensure they contain non-zero samples."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Unet",
+    "Linknet",
+    "se-resnext50",
+    "se-resnext101",
+    "SENet154"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE + DICE"
+  ],
+  "cv_strategy": "Folds",
+  "ensembling": "Predictions are post-processed with a randomly searched binarization threshold and small object removal, then ensembled via the union of binary predictions requiring agreement above a Dice threshold between at least two models, which outperformed averaging or voting.",
+  "insights": [
+    "Training with a small batch size is essential for this task.",
+    "Deeper backbone models significantly outperform shallower architectures like ResNet-18/34.",
+    "Input resolution is extremely critical, with final models trained at 1024px.",
+    "Sampling only batches containing non-zero samples effectively handles class imbalance in medical imaging.",
+    "A second training stage with SGD after Adam improves stability and yields slight score improvements.",
+    "Applying dilation conditionally based on TTA cross-agreement helps models cover required surfaces.",
+    "Ensembling via union of binary predictions with a Dice agreement threshold outperforms averaging or voting."
+  ],
+  "critical_findings": [
+    "Ensembling via union of binary predictions with a Dice agreement threshold performed significantly better than standard averaging or voting methods.",
+    "Applying no image normalization at all proved effective, contrary to typical medical imaging preprocessing norms."
+  ],
+  "what_did_not_work": [
+    "Transferring the original pipeline's features to a new pipeline worsened the score.",
+    "Fixing the original pipeline's features also worsened the score.",
+    "Using a classification head did not work for the author."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/n01z3/kaggle-pneumothorax-segmentation",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/siim-acr-pneumothorax-segmentation/discussion/107518"
+}

@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook establishes a training recipe for multi-label GI tract segmentation by leveraging 2.5D image representations to capture depth without full 3D computational overhead. It demonstrates why padding is superior to resizing for preserving critical spatial details in high-resolution medical scans, and why sigmoid activation is mandatory when organ classes overlap. The author proves that grouping cross-validation by patient case prevents data leakage, while a combined BCE-Tversky loss effectively balances boundary precision and class imbalance. Readers should take away a robust, reproducible baseline that prioritizes spatial integrity and leakage prevention over complex architectural tweaks.",
+  "purpose": "training",
+  "competition_flow": "Loads pre-processed 2.5D medical images and RLE masks, splits data using StratifiedGroupKFold grouped by patient case, trains a UNet with EfficientNet-B0 backbone for 5 epochs using a combined BCE-Tversky loss, and averages fold predictions for final segmentation masks.",
+  "data_reading": [
+    "Loads pre-computed 2.5D images and masks from .npy files using np.load, merges them with a CSV containing RLE-encoded masks and metadata, and filters out two explicitly identified faulty cases."
+  ],
+  "data_processing": [
+    "Normalizes images to [0, 1] and masks to [0, 1], applies padding instead of resizing to preserve spatial information, uses Albumentations for training augmentations (horizontal flip, shift/scale/rotate, elastic/grid distortion, coarse dropout), and splits data with StratifiedGroupKFold stratified on mask presence and grouped by patient case."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "UNet (EfficientNet-B0 backbone)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "segmentation-models-pytorch",
+    "albumentations",
+    "wandb",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "TverskyLoss"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=101), stratified on 'empty' column, grouped by 'case'",
+  "ensembling": "Averages sigmoid-thresholded predictions across all 5 trained folds using element-wise mean before final submission.",
+  "insights": [
+    "2.5D representation effectively captures depth information in medical scans without full 3D processing overhead.",
+    "Padding preserves critical spatial details better than resizing for high-resolution medical imagery.",
+    "Sigmoid activation is required for multi-label segmentation when organ classes overlap spatially.",
+    "Grouping by patient case in cross-validation prevents data leakage from multiple slices of the same subject."
+  ],
+  "critical_findings": [
+    "Stomach, Large Bowel, and Small Bowel classes spatially overlap, necessitating a multi-label formulation.",
+    "Two specific cases (case7_day0, case81_day30) contain faulty data and are explicitly removed from the training set.",
+    "Image filenames encode slice resolution and physical pixel spacing, which are critical for accurate mask reconstruction."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/awsaf49/uwmgi-2-5d-train-pytorch",
+  "votes": 820
+}

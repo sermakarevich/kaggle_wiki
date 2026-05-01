@@ -1,0 +1,66 @@
+{
+  "summary": "The author developed an 11th place solution for the NBME competition in just 10 days by focusing on engineering robustness and a reliable cross-validation strategy. Key contributions included correcting tokenizer offset mapping issues, fixing label creation for single-key-phrase sentences, and adjusting index alignment in the prediction function to prevent character loss. The pipeline trained 14 diverse transformer models, generated pseudolabels on unlabeled data, and retrained them before ensembling via weighted averaging of character logits. Despite a drop in CV/LB correlation near the end, the author trusted the CV metric to secure a gold medal.",
+  "extensive_summary": "## Tokenizer & Label Fixes\nThe solution was built under tight time constraints, pivoting from a silver to a gold medal goal by focusing on engineering robustness rather than novel architecture changes. The author adapted a top-rated baseline and identified critical flaws in its tokenizer and post-processing pipeline. Specifically, the baseline's label creation function incorrectly handled sentences ending with a single key phrase, and its index alignment assumed all tokens started with spaces, causing the first character to be dropped. The author implemented manual offset correction functions to handle how different model families (e.g., Electra, Ernie, Albert, Funnel, MPNet) process whitespace, and rewrote the result extraction logic to strip spaces correctly.\n\n## Training & Pseudolabeling\nTraining involved the Hugging Face Trainer with standardized hyperparameters for large and base models. The author trained 14 models, used them to generate pseudolabels on approximately 110k unlabeled samples, and then retrained the initial 14 models for one epoch alongside two additional xlarge models. The process was kept simple due to time constraints, with learning rates, batch sizes, and warmup ratios adjusted only for model size.\n\n## Ensembling & Final Submissions\nThe final ensemble averaged character logits across models without cross-fold blending to prevent leakage. Optuna was used to determine ensemble weights within a (0, 1) range. The author notes that while the CV/LB correlation deteriorated after the CV score surpassed 0.89, trusting the CV strategy was necessary due to limited submission quotas. Final submissions used weighted averages of specific model subsets, heavily favoring DeBERTa variants.",
+  "rank": 11,
+  "competition_flow": "Raw text data is processed with corrected tokenizer offset mapping and label creation, fed into 14 transformer models trained via Hugging Face Trainer, used to generate pseudolabels on unlabeled data, retrained, and finally ensembled via weighted averaging of character logits for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Corrected tokenizer offset mapping for trimmed spaces across multiple model families",
+    "Fixed label creation function to handle single-key-phrase sentences",
+    "Stripped leading/trailing spaces from character indices during post-processing",
+    "Generated pseudolabels on ~110k unlabeled samples for semi-supervised retraining"
+  ],
+  "features_engineering": [],
+  "models": [
+    "roberta-large",
+    "muppet-roberta-large",
+    "roberta-base",
+    "bart-large",
+    "bart-large-mnli",
+    "deberta-large",
+    "deberta-base",
+    "deberta-large-mnli",
+    "deberta-v3-large",
+    "ernie-large",
+    "electra-large-discriminator",
+    "funnel-large",
+    "deberta-v3-base",
+    "roberta-large-mnli",
+    "deberta-xlarge",
+    "deberta-v2-xlarge-mnli"
+  ],
+  "frameworks_used": [
+    "hugging face trainer",
+    "optuna",
+    "numpy",
+    "itertools"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold GroupKFold",
+  "ensembling": "Character logits were averaged across 14 models with Optuna-determined weights in the (0, 1) range, ensuring no cross-fold blending to prevent leakage; final submissions used weighted averages of specific model subsets.",
+  "insights": [
+    "Tokenizer offset handling varies significantly across model families and requires manual correction for accurate span prediction.",
+    "Label creation functions must account for single-key-phrase sentences to avoid false negatives after tokenization.",
+    "Index alignment in post-processing should not blindly add offsets; stripping spaces is safer to preserve the first character.",
+    "Cross-validation metrics can decouple from the public/private leaderboard near the end of a competition, requiring trust in the CV strategy when submission quotas are limited."
+  ],
+  "critical_findings": [
+    "RoBERTa tokenizers trim offsets by default, but other models like Electra, Ernie, Albert, Funnel, and MPNet keep them trimmed even when trim_offsets=False is set.",
+    "The baseline's prediction function incorrectly added 1 to all indices, assuming tokens start with spaces, which caused the loss of the first character in annotations."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/Zacchaeus14/nbme",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Top-rated baseline adapted by the author",
+      "url": "https://www.kaggle.com/code/yasufuminakama/nbme-deberta-base-baseline-train"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322804"
+}

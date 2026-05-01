@@ -1,0 +1,41 @@
+{
+  "summary": "The author developed a highly customized Hidden Markov Model (HMM) to solve a signal processing competition by decomposing high-category signals into subprocesses of lower categories. They optimized the base transition matrix and emission parameters, while introducing a modified forward-backward algorithm that integrates forward-pass memory into the backward pass. Predictions were aggregated across multiple preprocessed signal variants and converted to integers using an unsupervised, batch-wise thresholding method based on the signal-round(signal) distribution. The core philosophy treated the task as an optimization problem rather than a traditional machine learning task, leveraging the synthetic nature of the data to avoid overfitting.",
+  "extensive_summary": "## PREPROCESSING\nThe team removed drift from the raw signals and applied offset/gain adjustments to ensure that `signal-round(signal)` equals the noise. They also filtered out specific sine peaks, notably at 50Hz, ~350Hz, and ~1150Hz. Because this filtering is imperfect, they generated a few slightly different preprocessed signal variants to feed into the model.\n\n## MODEL & ALGORITHM\nThe core approach relied on a single HMM with a highly customized forward-backward algorithm. Instead of modeling high-category signals directly, they decomposed them into subprocesses of lower categories. Starting with category 1 (max open channels = 1), which uses a 4x4 transition matrix (`Ptran`) for states [0, 0, 1, 1], they mathematically extended this matrix for higher categories (e.g., category 3 combined three cat1 processes into a 20x20 matrix, category 4 into 56x56, and category 5 into 286x286). The raw base matrix was treated as an optimization problem.\n\nThe forward-backward pass was heavily modified. The standard forward pass computes `alpha0(t) = alpha0(t-1) x Ptran`, and the backward pass computes `beta0(t) = beta0(t+1) x Ptran^T`. The author introduced a \"memory\" mechanism by integrating forward-pass probabilities into the backward pass: `beta1(t) = [(beta1(t+1) x Ptran^T)^coef1] * [(alpha0(t))^(1 - coef1)]`. This was followed by a second pass where `beta1` acts as stacked features for `alpha2`: `alpha2(t) = [(alpha2(t-1) x Ptran)^coef2] * [(beta1(t))^(1 - coef2)]`. The final prediction combined these with optimized coefficients: `pred = [c1 * (beta1) + (1-c1-c2) * alpha2 + c2 * (beta1 * alpha2)] * Psig`, where `Psig` is the optimized Gaussian emission of the noise.\n\n## BLENDING & THRESHOLDING\nPredictions from the different preprocessed signals were averaged, and a single float prediction per state was calculated. To convert these probabilities into integer labels, they used an unsupervised thresholding method. For each 100,000-point signal batch, they calculated the percentage of points where `signal-round(signal)` fell below a small threshold. They then assigned labels from the prediction spectrum to match this percentage, ensuring the predicted label distribution aligned with the \"good signal points\" in that batch. This approach proved robust against overfitting and computationally fast.\n\n## KEY INSIGHTS\nThe team emphasized treating the competition as an optimization problem with an element of machine learning, rather than the reverse. Because the data was synthetic, pure optimization techniques worked exceptionally well without serious overfitting, allowing them to rapidly improve their leaderboard score.",
+  "rank": 3,
+  "competition_flow": "Raw time-series signals were preprocessed to remove drift and specific frequency peaks, then fed into a customized HMM with a modified forward-backward algorithm to estimate state probabilities, which were aggregated and converted to integer predictions via unsupervised batch-wise thresholding.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed drift, applied offset/gain adjustments to ensure signal-round(signal) equals noise, filtered out sine peaks at 50Hz, ~350Hz, and ~1150Hz, and generated slightly different preprocessed signal variants for modeling."
+  ],
+  "features_engineering": [],
+  "models": [
+    "HMM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from several preprocessed signal variants were averaged, then converted to integer predictions using an unsupervised thresholding method that matches the label distribution of good signal points within each 100,000-point batch.",
+  "insights": [
+    "Approach the competition as an optimization problem with an element of machine learning, rather than a machine learning problem with an element of optimization.",
+    "Pure optimization works exceptionally well on this synthetic data without serious overfitting."
+  ],
+  "critical_findings": [
+    "Decomposing high-category signals into subprocesses of lower categories and scaling up the optimized base transition matrix significantly improved model performance.",
+    "Integrating a \"memory\" of the forward pass into the backward pass algorithm boosted the beta values and overall score.",
+    "An unsupervised thresholding method based on the absolute value of signal-round(signal) per batch effectively prevents overfitting and aligns predictions with the true label distribution."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's private leaderboard notebook",
+      "url": "https://www.kaggle.com/khahuras/hmm-m318"
+    },
+    {
+      "description": "Leak explanation discussion",
+      "url": "https://www.kaggle.com/c/liverpool-ion-switching/discussion/153824"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/liverpool-ion-switching/discussion/153734"
+}

@@ -1,0 +1,89 @@
+{
+  "summary": "The author achieved 3rd place by building a 3D object detection pipeline that hybridizes VoxelNet and PointPillars architectures for LiDAR point clouds. Key technical decisions included replacing sparse convolutions with standard 2D convolutions, optimizing the Pillar Feature Net channel size to 16, and applying class-specific detection area cropping. The pipeline leveraged StratifiedKFold validation, targeted data augmentations (notably a custom ground-truth mixup), and Soft NMS for model ensembling. The solution demonstrates that careful architectural simplification and targeted augmentations can outperform more complex 3D convolution approaches without external data.",
+  "extensive_summary": "### Dataset & Pre-processing\nThe solution operates exclusively on LiDAR point-cloud data without external datasets. The author filtered out objects containing fewer than 5 points and excluded animals and emergency vehicle classes. Detection areas were class-specific: 100m x 75m for vehicles (car, other_vehicle, truck, bus) and 100m x 50m for small objects (pedestrian, bicycle, motorcycle). The dataset was split using StratifiedKFold based on the number of objects per class per scene.\n\n### Model Architecture\nThe core model merges VoxelNet and PointPillars, implemented via `traveller59's second.pytorch`. Notably, the network relies entirely on standard Fully Connected (FC) and Conv2d layers, deliberately avoiding Sparse or Deformable Convolutions. The pipeline splits point clouds into [0.25m x 0.25m x 0.75m] voxels, processes each with a PointPillars-style Pillar Feature Net (output channel size = 16 proved optimal), and reshapes voxel features into pseudo-image features. For vehicle classes, a VoxelNet-style RPN is used (with the first DeConv2d replaced by Conv2d), while small objects use a modified head with stacked Conv2d layers applied to cropped feature maps matching the detection area. Optional enhancements include a Pre-activation ResNet in the RPN and a dual-branch Conv2d head for small objects.\n\n### Post-processing & Ensembling\nPredictions undergo Non-Maximum Suppression (NMS) per model. Three models are ensembled using Soft NMS, with no score threshold applied. The author also experimented with extending Weighted-boxes-fusion for 3D bounding boxes but found Soft NMS superior.\n\n### Data Augmentation & Insights\nAugmentations include global translation, scaling, z-axis rotation, and a custom mixup strategy where ground-truths are cropped and pasted into other samples, which notably boosted scores across all classes. The author emphasizes that avoiding complex 3D convolutions and focusing on standard 2D convolutions with targeted augmentations yielded strong results.\n\n### Failed Attempts\nSeveral approaches did not improve performance: using semantic map images for filtering dropped both positive and false predictions, point-cloud coloring via raw images or 2D detection features failed as additional inputs, and Weighted-boxes-fusion scored lower than Soft NMS.",
+  "rank": 3,
+  "competition_flow": "Raw LiDAR point clouds are filtered and split via StratifiedKFold, processed through a hybrid VoxelNet/PointPillars network using standard 2D convolutions and voxelization, then post-processed with per-model NMS and ensembled via Soft NMS to produce final 3D bounding box predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered out objects with <5 points",
+    "Excluded animals and emergency vehicle classes",
+    "Applied class-specific detection area cropping (100m x 75m for vehicles, 100m x 50m for small objects)",
+    "Global translation (x, y, z)",
+    "Global scaling",
+    "Rotation around z-axis",
+    "Custom mixup augmentation (cropping and pasting ground-truths across samples)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "VoxelNet",
+    "PointPillars",
+    "Pillar Feature Net",
+    "RPN",
+    "Pre-activation ResNet"
+  ],
+  "frameworks_used": [
+    "second.pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "StratifiedKFold split based on the number of objects per class per scene.",
+  "ensembling": "Three models were ensembled using Soft NMS without applying a score threshold.",
+  "insights": [
+    "Using a 16-channel output for the Pillar Feature Net yielded the best performance.",
+    "A custom mixup augmentation that crops and pastes ground-truths across samples significantly boosted scores across all classes.",
+    "Relying exclusively on standard FC and Conv2d layers instead of sparse or deformable convolutions proved highly effective for this task."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Extending Weighted-boxes-fusion for 3D bounding boxes yielded lower scores than Soft NMS.",
+    "Using semantic map images to filter predictions incorrectly dropped both positive and false predictions.",
+    "Point-cloud coloring via raw images or 2D detection feature maps failed as additional features."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/lyft/nuscenes-devkit",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/traveller59/second.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "VoxelNet: End-to-End Learning for Point Cloud Based 3D Object Detection",
+      "url": "https://arxiv.org/abs/1711.06396",
+      "arxiv_id": "1711.06396"
+    },
+    {
+      "title": "PointPillars: Fast Encoders for Object Detection from Point Clouds",
+      "url": "https://arxiv.org/abs/1812.05784",
+      "arxiv_id": "1812.05784"
+    },
+    {
+      "title": "End-to-End Multi-View Fusion for 3D Object Detection in LiDAR Point Clouds",
+      "url": "https://arxiv.org/abs/1910.06528",
+      "arxiv_id": "1910.06528"
+    },
+    {
+      "title": "Fast Point R-CNN",
+      "url": "https://arxiv.org/abs/1908.02990",
+      "arxiv_id": "1908.02990"
+    },
+    {
+      "title": "Weighted Boxes Fusion: ensembling boxes for object detection models",
+      "url": "https://arxiv.org/abs/1910.13302",
+      "arxiv_id": "1910.13302"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "ZFTurbo's solution on the Open Image competition last year",
+      "url": "https://www.kaggle.com/c/google-ai-open-images-object-detection-track/discussion/64633#latest-590283"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/3d-object-detection-for-autonomous-vehicles/discussion/117269"
+}

@@ -1,0 +1,55 @@
+{
+  "summary": "The author boosted performance by switching from scratch-trained CNNs to pretrained models and pseudo-labeling high-confidence test images to expand the training set. They extracted approximately 3000 image noise and linear pattern features to train traditional ML models, then stacked predictions from six CNNs and three traditional ML models into a final XGBoost learner. A counterintuitive final decision to exclude pseudo-labeled data from the stacking model yielded a better private LB score, securing 10th place.",
+  "extensive_summary": "## Modeling Strategy and Preprocessing\nThe author initially experimented with CNNs trained from scratch but quickly pivoted to well-known pretrained models, which converged faster and delivered superior accuracy. The best single model was a DenseNet201 trained on 336x336 patches, achieving a public/private LB score of 0.963/0.967. To further boost performance, the author applied pseudo-labeling to the test set using a high confidence threshold (p >= 0.999) and filtered for unaltered images, yielding 1116 additional training samples. Retraining the DenseNet201 on this expanded dataset improved the score to 0.975/0.973, which was further enhanced to 0.980/0.975 through intense TTA.\n\n## Feature Engineering and Traditional ML\nAlongside deep learning, the author extracted approximately 3000 features from image linear patterns and noise patterns, following the methodology outlined in a paper on sensor pattern noise for camera model identification. These features were fed into XGB, LightGBM, and MultilayerPerceptron models. PCA was applied to reduce dimensionality, which notably decreased training times without degrading performance compared to using the raw feature set.\n\n## Stacking and Final Submission\nInitial attempts to improve scores via simple blending of multiple CNN predictions were abandoned due to diminishing returns and concerns about overfitting to the public leaderboard. Instead, the author implemented a stacking strategy with only 2-folds to accommodate tight time and GPU constraints. The L1 layer consisted of six CNNs (DenseNet201, VGG16, Xception, DenseNet121, InceptionV3, ResNet50) and three traditional ML models (XGB, LightGBM, MultilayerPerceptron). Their predictions were stacked into a final XGBoost L2 model, which scored 0.9877/0.9866. In a counterintuitive final decision, the author retrained the stacking model without the pseudo-labeled data, which yielded a slightly better private LB score (0.9798/0.9847) and was selected for the final submission over an optimized weighted average alternative.",
+  "rank": 10,
+  "competition_flow": "Raw Kaggle data + external dataset -> CNN training on 336x336 patches -> pseudo-labeling test set -> feature extraction (~3000 noise/linear pattern features) -> L1 model training (CNNs + traditional ML) -> stacking predictions into an XGBoost L2 model -> TTA and thresholding -> final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Patches of size 336x336",
+    "Pseudo-labeling test set with threshold >= 0.999 using only unaltered images",
+    "PCA on extracted features"
+  ],
+  "features_engineering": [
+    "Extracted approx. 3000 features from image linear pattern and noise pattern"
+  ],
+  "models": [
+    "DenseNet201",
+    "DenseNet121",
+    "InceptionResnetV2",
+    "InceptionV3",
+    "ResNet50",
+    "VGG16",
+    "Xception",
+    "XGB",
+    "LightGBM",
+    "MultilayerPerceptron"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "2-folds for stacking due to time and GPU constraints",
+  "ensembling": "Stacked predictions from 9 L1 models (6 CNNs and 3 traditional ML models) into a final XGBoost model; also experimented with an optimized weighted average of several submissions and excluded pseudo-labeled data for the final submission.",
+  "insights": [
+    "Pretrained models converge faster and yield better accuracy than training CNNs from scratch.",
+    "Pseudo-labeling test images with a high confidence threshold can effectively expand the training set.",
+    "PCA significantly reduces training time for traditional ML models without sacrificing performance.",
+    "Stacking predictions outperforms simple blending when concerned about leaderboard overfitting."
+  ],
+  "critical_findings": [
+    "Excluding pseudo-labeled data from the final stacking model surprisingly improved the private LB score, likely because the pseudo-labeled images were already implicitly used by all L1 models.",
+    "PCA reduced training times but raw features achieved similar or better performance, making dimensionality reduction optional for this task."
+  ],
+  "what_did_not_work": [
+    "Blending predictions from multiple models did not improve scores significantly and raised overfitting concerns to the LB.",
+    "Training CNNs from scratch converged slower and yielded lower accuracy compared to pretrained models."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Using sensor pattern noise for camera model identification",
+      "url": "https://www.semanticscholar.org/paper/Using-sensor-pattern-noise-for-camera-model-identi-Filler-Fridrich/e9d9d89d81e49c8fcbb8b2cc960efa4c91434319",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/sp-society-camera-model-identification/discussion/49366"
+}

@@ -1,0 +1,43 @@
+{
+  "summary": "The author achieved 6th place by exploiting a hidden data leak in the angle feature, deriving three statistical features from it to boost initial performance. They trained a lightweight custom CNN with 200K parameters, integrating the leak features as additional input channels rather than separate branches. The pipeline incorporated pseudo-labeling on confident test predictions and rotation augmentations, with final submissions blending predictions from 200 seed-varied models using confidence-thresholded averaging.",
+  "extensive_summary": "## Leak Exploitation and Feature Engineering\nThe core insight driving the solution was a hidden leak in the `angle` feature. By plotting class distributions against angles, the author identified periodic patterns for icebergs and clusters for ships. This led to the creation of three derived features: the total sample count for a given angle, the mean target value for that angle (excluding the current observation), and the mean target value within a small angular neighborhood (R = 0.025). A logistic regression trained solely on these features scored nearly 0.2 on the public leaderboard.\n\n## Model Architecture and Training Strategy\nTo effectively utilize the leaky features, the author integrated them as three additional input channels alongside the original data, forming a 5-channel input of shape (75, 75, 5). The custom CNN architecture consists of four convolutional blocks with varying kernel sizes (9x9, 5x5, 3x3, 3x3), alternating max and average pooling, batch normalization, and dropout (0.1). The network ends with global max pooling and a single sigmoid output node, totaling only 200K parameters. Instead of fine-tuning, the author trained 200 models with different random seeds and took the median of the top 100 validation predictions, achieving a public score of 0.1065 and private score of 0.0946.\n\n## Pseudo-labeling and Ensemble Refinement\nInitial image augmentations yielded no improvements, so the author turned to pseudo-labeling. They filtered the test set for predictions below 0.01 or above 0.99, adding roughly 3000 confident samples to the training set. A second model was trained on this augmented data without using angle information, applying rotations (\u00b15, \u00b110, \u00b115, \u00b130, \u00b145, \u00b160 degrees). The final submission blended predictions from both models, averaging them only when the first model's mean prediction fell between 0.1 and 0.9. Further analysis revealed that averaging only when the mean was approximately 0.5 improved the private score to 0.0873, though the public score dropped, leading to the submission of the previous blend. The author notes that models leveraging the leaky features consistently outperformed others on the private set.",
+  "rank": 6,
+  "competition_flow": "Raw data with angle features is processed into three derived leak-based features and 5-channel inputs, fed into a custom CNN trained with seed variation, pseudo-labeling, and rotation augmentations, with final predictions blended via confidence-thresholded median averaging.",
+  "data_reading": [],
+  "data_processing": [
+    "Rotations (\u00b15, \u00b110, \u00b115, \u00b130, \u00b145, \u00b160 degrees) applied during training",
+    "Pseudo-labeling used to incorporate ~3000 confident test predictions (probabilities <0.01 or >0.99)",
+    "Input channels augmented with three derived leak-based features"
+  ],
+  "features_engineering": [
+    "Sample count per angle",
+    "Mean target value per angle (leave-one-out)",
+    "Mean target value within a \u00b10.025 angular neighborhood"
+  ],
+  "models": [
+    "Custom CNN (Conv2D blocks with varying kernel sizes, BatchNormalization, Dropout, GlobalMaxPooling2D, Dense output)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Holdout validation set; model selection based on median of top 100 out of 200 trained models.",
+  "ensembling": "Predictions from 200 seed-varied models were blended by taking the median of the top 100 on validation; final test predictions were averaged across two models only when the first model's confidence fell within specific thresholds (0.1\u20130.9 or ~0.5).",
+  "insights": [
+    "Integrating leak-derived features as additional input channels is more effective and easier to train than using separate model branches.",
+    "Fine-tuning did not improve leaderboard scores compared to training from scratch with varied seeds.",
+    "Models leveraging the angle feature leak consistently outperformed others on the private set."
+  ],
+  "critical_findings": [
+    "The first model consistently made validation errors when its mean prediction was exactly 0.5.",
+    "Leveraging the hidden angle leak proved to be the most reliable signal for private leaderboard performance."
+  ],
+  "what_did_not_work": [
+    "Using a two-input model architecture was harder to train and performed worse on the leaderboard.",
+    "Fine-tuning the initial model yielded no leaderboard improvements.",
+    "Standard image augmentations initially failed to improve scores.",
+    "Averaging predictions only when the mean was approximately 0.5 reduced the public leaderboard score."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/statoil-iceberg-classifier-challenge/discussion/48193"
+}

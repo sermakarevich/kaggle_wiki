@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook provides an end-to-end baseline for the Data Science Bowl 2019, combining exploratory data analysis with a machine learning pipeline for predicting assessment accuracy groups. It demonstrates how to handle highly sequential, session-based gameplay data by aggregating historical user interactions into fixed-length features per installation ID. The author shows that treating the multi-class accuracy prediction as a regression problem, followed by optimized threshold rounding, effectively maximizes the Quadratic Weighted Kappa metric. Key takeaways include the necessity of filtering out unassessed users, correctly mapping event codes to assessment labels, and leveraging cumulative session statistics as strong predictors.",
+  "purpose": "baseline",
+  "competition_flow": "Loads raw CSV event logs and labels, aggregates historical session interactions into per-installation features, trains a LightGBM regressor with GroupKFold validation, optimizes prediction thresholds for QWK, and generates a submission CSV.",
+  "data_reading": [
+    "pd.read_csv() for train, test, train_labels, specs, and sample_submission files.",
+    "Timestamps parsed to pd.to_datetime() for temporal analysis."
+  ],
+  "data_processing": [
+    "Filters out installation IDs that never took assessments, removing ~3M rows.",
+    "Drops installation IDs present in train but missing from train_labels.csv (628 IDs).",
+    "Converts timestamps to datetime and extracts date/month/hour/dayofweek (later dropped after EDA).",
+    "Handles event code discrepancies for specific assessments (Bird Measurer uses 4110 instead of 4100).",
+    "Drops unused temporal columns before feature aggregation."
+  ],
+  "features_engineering": [
+    "Aggregates session-level history per installation ID including activity type counts, time spent per activity, event code frequencies, cumulative correct/incorrect attempts, running accuracy, duration mean, and accuracy group counts.",
+    "Encodes categorical titles and worlds to integers via mapping dictionaries.",
+    "Computes installation-level aggregates (session count, mean duration, unique titles, sum/mean event code counts) via groupby transforms.",
+    "Applies ordinal encoding to categorical features using category_encoders."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "xgboost",
+    "catboost",
+    "scikit-learn",
+    "numba",
+    "scipy",
+    "category_encoders",
+    "seaborn",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "regression (RMSE)",
+    "custom Quadratic Weighted Kappa (cappa) for validation/early stopping"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) split by installation_id",
+  "ensembling": "Single LightGBM model trained; post-processing applies an OptimizedRounder to find optimal continuous-to-discrete thresholds that maximize QWK, applied to both validation and test predictions.",
+  "insights": [
+    "Filtering out installation IDs without assessments significantly reduces noise and training data size without losing predictive power.",
+    "Cumulative historical features calculated strictly up to the current session prevent data leakage while capturing user progression.",
+    "Modeling the problem as regression with optimized rounding thresholds is more effective for QWK than direct multi-class classification.",
+    "Careful event code mapping is critical, as some assessments use different codes than the standard assessment event."
+  ],
+  "critical_findings": [
+    "The train/test split is roughly random by installation ID, but Kaggle prioritized IDs with assessments for test, leaving unassessed IDs in train.",
+    "628 installation IDs in the training set have assessment attempts but no corresponding labels in train_labels.csv, requiring their removal.",
+    "Bird Measurer assessments incorrectly trigger event_code 4100 in addition to 4110, causing label mismatches if not explicitly filtered."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/erikbruin/data-science-bowl-2019-eda-and-baseline",
+  "votes": 908
+}

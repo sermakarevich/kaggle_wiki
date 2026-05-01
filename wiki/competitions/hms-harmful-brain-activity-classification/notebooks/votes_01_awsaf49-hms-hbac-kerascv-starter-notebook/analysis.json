@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook provides a complete tutorial for training a deep learning model on the HMS-HBAC competition dataset, which classifies harmful brain activity patterns from EEG spectrograms. It demonstrates an efficient data pipeline that converts parquet files to numpy arrays, extracts labeled time-frequency subsamples, and applies log scaling, normalization, and signal augmentations. The author trains an EfficientNetV2-B2 classifier using KL Divergence as both the loss function and evaluation metric, alongside a custom learning rate schedule. Readers should take away practical techniques for handling medical time-series data, preventing patient-level data leakage, and leveraging KerasCV for backend-agnostic model development.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads EEG spectrogram parquet files, converts them to normalized numpy arrays, extracts labeled subsamples, trains an EfficientNetV2-B2 classifier with KL Divergence loss and a custom LR schedule, and generates a CSV submission with predicted class probabilities.",
+  "data_reading": [
+    "Reads train/test CSVs for metadata and maps eeg_id/spectrogram_id to parquet file paths.",
+    "Loads spectrograms from .parquet files using pandas, fills NaNs with 0, drops the 'time' column, transposes the array, and saves as .npy files via joblib parallelization.",
+    "During training/inference, reads .npy files using tf.io.read_file and tf.io.decode_raw, then reshapes to [400, -1]."
+  ],
+  "data_processing": [
+    "Extracts labeled subsamples using spectrogram_label_offset_seconds and pads sequences to [400, 300].",
+    "Applies log transformation with value clipping to avoid log(0), then normalizes by mean and standard deviation.",
+    "Tiles mono-channel spectrograms to 3-channels to leverage ImageNet pretrained weights.",
+    "Applies MixUp (alpha=2.0), frequency masking, and time masking augmentations during training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetV2-B2"
+  ],
+  "frameworks_used": [
+    "keras",
+    "keras_cv",
+    "tensorflow",
+    "jax",
+    "joblib",
+    "pandas",
+    "numpy",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "KL Divergence"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5) grouped by patient_id and stratified by class_label",
+  "ensembling": "",
+  "insights": [
+    "KL Divergence is differentiable and can be directly used as a training loss, eliminating the need for accuracy-based metrics during training.",
+    "Converting mono-channel spectrograms to 3-channel allows direct use of ImageNet pretrained weights.",
+    "StratifiedGroupKFold with patient_id as groups is critical to prevent data leakage between training and validation sets.",
+    "A custom learning rate schedule with ramp-up, plateau, and cosine decay phases improves training stability and convergence."
+  ],
+  "critical_findings": [
+    "The 'time' column in the parquet spectrogram files is excluded as it contains no spectrogram information.",
+    "Only the first sample per spectrogram_id is used for training to manage dataset size, though the author notes full data is viable.",
+    "KL Divergence serves as both the competition evaluation metric and the training loss, making validation loss a direct proxy for final score."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/awsaf49/hms-hbac-kerascv-starter-notebook",
+  "votes": 1732
+}

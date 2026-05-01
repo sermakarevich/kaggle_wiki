@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook implements a streamlined tabular machine learning pipeline for credit card transaction prediction using LightGBM. It demonstrates how to efficiently merge user profiles with historical and new merchant transaction logs, apply rigorous memory optimization, and engineer temporal and statistical features. The author proves that a well-structured feature aggregation strategy combined with GOSS-based gradient boosting can serve as a strong, reproducible baseline without complex model blending. Readers should take away practical techniques for handling large-scale financial data, deriving domain-specific spending metrics, and managing cross-validation loops in pandas and LightGBM.",
+  "purpose": "baseline",
+  "competition_flow": "Loads raw CSV transaction data, merges user and merchant records, engineers temporal and statistical features, trains a LightGBM regressor using 11-fold cross-validation, and outputs a CSV submission file.",
+  "data_reading": [
+    "Reads train.csv, test.csv, historical_transactions.csv, and new_merchant_transactions.csv using pd.read_csv with index_col=['card_id'] and optional nrows for debugging.",
+    "Merges all datasets on card_id using pd.merge(..., how='outer')."
+  ],
+  "data_processing": [
+    "Fills missing categorical values with placeholders (e.g., category_2 to 1.0, category_3 to 'A', merchant_id to a default string).",
+    "Replaces sentinel values (-1, 999) in installments with NaN.",
+    "Caps purchase_amount at 0.8 to mitigate extreme outliers.",
+    "Converts Y/N and A/B/C categorical flags to integer encodings.",
+    "Converts date strings to datetime objects and extracts temporal components (month, day, hour, weekday, etc.).",
+    "Downcasts numeric columns to smaller dtypes (int8 to float64) based on min/max ranges to reduce memory footprint."
+  ],
+  "features_engineering": [
+    "Temporal/holiday distance features (days to Christmas, Mothers Day, Black Friday, etc.).",
+    "Statistical aggregations (sum, mean, min, max, var, skew, nunique) on purchase amounts, installments, dates, and categories grouped by card_id.",
+    "Customer Lifetime Value (CLV) proxies derived from transaction counts, amounts, and month lags.",
+    "Cross-dataset monetary and installment ratios (e.g., new vs historical purchase totals, price per installment).",
+    "Date difference and average features (hist_purchase_date_diff, hist_purchase_date_average, uptonow/uptomin)."
+  ],
+  "models": [
+    "LightGBM (Gradient Boosting Decision Tree)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn",
+    "datetime",
+    "gc"
+  ],
+  "loss_functions": [
+    "RMSE (Root Mean Squared Error)"
+  ],
+  "cv_strategy": "11-fold K-Fold cross-validation on the 'outliers' column with shuffle=True, random_state=326, and early stopping at 200 rounds.",
+  "ensembling": "Averages predictions across the 11 cross-validation folds to generate the final submission, with no additional post-processing or blending.",
+  "insights": [
+    "Memory optimization via dtype downcasting is essential for processing large transactional datasets in pandas.",
+    "Aggregating temporal and monetary transaction data by user ID significantly improves predictive signal.",
+    "Simple feature interactions and ratios (e.g., purchase amount divided by installments) effectively capture spending behavior.",
+    "Using GOSS boosting in LightGBM accelerates training while maintaining regression accuracy."
+  ],
+  "critical_findings": [
+    "Purchase amounts are explicitly capped at 0.8 to neutralize the influence of extreme transaction values.",
+    "Sentinel values like -1 and 999 in the installments column are treated as missing data rather than valid counts.",
+    "The target variable contains extreme negative values (< -30) that are flagged as outliers and excluded from stratification logic."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/mfjwr1/simple-lightgbm-without-blending",
+  "votes": 609
+}

@@ -1,0 +1,74 @@
+{
+  "summary": "The authors developed a three-stage pipeline for BirdCLEF 2021 that decouples nocall detection from bird identification. They first trained a binary nocall detector on melspectrograms, then used a ResNeSt-based multilabel classifier to generate frame-level bird probabilities. These probabilities were combined with temporal and geographic metadata to construct a tabular dataset, which was trained with LightGBM. The final predictions were refined through threshold tuning and a novel \"nocall injection\" post-processing step to optimize the F1 score.",
+  "extensive_summary": "## Pipeline Overview\nThe solution is structured in three main stages. First, a binary nocall detector was trained on melspectrograms to distinguish between bird calls and silence. The authors noted that nocall detection and bird identification are qualitatively different tasks, with nocalls comprising the majority of the dataset (~64% in training, ~54% in test). \n\n## Stage 2: Multilabel Classification\nA multilabel classifier using a ResNeSt backbone was trained on melspectrograms to predict probabilities for 397 bird species per frame. To address weak labels and label noise, the authors modified the training targets by multiplying the nocall detector's probabilities with the original weak labels from `train_short_audio`. Image augmentation was applied to the melspectrograms during training.\n\n## Stage 3: Tabular Modeling & Post-Processing\nThe frame-level probabilities from the multilabel classifier were used to extract the top N candidates per frame. These candidates formed rows in a new tabular dataset, enriched with time-series features (probabilities from previous and subsequent frames), geographic metadata (latitude, longitude, year, month), and statistical aggregations (sum, mean, max probabilities). This table was trained using LightGBM. \n\nThresholds were optimized via ternary search on `train_soundscapes`, with experiments showing the optimal threshold remained stable regardless of nocall percentage. Finally, the authors introduced \"nocall injection,\" a post-processing technique that forces a \"nocall\" prediction on frames with high nocall probability even if bird species were predicted. This leveraged the F1 score's asymmetric penalty structure, where capturing a missed nocall outweighed the penalty of incorrectly predicting a bird in that frame.",
+  "rank": 1,
+  "competition_flow": "Raw audio is converted to melspectrograms for a binary nocall detector and a ResNeSt multilabel classifier, whose frame-level probabilities and metadata are assembled into a tabular dataset trained with LightGBM, followed by threshold tuning and nocall injection post-processing.",
+  "data_reading": [
+    "Melspectrograms extracted from audio files",
+    "Tabular metadata and weak labels loaded from train_short_audio and train_metadata"
+  ],
+  "data_processing": [
+    "Image augmentation applied to melspectrograms",
+    "Weak labels corrected by multiplying with nocall detector probabilities",
+    "Temporal features constructed from adjacent frame probabilities",
+    "Threshold tuned via ternary search on train_soundscapes",
+    "Nocall injection applied to test predictions"
+  ],
+  "features_engineering": [
+    "year",
+    "month",
+    "sum_prob",
+    "mean_prob",
+    "max_prob",
+    "prev_prob to prev6_prob",
+    "prob",
+    "next_prob to next6_prob",
+    "rank",
+    "latitude",
+    "longitude",
+    "bird_id",
+    "seconds",
+    "num_appear",
+    "site_num_appear",
+    "site_appear_ratio",
+    "prob_diff"
+  ],
+  "models": [
+    "ResNeSt",
+    "LightGBM",
+    "binary nocall detector"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The pipeline stages are chained sequentially rather than ensembled; post-processing includes ternary threshold tuning and \"nocall injection\" to force silence predictions on high-probability nocall frames.",
+  "insights": [
+    "Decoupling nocall detection from bird identification improves performance due to their qualitative differences.",
+    "Multiplying nocall detector probabilities with weak labels effectively corrects label noise.",
+    "Incorporating geographic and temporal metadata eliminates the need for region- or season-specific models.",
+    "The optimal prediction threshold remains stable across varying nocall percentages.",
+    "The F1 score's asymmetric penalty makes capturing missed nocalls more valuable than avoiding false bird predictions."
+  ],
+  "critical_findings": [
+    "Nocalls dominate the dataset (~64% train, ~54% test), making their accurate detection crucial.",
+    "Modifying weak labels via the nocall detector's output significantly improved multilabel classifier training.",
+    "Nocall injection increases the score despite F1 penalties because the benefit of catching true nocalls outweighs the cost of false bird predictions."
+  ],
+  "what_did_not_work": [
+    "Initially attempting to use the nocall detector to strictly eliminate nocalls before predicting birds on the remaining frames did not work."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/namakemono/kaggle-birdclef-2021",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Quick version of the solution posted by teammate",
+      "url": "https://www.kaggle.com/c/birdclef-2021/discussion/243304"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243927"
+}

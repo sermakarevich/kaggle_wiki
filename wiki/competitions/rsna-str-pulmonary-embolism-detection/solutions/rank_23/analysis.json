@@ -1,0 +1,70 @@
+{
+  "summary": "The author developed a fast, multi-stage pipeline for the RSNA STR Pulmonary Embolism Detection competition, focusing on efficient GPU experimentation to handle a massive 1TB dataset. Stage 1 used EfficientNet-B4 CNNs for image-level and patient-level predictions, trained exclusively on the 30% of data from exams with PE present and using only the mediastinal window. Stage 2 refined these predictions using a Random Forest for image-level smoothing and a GRU+1D-CNN for patient-level predictions, leveraging spatial slice information. A key insight was using smaller models and crops for rapid experimentation to discover effective configurations before scaling up, significantly speeding up the workflow and achieving a LB of 0.183.",
+  "extensive_summary": "## Overview & Experimentation Strategy\nThe author built a fast, multi-stage pipeline for the RSNA STR Pulmonary Embolism Detection competition, emphasizing rapid GPU experimentation to manage a 1TB dataset. The core workflow involved testing dozens of configurations on smaller backbones (EfficientNet-B0/B2) and lower resolutions (128x128 to 256x256) to identify effective settings in minutes. Once validated, these configurations were scaled up to full-resolution training (512x512 crops) with EfficientNet-B4 on 4x V100 GPUs.\n\n## Stage 1 - CNN Predictions\nTwo EfficientNet-B4 models were trained using only the mediastinal window (level=40, width=400) converted to a single-channel uint8 image. For image-level predictions (`pe_present_on_image`), the model was trained exclusively on the 30% of training data from exams with PE present, using a custom sample weight proportional to the PE proportion in each exam. For patient-level predictions (9 exam targets), the model was trained only on slices within the middle 30% of the Z-position (`0.35 < z < 0.65`). Both models used random crops, rotation (+-8 deg), scale (+-0.16), coarse dropout (16 holes sized 50x50), and mixup (swapping slices of similar Z position across exams), with a constant learning rate of 5e-6.\n\n## Stage 2 - Refinement Models\nTo leverage spatial continuity between adjacent CT slices, the author built two Stage 2 models. For image-level predictions, a Random Forest took the Stage 1 predictions along with neighbor predictions at various offsets (1 to 250) as features to smooth and sharpen probabilities. For patient-level predictions, a GRU combined with a 1D-CNN was trained on Global Average Pooling (GAP) embeddings extracted from 64 equally spaced slices between the 25% and 75% Z-positions, effectively capturing the crucial middle region of the 3D scan.\n\n## Failed Attempts & Insights\nThe author explicitly noted that attempts to inject location information into the CNNs to help predict spatial targets (like `leftsided_pe`) and size-related targets (like `rv_lv_ratio_gte_1`) failed to improve CV or LB. Specifically, extracting Class Activation Maps (CAMs) from Stage 1 models and feeding them into Stage 2 exam models did not yield gains. The pipeline ultimately achieved a LB of 0.183 and CV of 0.203.",
+  "rank": 23,
+  "competition_flow": "Raw 3D CT scans are processed into single-channel mediastinal window slices, which are fed into a Stage 1 EfficientNet-B4 CNN for initial image and patient predictions; these predictions are then refined via a Stage 2 Random Forest (for image-level smoothing) and a GRU+1D-CNN (for patient-level spatial modeling) before final submission.",
+  "data_reading": [
+    "Single-channel uint8 CT slices from 3D images, extracted using mediastinal windowing (level=40, width=400)."
+  ],
+  "data_processing": [
+    "Random crops of 320x320 from 512x512",
+    "Rotation (+-8 deg) and Scale (+-0.16) augmentation",
+    "Coarse Dropout (16 holes sized 50x50)",
+    "Mixup (swap slices of similar Z position with other exams)",
+    "Training only on 30% of data from exams with PE present",
+    "Filtering slices to Z positions 0.35 < z < 0.65 for patient-level training",
+    "Extracting 64 equally spaced slices between 25% and 75% Z-position for Stage 2 GRU input"
+  ],
+  "features_engineering": [
+    "Neighbor predictions at offsets [1,2,3,4,5,6,7,8,9,10,15,20,25,30,35,40,45,50,60,70,80,90,100,150,200,250] on either side for the Random Forest",
+    "Global Average Pooling (GAP) embeddings extracted from 64 equally spaced slices between 25% and 75% Z-position for the GRU model"
+  ],
+  "models": [
+    "EfficientNet B4",
+    "EfficientNet B0",
+    "EfficientNet B2",
+    "Random Forest",
+    "GRU",
+    "1D-CNN"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "efficientnet",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "binary_crossentropy",
+    "weighted_log_loss"
+  ],
+  "cv_strategy": "null",
+  "ensembling": "The pipeline uses a stacked multi-stage approach where Stage 1 CNN predictions are fed as features into Stage 2 models (Random Forest for image-level smoothing and GRU+1D-CNN for patient-level predictions) rather than traditional weight averaging.",
+  "insights": [
+    "Improving image level predictions is equally important as improving exam predictions.",
+    "There is no penalty for false positives, so we can train our image prediction models with only the 30% of the data from positive exams.",
+    "Using smaller models and crops for rapid experimentation allows discovering effective configurations in minutes before scaling up to full-resolution training.",
+    "Most crucial information for patient-level predictions lies in the middle slices (Z position 0.35 to 0.65) and top view (25% to 75% Z position)."
+  ],
+  "critical_findings": [
+    "The log loss for image predictions assigns zero weight to images from exams without pulmonary embolism, meaning false positives are not penalized.",
+    "CT scans are flipped in the dataset, so the left side of the image corresponds to the patient's right side.",
+    "Using only a single-channel mediastinal window reduces data size by 33% compared to multi-window 3-channel approaches without sacrificing performance."
+  ],
+  "what_did_not_work": [
+    "Attempts to inject location information into CNNs to predict spatial targets (e.g., leftsided_pe) and size-related targets (e.g., rv_lv_ratio_gte_1) failed to improve CV or LB.",
+    "Feeding Class Activation Maps (CAMs) from Stage 1 models into Stage 2 exam models did not yield gains."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Unsupervised masks kernel",
+      "url": "https://www.kaggle.com/cdeotte/unsupervised-masks-cv-0-60"
+    },
+    {
+      "description": "Metric explanation discussion",
+      "url": "https://www.kaggle.com/c/rsna-str-pulmonary-embolism-detection/discussion/193598"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/193402"
+}

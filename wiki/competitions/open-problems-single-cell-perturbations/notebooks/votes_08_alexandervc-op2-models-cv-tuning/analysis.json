@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook explores multiple modeling strategies for the Open Problems: Single Cell Perturbations competition, focusing on cross-validation schemes, hyperparameter tuning, and feature engineering. It systematically compares CatBoost, LightGBM, and Ridge regression combined with Target Encoding and Truncated SVD (TSVD) for target denoising. The author demonstrates that a carefully tuned Ridge model with component-specific smoothing and regularization parameters outperforms complex tree-based models. Key takeaways include the critical importance of aligning CV schemes with the competition's scoring metric and the counterintuitive inconsistency between R\u00b2 and MMSE metrics in this domain.",
+  "purpose": "training",
+  "competition_flow": "Loads single-cell perturbation data from parquet and CSV files, applies Truncated SVD for target denoising and Target Encoding for categorical features, trains Ridge/LightGBM/CatBoost models with component-specific hyperparameters, and generates a submission via 50-fold random blending or full-data retraining.",
+  "data_reading": [
+    "Reads training data via pd.read_parquet from de_train.parquet, and loads id_map.csv and sample_submission.csv via pd.read_csv."
+  ],
+  "data_processing": [
+    "Applies Truncated SVD (n_components=25, n_iter=7) to the target matrix for denoising.",
+    "Converts cell_type and sm_name to category dtype.",
+    "Uses TargetEncoder with component-dependent smoothing parameters.",
+    "No explicit normalization, resizing, or data augmentation is applied."
+  ],
+  "features_engineering": [
+    "Component-specific smoothing parameters for Target Encoding of cell_type and sm_name.",
+    "Truncated SVD latent features derived from the target matrix.",
+    "Component-specific Ridge regularization (alpha) values optimized per TSVD component."
+  ],
+  "models": [
+    "Ridge",
+    "LightGBM (LGBMRegressor)",
+    "CatBoost (CatBoostRegressor)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "catboost",
+    "lightgbm",
+    "optuna",
+    "category_encoders",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "RMSE"
+  ],
+  "cv_strategy": "AmbrosM scheme: validation folds split by cell_type (4 specific types: NK cells, T cells CD4+, T cells CD8+, T regulatory cells) while excluding specific compounds from validation. Also uses 50 random KFold splits for inference/blending.",
+  "ensembling": "Blends predictions from 50 random KFold splits for the final submission. Also blends multiple Ridge configurations with different alphas and TSVD components during the CV phase.",
+  "insights": [
+    "Component-specific smoothing for Target Encoding and alpha for Ridge significantly improve CV scores over uniform parameters.",
+    "R\u00b2 and MMSE metrics are negatively correlated and inconsistent for this dataset, making metric choice critical for model selection.",
+    "Blending 50 random folds improves LB score compared to training on the full dataset once.",
+    "AmbrosM's cell-type-based CV scheme provides a better local CV estimate than standard random splits for this competition."
+  ],
+  "critical_findings": [
+    "CatBoost directly on categorical features with TSVD on targets failed to learn anything, converging to trivial depth=1 trees and predicting the mean.",
+    "LightGBM optimized via Optuna achieved decent CV (1.036) but terrible LB (0.729), indicating severe CV/LB mismatch.",
+    "R\u00b2 and MMSE are negatively correlated; optimizing for one does not guarantee improvement in the other."
+  ],
+  "what_did_not_work": [
+    "CatBoost with TSVD on targets failed to learn, with Optuna optimization converging to n_estimators=1 and depth=1.",
+    "LightGBM Optuna-tuned parameters yielded a CV score better than mean prediction but performed worse than simple mean/zero predictions on the LB."
+  ],
+  "source_url": "https://www.kaggle.com/code/alexandervc/op2-models-cv-tuning",
+  "votes": 140
+}

@@ -1,0 +1,54 @@
+{
+  "summary": "The author secured 2nd place in the Freesound Audio Tagging 2019 competition by designing a custom 9-layer CNN tailored for audio classification. Key architectural innovations include replacing standard pooling with axis-specific max and average pooling to respect the distinct physical meanings of time and frequency, and implementing a pixelshuffle-based global pooling strategy. The pipeline combines log-mel spectrograms with hand-crafted global statistical features, leverages pretraining on noisy data, and finalizes predictions through a neural network stacking ensemble with 3x TTA.",
+  "extensive_summary": "## Feature Engineering & Preprocessing\nThe pipeline begins by trimming audio clips of leading and trailing silence, followed by randomly selecting a 5-second segment for training. The primary input feature is a log-mel spectrogram (441 time steps, 64 mels). Additionally, a global feature extraction function splits the clip into 128 evenly spaced steps, computing 12 statistical features per step (mean, std, range, and percentiles at 0, 1, 25, 30, 50, 60, 75, 99, 100), resulting in a (128, 12) tensor.\n\n## Model Architecture\nThe core model is a custom 9-layer CNN built with Keras. A notable architectural choice is the replacement of standard pooling operations with axis-specific pooling: max pooling along the time axis and average pooling along the mel-frequency axis, acknowledging their different physical meanings. The global pooling stage employs a pixelshuffle operation followed by max pooling in time and average pooling in the mel dimension. Several model variants incorporate Squeeze-and-Excitation (SE) blocks and a highway network combined with 1x1 convolutions. The model head uses label smoothing to improve generalization.\n\n## Training & Ensemble Strategy\nTraining leverages a custom `Melspectrogram` layer from the `kapre` library, allowing end-to-end hyperparameter search for log-mel parameters. The model is pretrained exclusively on the `train_noisy` dataset before fine-tuning. Data augmentation includes mixup, random 5-second clip selection with padding, and 3x Test-Time Augmentation (TTA). For final predictions, the authors employ a neural network stacking ensemble. This stacker uses `LocallyConnected1D` to learn per-class ensemble weights, followed by a fully connected layer to model label correlations, with specific initialization and weight constraint tricks to stabilize training.",
+  "rank": 2,
+  "competition_flow": "Raw audio clips are trimmed of silence, randomly cropped to 5 seconds, converted into log-mel spectrograms and global statistical features, processed through a custom 9-layer CNN pretrained on noisy data, and finally aggregated via a neural network stacking ensemble with 3x TTA for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "trimming leading and trailing silence",
+    "random 5-second clip selection",
+    "random padding",
+    "mixup augmentation",
+    "3x test-time augmentation (TTA)"
+  ],
+  "features_engineering": [
+    "log-mel spectrogram (441 time steps, 64 mels)",
+    "global statistical features (128 steps, 12 features) computed via mean, std, range, and percentiles",
+    "clip length"
+  ],
+  "models": [
+    "9-layer CNN",
+    "Melspectrogram Layer",
+    "SE block",
+    "highway network + 1x1 conv"
+  ],
+  "frameworks_used": [
+    "keras",
+    "kapre"
+  ],
+  "loss_functions": [
+    "label smoothing",
+    "binary_crossentropy"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions are combined using a neural network stacking ensemble that learns per-class weights via LocallyConnected1D and models label correlations with a fully connected layer, followed by 3x TTA and tanh-based activation scaling.",
+  "insights": [
+    "Replacing standard pooling with axis-specific max and average pooling significantly improved validation scores by respecting the distinct physical meanings of time and frequency axes.",
+    "Pretraining exclusively on the noisy training subset provided a highly effective foundation for downstream fine-tuning.",
+    "Neural network stacking outperformed traditional averaging by explicitly learning label correlations and per-class ensemble weights."
+  ],
+  "critical_findings": [
+    "Axis-specific pooling yielded a substantial local CV gain, highlighting the importance of aligning pooling operations with the physical semantics of audio features.",
+    "Pretraining on train_noisy alone proved surprisingly effective as an initialization strategy for the final model."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/qrfaction/1st-Freesound-Audio-Tagging-2019",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/freesound-audio-tagging-2019/discussion/97815"
+}

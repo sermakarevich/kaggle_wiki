@@ -1,0 +1,70 @@
+{
+  "summary": "The author developed a 14th place solution for the RSNA 2023 Abdominal Trauma Detection competition using a streamlined single-stage framework with small multi-task models. Instead of relying on complex 3D architectures or external segmentation masks, they focused on efficient DICOM preprocessing and two primary model types: a MIL-like 2D model and an RNN-based 2D model. Key technical choices included custom sample-weighted loss functions, targeted 3D augmentations, and a carefully optimized weighted ensemble with TTA and patient-level aggregation.",
+  "extensive_summary": "## Overview & Data Pipeline\nThe solution centers on an efficient preprocessing pipeline that converts raw DICOM CT scans into standardized 2D and 3D formats. For 2D processing, the author applies bit shifting, linear rescaling using DICOM slope/intercept, and abdominal soft tissue windowing (width 400, center 50). Images are inverted if necessary, scaled to 0-255, and saved as lossless PNGs. The 3D pipeline stacks these PNGs, sorts them by patient z-position, flips axes based on patient positioning, and removes partial slices using a heuristic based on black vertical line transitions. The volume is then cropped to the largest axial contour, zero-padded slices are removed, and resized to 96x256x256.\n\n## Model Architecture & Training\nThe author abandoned complex 3D approaches and YOLOv8-based ROI localization after finding them too slow and score-neutral. Instead, they focused on two simple 2D multi-task architectures: a MIL-like model (slice feature extraction -> z-dim pooling -> x/y-dim pooling -> dropout -> 5 heads) and an RNN model (slice feature extraction -> x/y-dim pooling -> bidirectional LSTM/GRU over z-dim -> dropout -> 5 heads). Backbones were limited to EfficientNet B0, EfficientNet V2 Tiny, and DenseNet121, as larger models failed to converge. Training utilized custom sample-weighted BCEWithLogitsLoss and CrossEntropyLoss, cosine annealing LR, and AMP. Augmentations included independent X/Y/Z flips, axial rotations, histogram shifts, contrast adjustments, random 224x224 crops, and 3D cutout.\n\n## Validation & Inference\nCross-validation employed a multi-label stratified group kfold (5 folds), stratified by patient scan count and ordinal-encoded targets. During inference, the final ensemble combined two MIL-like models (EfficientNetB0, DenseNet121) and two RNN models (EfficientNetB0, EfficientNetV2T). Predictions underwent 4x TTA (flips along xyz, xy, xz, yz), were averaged across folds, and activated with sigmoid/softmax. Post-processing involved optimizing per-target ensemble weights and scaling multipliers via OOF minimization, followed by patient-level max aggregation for scan-to-patient mapping.",
+  "rank": 14,
+  "competition_flow": "Raw DICOM CT scans are preprocessed into standardized 2D/3D arrays, fed into MIL-like and RNN-based 2D multi-task models with custom sample-weighted losses, validated via stratified group k-fold, and combined into a weighted ensemble with TTA and patient-level max aggregation for submission.",
+  "data_reading": [
+    "DICOM files parsed using metadata attributes (bits allocated/stored, rescale slope/intercept, window width/center, photometric interpretation, image position patient z, patient position), converted to uint8 PNGs for 2D, and stacked/sorted into 3D numpy arrays."
+  ],
+  "data_processing": [
+    "2D: bit shift, linear rescale, abdominal soft tissue windowing (width 400, center 50), MONOCHROME1 inversion, scaling to 0-255, uint8 casting, lossless PNG export.",
+    "3D: stacking PNGs, z-axis sorting, HFS flip, partial slice removal via black vertical line transitions, largest axial contour cropping, non-zero slice cropping, resizing to 96x256x256 (area interpolation).",
+    "Training: independent X/Y/Z flips, 90\u00b0/0-45\u00b0 axial rotations, histogram shift/contrast adjustment, random 224x224 axial crop, 3D cutout.",
+    "Test: center 224x224 crop.",
+    "TTA: 4x flips (xyz, xy, xz, yz)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "MIL-like 2D multi-task classification model",
+    "RNN 2D multi-task classification model",
+    "EfficientNet B0",
+    "EfficientNet V2 Tiny",
+    "DenseNet121",
+    "Bidirectional LSTM",
+    "GRU"
+  ],
+  "frameworks_used": [
+    "timm",
+    "monai",
+    "pytorch",
+    "numpy"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss (with custom sample weights)",
+    "CrossEntropyLoss (with custom sample weights)"
+  ],
+  "cv_strategy": "Multi-label stratified group kfold (5 folds), stratified by patient scan count and ordinal-encoded target columns.",
+  "ensembling": "Four models (2 MIL-like, 2 RNN) were weighted per target to minimize OOF score, predictions were averaged across 5 folds and 4x TTA flips, scaled by target-specific multipliers, and aggregated at the patient level via max pooling.",
+  "insights": [
+    "Small multi-task models in a single-stage framework outperformed complex alternatives.",
+    "Simple pooling strategies (average/attention for MIL, max for RNN) were highly effective.",
+    "Stable cross-validation closely mirrored leaderboard performance, making OOF minimization reliable for submission selection."
+  ],
+  "critical_findings": [
+    "YOLOv8 nano for ROI localization was discarded as it was too slow and provided no score improvement.",
+    "Larger backbone models consistently failed to converge.",
+    "Partial CT slices could be reliably detected and removed using a heuristic on black vertical line transitions across the z-axis."
+  ],
+  "what_did_not_work": [
+    "YOLOv8 nano for ROI localization (too slow, no score improvement)",
+    "Large backbone models (failed to converge)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/gunesevitan/rsna-2023-abdominal-trauma-detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/gunesevitan/rsna-2023-abdominal-trauma-detection-inference"
+    },
+    {
+      "description": "Preprocessed dataset",
+      "url": "https://www.kaggle.com/datasets/gunesevitan/rsna-2023-abdominal-trauma-detection-dataset"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion/447553"
+}

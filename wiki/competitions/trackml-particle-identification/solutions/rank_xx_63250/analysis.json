@@ -1,0 +1,43 @@
+{
+  "summary": "The author developed a track reconstruction solution for the TrackML competition using a geometric helix model and iterative DBSCAN clustering. They parameterized particle trajectories by origin coordinates, radius, angle, and slope, deriving these from momentum components and estimating a scaling constant via linear regression. Key technical choices included using `arcsinh` to normalize the skewed slope distribution, applying a polynomial correction for magnetic field non-uniformity, and leveraging volume-layer sequence frequencies to evaluate track quality. The final submission combined outputs from three iterative DBSCAN models, with a specialized conservative model run on inner detector volumes.",
+  "extensive_summary": "## Helix Parameterization and Unrolling\nThe author models particle tracks as helices starting from the z-axis, defined by four parameters: `z0`, `r0`, `phi0`, and `zr`. These are derived from momentum components (`px`, `py`, `pz`, `pt`) using geometric relationships, with a constant `C` estimated via linear regression on training data. The approach iterates over sampled `z0, r0` pairs and \"unrolls the helix\" to compute `phi0` and `zr` by adding/subtracting an unrolling angle `theta0`. Angular discontinuities at `pi` and `-pi` are handled by using `cos(phi0)` and `sin(phi0)`.\n\n## Distribution Handling and Magnetic Field Correction\nThe `zr` distribution is highly skewed. While many use `arctan`, the author found `arcsinh` far more effective, specifically applying `arcsinh(zr / 0.7) / 3.5` to achieve a more uniform distribution. Additionally, to account for the uneven magnetic field at high `z` values, a correction factor `1.005 - (abs(z + 200) / 6000)**2.4` is multiplied by `theta0`, aligning the theoretical angle with the median measured angle.\n\n## Clustering and Track Assignment\nDBSCAN is run iteratively for each candidate. Instead of relying on raw hit counts, the author assigns hits to the candidate track that covers the most detector volumes. Track quality is evaluated using a unique `vl_id` for each `volume_id, layer_id` pair. By computing the frequency of subsequences of length 4 in the first 100 training events, a quality score is derived for test candidates as the average log-frequency of these subsequences multiplied by the number of volumes. This effectively filters out invalid tracks, such as those skipping layers.\n\n## Multi-Model Merging and Final Tuning\nThe primary pipeline yields a leaderboard score above 0.785 with roughly 33,000 DBSCAN runs per event. Additional gains come from running a second, more conservative model (smaller `eps` for DBSCAN) exclusively on inner volumes (7, 8, and 9), where tracks approximate perfect helices more closely. Outputs are merged by combining overlapping tracks and assigning remaining hits to the candidate with the most volumes or best quality. A third similar model is merged for final improvements, resulting in a solution built on extensive parameter tuning rather than complex mathematics.",
+  "rank": null,
+  "competition_flow": "Raw detector hit data is parameterized into helix trajectories, clustered iteratively using DBSCAN with geometric and statistical track quality metrics, and merged across three specialized models to produce final track assignments.",
+  "data_reading": [],
+  "data_processing": [
+    "Samples `z0, r0` pairs from the first 100 training events",
+    "Applies `arcsinh(zr / 0.7) / 3.5` to unskew the slope distribution",
+    "Applies polynomial correction `1.005 - (abs(z + 200) / 6000)**2.4` for magnetic field non-uniformity",
+    "Handles angular discontinuity using `cos(phi0)` and `sin(phi0)`"
+  ],
+  "features_engineering": [
+    "Computes track quality by assigning unique `vl_id` to each `volume_id, layer_id` pair, calculating the frequency of subsequences of length 4 in training events, and using the average log-frequency of these subsequences multiplied by the number of volumes as a quality score for test candidates"
+  ],
+  "models": [
+    "DBSCAN",
+    "linear regression"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Merges outputs from three iterative DBSCAN models: a primary model run across the full detector, a conservative model with smaller `eps` on inner volumes (7, 8, 9), and a third similar model, merging overlapping tracks and assigning hits to the candidate with the most volumes or best quality score.",
+  "insights": [
+    "Leveraging volume-layer sequence frequencies provides a robust quality metric for filtering invalid track candidates.",
+    "A specialized, conservative clustering model on inner detector volumes significantly boosts performance where trajectories are more ideal.",
+    "Using `arcsinh` normalization is a critical preprocessing step that dramatically improves distribution uniformity over standard transformations."
+  ],
+  "critical_findings": [
+    "The `zr` slope distribution is highly skewed, making `arcsinh` significantly more effective than the commonly used `arctan` transformation.",
+    "The detector's magnetic field is uneven at high `z` values, requiring a custom polynomial correction to align theoretical and measured angles."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/jfpuget/Kaggle_TrackML",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/trackml-particle-identification/discussion/63250"
+}

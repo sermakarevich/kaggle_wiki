@@ -1,0 +1,75 @@
+{
+  "summary": "The author secured 3rd place in the HPA competition by training multiple CNN architectures on 512x512 and 1024x1024 images using both official and external protein atlas data. Key technical choices included per-image mean/stddev normalization to handle distribution shifts, AutoAugment for data augmentation, and focal loss for training. The author also implemented a custom weight averaging strategy for the 1024x1024 models to replace global average pooling, and used a proportion-matching thresholding method to handle class imbalance.",
+  "extensive_summary": "## Dataset Preparation & Splitting\nThe author combined official Kaggle data with external data from the Protein Atlas. The dataset was split into a 1/10 holdout set for ensembling and a 9/10 portion used to build 5-fold cross-validation sets. To prevent data leakage, phash and ahash were used to ensure no duplicate images appeared across different splits. Label conflicts between official and external data were resolved by prioritizing the official labels.\n\n## Preprocessing & Augmentation\nA significant distribution shift was observed in image mean and standard deviation between the official and external datasets. To mitigate this, the author applied per-image mean and standard deviation normalization. For data augmentation, AutoAugment was selected, with a random search strategy used instead of reinforcement learning for simplicity.\n\n## Training Strategy & Loss\nModels were trained using the Adam optimizer with a fixed learning rate of 0.0005 and no learning rate scheduling. Focal loss with a gamma of 2 was used as the objective function. For the larger 1024x1024 models, gradient accumulation was employed to simulate a batch size of 32. Early stopping was carefully tuned; instead of tracking macro F1, which led to poor leaderboard scores due to a trade-off where rare class scores improved while high-proportion class scores dropped, the author stopped training when the F1 score of class 0 began to decrease.\n\n## Model Architecture & Inference\nThe solution utilized ResNet-34 on 512x512 inputs and InceptionV3 and SE-ResNeXt50 on 1024x1024 inputs. For the 1024x1024 models, global average pooling was found to be suboptimal. Instead, the final layer was modified to compute MxM logits via a 1x1 convolution, generate weight maps using a 1x1 convolution followed by softmax, and compute weighted averaged logits using these maps. Inference involved averaging the weights of the last 10 checkpoints, applying 8-fold test time augmentation (TTA), and performing a weighted averaging ensemble across the three models.\n\n## Threshold Tuning\nDue to class imbalance, macro F1 was highly sensitive to thresholds. The author abandoned complex threshold search methods and instead selected per-class thresholds that made the proportion of positive predictions in the validation set closely match the proportion of positive examples in the data.",
+  "rank": 3,
+  "competition_flow": "Raw official and external protein atlas images were split into 5-fold CV and holdout sets with duplicate removal, normalized per-image, augmented with AutoAugment, and fed into ResNet-34, InceptionV3, and SE-ResNeXt50 models trained with Adam and focal loss, followed by weight averaging, TTA, and proportion-matching thresholding for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "combined official and external protein atlas data",
+    "phash and ahash duplicate removal across splits",
+    "per-image mean and standard deviation normalization",
+    "AutoAugment with random search"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-34",
+    "InceptionV3",
+    "SE-ResNeXt50"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Focal loss (gamma=2)"
+  ],
+  "cv_strategy": "5-fold cross-validation on 9/10 of the data, with 1/10 held out for ensembling.",
+  "ensembling": "The final submission used a weighted averaging ensemble of three models, with each model's weights averaged over the last 10 checkpoints and 8-fold TTA applied, followed by per-class threshold selection to match validation positive prediction proportions to true positive proportions.",
+  "insights": [
+    "Tracking macro F1 for early stopping can be misleading when class distributions are imbalanced, as rare class improvements may mask degradation in majority classes.",
+    "Global average pooling may perform poorly on high-resolution inputs like 1024x1024, necessitating custom logit aggregation layers.",
+    "Macro F1 is highly sensitive to threshold selection in imbalanced settings, making proportion-matching thresholds more reliable than complex search methods."
+  ],
+  "critical_findings": [
+    "Optimizing for macro F1 during training can lead to poor leaderboard performance because it masks the decline in F1 scores for high-proportion classes.",
+    "Global average pooling yielded worse performance than custom weight-map-based logit aggregation for 1024x1024 inputs."
+  ],
+  "what_did_not_work": [
+    "Training additional models beyond the final three resulted in worse ensemble performance.",
+    "Complex threshold search methods failed to improve results compared to simple proportion-matching.",
+    "Global average pooling performed poorly on 1024x1024 inputs."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pudae/kaggle-hpa",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "AutoAugment",
+      "url": "https://arxiv.org/pdf/1805.09501.pdf",
+      "arxiv_id": "1805.09501"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "External data source contributor",
+      "url": "https://www.kaggle.com/tomomimoriyama"
+    },
+    {
+      "description": "External data source contributor",
+      "url": "https://www.kaggle.com/dr1t10"
+    },
+    {
+      "description": "Duplicate removal method contributor",
+      "url": "https://www.kaggle.com/tilii7"
+    },
+    {
+      "description": "LB probing method contributor",
+      "url": "https://www.kaggle.com/iafoss"
+    },
+    {
+      "description": "Stable CV solution reference",
+      "url": "https://www.kaggle.com/bestfitting"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/discussion/77320"
+}

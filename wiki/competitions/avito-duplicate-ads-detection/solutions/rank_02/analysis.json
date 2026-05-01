@@ -1,0 +1,67 @@
+{
+  "summary": "The author details a 2nd place solution heavily reliant on extensive feature engineering across text, location, image, JSON, and cluster domains, with meta-modeling serving as a final refinement. Key strategies included rigorous overfitting detection, time-aware validation, and leveraging cluster properties derived from shared items. The pipeline combined hand-crafted features with XGBoost and a generation-based meta-model to achieve strong leaderboard performance.",
+  "extensive_summary": "## Strategy & Validation\nThe team focused heavily on feature engineering, treating meta-modeling as a minor finishing touch. They merged early based on leaderboard standing, branched out feature development individually, and later onboarded an experienced Kaggler for the final stage. Validation evolved from a random holdout to non-overlapping items, and finally to the last 33% of the time-ordered training set. The late switch to time-based validation caused significant leaderboard leakage, highlighting the importance of early validation alignment.\n\n## Feature Engineering\nThe final feature space contained 587 features across multiple domains. Text features included length differences, n-gram counts/ratios (words and characters), Jaccard/Cosine/Levenshtein/Hamming distances, special character ratios, and fuzzy string matching. Bag-of-words intersections and differences were sparsely encoded (~80k columns) and used to train Naive Bayes and SGD models as additional features. Location features incorporated raw IDs, latitude/longitude, same-metro/location/region flags, distances from major cities, and Gaussian noise to prevent coordinate overfitting. Image features covered difference hashing, Hamming distances, BRISK keypoint matching, histogram comparisons, dominant color analysis, and pairwise file size/dimension comparisons. JSON attributes were processed via count statistics, Weight of Evidence models, and sparse XGBoost encoding. A novel cluster feature grouped rows by shared items, leveraging cluster size and consistent generationMethod as strong predictors.\n\n## Modeling & Lessons Learned\nXGBoost served as the primary base model, with a generation-based meta-model stacking different feature sets to gain a ~0.0015 score improvement. The team rigorously filtered features using a custom overfitting detection script that monitored histogram and split purity changes over time. Key lessons included the danger of time-ordered data leakage, the severe overfitting of TF-IDF and advanced cluster statistics, and the realization that powerful features often memorize specific sellers/products rather than learning generalizable duplicate patterns.",
+  "rank": 2,
+  "competition_flow": "Raw data was cleaned and heavily engineered into ~587 features across text, location, image, JSON, and cluster domains, then fed into XGBoost and a generation-based meta-model for final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Text cleaned using NLTK Snowball Stemmer, with stopwords and punctuation removed and text lowercased.",
+    "Gaussian noise added to location features to prevent overfitting to specific coordinates."
+  ],
+  "features_engineering": [
+    "CategoryID/parentCategoryID (raw and one-hot)",
+    "Price difference/mean, price ratio, NaN flags, total price",
+    "LocationID/RegionID, latitude/longitude, same metro/location/region flags, distance from city centers",
+    "Text length, n-gram counts/ratios (words/chars), Jaccard/Cosine/Levenshtein/Hamming distances, special char ratios, fuzzywuzzy/jellyfish distances, overlapping n-grams, cross-matching",
+    "Bag-of-words intersection/difference (~80k sparse columns) used to train Naive Bayes/SGD features",
+    "JSON attribute counts, common names/values, Weight of Evidence models, sparse XGBoost encoding",
+    "Image # count, difference hashing, Hamming distance, BRISK keypoints, histogram/color analysis, pairwise file size/dimension comparisons, image uniqueness",
+    "Cluster size and generationMethod consistency from grouping rows by shared items"
+  ],
+  "models": [
+    "XGBoost",
+    "Naive Bayes",
+    "SGD",
+    "Extra Trees",
+    "Random Forest",
+    "Adaboost",
+    "approximate kNN",
+    "meta-model"
+  ],
+  "frameworks_used": [
+    "NLTK",
+    "XGBoost",
+    "Fuzzywuzzy",
+    "jellyfish"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Initially random validation, then non-overlapping items, finally the last 33% of the time-ordered training set (which caused validation leakage late in the competition).",
+  "ensembling": "A generation-based meta-model stacked outputs from different feature sets, improving the score by ~0.0015 over the best single XGBoost model.",
+  "insights": [
+    "Feature engineering was the primary driver of success, with meta-modeling acting as a minor finishing touch.",
+    "Overfitting to specific products or sellers in the training set was the biggest challenge, as these patterns did not generalize to the test set.",
+    "Cluster size and consistency of generationMethod across shared items were highly predictive features."
+  ],
+  "critical_findings": [
+    "The training data was ordered by time, making a simple random or non-overlapping validation strategy insufficient and causing significant leaderboard drops when switching validation schemes late.",
+    "TF-IDF features overfitted severely (0.98 val AUC vs 0.89 LB).",
+    "Advanced cluster features like cluster mean prediction and location standard deviation overfitted despite strong validation scores.",
+    "Grammar-based seller fingerprinting features helped validation but failed on the leaderboard."
+  ],
+  "what_did_not_work": [
+    "TF-IDF",
+    "Word2vec (both custom-trained and pretrained)",
+    "Advanced cluster features (mean prediction, location stdev)",
+    "Grammar features",
+    "Brand violation features"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mxbi/ftim",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/avito-duplicate-ads-detection/discussion/22205"
+}

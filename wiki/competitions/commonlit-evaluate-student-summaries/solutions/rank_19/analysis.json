@@ -1,0 +1,60 @@
+{
+  "summary": "The solution implements a two-stage pipeline combining a Transformer model and a LightGBM regressor to predict target values from text inputs. Multiple DeBERTa variants are trained with different input combinations and pooling strategies to generate out-of-fold predictions, which serve as features for the second stage. Approximately 80 hand-crafted text similarity, TF-IDF, and embedding features are engineered and fed into per-fold LightGBM models. The final submission is a token-count-weighted average of raw Transformer outputs and LightGBM predictions, dynamically adjusting weights to compensate for context window limitations.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a two-stage architecture where a Transformer model generates out-of-fold (oof) predictions, which are then fed into a Gradient Boosted Decision Tree (GBDT) model (LightGBM). The final submission is constructed via a weighted average of the raw Transformer predictions and the LightGBM outputs.\n\n## Transformer Stage\nMultiple DeBERTa variants were trained with different input combinations and pooling strategies. The models include `deberta-v3-large` and `deberta-v2-xlarge`, using inputs like `question + summary_text`, `summary_text + prompt_text`, and `summary_text + question + prompt_text`. Training strategies involved freezing layers, using CLS token predictions, and concatenating embeddings before the final layer for one model. Another approach utilized concat pooling by combining multiple layer CLS tokens. A linear scheduler with warmup over 3 epochs was applied.\n\n## Feature Engineering & LightGBM Stage\nApproximately 80 features were engineered and fed into LightGBM. For each Transformer model, 10 seeds x 4 folds of LightGBM were averaged. Features were validated by checking if a 50-seed average improved CV scores. The feature set includes:\n- Jaccard coefficients between `question`/`prompt_text` and `summary_text`.\n- TF-IDF averages per record, focusing on words unique to `summary_text`.\n- Cosine similarities of average TF-IDF/BoW per prompt.\n- Sentence Transformer embeddings with cosine similarities between `prompt_text`, `question`, and `summary_text`, plus standard deviations of sentence-level similarities.\n- kNN-based features using summary_text embeddings, extracting top 5% similarity averages and differences from prompt averages.\n- Text similarity metrics: BERT Score, ROUGE, BLEU.\n- Word2Vec cosine similarities trained on `prompt_text`.\n- Predictions from a Feedback competition 3 model.\n- Pyreadability features and average word frequency differences.\nFor long prompts, average embeddings were computed by extracting text from the beginning, middle, and end.\n\n## Ensemble Strategy\nThe final weights were optimized using Nelder-Mead, filtered to positive values, and normalized to sum to 1.0. A key insight drove a dynamic weighting scheme: weights were adjusted linearly based on the total token count of `summary_text + prompt_text`. For longer sequences, the weight of raw Transformer predictions was gradually reduced while increasing the LightGBM weight, compensating for accuracy drops when `prompt_text` exceeds the Transformer's context window.",
+  "rank": 19,
+  "competition_flow": "Raw text inputs (`question`, `summary_text`, `prompt_text`) are processed through multiple DeBERTa models to generate out-of-fold predictions, which are combined with ~80 hand-crafted text similarity and statistical features to train per-fold LightGBM models; the final submission is a token-count-weighted average of raw Transformer outputs and LightGBM predictions.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "Jaccard coefficients between question/prompt_text and summary_text",
+    "TF-IDF averages per record focusing on words unique to summary_text",
+    "Cosine similarities of average TF-IDF/BoW per prompt",
+    "Sentence Transformer embedding features with cosine similarities between prompt_text, question, and summary_text",
+    "Standard deviations of sentence-level cosine similarities",
+    "kNN-based features using summary_text embeddings (top 5% similarity averages and differences from prompt averages)",
+    "Text similarity metrics: BERT Score, ROUGE, BLEU",
+    "Word2Vec cosine similarities trained on prompt_text",
+    "Predictions from a Feedback competition 3 model",
+    "Pyreadability features",
+    "Average word frequency differences between summary_text and prompt_text",
+    "Dynamic token-count-based weight adjustments"
+  ],
+  "models": [
+    "deberta-v3-large",
+    "deberta-v2-xlarge",
+    "LightGBM",
+    "Sentence Transformer",
+    "Word2Vec"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pyreadability"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold cross-validation with 10 seeds per fold, using out-of-fold (oof) predictions for the second stage.",
+  "ensembling": "A weighted average of raw Transformer predictions and LightGBM outputs, optimized via Nelder-Mead, filtered to positive values, normalized to sum to 1.0, and dynamically adjusted based on input token count to balance Transformer context limits and LightGBM feature reliance.",
+  "insights": [
+    "Including prompt_text in the Transformer input significantly improves performance but increases inference time.",
+    "Dynamic weight adjustment based on token count effectively mitigates accuracy drops when prompt_text exceeds the Transformer's context window.",
+    "Using out-of-fold predictions from multiple Transformer variants as features for LightGBM creates a robust two-stage pipeline.",
+    "Validating feature importance via a 50-seed average helps identify robust features that improve CV scores."
+  ],
+  "critical_findings": [
+    "When the total token count of summary_text + prompt_text is high, the Transformer's accuracy drops because prompt_text no longer fits entirely in the context window, necessitating a shift toward LightGBM predictions.",
+    "Raw Transformer predictions remain valuable in the final ensemble but require careful weight management relative to sequence length."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Feature engineering notebook referenced for public features",
+      "url": "https://www.kaggle.com/code/tsunotsuno/updated-debertav3-lgbm-with-feature-engineering"
+    },
+    {
+      "description": "Feedback competition 3 model predictions used as features",
+      "url": "https://www.kaggle.com/code/yasufuminakama/fb3-deberta-v3-base-baseline-inference?scriptVersionId=104649006"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/446512"
+}

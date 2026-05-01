@@ -1,0 +1,66 @@
+{
+  "summary": "The author developed a two-stage 2.5D pipeline that first classifies whether targets exist in an image and then segments those targets. They integrated EfficientNet backbones (b4 through b7) into a U-Net architecture, training the classification head on the full dataset and the segmentation head exclusively on masked images. The pipeline leveraged extensive spatial augmentations, FP16 mixed precision training to reduce GPU memory usage by half, and test-time augmentation with horizontal flips and weighted mask fusion to achieve a public leaderboard score of 0.889.",
+  "extensive_summary": "## Overall Pipeline\nThe solution employs a two-stage architecture: a classification stage to determine target presence and a segmentation stage to delineate targets. These stages are combined via model-weighted fusion to improve robustness, allowing a pure 2.5D model to reach 0.889 on the public leaderboard.\n\n## Data & Preprocessing\n2.5D data generation follows a stride-2 slicing approach. During training, images are resized to 640x640 or 512x512, with a RandomCrop applied to extract 448x448 target regions. Augmentations include horizontal flips (p=0.5), ElasticTransform, GridDistortion, and OpticalDistortion with specific parameters. The author experimented with CenterCrop to remove margins but found it had minimal impact on performance.\n\n## Models & Training\nThe backbone networks tested were EfficientNet b4 through b7, integrated into a U-Net architecture. The classification network is trained on the full dataset (including empty images), while the segmentation network is trained exclusively on images containing masks. Loss functions differ by stage: BCELoss for classification, and a weighted combination of BCE and Dice loss (1:3 ratio) for segmentation. FP16 mixed precision training was utilized to cut GPU memory usage by ~50%, enabling larger batch sizes.\n\n## Inference & Ensembling\nTest-time augmentation applies horizontal flips, followed by weighted fusion of the output masks, yielding a score improvement of approximately 0.001 to 0.002. Final submissions leverage model fusion across the EfficientNet variants to reach the target score.",
+  "rank": 1,
+  "competition_flow": "Raw 2.5D images are sliced with stride-2, resized, and augmented for training a two-stage U-Net pipeline (classification + segmentation) with EfficientNet backbones, followed by FP16 training, TTA with horizontal flips, and model fusion for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized to 640x640 or 512x512",
+    "RandomCrop to 448x448 during training",
+    "RandomFlip (horizontal, p=0.5)",
+    "ElasticTransform (alpha=120, sigma=6.0, alpha_affine=3.6, p=1)",
+    "GridDistortion (p=1)",
+    "OpticalDistortion (distort_limit=2, shift_limit=0.5, p=1)",
+    "TTA uses horizontal flip with weighted fusion",
+    "CenterCrop attempted but discarded due to negligible impact"
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net",
+    "EfficientNet b4",
+    "EfficientNet b5",
+    "EfficientNet b6",
+    "EfficientNet b7"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCELoss",
+    "BCE loss",
+    "Dice loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Model fusion across EfficientNet b4-b7 variants is used at submission, combined with TTA via horizontal flips and weighted mask fusion to boost the score by ~0.001-0.002.",
+  "insights": [
+    "A two-stage classification-and-segmentation pipeline with model-weighted fusion significantly enhances robustness.",
+    "Utilizing FP16 training reduces GPU memory consumption by roughly 50%, which directly enables larger batch sizes and improves training stability."
+  ],
+  "critical_findings": [
+    "Removing image margins via CenterCrop had negligible impact on the final score, suggesting the model does not rely heavily on border context.",
+    "TTA with horizontal flips and weighted fusion provides a consistent, albeit small, score boost of 0.001 to 0.002."
+  ],
+  "what_did_not_work": [
+    "CenterCrop to remove margins had little influence on the score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/awsaf49/uwmgi-2-5d-stride-2-data",
+      "role": "reference"
+    },
+    {
+      "url": "https://www.kaggle.com/code/carnozhao/uwmgit-mmsegmentation-end-to-end-submission",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Data production method for 2.5D slicing",
+      "url": "https://www.kaggle.com/code/awsaf49/uwmgi-2-5d-stride-2-data"
+    },
+    {
+      "description": "Teammate's mmsegmentation end-to-end submission code",
+      "url": "https://www.kaggle.com/code/carnozhao/uwmgit-mmsegmentation-end-to-end-submission"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/uw-madison-gi-tract-image-segmentation/discussion/337217"
+}

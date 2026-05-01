@@ -1,0 +1,48 @@
+{
+  "summary": "The author developed a low-budget, Kaggle-kernels-only solution for a multi-class cell classification competition involving 1108 cell types across 4 channels. The pipeline relied on iterative pseudo-labeling, extensive plate-based probability normalization, and a custom cosine distance loss applied to ArcNet features. Key insights included leveraging experimental metadata for normalization, balancing class distributions, and using ensemble predictions to progressively refine model outputs. The final submission achieved an LB of 0.9759 using primarily EfficientNetB4 and ArcNet architectures trained on Kaggle GPUs.",
+  "extensive_summary": "## Platform & Setup\nThe solution was built entirely on Kaggle GPUs due to budget constraints, avoiding TPU and Colab environments which proved flaky or had poor PyTorch support. The author utilized a modified EfficientNetB4 kernel from a previous competition as the starting point, training it across 3 folds with a cosine annealing learning rate schedule with warm restarts.\n\n## Model Architecture & Training Strategy\nThe core architecture combined a pre-trained backbone with an ArcNet head featuring 512 features. To handle the multi-class nature of the problem, the author expanded the classification head to 4432 classes and later 4556 classes by incorporating 31 control samples into the training set. A custom cosine distance loss was applied to the ArcNet features to enforce intra-class proximity and inter-class separation. PCA analysis revealed that 100 dimensions captured all feature variance, prompting a reduction of the ArcNet features to 200 dimensions.\n\n## Normalization & Post-processing\nA major breakthrough came from exploiting the experimental plate structure. Raw predictions were heavily biased toward certain treatments, so the author implemented normalization across all treatments within each experiment. This was later refined by collaborators into an iterative vertical and horizontal probability normalization loop that converged to significantly boost validation and LB scores. Single treatments were also assigned per plate to further leverage plate-level information.\n\n## Pseudo-labeling & Iterative Refinement\nThe pipeline heavily relied on pseudo-labeling: predictions from the best ensemble were used as training targets, and the model was retrained on a mix of original and pseudo-labeled data. This process was repeated multiple times, gradually shifting the ratio of pseudo labels to real labels (from 50/50 to 33/66) to mitigate overfitting. Despite initial failures when blending models, reducing pseudo-label volume and improving the feature distance metric pushed the LB to 0.943, with the final submission reaching 0.9759.",
+  "rank": null,
+  "competition_flow": "Raw multi-channel microscopy images were normalized per experiment and plate, fed into an EfficientNetB4 backbone with an ArcNet head trained via custom cosine distance loss, iteratively refined using pseudo-labels and iterative probability normalization, and finally submitted after multi-fold ensembling.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalized data by experiment mean and standard deviation",
+    "Applied random crops during training",
+    "Assigned single treatment per plate",
+    "Applied iterative vertical and horizontal probability normalization across treatments until convergence",
+    "Reduced ArcNet feature dimensions via PCA from 512 to 200"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB4",
+    "EfficientNet B5",
+    "seResNet-xt101",
+    "ArcNet",
+    "ResNet101"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fast.ai"
+  ],
+  "loss_functions": [
+    "custom cosine distance loss"
+  ],
+  "cv_strategy": "Split by experiments into 3 folds, using approximately one-third of the data for validation.",
+  "ensembling": "The solution relied on multi-fold ensembling and iterative pseudo-labeling, where ensemble predictions were used as training targets across repeated training cycles, combined with iterative vertical and horizontal probability normalization until convergence.",
+  "insights": [
+    "Cosine annealing with warm restarts provides highly informative loss curves for learning rate tuning.",
+    "Experimental metadata and plate structure contain critical signal that must be explicitly normalized.",
+    "Raw model predictions often exhibit class imbalance that can be corrected by normalizing probabilities across treatments.",
+    "PCA can effectively identify the intrinsic dimensionality of learned features, allowing safe dimensionality reduction."
+  ],
+  "critical_findings": [
+    "Blending the best-performing models actually degraded the LB score, likely because the models had overfit to the pseudo-labels rather than generalizing."
+  ],
+  "what_did_not_work": [
+    "Blending top-performing models degraded the LB score.",
+    "Using TPU and Colab proved impractical due to PyTorch support limitations, deprecated TensorFlow code, and flaky GPU disconnections."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110346"
+}

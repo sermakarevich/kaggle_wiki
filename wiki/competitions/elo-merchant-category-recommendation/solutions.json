@@ -1,0 +1,142 @@
+{
+  "overall_summary": "This competition centered on predicting financial transaction outcomes using historical and new transaction data, with a strong emphasis on handling outliers and bridging the gap between cross-validation and leaderboard scores. Winning approaches consistently relied on extensive hand-crafted feature engineering, sequence embeddings, and target encoding, followed by ensembles of tree-based models, neural networks, and linear regressors. A recurring theme across top solutions was the strategic use of outlier detection, careful model blending, and a cautious approach to post-processing to avoid leaderboard shakeup.",
+  "competition_flows": [
+    "Raw historical, new, and merchant transaction data were sorted by timestamp, split into 8 filtered datasets, and processed through extensive sequence-based feature engineering before being fed into LightGBM and dense neural networks, which were stacked, blended, and post-processed with isotonic regression and outlier handling for the final submission.",
+    "The pipeline starts with target-encoded feature engineering on transaction/card-level data, splits the dataset using a binary outlier classifier, trains separate low- and high-probability regression models, and blends their predictions with a full-dataset regression model for the final submission.",
+    "Raw transaction data was aggregated into time-based and conditional features, which were fed into stacked Ridge/Linear regression and binary-prediction models, then combined via a simple ensemble without heavy post-processing to produce the final submission.",
+    "Raw transaction data was processed into aggregated historical/new features and sequence embeddings, filtered via correlation-based pairing and multi-criteria feature selection, trained on multiple tree-based models, stacked via Bayesian regression, and refined through a four-classifier outlier intersection module before final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Sort data by timestamp",
+    "Create filtered datasets based on authorization flags",
+    "Bin hour features into time windows",
+    "Filter by authorization flags and city IDs",
+    "Apply month lag filters",
+    "Drop predicted time features after calculation",
+    "Apply OOF-target encoding for merchant and subsector IDs",
+    "Aggregate historical and new transaction data",
+    "Perform correlation-based feature pairing",
+    "Apply multi-criteria feature selection (removing high missing values, collinear features, low-importance features, and single-unique-value features)"
+  ],
+  "features_engineering": [
+    "Aggregation features",
+    "Interval features (days and purchase amount differences)",
+    "Interaction features (date ratio comparisons)",
+    "SVD on TF-IDF transaction sequences",
+    "Word2Vec embeddings for categorical IDs with groupby statistics",
+    "Transaction-based meta-features via tree models",
+    "Target permutation feature selection",
+    "Target encoding (raw and binary)",
+    "Two-step target mean calculation with card-level aggregation",
+    "Decay weights for early month lags",
+    "Feature selection from large pools",
+    "Basic historical transaction aggregations",
+    "Time-based features (last transaction day, magic features)",
+    "Conditional aggregations by authorization flags and city IDs",
+    "Month lag aggregations",
+    "Predicted time difference features",
+    "Binned hour and day-of-week features",
+    "OOF-target encoding for merchants and subsectors",
+    "Arithmetic combinations of feature pairs",
+    "Duration-based ratios (normalized by sqrt, log1p, or counts)",
+    "Categorical frequency features",
+    "Sequence-to-sequence embeddings for transaction paths",
+    "Purchase amount ratio and difference interactions",
+    "Correlation-based paired feature aggregations"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "CatBoost",
+    "Ridge",
+    "Linear Regression",
+    "Dense Neural Network",
+    "KNN",
+    "FFM",
+    "H2O Random Forest",
+    "H2O GBM",
+    "Full-dataset regression",
+    "Binary classification/outlier prediction models",
+    "Low-probability regression",
+    "High-probability regression"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "scikit-learn",
+    "Gensim",
+    "Keras",
+    "LightGBM",
+    "CatBoost",
+    "XGBoost",
+    "H2O"
+  ],
+  "loss_functions": [
+    "mean_squared_error"
+  ],
+  "cv_strategies": [
+    "Random train-test split with trusted local cross-validation over the public leaderboard"
+  ],
+  "ensembling": [
+    "Stage 1 stacking of LightGBM and neural networks followed by Stage 2 blending and averaging",
+    "Isotonic regression and outlier thresholding for post-processing",
+    "Blending low- and high-probability regression predictions with a full-dataset regression model while avoiding post-processing",
+    "Combining Ridge regression on non-outlier data with binary-prediction models and avoiding heavy post-processing",
+    "Stacking diverse tree-based models via Bayesian regression",
+    "Intersecting top outlier predictions from multiple classifiers for post-processing"
+  ],
+  "insights": [
+    "Early-stage LightGBM models are surprisingly effective for securing a gold medal.",
+    "Stacking can be counterproductive if the stage-2 model overfits, so using neural networks or Ridge for stage-2 is preferable.",
+    "The best single model often outperforms complex stacking ensembles.",
+    "Trusting local cross-validation over the public leaderboard is a reliable strategy.",
+    "A random train-test split works well for this competition.",
+    "Stacking with simpler algorithms like Ridge/Linear regression outperformed more complex models like LGBM.",
+    "Correlation between local CV scores and public/private LB scores was poor, making validation unreliable.",
+    "Heavy post-processing can negatively impact final leaderboard performance compared to simpler predictions.",
+    "Time features like hour and day-of-week are important but difficult to optimize for CV improvement.",
+    "Merging two separate teams late in the competition can be highly fruitful when new ideas run out.",
+    "Pairing features with their least correlated counterparts and applying additional aggregations can significantly strengthen a feature set.",
+    "Carefully intersecting outlier predictions from multiple classifiers can yield substantial leaderboard improvements.",
+    "Always trust your cross-validation scores over leaderboard fluctuations."
+  ],
+  "critical_findings": [
+    "Isotonic regression overfits on both CV and LB despite boosting local scores.",
+    "Leaderboard probing with 100 submissions revealed 24 public-test outliers and 6 non-outliers.",
+    "Pseudo-labelling did not improve scores but helped determine a perfect threshold to override outliers.",
+    "Post-processing was the main source of score shakeup, so avoiding it preserved the final rank.",
+    "Splitting the dataset by outlier probability (threshold 0.015) allowed specialized regression models to handle different data concentrations effectively.",
+    "The timestamp 00:00:00 had a very high target value, likely due to periodic purchases, but adding a flag for it did not improve CV scores due to low occurrence.",
+    "A simple Ridge regression on non-outlier data combined with a binary-prediction model yielded a significant score jump just one week before the deadline.",
+    "Models with better CV and private LB scores (3.660) performed worse on the public LB, highlighting a severe CV/LB leakage or shift issue.",
+    "A large discrepancy between cross-validation and leaderboard scores was a major challenge that required targeted post-processing to overcome."
+  ],
+  "what_did_not_work": [
+    "Target transformation using minmaxscaler to 0-1 range with xentropy boosting type and reversing to original range did not improve CV/LB.",
+    "XGBoost, CatBoost, Ridge, KNN, and FFM provided almost no improvement over stacking.",
+    "Pseudo-labelling failed to boost scores.",
+    "LDA features",
+    "Sequential authorized_flag=\"N\" handling",
+    "Periodic buys modeling",
+    "Encoding categories by mean_purchase_amount",
+    "Time-series prediction",
+    "Isotonic regression",
+    "Random stacking",
+    "Neural network architectures with heavy regularization",
+    "AutoEncoders trained on non-outlier data for anomaly detection",
+    "PCA and TSNE for dimensionality reduction",
+    "FM and FFM models",
+    "Isolation forest",
+    "Ridge-based pairwise ranker",
+    "Weak models (simple tree-based, linear, SVM, etc.)"
+  ],
+  "notable_individual_insights": [
+    "rank 7 (7th Place Solution (Updated Late Submission Finding)): Isotonic regression overfits on both CV and LB despite boosting local scores.",
+    "rank 5 (#5 solution): Post-processing was the main source of score shakeup, so avoiding it preserved the final rank.",
+    "rank 18 (18th place story (pocket's side)): Models with better CV and private LB scores performed worse on the public LB, highlighting a severe CV/LB leakage or shift issue.",
+    "rank 11 (11th place solution): Pairing features with their least correlated counterparts and applying additional aggregations can significantly strengthen a feature set.",
+    "rank 11 (11th place solution): Carefully intersecting outlier predictions from multiple classifiers can yield substantial leaderboard improvements.",
+    "rank 7 (7th Place Solution (Updated Late Submission Finding)): Leaderboard probing with 100 submissions revealed 24 public-test outliers and 6 non-outliers.",
+    "rank 18 (18th place story (pocket's side)): The timestamp 00:00:00 had a very high target value, likely due to periodic purchases, but adding a flag for it did not improve CV scores due to low occurrence."
+  ]
+}

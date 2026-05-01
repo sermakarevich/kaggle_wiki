@@ -1,0 +1,64 @@
+{
+  "summary": "The team achieved 3rd place by ensembling 24 diverse models without using pseudo-labels. They employed a hill-climbing algorithm to iteratively select the best subset of models and compute optimal weights, deliberately allowing negative weights to boost performance. Key technical choices included using DeBERTa-v3-large as the primary backbone, applying specific training tricks like per-target loss weighting, gradient clipping, zero dropout, and varying sequence lengths for training vs. inference. The ensemble selection prioritized model diversity over individual validation scores, proving that diverse architectures often outperform top-scoring single models when combined strategically.",
+  "extensive_summary": "## Ensemble Strategy & Model Selection\nThe core of the solution revolves around constructing a robust ensemble of 24 models without relying on pseudo-labels. Instead of traditional cross-validation or holdout selection, the team used a hill-climbing algorithm to iteratively add models that maximized validation improvement. This process computed optimal weights for each model, including negative weights, which significantly boosted both CV and leaderboard scores. A key insight was that hill climbing consistently prioritized **diverse models** over the highest-scoring single models, demonstrating that architectural and training diversity is more valuable for ensembling than raw validation metrics.\n\n## Architectural & Training Choices\nThe pipeline heavily relies on transformer backbones, primarily `deberta-v3-large` and its variants, alongside `xlm-roberta-large`, `deberta-large-mnli`, `roberta-large`, and `deberta-v3-base`. A `RAPIDS-SVR` model was also integrated using embeddings without training on the competition data. Training incorporated several high-impact tricks: assigning different loss rates per target, clipping gradients to a max norm of 10, setting dropout probabilities to zero, and using a stride window for non-DeBERTa models. Notably, the team trained with a maximum sequence length of 2048 but inferred with 640, and used a batch size of 1. They also replaced double newlines with a pipe character to handle DeBERTa's tokenizer behavior and implemented a two-stage pooling mechanism.\n\n## Lessons on Pseudo-Labels & Distribution Shifts\nThe writeup explicitly warns against blindly using pseudo-labels from previous competitions. Although pseudo-labels from Feedback Prize 1 artificially boosted CV scores, they failed to improve LB scores due to an undetected leak and a noticeable shift in target value distributions. This highlights the necessity of carefully aligning external data distributions with the current task before leveraging them for training.",
+  "rank": 3,
+  "competition_flow": "Raw text data is tokenized and fed into diverse transformer backbones and a RAPIDS SVR model, trained with specific tricks (per-target loss, gradient clipping, zero dropout, varying sequence lengths), and predictions are combined via a hill-climbing weighted ensemble to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Replaced \"\\n\\n\" with \"|\" for DeBERTa tokenizer compatibility",
+    "Applied stride window for non-DeBERTa models",
+    "Implemented two-stage pooling (words/sentences/paragraphs then result)",
+    "Trained with max_len=2048 and inferred with max_len=640",
+    "Used batch_size=1"
+  ],
+  "features_engineering": [],
+  "models": [
+    "deberta-v3-large",
+    "deberta-v3-large-squad2",
+    "deberta-large-mnli",
+    "xlm-roberta-large",
+    "deberta-v3-base",
+    "roberta-large",
+    "RAPIDS-SVR",
+    "TF-deberta-v3-base"
+  ],
+  "frameworks_used": [
+    "RAPIDS",
+    "TensorFlow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Validation scores used for hill climbing ensemble selection (specific fold/holdout scheme not stated).",
+  "ensembling": "An ensemble of 24 models was constructed using a hill-climbing algorithm that iteratively selected the most diverse models and computed optimal weights (including negative weights) to maximize validation score, with no pseudo-labels or TTA used.",
+  "insights": [
+    "Prioritizing model diversity over individual validation scores is crucial for ensemble success.",
+    "Allowing negative weights during ensemble optimization significantly boosts both CV and leaderboard performance.",
+    "Training with a longer sequence length (2048) while inferring with a shorter one (640) is a high-impact strategy.",
+    "Per-target loss weighting and gradient clipping are essential for stabilizing transformer training."
+  ],
+  "critical_findings": [
+    "Hill climbing consistently selects diverse models first, ignoring the highest-scoring single models.",
+    "Pseudo-labels from a prior competition artificially boosted CV scores but failed on the LB due to an undetected leak and target distribution shift.",
+    "DeBERTa's tokenizer silently ignores newlines, requiring explicit replacement of \"\\n\\n\" with \"|\" to prevent data loss."
+  ],
+  "what_did_not_work": [
+    "Pseudo labels from the Feedback Prize 1 competition improved CV scores but did not improve LB scores due to an undetected leak and distribution shift in target values."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Amed1710/Feedback-Prize--English-Language-Learning",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "RAPIDS SVR kernel",
+      "url": "https://www.kaggle.com/code/cdeotte/rapids-svr-cv-0-450-lb-0-44x"
+    },
+    {
+      "description": "DeBERTa layer-wise LR & last layer reinit kernel",
+      "url": "https://www.kaggle.com/code/electro/deberta-layerwiselr-lastlayerreinit-tensorflow"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-english-language-learning/discussion/369609"
+}

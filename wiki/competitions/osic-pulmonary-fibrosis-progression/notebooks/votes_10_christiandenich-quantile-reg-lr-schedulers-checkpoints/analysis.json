@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook demonstrates a complete training pipeline for predicting pulmonary fibrosis progression using tabular patient metadata and baseline spirometry data. It focuses on quantile regression to output both FVC predictions and confidence intervals, directly addressing the competition's specific loss metric. The author emphasizes leak-free cross-validation via GroupKFold, custom learning rate scheduling, and weight normalization for faster convergence. Readers learn how to properly handle baseline week alignment, scale features, and combine pinball loss with the competition metric for stable training.",
+  "purpose": "training",
+  "competition_flow": "Loads tabular patient metadata and baseline spirometry data, preprocesses and scales features, trains a custom Keras neural network with quantile regression and a combined pinball/competition loss using GroupKFold, then averages out-of-fold predictions to generate a submission file.",
+  "data_reading": [
+    "Loads train.csv, test.csv, and sample_submission.csv via pandas.",
+    "Splits the Patient_Week column in the submission file using str.split('_', expand=True) to align with train/test formats."
+  ],
+  "data_processing": [
+    "Concatenates train, test, and submission DataFrames to ensure uniform transformation.",
+    "Drops duplicates on ['Patient', 'Weeks'].",
+    "Computes baseline week and baseline FVC per patient by finding the minimum week per patient.",
+    "Applies MinMax scaling to numerical features (FVC, Percent, Age, baselined_week, base_FVC).",
+    "One-hot encodes categorical features (Sex, SmokingStatus).",
+    "Uses BatchNormalization and WeightNormalization within the model architecture."
+  ],
+  "features_engineering": [
+    "baselined_week (Weeks - min_week per patient)",
+    "base_FVC (FVC at the baseline week)",
+    "MinMax-scaled numerical features",
+    "One-hot encoded Sex and SmokingStatus"
+  ],
+  "models": [
+    "Custom Keras Functional model (Dense layers with ELU activation, BatchNormalization, Dropout, and WeightNormalization)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow_addons",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "Pinball loss for quantiles [0.2, 0.5, 0.8]",
+    "Competition metric: (delta / sigma_clip) * sqrt(2) + log(sigma_clip * sqrt(2))",
+    "Combined weighted loss: 0.8 * Pinball loss + 0.2 * Competition metric"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) on Patient ID",
+  "ensembling": "Averages predictions across 5 folds; post-processes confidence by calculating an optimized sigma from OOF predictions, clamping it to 70 if below threshold, and overwriting known test values with original data.",
+  "insights": [
+    "GroupKFold is essential to prevent patient-level data leakage in longitudinal medical data.",
+    "Weight normalization and ELU activations improve convergence speed and robustness to learning rate choices.",
+    "Combining pinball loss with the competition metric stabilizes training and aligns the model with the evaluation criteria.",
+    "Baseline week alignment is critical because FVC measurements can occur before or after the baseline CT scan."
+  ],
+  "critical_findings": [
+    "Some patients have FVC measurements before their baseline CT, requiring careful baseline week calculation.",
+    "The competition metric's global minimum is achieved at delta=0 and sigma=70, making sigma clipping at 70 crucial.",
+    "Using pandas transform is significantly faster than apply or iterrows for baseline FVC extraction."
+  ],
+  "what_did_not_work": [
+    "Predicting confidence and FVC separately initially failed to converge well, prompting the switch to quantile regression.",
+    "Using only q1 with tf.cumsum(q1) for ordering guarantees yielded worse OOF and LB scores compared to the q_adjust layer approach."
+  ],
+  "source_url": "https://www.kaggle.com/code/ChristianDenich/quantile-reg-lr-schedulers-checkpoints",
+  "votes": 380
+}

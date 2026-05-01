@@ -1,0 +1,51 @@
+{
+  "summary": "The author tackles a large-scale landmark recognition competition by framing it as a metric learning similarity search problem combined with a non-landmark detection task. They train an ensemble of DenseNet121 and ResNet101 descriptors using contrastive learning, extract features, and compute class centers for K-NN retrieval. To handle the high volume of non-landmark images, they train a separate landmark classifier and apply multi-step re-ranking using classifier confidence and out-of-distribution similarity scores.",
+  "extensive_summary": "## Problem Framing & Descriptor Design\nThe competition involves over 4 million images and 200,000 classes, making pure classification impractical. The author frames the task as a similarity search problem where a robust descriptor must enable correct classification via K-NN search in a gallery. Initially, several models were trained with ArcFace loss using pooling schemes like SPoC, GeM, and REMAP across backbones like DenseNet121 and SEResNeXt101. However, these yielded poor retrieval scores (~0.33 on the public LB), prompting a switch to a Siamese/contrastive learning approach following Radenovic's methodology. The final descriptor is a 2560-dimensional concatenation of L2-normalized ResNet101-GeM-2048FC and DenseNet121-GeM-512FC features, weighted as [1.5 * ResNet, 1 * DenseNet].\n\n## Non-Landmark Detection & Filtering\nA significant portion of the dataset contains non-landmark images, which naturally produce high similarity scores and severely penalize the GAP metric. To address this, a ResNet50 landmark classifier is trained using the descriptor's training set as positives and OpenImages/Places datasets as negatives. Outdoor classes are specifically prioritized as negatives to prevent bias toward predicting any outdoor image as a landmark. T-scaling is applied to the classifier outputs. The training gallery is filtered to remove images with classification scores below 0.99, reducing it from 4M to 2.6M images.\n\n## Inference & Re-ranking Pipeline\nDuring inference, features are extracted for both train and test sets, and class centers are computed by averaging descriptors per class. K-NN search is performed on the cosine distance matrix using Faiss, retaining the top 12 neighbors for softmax probability conversion. The final submission score is computed through three multiplicative re-ranking steps: the base metric learning score, the landmark classifier confidence score, and an out-of-distribution similarity score derived from a self-K-NN (K=1750) search on the test set.",
+  "rank": 8,
+  "competition_flow": "Extract descriptors from train and test images using an ensemble of DenseNet121 and ResNet101, compute class centers, perform K-NN retrieval with Faiss, and apply multi-step re-ranking using a landmark classifier and out-of-distribution similarity scores to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Images resized to square dimensions (512x512 or 384x384) instead of preserving aspect ratio with zero padding",
+    "Training set filtered to remove images with landmark classifier confidence below 0.99",
+    "Descriptors L2-normalized"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet121",
+    "ResNet101",
+    "SEResNeXt101",
+    "ResNet50"
+  ],
+  "frameworks_used": [
+    "faiss"
+  ],
+  "loss_functions": [
+    "ArcFace loss",
+    "ContrastiveLoss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Concatenates L2-normalized descriptors from DenseNet121 and ResNet101 with weights [1.5 * ResNet, 1 * DenseNet], then computes the final score by multiplying the metric learning score, landmark classifier confidence, and out-of-distribution similarity score.",
+  "insights": [
+    "Metric learning is more suitable than pure classification for tasks with massive class counts and few examples per class.",
+    "Squashing images to a square during resizing yields better results than zero-padding to preserve aspect ratio.",
+    "Using outdoor classes as negative examples for the landmark classifier prevents the model from biasing toward predicting any outdoor image as a landmark.",
+    "Keeping multiple nearest neighbors for softmax conversion helps filter out non-landmarks that exhibit high similarity across many gallery classes."
+  ],
+  "critical_findings": [
+    "ArcFace-based models performed poorly on the retrieval leaderboard (~0.33), prompting a strategic shift to a Siamese/contrastive approach.",
+    "Non-landmark images naturally produce high similarity scores with the descriptor, making dedicated re-ranking steps essential to avoid severe GAP metric penalties."
+  ],
+  "what_did_not_work": [
+    "ArcFace loss models yielded poor retrieval scores (~0.33 on the public LB), leading to their abandonment.",
+    "SEResNeXt101-REMAP was too slow to be practical for the final pipeline."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/faiss",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2019/discussion/94512"
+}

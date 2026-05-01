@@ -1,0 +1,38 @@
+{
+  "summary": "The winning solution leverages large state-of-the-art classification models fine-tuned for SETI signal detection. A key insight was addressing the significant CV/LB gap by identifying that models were overfitting to background noise rather than the actual signals. To mitigate this, the authors developed a novel background cleaning technique that normalizes per column and replaces overlapping regions with their differences to boost the signal-to-noise ratio. They also augmented training with a randomized signal generator to mimic an \"s-shape\" signal unique to the test set. The final submission relies on a single model fit on all available data using a high-resolution stride trick and Mixup augmentation.",
+  "extensive_summary": "## Core Approach & Data Strategy\nThe solution is built around fine-tuning large state-of-the-art classification models specifically for signal detection. The team deliberately avoided complex ensembling or pseudo-labeling to keep the solution practical for field deployment. Instead, they focused on a single model fit trained on the union of old train, old test, and new train data (both uncleaned and cleaned variants). For inference, cleaned images are prioritized when available.\n\n## Addressing the CV/LB Gap & Background Overfitting\nA major challenge was the large discrepancy between cross-validation and leaderboard scores. Investigation revealed that models were heavily overfitting to background noise rather than the actual signals, as evidenced by high certainty when models recognized training-like backgrounds. To combat this, the authors implemented a novel background cleaning pipeline. They normalized images per column and calculated mean pixel differences between the first column of each image and all other columns. By identifying overlapping background artifacts across samples, they replaced original data with the difference of normalized regions. This process induces \"shadowing\" from signals present in matched samples, effectively boosting the signal-to-noise ratio and reducing overfitting to background noise.\n\n## Training & Augmentation Techniques\nTo handle the domain shift between train and test data, the team augmented training with a randomized signal generator (adapted from an external codebase) that injects an \"s-shape\" signal unique to the test set. They tuned the injection probability (p=0.01) and randomized signal-to-noise ratios to maximize LB performance while stabilizing CV scores. During training, they employed heavy augmentation, primarily Mixup with beta distribution parameters (alpha=beta=5), mixing uncleaned with uncleaned and cleaned with cleaned images. Labels were taken as the maximum of the two mixed images. Post-mixup, images were re-normalized to preserve data characteristics.\n\n## Model Architecture & Resolution Tricks\nThe final model uses an `eca_nfnet_l2` backbone with trainable GeM pooling. To increase effective resolution without resizing, they modified the first convolutional layer stride to `(1,2)`, allowing the backbone to process higher-resolution features. They also observed that norm-free models exhibited better CV/LB correlation, likely due to avoiding batch normalization sensitivity to distributional shifts. Training ran for 20 epochs with random vertical flips and Mixup. Inference utilized 4x Test-Time Augmentation (TTA) covering regular, horizontal flip, vertical flip, and combined flips.",
+  "rank": 1,
+  "competition_flow": "Raw images are loaded and normalized per column to identify overlapping background artifacts, which are then replaced with their differences to clean the background and boost signal-to-noise ratio; the cleaned data is augmented with randomized test-set-like signals and Mixup, fed into a high-resolution `eca_nfnet_l2` model trained for 20 epochs, and finally submitted as a single-fold inference with 4x TTA.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l2",
+    "GeM pooling"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation on the new training data, with the full old train and old test datasets added to each fold.",
+  "ensembling": "The final submission relies on a single model fit on all available data with 4x TTA (regular, hflip, vflip, combined flips) and no complex ensembling.",
+  "insights": [
+    "Models tend to overfit to background noise rather than actual signals, leading to high certainty on training-like backgrounds.",
+    "Norm-free architectures provide better CV/LB correlation by avoiding batch normalization sensitivity to distributional shifts.",
+    "Pseudo labeling can effectively help bridge the train/test domain gap.",
+    "Self-attention mechanisms on OFF-channel activations, while not boosting standalone scores, add valuable diversity for blending."
+  ],
+  "critical_findings": [
+    "Models that performed better on the LB assigned significantly higher probabilities to an 's-shape' signal that exclusively appears in the test set.",
+    "Early pseudo-tagging experiments revealed that train and test backgrounds are so distinct that models perfectly learned to associate target=1 with test data.",
+    "Significant background overlap across images means models can easily overfit to specific background artifacts if they only encounter one label per background."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/bbrzycki/setigen",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/seti-breakthrough-listen/discussion/266385"
+}

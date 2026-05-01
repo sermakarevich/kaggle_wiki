@@ -1,0 +1,74 @@
+{
+  "summary": "The author developed a 1st place solution for the IceCube Neutrinos competition by combining EdgeConv and Transformer architectures to capture local and global data patterns. They addressed computational constraints by implementing sequence bucketing and loading data in epoch-sized batches. Key innovations included static edge selection for the GNN, modifying EdgeConv to incorporate absolute feature values, and introducing a custom loss function that directly minimizes the prediction angle \u03b8. Stacking with a 3-layer MLP further improved the final score.",
+  "extensive_summary": "## Architecture & Core Design\nThe solution combines a Graph Neural Network (EdgeConv) with a Transformer to efficiently gather local neighborhood information and global context. To address the non-differentiable dynamic edge selection in the original EdgeConv paper, the author fixed edge selection at the input stage. Additionally, the EdgeConv update rule was modified to use both the difference ($x_j - x_i$) and the absolute value ($x_j$) for charge and auxiliary features, preserving meaningful absolute magnitudes that the original formulation overlooked.\n\n## Computational Optimizations\nTransformer quadratic complexity was mitigated through sequence bucketing, grouping samples by similar sequence lengths into mini-batches via a custom `collate_fn`. This reduced GPU memory usage and allowed larger batch sizes. To handle massive dataset sizes, the author implemented a custom `IceCubeDataset` that loads one parquet batch per epoch, resetting the batch at the start of each training epoch using Lightning's `reload_dataloaders_every_n_epochs`.\n\n## Loss Function & Stacking\nThe standard Von Mises-Fisher Loss (VMFLoss) was adapted to directly minimize the competition metric (angle \u03b8) by adding a `-\u03b8` term, yielding a 0.005 score gain. The base model (6M parameters, 3-4 layers, 256 embedding dim) was later stacked with a 3-layer MLP, providing an additional +0.003 improvement. Training utilized 2x Titan RTX GPUs, with inference sequence lengths extended to 6000.",
+  "rank": 1,
+  "competition_flow": "Raw parquet data is loaded in epoch-sized batches, processed through a custom EdgeConv-Transformer architecture with sequence bucketing and a modified Von Mises-Fisher loss, then stacked with a 3-layer MLP for final predictions.",
+  "data_reading": [
+    "pd.read_parquet for batched parquet files",
+    "custom IceCubeDataset class loading one batch per epoch"
+  ],
+  "data_processing": [
+    "Sequence bucketing via custom collate_fn to group by sequence length",
+    "Batch-per-epoch loading to manage memory constraints"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EdgeConv",
+    "Transformer",
+    "3-layer MLP"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torch-geometric",
+    "pandas",
+    "pytorch-lightning"
+  ],
+  "loss_functions": [
+    "Modified Von Mises-Fisher Loss (VMFLoss)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Stacking was used where the base model's outputs were fed into a 3-layer MLP, yielding a +0.003 improvement.",
+  "insights": [
+    "Grouping data by sequence length significantly reduces Transformer computational complexity and GPU memory usage.",
+    "Modifying EdgeConv to include absolute feature values alongside differences preserves meaningful charge/auxiliary information.",
+    "Directly minimizing the target metric (angle \u03b8) in the loss function yields better optimization than standard VMFLoss."
+  ],
+  "critical_findings": [
+    "Dynamic edge selection in the original EdgeConv paper is non-differentiable and unsuitable for this task, making static input-level edge selection necessary.",
+    "The base model requires only 6M parameters to achieve top scores, which is smaller than other top solutions."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "graphnet_baseline_submission by @rasmusrse",
+      "url": "https://www.kaggle.com/code/rasmusrse/graphnet-baseline-submission"
+    },
+    {
+      "description": "graphnet_example by @rasmusrse and @pellerphys",
+      "url": "https://www.kaggle.com/code/rasmusrse/graphnet-example"
+    },
+    {
+      "description": "\u221e Explanation and Improvement von Mises-Fisher Loss by @synset",
+      "url": "https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice/discussion/392096"
+    },
+    {
+      "description": "Early Sharing Prize - DynEdge - 1.046 by @anjum48",
+      "url": "https://www.kaggle.com/code/anjum48/early-sharing-prize-dynedge-1-046"
+    },
+    {
+      "description": "3 LSTMs; with Data Picking and Shifting by @seungmoklee",
+      "url": "https://www.kaggle.com/code/seungmoklee/3-lstms-with-data-picking-and-shifting"
+    },
+    {
+      "description": "NDI \u2013 Let's Learn Together \u2013 ELI5 and EDA by @dschettler8845",
+      "url": "https://www.kaggle.com/code/dschettler8845/ndi-let-s-learn-together-eli5-and-eda"
+    },
+    {
+      "description": "Tensorflow LSTM Model Training TPU by @rsmits",
+      "url": "https://www.kaggle.com/code/rsmits/tensorflow-lstm-model-training-tpu"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice/discussion/402976"
+}

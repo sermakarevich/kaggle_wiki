@@ -1,0 +1,77 @@
+{
+  "overall_summary": "This competition focused on estimating the fundamental matrix for image pairs through robust keypoint matching. Winning approaches universally relied on ensembling multiple pre-trained feature matchers across diverse resolutions or upscaling strategies, rather than fine-tuning models. Success hinged on sophisticated post-processing pipelines\u2014including DBSCAN clustering, ROI cropping, confidence thresholding, and parallelized MAGSAC RANSAC\u2014alongside custom validation strategies to navigate leaderboard discrepancies.",
+  "competition_flows": [
+    "Raw images are matched across multiple resolutions using pre-trained feature matchers, clustered via DBSCAN to crop covisibility regions, re-matched, concatenated, and finally processed with USAC_MAGSAC RANSAC to compute the fundamental matrix.",
+    "Image pairs are resized and augmented, processed through an ensemble of LoFTR, SuperPoint+SuperGlue, and DKM to extract and cross-match keypoints, which are then filtered by confidence and fed into a parallelized MAGSAC RANSAC to output the final matches.",
+    "Raw image pairs are processed through a combination of a custom transformer-based matcher, LoFTR, and SuperGlue+SuperPoint at fixed aspect-ratio resolutions, with matches filtered via OpenCV's USAC_MAGSAC fundamental matrix estimation and combined into a final ensemble submission without TTA or post-processing.",
+    "Resize image pairs to multiple scales, extract matched keypoints using pretrained models (LoFTR, QuadTree, DKM, SuperGlue), rescale coordinates to original image space, combine all keypoints, and compute the fundamental matrix using MAGSAC.",
+    "Raw image pairs are processed through a multithreaded pipeline where DKM generates a confidence map to extract an ROI via Otsu thresholding, which is then cropped and ensembled with LoFTR, SE2-LoFTR, and SuperGlue; key points undergo SSC NMS and weighted random sampling before RANSAC, with dynamic fallbacks to SGMNet or DKM-only based on correspondence counts, followed by OpenCV-based validation and submission.",
+    "Raw images were upscaled by 1.5x using Lanczos interpolation and aligned to 8-pixel boundaries, then processed through multiple keypoint matching models with OpenCV's MAGSAC for outlier rejection to produce the final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Multi-resolution resizing to various long sides or fixed pixel counts",
+    "Image upscaling by 1.5x using Lanczos interpolation",
+    "Truncating spatial dimensions to multiples of 8",
+    "DBSCAN clustering of top 80\u201390% matches to generate bounding boxes",
+    "Cropping to covisibility regions (mkpt_crop) or DKM-derived ROIs via Otsu thresholding",
+    "Rescaling keypoints/coordinates back to original image space",
+    "Concatenating keypoints via NumPy",
+    "Horizontal flip TTA",
+    "TTA augmentations including left-right flips and rotations (\u00b110\u00b0, \u00b115\u00b0)",
+    "Confidence thresholding on matched keypoints",
+    "Parallelized MAGSAC computation",
+    "SSC (Suppression via Square Covering) for keypoint NMS",
+    "Weighted random sampling on ensemble keypoint results before RANSAC",
+    "Outlier rejection using OpenCV's MAGSAC (USAC_MAGSAC, ransacReprojThreshold=0.25, confidence=0.99999, maxIters=100000)",
+    "Multi-stage ROI cropping and semantic segmentation filtering"
+  ],
+  "features_engineering": [],
+  "models": [
+    "LoFTR",
+    "SuperGlue",
+    "DKM",
+    "Mask2Former",
+    "MatchFormer",
+    "KeyNet-AffNet-HardNet",
+    "ASLFeat",
+    "ALike",
+    "SuperPoint",
+    "OpenGlue",
+    "DISK",
+    "QuadTree",
+    "SE2-LoFTR",
+    "SGMNet"
+  ],
+  "frameworks_used": [
+    "OpenCV",
+    "NumPy",
+    "DBSCAN",
+    "Kornia",
+    "SciPy",
+    "PyTorch"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Local validation on the provided 16-scene training set without explicit cross-folds, relying on public/private leaderboard splits for final tuning.",
+    "Custom OpenCV-based validation pipeline emphasized as fundamental for reliable leaderboard performance."
+  ],
+  "ensembling": [
+    "Keypoints from multiple models and resolutions across two stages are rescaled to the original image size and concatenated, then processed with USAC_MAGSAC RANSAC to compute the fundamental matrix; an alternative configuration excluded one model and adjusted RANSAC parameters for a higher private score.",
+    "Concatenated keypoints from LoFTR, SuperPoint+SuperGlue, and DKM across multiple TTAs and confidence thresholds, then fed the combined set into MAGSAC for robust fundamental matrix estimation.",
+    "Combined matched keypoints from multiple pretrained models across different image scales, rescaled coordinates to original space, and used MAGSAC for fundamental matrix estimation; final submission was an ensemble of LoFTR, QuadTree, SuperGlue, and DKM.",
+    "Ensembles keypoint matches from LoFTR, SE2-LoFTR, and SuperGlue on DKM-extracted ROIs plus LoFTR on original images, with dynamic fallbacks to SGMNet or DKM-only based on correspondence point counts; post-processed with RANSAC, SSC NMS, and weighted random sampling.",
+    "The final submission aggregates predictions from LoFTR, SuperPoint/SuperGlue, DKM, and MatchFormer-LargeLA, though specific weighting or voting mechanisms are not detailed."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution): mkpt_crop efficiently filters outliers and extracts covisibility regions by clustering top matching keypoints with DBSCAN.",
+    "rank 9 ([9th place] Detailed report): Cross-matching keypoints from different TTA views before feeding them to SuperGlue significantly boosts performance.",
+    "rank 2 (2nd Place Solution, ensemble of old and new methods): Introducing normalized positional encoding for transformer-based models to handle resolution shifts between training and inference consistently boosts performance.",
+    "rank 4 (4th place solution (brief summary)): SuperGlue has a strict license that prohibits its use in prize-winning submissions, meaning it can only be used to improve rank but not for the final submission.",
+    "rank 10 (10th Place solution (brief summary)): DKM acts as a reliable 'Average Hitter' for ROI extraction but lacks peak performance, making it ideal for cropping rather than final matching.",
+    "rank 17 (17th place solution - Upscaling & Models): Upscaling by 1.5x yielded the largest score improvement, outweighing other architectural or training modifications."
+  ]
+}

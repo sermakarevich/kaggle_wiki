@@ -1,0 +1,54 @@
+{
+  "summary": "This notebook demonstrates a hybrid approach for the Riiid Answer Prediction competition by combining a pre-trained SAKT (Sequential Attention Knowledge Tracing) model with a LightGBM ensemble. It efficiently processes massive tabular data using `datatable` and engineers extensive user, content, and temporal aggregations. During inference, it maintains incremental feature dictionaries and SAKT user states to enable real-time predictions without memory overflow. The pipeline trains LightGBM on sampled data and integrates SAKT outputs via a fixed weighted average. Readers should learn how to manage memory, engineer sequential and tabular features simultaneously, and deploy hybrid models in a live competition environment.",
+  "purpose": "training",
+  "competition_flow": "Loads Riiid train and lecture data, engineers extensive user/content/task-level aggregations and lag features, trains a LightGBM model on sampled data, integrates a pre-trained PyTorch SAKT model for sequential knowledge tracing, and combines both predictions via a 0.5/0.5 weighted average during real-time inference.",
+  "data_reading": [
+    "Uses `datatable.fread` for train.csv with explicit dtype mapping.",
+    "Uses `pd.read_csv` for lectures.csv and questions.csv."
+  ],
+  "data_processing": [
+    "Handles missing values via mean/False/0 imputation.",
+    "Casts columns to optimized dtypes (int8/16/32/64, float16/32).",
+    "Normalizes timestamps by dividing by 3.6e6.",
+    "Computes lag and delta time features per user.",
+    "Calculates cumulative user/content aggregations.",
+    "Truncates SAKT sequences to a fixed maximum length (160)."
+  ],
+  "features_engineering": [
+    "User-level cumulative correctness counts/means.",
+    "Lag time between questions and delta prior question elapsed time.",
+    "Content/task_container/bundle/part/tag correctness stats (sum, count, mean, variance/std).",
+    "Attempt counts per user-content pair.",
+    "Explanation history means/cumsums.",
+    "Lecture part/type aggregations."
+  ],
+  "models": [
+    "LightGBM",
+    "SAKT"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pytorch",
+    "datatable",
+    "pandas",
+    "numpy",
+    "riiieducation"
+  ],
+  "loss_functions": [
+    "binary cross-entropy (LightGBM objective='binary')"
+  ],
+  "cv_strategy": "Custom holdout split: samples 2.5% of users for validation, merges with training data, then applies an 85/15 random split on the remaining rows. Only one fold is trained in this notebook.",
+  "ensembling": "Combines LightGBM predictions and SAKT model outputs using a fixed 0.5/0.5 weighted average during inference.",
+  "insights": [
+    "Incremental dictionary-based feature updates enable efficient real-time inference without reloading data.",
+    "SAKT state management via rolling windows (max_seq=160) effectively captures sequential user knowledge without memory overflow.",
+    "Extensive user and content-level aggregations significantly boost LightGBM performance on tabular features."
+  ],
+  "critical_findings": [
+    "Memory management is critical; the author uses `datatable`, aggressive `del` calls, and `gc.collect()` to handle large datasets.",
+    "New users in validation are handled by sampling a small fraction (2.5%) of users to ensure sufficient validation data."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/leadbest/sakt-riiid-lgbm-bagging2",
+  "votes": 558
+}

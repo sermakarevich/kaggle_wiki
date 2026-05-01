@@ -1,0 +1,58 @@
+{
+  "summary": "The author developed a two-stage pipeline for the RSNA 2022 RAWE competition to achieve 2nd place. Stage 1 uses a 2.5D CNN with a U-Net decoder (EfficientNet-B0 backbone) to segment cervical vertebrae from raw DICOM data. Stage 2 crops the segmented regions into fixed-length sequences of 24 slices per vertebra and feeds them into a CNN + BiGRU + Attention model for fracture classification. Key insights include the effectiveness of 2.5D input channels (current slice plus neighbors), careful handling of storage constraints by storing crop coordinates instead of full 3D volumes, and the importance of GRU weight initialization and SpatialDropout for sequence modeling.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a two-stage approach designed to be concise and efficient. Stage 1 focuses on segmentation, while Stage 2 handles classification using the segmented regions.\n\n## Stage 1: Segmentation\nThe authors leveraged 87 provided segmentation samples to train a 2.5D CNN. Instead of processing single slices, they constructed 3-channel inputs using the original slice alongside its immediate neighbors (`i-1`, `i+1`). The architecture combines an EfficientNet-B0 backbone with a U-Net decoder, implemented via the `segmentation_models_pytorch` library. Training utilized the AdamW optimizer and a CosineAnnealingLR scheduler with GradualWarmupSchedulerV3. Data augmentation included resizing, horizontal flips, shift/scale/rotation, and a mix of grid distortion and elastic transforms. Heavier augmentations were tested but found to be ineffective.\n\n## Stage 2: Classification\nAfter generating pseudo-labels for all 2019 studies, the authors cropped out the 7 cervical vertebrae per study. To manage storage constraints (raw images total 300GB), they avoided saving full 3D volumes locally, instead recording crop coordinates (`[x0:x1, y0:y1, z0:z1]`) and corresponding DICOM slice indices for on-the-fly loading. Each vertebra was sampled into a fixed sequence of 24 uniformly distributed slices using `np.linspace`. The input shape became `(bs, 24, img_size, img_size)`, where 24 serves as the sequence length for a BiGRU. The classification model stacks a CNN backbone (tested with `tf_efficientnetv2_s` and `resnest50d` from `timm`) with a BiGRU and an Attention mechanism. Notable implementation details include custom initialization of GRU weights (as PyTorch defaults were suboptimal) and the addition of SpatialDropout for regularization. Two specific studies were excluded due to data issues.",
+  "rank": 2,
+  "competition_flow": "Raw DICOM data is first processed through a 2.5D U-Net segmentation model to generate pseudo-labels, which are then used to crop and sample fixed-length sequences of 24 slices per vertebra for a CNN + BiGRU + Attention classification model that outputs the final fracture predictions.",
+  "data_reading": [
+    "DICOM files loaded on-the-fly during Stage 2 using stored crop coordinates (`[x0:x1, y0:y1, z0:z1]`) and slice indices to bypass 300GB storage constraints; Stage 1 uses 2.5D 3-channel image stacks (current slice plus `i-1`, `i+1`)."
+  ],
+  "data_processing": [
+    "Stage 1 applies resizing, horizontal flips, shift/scale/rotation, grid distortion, and elastic transforms. Stage 2 crops segmented vertebrae, samples exactly 24 uniformly distributed slices per vertebra via `np.linspace`, and excludes two malformed studies. Heavier augmentations were tested but discarded."
+  ],
+  "features_engineering": [],
+  "models": [
+    "2.5D CNN",
+    "U-Net",
+    "EfficientNet-B0",
+    "tf_efficientnetv2_s",
+    "resnest50d",
+    "BiGRU",
+    "Attention"
+  ],
+  "frameworks_used": [
+    "segmentation_models_pytorch",
+    "timm",
+    "pytorch",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "null",
+  "ensembling": "null",
+  "insights": [
+    "Using 2.5D inputs (current slice plus immediate neighbors) significantly improves segmentation performance.",
+    "Recording crop coordinates and slice indices for on-the-fly loading avoids exceeding hard drive capacity with 300GB of raw data.",
+    "Initializing GRU weights manually is necessary because PyTorch's default initialization is suboptimal for this task.",
+    "Adding SpatialDropout provides a measurable improvement in sequence modeling stability."
+  ],
+  "critical_findings": [
+    "Heavier data augmentation strategies were tested but yielded no performance gains over the standard pipeline.",
+    "Attempting to save full 3D high-resolution pseudo-labels locally would exceed hard drive capacity, necessitating a coordinate-based on-the-fly cropping strategy."
+  ],
+  "what_did_not_work": [
+    "Heavier data augmentation strategies were tested but did not improve performance."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ryanyuerong/RSNA2022RAWE",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "UWMGI: 2.5D Train [PyTorch] | Kaggle",
+      "url": "https://www.kaggle.com/awsaf49/uwmgi-2-5d-train-pytorch"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/365115"
+}

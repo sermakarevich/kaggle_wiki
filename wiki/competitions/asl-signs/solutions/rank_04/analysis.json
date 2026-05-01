@@ -1,0 +1,46 @@
+{
+  "summary": "The author secured 4th place by developing two distinct 1D CNN architectures to classify sequences of hand and lip landmark coordinates. Key technical choices included normalizing coordinates between the eyebrows, handling variable-length sequences via interpolation or masking, and using global max pooling to preserve sparse but critical gesture features. The pipeline combined fixed-length and variable-length models with stochastic depth, SWA, and label smoothing, while leveraging CleanLab for noise removal and strategic ensembling to boost performance.",
+  "extensive_summary": "## Preprocessing & Input Representation\nThe solution operates on XY coordinates of 21 right-hand feature points and 40 lip feature points, totaling 122 dimensions. Coordinates are normalized between the eyebrows to (0,0), and left-hand sequences are flipped to the right-hand coordinate system when frame detection counts are lower. Frames lacking detected hand points are discarded, resulting in mismatched frame counts between hand and lip streams.\n\n## Modeling Architecture\nTwo parallel 1D CNN variants were constructed, each containing a hand backbone, a lips backbone, and a classification head. Both backbones use convolutional layers but differ in dimensionality (128 for hands, 64 for lips) and sequence handling:\n- **1DCNN-FixLen**: Sequences are interpolated to a fixed length of 96. The backbone applies 11 convolutions and 3 max-pooling steps to reduce length to 12, followed by a convolution to 512 dimensions and global max pooling. The head sums hand and lip features, then passes them through either 6 (shallow, stochastic_depth=0.1) or 18 (deep, stochastic_depth=0.5) fully connected layers with tied parameters to prevent bloat.\n- **1DCNN-VariableLen**: Uses 5 convolutions (kernel_size=3) and 6 convolutions (kernel_size=1) without pooling, yielding a receptive field of exactly 11 frames. During training, outputs are masked by sequence length before global max pooling to handle 0-padding.\n\n## Training & Augmentation\nModels are trained for 300 epochs using the AdamW optimizer, with Stochastic Weight Averaging (SWA) applied after epoch 15. Training employs Label Smoothing Loss (epsilon=0.5) and ArcMarginProduct (m=0, using only norm normalization). Data augmentation includes random frame dropping (p=0.3), hand position/size/angle augmentation, and dynamic sequence length variation (64\u2013128) for the FixLen model.\n\n## Noise Removal & Ensembling\nCleanLab was used to filter approximately 5,000 noisy scenes based on posterior probabilities from a 21-participant-fold. While CleanLab improved standalone model scores, applying it universally reduced ensemble diversity and widened the CV-LB gap. Consequently, it was selectively applied to only 2 of the 6 final ensembles. The final submission strategically combines fixed-length and variable-length models across multiple seeds, leveraging the complementary strengths of both architectures.",
+  "rank": 4,
+  "competition_flow": "Raw hand and lip landmark coordinates are normalized and filtered, then processed through two parallel 1D CNN architectures (fixed-length via interpolation and variable-length via masking) with shared backbones and classification heads, trained with SWA and label smoothing, cleaned with CleanLab, and strategically ensembled for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalize coordinates between eyebrows to (0,0)",
+    "Flip left hand to right-hand coordinates when frame count is lower",
+    "Delete frames with undetected hand feature points",
+    "Randomly drop frames during training (p=0.3)",
+    "Augment hand position, size, and angle",
+    "Vary sequence length between 64 and 128 for FixLen model during training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "1DCNN-FixLen",
+    "1DCNN-VariableLen"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcMarginProduct (m=0)",
+    "Label Smoothing Loss (epsilon=0.5)"
+  ],
+  "cv_strategy": "3-fold participant CV",
+  "ensembling": "Ensembled multiple fixed-length and variable-length model variants across different seeds and CleanLab configurations, ultimately submitting a combination of six models with CleanLab applied to only two to balance noise removal and ensemble diversity.",
+  "insights": [
+    "Global max pooling outperforms global avg pooling because critical gesture features are sparse and only appear in a few frames.",
+    "The optimal receptive field for variable-length hand/lip sequences is tightly bounded around 11 frames.",
+    "CleanLab effectively removes label noise but can degrade ensemble performance if it reduces model diversity too broadly."
+  ],
+  "critical_findings": [
+    "Interpolating sequences to a fixed length and using global max pooling preserved rare but decisive gesture frames better than averaging.",
+    "Applying CleanLab to all models widened the CV-LB gap and reduced diversity, necessitating selective application in the final ensemble.",
+    "The meaningful temporal context for classification is exactly 11 frames; expanding or shrinking the receptive field degraded performance."
+  ],
+  "what_did_not_work": [
+    "Using global avg pooling caused a significant performance drop by averaging out sparse critical features.",
+    "Applying CleanLab to all six ensemble models reduced diversity and widened the CV-LB gap.",
+    "Relying solely on ensembling fixed-length models was insufficient to secure a prize."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/asl-signs/discussion/406673"
+}

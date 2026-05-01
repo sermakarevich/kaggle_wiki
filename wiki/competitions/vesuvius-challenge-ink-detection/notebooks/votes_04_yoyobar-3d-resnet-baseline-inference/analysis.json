@@ -1,0 +1,40 @@
+{
+  "summary": "This notebook provides an inference pipeline for the Vesuvius Challenge ink detection task, demonstrating how to perform sliding-window prediction with a pre-trained 3D ResNet model. It implements test-time augmentation via image rotations, aggregates overlapping patch predictions using a count map, and applies a custom L1/Hessian denoising post-processing step to refine the output masks. The author highlights that while the denoising yields marginal gains (<0.01), it remains a useful refinement for mask boundaries. Readers should learn how to efficiently handle large 3D volumetric data with sliding windows, manage overlap accumulation, and integrate custom CuPy-based denoising into a PyTorch inference workflow.",
+  "purpose": "inference",
+  "competition_flow": "Loads 16-channel volumetric TIFF slices, processes them via a sliding-window inference pipeline with a pre-trained 3D ResNet model, applies rotation-based TTA and L1/Hessian denoising, and generates RLE-encoded ink detection masks for submission.",
+  "data_reading": [
+    "Reads 16 consecutive TIFF slices from `surface_volume/{i:02}.tif` per fragment, pads them to a fixed size (192x192), stacks them into a 3D array, and normalizes pixel values using `(image - 0.45)/0.225`."
+  ],
+  "data_processing": [
+    "Applies sliding-window cropping (192x192 patches, stride 24), skips all-zero patches, accumulates overlapping predictions by dividing by a count map, and applies custom L1/Hessian denoising via CuPy."
+  ],
+  "features_engineering": [],
+  "models": [
+    "3D ResNet-34"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "cupy",
+    "opencv",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "resnet3d"
+  ],
+  "loss_functions": [
+    "0.5 * BCELoss + 0.5 * DiceLoss"
+  ],
+  "cv_strategy": "1-fold validation (model trained on folds 2-3, validated on fold 1)",
+  "ensembling": "Test-time augmentation via 4-way rotation (0\u00b0, 90\u00b0, 180\u00b0, 270\u00b0) with prediction averaging.",
+  "insights": [
+    "Sliding-window inference with overlap accumulation and count-map normalization effectively handles large volumetric inputs without GPU memory overflow.",
+    "Custom L1/Hessian denoising using CuPy provides a computationally efficient post-processing step that slightly sharpens mask boundaries.",
+    "Using 16 central channels from the 65 available depth slices balances context and computational cost."
+  ],
+  "critical_findings": [
+    "The L1/Hessian denoising post-processing yields less than 0.01 improvement in metrics but is noted as useful for mask refinement."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/yoyobar/3d-resnet-baseline-inference",
+  "votes": 535
+}

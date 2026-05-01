@@ -1,0 +1,49 @@
+{
+  "summary": "The team approached the salt boundary detection task as a combined classification and segmentation problem, noting that the high proportion of empty masks (39%) rendered standard segmentation tricks ineffective. They trained a ResNet34-Unet with scSE and hypercolumn concatenations alongside an SE-ResNeXt50 with an Object Context Module, using cosine annealing learning rate scheduling updated per batch and snapshot ensembling. Model selection was driven by simulating public/private splits to calculate shakeup and selecting the most stable models. Final submissions used arithmetic mean ensembling of sigmoids with threshold optimization via KL divergence to align train and test distributions.",
+  "extensive_summary": "## Problem Formulation & Classification\nThe authors recognized that this was not a naive segmentation problem due to 39% empty masks in the dataset. Instead of relying on standard semantic segmentation tricks or Deep Supervision (which they tried but abandoned), they treated the task as a classification + segmentation pipeline. They first trained a binary classifier to predict whether an image contained salt boundaries, using the segmentation model trained on all images for this purpose.\n\n## Segmentation Architecture\nThe core segmentation models were a ResNet34-Unet with scSE and hypercolumn concatenations, and an SE-ResNeXt50 with an Object Context Module (OC Module). The hypercolumn concatenated upsampled features from multiple network stages. They noted that shallower networks performed well, keeping the ResNet34 model size around 130 MB compared to ~250 MB for the OCnet. They also mentioned using DeepLabV3+ in the team split of work.\n\n## Training Strategy\nTraining utilized a custom cosine annealing learning rate scheduler updated per batch rather than per epoch. They leveraged snapshot ensembling to generate more models efficiently. A two-stage training schedule was employed: training on 128x128 images for 6 cycles, followed by fine-tuning on 256x256 for 7 cycles. In total, they trained 200 models across 10 folds and different snapshots.\n\n## Model Selection & Post-processing\nTo avoid overfitting from the large model pool, they simulated a public/private dataset from the training set using a 34:66 split. They calculated simulated shakeup across different splits, engineered features from the shakeup characteristics, and selected the most stable 100 models. For ensembling, they used an arithmetic mean on sigmoids. Threshold optimization was performed using KL divergence (bin size 20) to match the train and test distribution, though they noted it did not significantly impact the private LB.",
+  "rank": 5,
+  "competition_flow": "Raw images were processed through a classification + segmentation pipeline using ResNet34-Unet and SE-ResNeXt50 architectures, trained with per-batch cosine annealing and snapshot ensembling across two resolution stages, then filtered via simulated shakeup stability metrics before arithmetic mean ensembling and KL divergence threshold optimization for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Two-stage training resolution: initial training on 128x128 images followed by fine-tuning on 256x256 images."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34-Unet",
+    "scSE",
+    "hypercolumn",
+    "SE-ResNeXt50",
+    "Object Context Module (OC Module)",
+    "DeepLabV3+"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Lovasz softmax loss"
+  ],
+  "cv_strategy": "10-fold cross-validation with simulated public/private split (34:66) for model selection.",
+  "ensembling": "Majority voting inside folds for classification; arithmetic mean on sigmoids for final ensemble; threshold optimized via KL divergence to match train and test distributions.",
+  "insights": [
+    "The high proportion of empty masks (39%) means standard segmentation tricks fail, making a classification + segmentation approach more effective.",
+    "Shallower networks like ResNet34 can outperform deeper architectures for this specific task while maintaining smaller model sizes.",
+    "Cosine annealing learning rate updated per batch combined with snapshot ensembling efficiently generates diverse models without extra training time.",
+    "Prioritizing model stability via simulated shakeup is more reliable than raw validation scores for final model selection."
+  ],
+  "critical_findings": [
+    "Using ELU+1 instead of ReLU for Lovasz loss caused validation loss to be significantly higher than training loss initially, but still yielded good results.",
+    "The optimal threshold is the one that aligns the train and test distribution via KL divergence, though it did not significantly move the private LB in this competition."
+  ],
+  "what_did_not_work": [
+    "Deep Supervision implementation did not help and was abandoned.",
+    "A jigsaw approach using ~30 rules and a meta-convolutional kernel only provided a minor public LB boost and did not help overall.",
+    "Geometric mean of sigmoids produced results similar to arithmetic mean, offering no advantage."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/liaopeiyuan/ml-arsenal-public",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tgs-salt-identification-challenge/discussion/69051"
+}

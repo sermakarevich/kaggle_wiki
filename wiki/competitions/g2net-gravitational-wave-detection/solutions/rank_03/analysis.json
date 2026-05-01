@@ -1,0 +1,74 @@
+{
+  "summary": "The team secured 3rd place by combining 15 1D models and 8 2D models, with a custom branch-based 1D architecture proving most critical for performance. They introduced a novel preprocessing pipeline that extends waveforms to preserve boundary derivatives and computes PSD by averaging across all negative training samples, stabilizing whitening for short 2-second signals. The training strategy leveraged curriculum learning via simulated gravitational wave injections with a tailored SNR distribution, pseudo-labeling, and MixUp to improve generalization. Final scores were maximized through CMA-ES ensembling and a private LB-simulation technique that excluded 16% of OOF data during cross-validation.",
+  "extensive_summary": "### Architecture & Model Design\nThe solution relies on an ensemble of 15 1D models and 8 2D models. The 2D models process CQT and CWT images generated from whitened signals, utilizing architectures like EfficientNet (B3-B7, V2-M), ResNet200D, and Inception-V3. A key 2D innovation was adding a 4th channel to the spectrogram representing a linear frequency gradient for positional encoding. The 1D models, however, drove the final performance. Recognizing that gravitational waves manifest as correlations across multiple detectors with potential time shifts (~10-20ms), the authors designed a custom branch-based architecture. Instead of concatenating raw signals, the network splits into separate branches for each LIGO detector, applies extractors and Res blocks to learn local features, shares weights between LIGO1 and LIGO2, and merges the extracted features before further processing. This feature-level merging mitigates shift effects. The final V2 architecture adds a second concatenation stage after initial feature extraction. Optimizations included SiLU activations, GeM pooling, CBAM modules, and Stochastic Depth.\n\n### Preprocessing & Signal Handling\nStandard whitening packages like `pycbc` failed on the short 2-second signal chunks due to boundary corruption. The team solved this by extending the waveform while maintaining first-derivative continuity at the boundaries, allowing the use of a Tukey window with a larger decay area. Crucially, they computed the PSD by averaging across all negative training samples rather than estimating it per signal, which stabilized the whitening process. For 1D models, signals were extended to (3, 8192) and whitened. For 2D models, the whitened data underwent CQT transformation (CQT1992v2) and was resized to 128x128 through 512x512.\n\n### Training Strategy & Simulation\nTraining leveraged curriculum learning inspired by gravitational wave simulation. The authors injected simulated signals into noise using a specific SNR distribution: `max(N(3.6, 1), 1)`, determined by matching the training loss trend to the original data distribution. This simulation boosted scores by 2-8 bps. Training also incorporated pseudo-labeling (soft leak-free), MixUp on the input waveform, and a rank loss phase with low learning rate. Adversarial validation confirmed train/test distribution alignment.\n\n### Ensembling & Post-Processing\nModel weights were optimized using CMA-ES on logit predictions, outperforming rank-based optimization, scipy, and neural network ensembling. Polynomial features from sklearn were used to enhance the CMA-ES optimization. To mitigate overfitting to the public LB, a second submission simulated the private LB by bootstrapping and excluding 16% of OOF data during CV optimization, aligning the CV score with the private LB. TTA involved channel swapping, flipping, Gaussian noise, time shifting, masking, and 64-fold MC dropout.",
+  "rank": 3,
+  "competition_flow": "Raw 2-second gravitational wave signals are extended and whitened using an averaged negative-sample PSD, then fed into either a custom branch-based 1D architecture or 2D CQT/CWT spectrograms, trained with simulated GW injections and pseudo-labeling, and finally ensembled via CMA-ES optimization with LB-simulated OOF filtering to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Extending waveforms to preserve first-derivative continuity at boundaries",
+    "Computing PSD by averaging across all negative training samples",
+    "Applying Tukey window (alpha 0.5) and whitening",
+    "CQT transformation (CQT1992v2, sr=2048, fmin=20, fmax=1000, flattop window, 48 bins/octave, filter_scale=0.25, hop_length=8)",
+    "Resizing to 128x128 through 512x512",
+    "Adding a 4th linear frequency gradient channel to spectrograms",
+    "Train-time augmentations: 1D MixUp on input waveform, spectral dropout (0.05), LIGO channel swapping",
+    "TTA: channel swapping, vertical flipping, Gaussian noise, time shifting, time masking, 64-fold MC dropout"
+  ],
+  "features_engineering": [
+    "Added a 4th channel to the spectrogram/scalogram input representing a linear gradient (-1, 1) along the frequency dimension for frequency encoding"
+  ],
+  "models": [
+    "EfficientNet (B3, B4, B5, B7, V2-M)",
+    "ResNet200D",
+    "Inception-V3",
+    "ResNeXt",
+    "Custom branch-based 1D architecture with Res blocks",
+    "ResNeSt blocks",
+    "CBAM modules",
+    "Stochastic Depth"
+  ],
+  "frameworks_used": [
+    "pycma",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "BCE",
+    "Rank Loss"
+  ],
+  "cv_strategy": "Adversarial validation confirmed train/test distribution alignment; CV used OOF predictions with 16% bootstrapped data excluded to simulate private LB correlation.",
+  "ensembling": "Models were ensembled using CMA-ES optimization on logit predictions with sklearn PolynomialFeatures, outperforming rank-based and neural network methods, with TTA applied via channel swapping, flipping, noise, time shifts, masking, and 64-fold MC dropout.",
+  "insights": [
+    "Branch-based feature extraction handles inter-detector time shifts better than raw signal concatenation.",
+    "Curriculum learning with simulated GW injections matching the training loss trend significantly improves generalization.",
+    "Adversarial validation is essential for verifying train/test distribution alignment before leaderboard optimization.",
+    "Merging learned features instead of raw signals naturally mitigates relative time shifts between detectors."
+  ],
+  "critical_findings": [
+    "Standard whitening packages corrupt 2-second signal boundaries, requiring custom PSD averaging across negative samples.",
+    "Excluding 16% of OOF data during CV optimization successfully aligns CV scores with the private LB, preventing public leaderboard overfitting.",
+    "Direct concatenation of multi-detector signals prohibits the network from learning correlated features due to unaligned time shifts."
+  ],
+  "what_did_not_work": [
+    "Larger network depth (extra Res blocks)",
+    "Smaller/larger conv sizes in extractor/first blocks",
+    "Multi-head self-attention blocks before pooling or in ResBlock stages",
+    "Densely connected or ResNeXt blocks instead of ResBlocks",
+    "Learnable CWT extractors (FFT->multiplication by learnable weights->iFFT)",
+    "WaveNet-like network structures",
+    "Pretrained ViT following extractors",
+    "Weighting hard positive samples from train data"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/VincentWang25/G2Net_GoGoGo",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/CMA-ES/pycma",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275617"
+}

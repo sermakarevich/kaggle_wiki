@@ -1,0 +1,66 @@
+{
+  "summary": "The author developed a two-stage pipeline combining EfficientNet for per-image feature extraction and a custom transformer for series-level prediction. Key innovations include converting CT slices to JPEG using trainable windows, applying a targeted \"2nd opinion\" inference strategy on uncertain predictions to simulate larger ensembles, and enforcing label consistency rules post-prediction. This approach achieved a strong leaderboard score without relying on public/private LB tricks or full re-inference of the dataset.",
+  "extensive_summary": "## Model Architecture & Training\nThe solution employs a two-stage approach. First, EfficientNet-B5 and EfficientNet-B3 are used for per-image feature extraction. The targets for these models were adjusted: PE Present on Image was set to 1 for original positive images and 0 for others, while the Intermediate target remained unchanged. Training utilized weighted BCE loss, with weights aligned to the competition's metric.\n\n## Transformer & Series-Level Prediction\nA 4-layer transformer encoder (via PyTorch) processes the extracted features per series to predict series-related classes and the PE label. Positional information is handled by embedding the relative and absolute positions of images within the series, analogous to positional embeddings in NLP transformers. The transformer's loss function directly reflected the competition metric.\n\n## Inference & Ensembling Strategy\nInitial ensembling of two models yielded an LB of 0.162. To improve without re-inferencing all data, the author implemented a \"2nd opinion mechanism\": identifying series with high uncertainty (predictions near 0.5), running them through a second model, and ensembling the results. This was repeated three times across 30-40% of the data each time, effectively simulating a 4-model ensemble and pushing the LB to 0.157.\n\n## Post-Processing\nFinally, predictions were validated against the competition's Label Consistency Requirement. Any violations were corrected with minimal adjustments to ensure compliance and avoid score penalties.",
+  "rank": 7,
+  "competition_flow": "CT images are converted to JPEG via trainable windows, processed through EfficientNet for feature extraction, fed into a 4-layer transformer for series-level prediction, and refined via a targeted \"2nd opinion\" inference strategy on uncertain samples followed by label consistency enforcement.",
+  "data_reading": [],
+  "data_processing": [
+    "trainable 3 windows to convert CT to jpeg",
+    "flip",
+    "rotate",
+    "random resize/crop",
+    "mean/std shift"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B5",
+    "EfficientNet-B3",
+    "4-layer Transformer Encoder"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "weighted BCE",
+    "competition metric loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Two models were ensembled initially, followed by a targeted \"2nd opinion\" mechanism that selectively re-inferred uncertain predictions (~0.5) with a second model three times across subsets of the data to simulate a 4-model ensemble, followed by minimal adjustments to satisfy label consistency requirements.",
+  "insights": [
+    "Selectively re-inferencing only uncertain predictions can effectively simulate a larger ensemble without the computational cost of full re-inference.",
+    "Aligning loss weights directly with the competition metric is crucial for optimization.",
+    "Enforcing label consistency rules post-prediction with minimal changes can prevent score penalties."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/yuval6957/RSNA2020_final",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Detailed description of the two-stage network architecture",
+      "url": "https://www.kaggle.com/c/siim-isic-melanoma-classification/discussion/181830"
+    },
+    {
+      "description": "Reference for trainable 3-window CT to JPEG conversion",
+      "url": "https://www.kaggle.com/c/rsna-intracranial-hemorrhage-detection/discussion/117480"
+    },
+    {
+      "description": "Label Consistency Requirement documentation",
+      "url": "https://www.kaggle.com/c/rsna-str-pulmonary-embolism-detection/discussion/183473"
+    },
+    {
+      "description": "Inference code notebook",
+      "url": "https://www.kaggle.com/yuval6967/rsna2020-inference-2nd-op-final"
+    },
+    {
+      "description": "Public dataset containing model weights",
+      "url": "https://www.kaggle.com/yuval6967/rsna2020-models"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/193460"
+}

@@ -1,0 +1,63 @@
+{
+  "summary": "The author developed a winning solution for the AMP PD competition by combining a LightGBM classifier and a multi-layer feed-forward neural network. Both models were trained exclusively on clinical and supplementary dataset features, deliberately ignoring blood test data after extensive experimentation showed it provided no significant signal. The pipeline involved pivoting the dataset to a single target column, engineering time-based and visit-pattern features, and using a leave-one-patient-out cross-validation scheme. Post-processing was applied to the LightGBM outputs to minimize the competition metric (SMAPE+1), and the final submission was a simple average of both models.",
+  "extensive_summary": "## Overview\nThe winning solution relies on a straightforward ensemble of two models: LGB and NN. Both models were trained on the same feature set derived from the union of clinical and supplementary datasets, with the authors explicitly choosing to ignore blood test data after extensive experimentation showed it provided no significant signal over random variation.\n\n## Feature Engineering & Data Preparation\nThe dataset was pivoted to create a single target column. Key engineered features included visit month, forecast horizon, target prediction month, indicators for whether blood was drawn, supplementary dataset flags, binary indicators for visits occurring at months 6, 18, and 48, and a count of previous non-annual visits. For the NN, features underwent scaling and binarization.\n\n## Model Training & Loss Functions\nThe LGB model was formulated as a classification task with 87 target classes (0 to maximum target value) using a logloss objective. To align with the competition metric, the authors applied a post-processing step: given the predicted distribution of target classes, they performed a trivial search over the 87 possible integer values to find the one that minimizes SMAPE+1. Hyperparameters were tuned via an optimization routine targeting this metric on CV.\nThe NN used a simple multi-layer feed-forward architecture with a regression target. It directly optimized SMAPE+1 as the loss function. The authors fixed the number of epochs and scheduler, tuning only the learning rate and hidden layer size. A leaky relu activation was added to the final layer to prevent negative predictions.\n\n## Validation Strategy\nDue to the small training sample size, multiple stratified-by-patient-id CV schemes were tested. The final approach was leave-one-(patient)-out cross-validation (group k-fold with one fold per patient), chosen for its deterministic nature and strong correlation with the private leaderboard.\n\n## Ensembling & Post-Processing\nThe final submission was a simple average of the LGB and NN predictions. The LGB model's outputs were post-processed to select the integer prediction minimizing SMAPE+1, while the NN relied on its leaky relu output layer.",
+  "rank": 1,
+  "competition_flow": "Raw clinical and supplementary data was pivoted to a single target column, engineered with time-based and visit-pattern features, trained on an LGB classifier and a multi-layer feed-forward NN using leave-one-(patient)-out CV, and combined via simple averaging for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Pivoted dataset to a single target column",
+    "Union of clinical and supplementary datasets",
+    "Scaling and binarization applied for the NN",
+    "Explicitly excluded blood test features"
+  ],
+  "features_engineering": [
+    "Visit month",
+    "Forecast horizon",
+    "Target prediction month",
+    "Indicator whether blood was taken during the visit",
+    "Supplementary dataset indicator",
+    "Indicators whether a patient visit occurred on 6th, 18th and 48th month",
+    "Count of number of previous \u201cnon-annual\u201d visits (6th or 18th)",
+    "Index of the target"
+  ],
+  "models": [
+    "LGB",
+    "NN",
+    "multi-layer feed-forward architecture"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "logloss",
+    "SMAPE+1"
+  ],
+  "cv_strategy": "Leave-one-(patient)-out cross-validation (group k-fold with a fold for each patient), stratified by patient ID.",
+  "ensembling": "Simple average of the LGB and NN predictions, with the LGB outputs post-processed to select the integer value minimizing SMAPE+1 from the predicted class distribution.",
+  "insights": [
+    "The 6th-month visit indicator strongly correlates with UPDRS targets and medication frequency, likely reflecting clinical triage patterns rather than direct biological signal.",
+    "Model forecasts for 0, 12, and 24 months ahead are consistently lower than 6-month forecasts because patients showing up at month 6 have higher average UPDRS scores.",
+    "Differences between training and test distributions can cause features that improve CV to harm LB performance, as seen with the 30th-month visit indicator."
+  ],
+  "critical_findings": [
+    "Rounding regression outputs to integers consistently improved CV performance across all models.",
+    "Adding blood test data and applying soft scaling based on logistic regression probabilities for 6th-month visits boosted public LB scores but clearly overfitted, highlighting the danger of tuning on public leaderboards.",
+    "The private leaderboard cliff effect around 20th place may be driven by the inclusion/exclusion of the 6th and 18th month visit indicators."
+  ],
+  "what_did_not_work": [
+    "Blood test data (proteins/peptides) provided no significant signal and failed to improve CV across multiple approaches.",
+    "Soft up/down scaling of model-based predictions for 6th-month visits based on logistic regression probabilities overfitted to the public leaderboard, yielding a worse private score despite public gains."
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/dott1718/amp-model-stack3",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on training/test distribution differences",
+      "url": "https://www.kaggle.com/competitions/amp-parkinsons-disease-progression-prediction/discussion/403045"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/amp-parkinsons-disease-progression-prediction/discussion/411505"
+}

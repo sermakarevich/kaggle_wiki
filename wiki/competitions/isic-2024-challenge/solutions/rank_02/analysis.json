@@ -1,0 +1,91 @@
+{
+  "summary": "The team achieved 2nd place by combining image model features with tabular data and training an ensemble of 54 GBDT models (LGBM, XGBoost, CatBoost). They enhanced the pipeline with nine diverse image models trained under five distinct setups, including auxiliary losses for tabular data and cluster distances, plus self-supervised pre-training with tabular data. A key technical choice was implementing a triple stratified leak-free KFold cross-validation strategy to prevent patient-level data leakage while balancing malignant image proportions. They also discovered that incorporating external historical competition data was detrimental due to distribution shifts, leading them to rely solely on internal data with careful undersampling and augmentation.",
+  "extensive_summary": "## Overall Approach\nThe solution follows a widely adopted public notebook pattern: extracting features from image models and feeding them into tabular GBDT models. The authors implemented targeted enhancements to both the GBDT and image modeling stages to maximize performance and diversity.\n\n## GBDT Models\nThe team trained a total of 54 models, consisting of 18 variations each of LGBM, XGBoost, and CatBoost, combined with seed averaging (n=5) on the full dataset. Feature engineering incorporated techniques from public notebooks and introduced patient-wise standardization across multiple groupings (patient, patient + tbp_lv_location, patient + tbp_lv_location_simple, patient + anatom_site_general). They also applied the **Tabular Ugly Ducklings** technique. To ensure diversity, models used varying subsets of tabular features and 0-3 image meta-features. Hyperparameter tuning was conducted separately for different feature combination counts, with `num_boost_round` set between 200-300.\n\n## Image Models\nNine image models were trained across five distinct setups to guarantee architectural and training diversity: standard training, Mixup augmentation, auxiliary loss for predicting tabular data, auxiliary loss for predicting `iddx_full` cluster distances (via tf-idf and k-means), and self-supervised pre-training with tabular data followed by fine-tuning. Architectures included eva02_small, deit3_small, beitv2_base, convnextv2_tiny, swinv2_small, resnext50, convnextv2_nano, and swin_tiny. Training utilized undersampling (1:3 or 1:5 ratio per epoch), 50-200 epochs without early stopping, augmentation strategies adapted from ISIC 2020, and AdamW with a warmup cosine scheduler.\n\n## Cross-Validation Strategy\nThe team heavily relied on a Triple Stratified Leak-Free KFold CV strategy. This 5-fold Stratified Group KFold approach isolates all images from a single patient to the same fold, stratifies by the proportion of malignant images per patient, and bins patients by image count for stratification, effectively preventing data leakage while maintaining class balance.\n\n## Lessons Learned\nAttempts to incorporate historical competition data failed due to severe distribution shifts. A model could easily distinguish past data from current data with a 0.99 AUC, and histogram matching provided no accuracy gains. Consequently, they abandoned external data entirely. Training image models for up to 200 epochs without early stopping also proved crucial for preventing validation set overfitting.",
+  "rank": 2,
+  "competition_flow": "Raw image and tabular data were processed with patient-wise standardization and undersampling, passed through nine diverse image models to extract features, which were then combined with hand-crafted tabular features and fed into an ensemble of 54 GBDT models trained with a triple stratified leak-free KFold CV strategy to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Undersampling at a ratio of 1:3 or 1:5 per epoch",
+    "Patient-wise standardization (by patient, patient + tbp_lv_location, patient + tbp_lv_location_simple, patient + anatom_site_general)",
+    "Mixup augmentation",
+    "Augmentation strategies adapted from ISIC 2020",
+    "Histogram matching (attempted but discarded)",
+    "tf-idf vectorization and k-means clustering for iddx_full clusters"
+  ],
+  "features_engineering": [
+    "Patient-wise standardization across multiple anatomical and location groupings",
+    "Tabular Ugly Ducklings technique",
+    "tf-idf vectorization of iddx_full for clustering",
+    "Varying subsets of tabular features across models",
+    "0-3 image features used as meta-features"
+  ],
+  "models": [
+    "LGBM",
+    "XGBoost",
+    "CatBoost",
+    "eva02_small",
+    "deit3_small",
+    "beitv2_base",
+    "convnextv2_tiny",
+    "swinv2_small",
+    "resnext50",
+    "convnextv2_nano",
+    "swin_tiny"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Triple Stratified Leak-Free KFold CV (5-fold Stratified Group KFold) that isolates all images from a single patient to the same fold, stratifies by malignant image proportion per patient, and bins patients by image count to prevent data leakage.",
+  "ensembling": "The final submission uses an ensemble of 54 GBDT models (LGBM, XGBoost, CatBoost) with seed averaging (n=5) and varying feature subsets, combined with predictions from nine diverse image models trained under different setups.",
+  "insights": [
+    "Using a triple stratified leak-free KFold CV strategy effectively prevents patient-level data leakage while maintaining class balance.",
+    "Incorporating auxiliary losses for tabular data and cluster distances, along with self-supervised pre-training with tabular data, significantly enhances image model performance.",
+    "Model diversity is crucial and can be achieved by varying training setups, feature subsets, and image model architectures."
+  ],
+  "critical_findings": [
+    "Incorporating historical competition data was detrimental due to severe distribution shifts, as a model could easily distinguish past data from current data with a 0.99 AUC.",
+    "Training image models for up to 200 epochs without early stopping prevented overfitting to the validation set."
+  ],
+  "what_did_not_work": [
+    "Incorporating data from past competitions, even after applying histogram matching and tone alignment, yielded no significant accuracy improvements and was abandoned due to distribution shifts."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/uchiyama33/isic-2024-2nd-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "TIP: Tabular-Image Pre-training for Multimodal Classification with Incomplete Data",
+      "url": "",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "LGBM Baseline with New Features",
+      "url": "https://www.kaggle.com/code/snnclsr/lgbm-baseline-with-new-features/notebook"
+    },
+    {
+      "description": "LightGBM CatBoost with New Features",
+      "url": "https://www.kaggle.com/code/vyacheslavbolotin/lightgbm-catboost-with-new-features/notebook#Feature-Engineering"
+    },
+    {
+      "description": "ISIC 2024 LGBM ImageNet v5a",
+      "url": "https://www.kaggle.com/code/richolson/isic-2024-lgbm-imagenet-v5a"
+    },
+    {
+      "description": "Tabular Ugly Ducklings discussion",
+      "url": "https://www.kaggle.com/competitions/isic-2024-challenge/discussion/530183"
+    },
+    {
+      "description": "Triple Stratified CV inspiration",
+      "url": "https://www.kaggle.com/c/siim-isic-melanoma-classification/discussion/165526"
+    },
+    {
+      "description": "ISIC 2020 augmentation reference",
+      "url": "https://www.kaggle.com/competitions/siim-isic-melanoma-classification/discussion/175412"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/isic-2024-challenge/discussion/532704"
+}

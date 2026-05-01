@@ -1,0 +1,150 @@
+{
+  "overall_summary": "The top-voted notebooks collectively emphasize memory-efficient data handling and rigorous exploratory analysis of extreme class imbalance and high-cardinality categorical features. Baseline modeling dominates the community's approach, with practitioners favoring gradient boosting frameworks like XGBoost and LightGBM, alongside online learning (FM_FTRL) and custom multi-input Keras embedding networks. Feature engineering strategies consistently revolve around temporal pattern extraction, group-wise aggregations, confidence-weighted attribution rates, and strategic dtype casting to manage massive tabular datasets.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "feature_engineering",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Loads a subset of training data and full test data, performs statistical profiling and time-series visualization of clickstream features, and extracts temporal patterns to inform downstream modeling.",
+    "Loads large CSV datasets using memory-efficient pandas and Dask techniques, performs chunked exploratory analysis and aggregations, and demonstrates how to extract insights without exceeding 16GB RAM.",
+    "Loads a subset of training data, engineers temporal and group-wise aggregation features, trains a single XGBoost classifier, and evaluates feature importance and public leaderboard scores.",
+    "Loads ad click data in chunks, engineers temporal and categorical count features, hashes them into a sparse representation, trains an online FM_FTRL model with sample weighting, and outputs a CSV submission.",
+    "Loads and optimizes train/test CSVs with dtype casting and selective row reading, extracts temporal and IP-frequency features, trains an XGBoost classifier with class imbalance handling, and generates a submission CSV.",
+    "Loads and type-casts train/test CSVs, engineers time and group-aggregation features, splits the data into a fixed holdout validation set, trains a single LightGBM model with class imbalance correction, and generates a CSV submission.",
+    "Loads and preprocesses train/test CSVs with specific dtypes, extracts time and aggregation features, trains a multi-input Keras embedding network for two epochs, and outputs a CSV submission file.",
+    "The notebook loads a 1M-row sample of the training and test CSVs, inspects file sizes and row counts, analyzes the distribution and cardinality of encoded categorical features, and visualizes the severe class imbalance of the binary target."
+  ],
+  "data_reading": [
+    "Uses pd.read_csv with nrows=10000000 for the training set.",
+    "Uses full pd.read_csv for the test set.",
+    "Uses pd.read_csv for a provided train_sample.csv to analyze time patterns.",
+    "pd.read_csv with dtype, nrows, skiprows, chunksize, and usecols parameters",
+    "dd.read_csv for Dask DataFrames with parse_dates",
+    "pd.read_csv with nrows=1000000 and parse_dates=['click_time']",
+    "Uses pd.read_csv with explicit dtype casting (uint32/uint16/uint8), usecols to select relevant columns, and skiprows/nrows to load only the last 61M rows of the training set for memory efficiency.",
+    "pd.read_csv with skiprows, nrows=40000000, explicit dtype casting (uint32/uint16/uint8), and usecols to load only necessary columns.",
+    "pd.read_csv with explicit dtype mappings (uint32, uint16, uint8) and usecols; skips rows 1 to 131886954 to isolate day 9 data.",
+    "pd.read_csv with nrows=1000000 for both train and test datasets",
+    "subprocess.run(['wc', '-l', ...]) to count total lines in files",
+    "os.listdir to check raw file sizes"
+  ],
+  "data_processing": [
+    "Casts ip, app, device, os, channel, and is_attributed to category dtype for efficient analysis.",
+    "Converts click_time and attributed_time to datetime objects.",
+    "Rounds timestamps to the nearest hour to extract diurnal patterns.",
+    "Computes time delta (attributed_time - click_time) to analyze conversion latency.",
+    "Groups and aggregates data to calculate click counts and conversion proportions per category.",
+    "Explicit dtype casting to uint32, uint16, and uint8",
+    "Timestamp conversion via pd.to_datetime",
+    "Chunked/batched reading and filtering",
+    "Manual batched groupby aggregations to prevent OOM",
+    "Explicit del and gc.collect() for memory reclamation",
+    "Extracts day, hour, minute, second from click_time and casts to uint8; no explicit normalization or cleaning beyond type conversion.",
+    "Converts click_time to datetime for feature extraction, drops unused columns (ip, click_id, click_time), merges train/test for shared feature computation, applies gc.collect() to free memory, and uses train_test_split for a 10% validation holdout.",
+    "Appends test data to train data to compute global aggregations, splits back into train/validation/test, casts count features to uint16, and uses a fixed holdout split (last 2.5M rows as validation).",
+    "Converts click_time to datetime for hour/day/weekday extraction; applies LabelEncoder to categorical and time features; concatenates train and test for unified processing before splitting."
+  ],
+  "features_engineering": [
+    "Extracts click_hour and click_rnd (hourly timestamp) from click_time.",
+    "Computes IP click frequency via value_counts() and merges it back to the dataset.",
+    "Calculates time-to-conversion delta (timePass) for attributed clicks.",
+    "Confidence-weighted attribution rates P(is_attributed | category) scaled by log(count)/log(100000); group-by aggregations (variance, count, mean, nunique, cumcount, custom lambda for distinct user averages) across combinations of ip, app, device, os, channel, day, hour; time-to-next-click deltas; past and future cumulative click counts grouped by feature combinations.",
+    "Extracts dow (day of week) and doy (day of year) from click_time.",
+    "Computes clicks_by_ip by grouping on ip and counting channel occurrences, then merges it back to the dataset.",
+    "Extracts hour and day from click_time; creates count aggregations by ip, day, hour, app, and os; computes variance of hour and day across IP/app/channel combinations; calculates mean hour per IP/app/channel group.",
+    "qty (click count by ip-day-hour-channel)",
+    "ip_app_count (click count by ip-app)",
+    "ip_app_os_count (click count by ip-app-os)"
+  ],
+  "models": [
+    "XGBoost",
+    "FM_FTRL",
+    "LightGBM",
+    "Custom multi-input Keras neural network with per-feature embedding layers and two dense hidden layers (1000 units each)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "dask",
+    "gc",
+    "xgboost",
+    "scikit-learn",
+    "wordbatch",
+    "lightgbm",
+    "keras"
+  ],
+  "loss_functions": [
+    "binary:logistic",
+    "binary_crossentropy"
+  ],
+  "cv_strategies": [
+    "Holdout validation (10% of training data via train_test_split) when is_valid=True; otherwise trains on the full training set."
+  ],
+  "ensembling": [],
+  "insights": [
+    "Categorical features like IP and device are heavily skewed, with a few categories dominating click volume.",
+    "Conversion rates are highly volatile for low-frequency categories, making direct ratio estimates unreliable without smoothing or larger samples.",
+    "Hourly click frequency shows clear diurnal patterns, but conversion ratios do not correlate strongly with click volume.",
+    "Instantaneous conversions (seconds) likely indicate tracking overlaps or pre-existing user intent rather than ad-driven decisions.",
+    "Explicitly deleting variables and calling gc.collect() is necessary to reclaim RAM in Python, as memory is not automatically freed.",
+    "Presetting column dtypes to minimum required integers drastically reduces memory footprint before loading data.",
+    "Chunking and selective column/row imports are essential for processing datasets larger than available RAM.",
+    "Dask provides a parallel, pandas-compatible API for large data but .compute() can cause severe RAM spikes.",
+    "Standard pandas groupby operations will crash on full datasets; manual batched aggregations are required.",
+    "Confidence-weighted rates significantly boost performance by mitigating noise from rare categories.",
+    "Group-by aggregations provide consistent, moderate gains across different feature combinations.",
+    "Time-to-next-click and historical click counts offer marginal but measurable improvements.",
+    "Feature importance metrics (weight, gain, cover) should be normalized and averaged for reliable ranking.",
+    "Online learning with FTRL efficiently handles large-scale sparse data without full matrix storage.",
+    "Log-binning reduces feature sparsity and stabilizes gradients for count features.",
+    "Sample weighting (0.2 for negatives, 1.0 for positives) effectively mitigates extreme class imbalance.",
+    "Hour-based weighting improves performance during specific traffic periods.",
+    "Hashing categorical combinations into a single string array enables efficient FM feature interactions without explicit cross-product generation.",
+    "Memory optimization via dtype casting and selective row loading is critical for training on large tabular datasets.",
+    "Temporal features (dow, doy) and IP click frequency provide strong signal for the target variable.",
+    "Setting scale_pos_weight to 9 effectively addresses the severe class imbalance in click attribution data.",
+    "Using XGBoost's hist tree method and lossguide policy accelerates training without sacrificing performance.",
+    "Using scale_pos_weight is an effective way to handle extreme class imbalance in LightGBM without relying on deprecated parameters.",
+    "Temporarily merging test data with training data allows computing global aggregation features that capture broader distribution patterns.",
+    "Casting categorical and count columns to smaller integer types significantly reduces memory footprint for large datasets.",
+    "Multi-input embedding networks can effectively handle high-cardinality categorical features by learning dense representations independently.",
+    "Custom exponential learning rate decay can be implemented manually in Keras without built-in schedulers.",
+    "Large-scale tabular data can be processed efficiently by concatenating train and test sets for unified feature engineering before splitting.",
+    "ROC-AUC evaluation depends only on the relative ranking of predictions, so rescaling model outputs has no impact on the final score.",
+    "The target class is extremely imbalanced at approximately 0.2% positive, necessitating robust imbalance handling or resampling strategies.",
+    "Categorical features are pre-encoded to IDs, which limits direct feature engineering but allows distribution-based analysis of value frequencies."
+  ],
+  "critical_findings": [
+    "Only 18,717 out of 10 million clicks resulted in a conversion (<0.2%), indicating extreme class imbalance.",
+    "High-frequency IPs still generate conversions, contradicting the assumption that they are bots.",
+    "The minimum time from click to download is nearly instantaneous, suggesting data tracking artifacts or users already intending to download.",
+    "Python retains deleted variables in RAM until garbage collection is explicitly triggered.",
+    "Dask's .compute() method can spike RAM usage to extreme levels despite its parallel design.",
+    "Standard pandas groupby on the entire dataset will crash the kernel due to memory constraints.",
+    "Using raw attribution rates for rare categories is unreliable; scaling by log(count)/log(100000) prevents overfitting to low-frequency groups.",
+    "Class imbalance is addressed via scale_pos_weight=9.",
+    "Some complex history-based features yield only marginal leaderboard gains.",
+    "The author explicitly notes that reading only the last portion of the training CSV yields more impactful training results than reading from the start.",
+    "The author explicitly notes the dataset is highly imbalanced and expresses uncertainty about how to properly split it for validation, opting to skip it entirely.",
+    "The dataset contains 185 million training rows, far exceeding typical kernel memory limits and requiring sampled or chunked loading.",
+    "All categorical features are pre-encoded to IDs, obscuring raw values but preserving distributional properties for analysis.",
+    "Only 0.2% of the training data contains fraudulent clicks, highlighting a severe class imbalance that will challenge standard classifiers."
+  ],
+  "what_did_not_work": [
+    "Standard pandas groupby on the full dataframe crashes the system due to memory limits.",
+    "Dask operations that require setting an index or heavy aggregations can still hike RAM to extreme levels and crash the kernel."
+  ],
+  "notable_individual_insights": [
+    "votes 883 (TalkingData EDA plus time patterns): Instantaneous conversions (seconds) likely indicate tracking overlaps or pre-existing user intent rather than ad-driven decisions.",
+    "votes 779 (How to Work with BIG Datasets on 16G RAM (+Dask)): Dask's .compute() method can spike RAM usage to extreme levels despite its parallel design.",
+    "votes 678 (Feature Engineering & Importance Testing): Confidence-weighted rates significantly boost performance by mitigating noise from rare categories.",
+    "votes 598 (TalkingData Wordbatch FM_FTRL LB:0.9769): Online learning with FTRL efficiently handles large-scale sparse data without full matrix storage.",
+    "votes 558 (TalkingData XGBoost - LB: 0.966): Reading only the last portion of the training CSV yields more impactful training results than reading from the start.",
+    "votes 518 (Deep learning support [.9663]): Multi-input embedding networks can effectively handle high-cardinality categorical features by learning dense representations independently.",
+    "votes 394 (TalkingData AdTracking EDA): ROC-AUC evaluation depends only on the relative ranking of predictions, so rescaling model outputs has no impact on the final score."
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "summary": "The author secured 1st place in the RSNA Breast Cancer Detection competition using a streamlined pipeline centered on ROI cropping, external data integration, and a ConvNeXt-v1-small backbone. Key technical decisions included training YOLOX-nano for precise breast region detection, carefully curating and relabeling five external datasets, and applying a soft positive label trick to mitigate model over-confidence on highly imbalanced data. The validation strategy shifted to 4-fold StratifiedGroupKFold grouping by patient ID, and checkpoint combinations were exhaustively grid-searched to maximize out-of-fold performance before final threshold tuning.",
+  "extensive_summary": "## ROI Detection & Preprocessing\nThe pipeline begins with ROI cropping to preserve fine-grained texture at a fixed resolution. A YOLOX-nano detector (416x416) was trained on a custom dataset of 571 bounding boxes, combining original annotations with manually labeled over-detections. Linear interpolation was chosen for optimal AP trade-offs. An Otsu thresholding fallback handles missed detections, with full-image inference as a last resort.\n\n## Data Curation & External Integration\nExternal datasets (VinDr-Mammo, MiniDDSM, CMMD, CDD-CESM, BMCD) were heavily leveraged to inject positive cases. The author manually resolved label ambiguities: BIRADS 5 was treated as cancer, BIRADS 4 as normal; patient-level vs. laterality-level labels were reconciled; low-energy CESM images were isolated for comparability; and percentile min-max scaling replaced standard normalization for MiniDDSM to avoid watermark artifacts. VOI LUT/windowing was applied via `pydicom`.\n\n## Model Architecture & Training\nFour ConvNeXt-v1-small models (timm's `convnext_small.fb_in22k_ft_in1k_384`) were trained on 2048x1024 inputs. Training utilized SGD (momentum=0.9), cosine LR decay with warmup, AMP, and EMA. Max global pooling was adopted as an inductive bias for anomaly detection. Positive samples were upsampled per epoch (pos/neg = 1/7) to guarantee at least one positive per batch, stabilizing gradients. Drop rate and drop path rate were set to 0.5 and 0.2 respectively.\n\n## Label Smoothing & Regularization\nStandard label smoothing (0.1) proved insufficient for highly imbalanced data, leading to over-confident thresholds (>0.92). The author introduced soft positive labeling, setting the positive target to 0.8 or 0.9 instead of 1.0. This reduced over-confidence, improved CV metrics, and yielded more realistic threshold distributions. Harder smoothing and positive weight adjustments were systematically ablated.\n\n## Validation & Checkpoint Selection\nDue to CV instability with 5-fold splits, the strategy shifted to 4-fold StratifiedGroupKFold grouped by `patient_id`. Models were trained in stages with varying soft positive labels (0.8 then 0.9). Instead of picking a single best epoch, 3-7 checkpoints per fold were manually selected, and all 525 combinations were grid-searched on OOF data to maximize binarized pF1. Final patient-level predictions were aggregated via mean pooling, with threshold tuned on OOF/LB (final: 0.31).",
+  "rank": 1,
+  "competition_flow": "DICOM images are loaded and windowed with pydicom, cropped via YOLOX-nano, normalized, and fed into four ConvNeXt-v1-small models trained on 4-fold splits with external data; predictions are aggregated via mean pooling, threshold-tuned, and submitted.",
+  "data_reading": [
+    "DICOM images processed with pydicom for VOI LUT/windowing; external datasets loaded as PNG/JPEG/DICOM; competition data split via StratifiedGroupKFold on patient_id."
+  ],
+  "data_processing": [
+    "ROI cropping with YOLOX-nano (416x416) + Otsu fallback; percentile min-max normalization; Albumentations pipeline (CustomRandomSizedCropNoResize, Horizontal/Vertical Flip, Downscale, RandomToneCurve/BrightnessContrast, ShiftScaleRotate/ElasticTransform/GridDistortion, CoarseDropout); positive class upsampling (1/7 ratio); input resized to 2048x1024."
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOX-nano",
+    "ConvNeXt-v1-small",
+    "EfficientNet-B2",
+    "EfficientNet-B4",
+    "EfficientNetV2-s"
+  ],
+  "frameworks_used": [
+    "timm",
+    "pydicom",
+    "albumentations",
+    "cv2"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "label smoothing",
+    "soft positive label smoothing",
+    "pos_weight"
+  ],
+  "cv_strategy": "4-fold StratifiedGroupKFold grouped by patient_id; 3 folds + external data for training, 1 fold for validation.",
+  "ensembling": "Grid-searched combinations of 3-7 manually selected checkpoints per fold (525 total) to maximize OOF binarized pF1; final predictions aggregated via mean pooling at patient level; threshold tuned on OOF/LB (final 0.31).",
+  "insights": [
+    "Max pooling provides a stronger learning signal for anomaly detection tasks where pathology occupies a small region.",
+    "Soft positive labeling effectively regularizes model over-confidence on highly imbalanced datasets.",
+    "Upsampling positive samples ensures at least one per batch, stabilizing training dynamics.",
+    "Careful handling of external dataset label semantics (BIRADS, patient vs laterality) is crucial for reliable performance gains."
+  ],
+  "critical_findings": [
+    "Standard label smoothing (0.1) failed to fix over-confident thresholds, requiring harder smoothing or soft positive labels.",
+    "Heavy regularization (drop_rate=0.5-0.9) still produced viable models, indicating robustness to aggressive dropout.",
+    "Grid-searching checkpoint combinations yielded a significantly larger OOF performance gap than relying on single best checkpoints."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/dangnh0611/kaggle_rsna_breast_cancer",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ultralytics/yolov5",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Dataset for ROI detector annotations",
+      "url": "https://www.kaggle.com/datasets/remekkinas/rsna-roi-detector-annotations-yolo"
+    },
+    {
+      "description": "Notebook for ROI extraction using OpenCV",
+      "url": "https://www.kaggle.com/code/snnclsr/roi-extraction-using-opencv"
+    },
+    {
+      "description": "Discussion thread with threshold evaluation script",
+      "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/378521"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/392449"
+}

@@ -1,0 +1,65 @@
+{
+  "summary": "The author secured 1st place using a remarkably simple transformer encoder (4 layers, 8 heads, dimension 32) trained on SMILES strings. The core methodology relies on a two-stage pre-training schedule: first on masked language modeling (MLM), then on predicting SMILES-to-ECFP fingerprints. The model was fine-tuned on a combined dataset of BELKA training data and external DNA-encoded library data, with masked loss and metrics applied to handle partial labels. Validation was carefully constructed via a block-level holdout to prevent data leakage, and the author emphasizes that architectural simplicity and the pre-training schedule drove the results.",
+  "extensive_summary": "The winning approach relies on a minimalist transformer architecture consisting of 4 encoder layers with 8 attention heads and a key/value dimension of 32. Rather than relying on complex tokenization or deep networks, the author used a slightly modified `atomInSmiles` tokenizer that effectively behaved as a character-based scheme. The core of the methodology is a two-stage pre-training pipeline. First, the model undergoes standard MLM pre-training with a 15% masking rate (80% masked, 10% random, 10% retained) over ~100 epochs. Second, the same model is fine-tuned to predict SMILES-to-ECFP fingerprints (size 2048, chirality included) using a dense layer with sigmoid activation while keeping embeddings locked. Despite poor performance on the fingerprint prediction task (MAP ~0.4), this stage forces the encoder to learn meaningful chemical representations.\n\nFor the final task, the author combines the BELKA training set with an external dataset from a ChemRxiv paper on DNA-encoded libraries. Because the external data only contains labels for the sEH protein, masked loss and metrics are applied during training. Validation is handled via a 3% block-level holdout, carefully curated to ensure molecules contain at least one non-shared block across the ~9 million samples. The author emphasizes that simplicity, careful validation design, and the two-stage pre-training schedule were the primary drivers of success, attributing the final results partly to luck.",
+  "rank": 1,
+  "competition_flow": "Raw SMILES sequences are tokenized via a modified atomInSmiles tokenizer, pre-trained through MLM and SMILES-to-ECFP prediction stages, then fine-tuned on combined BELKA and external data using masked loss/metrics, with validation on a 3% block-level holdout, before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Combined BELKA training set with external DNA-encoded library data.",
+    "Applied masked loss and metrics to account for partial labels (external data only labeled for sEH protein).",
+    "Constructed validation set by holding out 3% of blocks to guarantee non-shared molecular blocks across ~9M samples."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Transformer encoder (Self-Attention -> FeedForward, 4 layers, 8 heads, key/value dimension 32)",
+    "Dense layer with sigmoid activation (pre-training head)"
+  ],
+  "frameworks_used": [
+    "tf.keras",
+    "atomInSmiles",
+    "scikit-fingerprints"
+  ],
+  "loss_functions": [
+    "CategoricalFocalCrossEntropy",
+    "BinaryFocusLoss",
+    "standard MLM cross-entropy"
+  ],
+  "cv_strategy": "Block-level holdout validation (3% of blocks from train set, ensuring molecules contain at least one non-shared block across ~9M samples)",
+  "ensembling": "",
+  "insights": [
+    "A simple, flat transformer architecture outperforms complex or deeper models.",
+    "Two-stage pre-training (MLM followed by a challenging auxiliary task like SMILES-to-ECFP) effectively forces the model to learn useful chemical representations.",
+    "Masked loss and metrics are essential when training on combined datasets with partial labels.",
+    "Validation must strictly prevent data leakage by ensuring non-shared molecular components between train and validation sets."
+  ],
+  "critical_findings": [
+    "Pre-training on SMILES-to-ECFP prediction, despite yielding poor MAP scores (~0.4), was crucial for learning meaningful representations.",
+    "Complex tokenization schemes, models deeper than 32 or with >6 layers, multi-input architectures, large-scale pre-training on ZINC, custom loss functions, and gated fusion of building blocks all performed worse or failed entirely."
+  ],
+  "what_did_not_work": [
+    "Complex tokenization schemes (bi- and tri-grams, atomInSmiles)",
+    "Models with depth above 32 or more than 6 encoder layers",
+    "Multi-input models (SMILES + fingerprints)",
+    "Pre-training on larger datasets (ZINC)",
+    "Custom loss functions",
+    "Gated fusion of building blocks"
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "url": "https://arxiv.org/abs/1810.04805"
+    },
+    {
+      "title": "Building Block-Based Binding Predictions for DNA-Encoded Libraries",
+      "url": "https://chemrxiv.org/engage/chemrxiv/article-details/6438943f08c86922ffeffe57"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle notebook for the 1st place solution",
+      "url": "https://www.kaggle.com/code/victorshlepov/belka2024-1stplacesolution/edit"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/leash-BELKA/discussion/519020"
+}

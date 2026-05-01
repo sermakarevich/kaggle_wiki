@@ -1,0 +1,116 @@
+{
+  "overall_summary": "This competition focused on predicting user performance in an educational game environment using raw session logs and interaction data. Winning approaches predominantly combined gradient boosting models (XGBoost, LightGBM, CatBoost) with custom neural networks, heavily leveraging temporal features like session duration and time deltas between events. Success hinged on rigorous cross-validation, strategic data augmentation, and careful inference optimization rather than complex architectures.",
+  "competition_flows": [
+    "Raw session logs cleaned and augmented with external open data, processed into tabular features for XGBoost and sequence embeddings for a custom Conv1D network, aggregated via 50/50 ensemble, optimized for inference speed via TF Lite and Treelite",
+    "Raw session logs processed into time-difference and count features aggregated over six key variables, supplemented by host-published data and session completion metrics, fed into three pruned LightGBM models trained with label augmentation, evaluated via repeated 4-fold CV, thresholded, and retrained on full data for inference",
+    "Raw interaction data parsed to extract temporal event sequences and click counts, engineered into checkpoint and lag features, fed into per-question LightGBM and CatBoost models trained with 10-fold stratified CV, and averaged for submission",
+    "Pipeline proceeding through GBDT training, neural network pretraining, neural network training, and inference to generate the final submission"
+  ],
+  "data_reading": [
+    "Treated as Python lists for sequential processing; pandas-like groupby operations used for aggregation"
+  ],
+  "data_processing": [
+    "Fixed target skew for sessions with 2 games (set to 0 if wrong in one)",
+    "Filtered to complete sessions with responses to all questions of the 2 1st level groups",
+    "Augmented training set with external open data from Field Day Lab",
+    "Simulated API locally for inference testing",
+    "Aggregated time differences and occurrence counts over six concatenated variables",
+    "Pruned rare key combinations",
+    "Integrated host-published raw data containing incomplete sessions",
+    "Added maximum session level as a feature",
+    "Augmented labels for the second level_group",
+    "Applied a global prediction threshold of 0.625"
+  ],
+  "features_engineering": [
+    "Durations and counts across aggregations (level, room, event type, level_group)",
+    "Notebook-specific event counts per level",
+    "Used full session history instead of compressed previous targets",
+    "Trained on both original and index order",
+    "Sum of time differences between consecutive/following records per key",
+    "Occurrence count per key",
+    "Time delta for 'notification_click' events",
+    "Maximum level reached per session",
+    "Feature pruning based on gain importance",
+    "Checkpoint features tracking elapsed time and click counts between in-game events",
+    "Elapsed time per level and average coordinates",
+    "Elapsed time between specific text views, question IDs (fqid), and room transitions",
+    "Prediction probabilities of previous questions used as lag features for subsequent questions"
+  ],
+  "models": [
+    "XGBoost",
+    "LightGBM",
+    "CatBoost",
+    "Conv1D-based Neural Network",
+    "TimeEmbedding",
+    "SimpleHead",
+    "MLP Head",
+    "Skip Head",
+    "MMoE",
+    "GBDT",
+    "Neural Network"
+  ],
+  "frameworks_used": [
+    "TensorFlow",
+    "Keras",
+    "Polars",
+    "Treelite",
+    "TFLite",
+    "XGBoost",
+    "LightGBM",
+    "Pandas",
+    "CatBoost",
+    "lleaves"
+  ],
+  "loss_functions": [
+    "BCE"
+  ],
+  "cv_strategies": [
+    "10 bags of 5 folds for GBDT, single bag of 5 folds for NN; noise level ~0.0003; majority/consensus strategy for feature/model selection",
+    "4-fold cross-validation repeated 3 times with different random seeds",
+    "10-fold stratified K-Fold cross-validation stratified by total correct answers across 18 questions"
+  ],
+  "ensembling": [
+    "Simple 50/50 average of GBDT and NN variants (trained on original vs. index order with varying features), totaling 2x4x10 XGBoost folds and 3x4x5 NN folds",
+    "No explicit ensembling; relied on three separate LightGBM models with a global threshold of 0.625 applied to all predictions",
+    "Simple average of LightGBM and CatBoost prediction probabilities, selecting the highest CV-scoring model pair"
+  ],
+  "insights": [
+    "Duration is a crucial leverage feature for both GBDT and NN.",
+    "Robustness is achieved by strictly relying on CV and ignoring LB for decision-making.",
+    "A minimum of 5,000 sessions is needed for stable CV/LB alignment.",
+    "Time-aware events can be effectively modeled by multiplying duration with categorical event embeddings.",
+    "Time-difference features between consecutive actions are highly predictive for this task.",
+    "Incorporating host-published raw data provided a measurable CV improvement (~0.002).",
+    "Label augmentation for the final level_group effectively suppressed overfitting by providing more data for decision tree split points.",
+    "Retraining on the full dataset is preferable to using CV models for inference when minimizing latency is critical.",
+    "Tracking elapsed time between inevitable in-game events is highly predictive of user performance.",
+    "Using prediction probabilities from previous questions as lag features significantly boosts accuracy.",
+    "10-fold stratified CV marginally outperforms 5-fold for this dataset.",
+    "Per-fold feature selection is necessary to prevent data leakage."
+  ],
+  "critical_findings": [
+    "Rebuilding ~70% of the private test data from an open portal caused an immediate LB score drop, revealing data leakage.",
+    "The private test consists of only the first 1450/1500 sessions served by the API, making CV stability paramount.",
+    "Using a single global threshold (0.625) proved more robust than per-question threshold tuning.",
+    "Host-published data contained many incomplete game sessions that naturally correlated with lower correct response rates, necessitating the explicit inclusion of the maximum session level as a feature.",
+    "Label augmentation improved accuracy only for the last level_group, not the first or second, indicating task-specific sensitivity to data distribution shifts.",
+    "Cross-validation scores closely mirrored private leaderboard scores, defying expectations of a typical score shakeup."
+  ],
+  "what_did_not_work": [
+    "Transformers (disappointed results, CV 0.685, 2 hours/fold).",
+    "MMoE (did not improve simplest approaches).",
+    "Pruning and hard quantization (significant performance loss).",
+    "Per-question threshold tuning (less robust than single threshold).",
+    "Injecting targets from previous level groups (loss of information/compression of signal).",
+    "Label augmentation for the second level_group did not improve accuracy for the first and second level_groups.",
+    "Neural network models (LSTM and MLP) provided no improvement to cross-validation scores."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution): Strictly relying on CV and ignoring the LB for decision-making ensures robustness against score shuffles.",
+    "rank 1 (1st Place Solution): A minimum of 5,000 sessions is required for stable CV/LB alignment.",
+    "rank 7 (7th Place Solution): Label augmentation for the final level_group effectively suppresses overfitting by providing more data for decision tree split points.",
+    "rank 7 (7th Place Solution): Retraining on the full dataset is preferable to using CV models for inference when minimizing latency is critical.",
+    "rank 9 (9th Place Solution): Using prediction probabilities from previous questions as lag features significantly boosts accuracy.",
+    "rank 9 (9th Place Solution): Per-fold feature selection is necessary to prevent data leakage."
+  ]
+}

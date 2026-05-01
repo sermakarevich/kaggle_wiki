@@ -1,0 +1,80 @@
+{
+  "summary": "The author achieved 6th place using a two-stage pipeline combining binary classification and semantic segmentation. They trained both 2.5D and 2D models using hard and soft labels, with the 2.5D model leveraging temporal context from 5 or 7 frames and the 2D model utilizing 11-channel spectral inputs over long training schedules. A key insight was that the 11-channel 2D models underperformed on the public leaderboard but significantly boosted the private score, pushing the solution into the prize zone. The pipeline also employed separate training strategies for positive-only and all-data subsets to maximize ensemble effects and inference efficiency.",
+  "extensive_summary": "## Pipeline Architecture\nThe solution follows a two-stage classification and segmentation pipeline, a pattern common in semantic segmentation competitions. The pipeline splits training into two parallel tracks: one model trained exclusively on positive-only masks (`pos_only`) and another on all available data. This dual-track approach amplifies the ensemble effect while optimizing inference time by routing images through a screening model first.\n\n## 2.5D Model Details\nThe 2.5D model adapts a design from the Vesuvius Challenge, applying 3D CNNs to feature maps across all resolutions. For segmentation, feature maps corresponding to the target frame are extracted from the 3D CNN output and fed into a UNet. In the classification variant, the 3D CNN processes the smallest resolution feature map before passing it to a fully connected layer. Backbones include `resnetrs101`, `resnest101e`, `swin_base_patch4_window12`, `swinv2_base_window16`, `convnext_base`, and `convnext_large`. Inputs consist of 5 or 7 frames with the target frame centered, resized to 384 or 512. Training uses `BCE+Dice*0.25` for the positive-only model and `BCE` for the all-data model, with distinct augmentation pipelines for classification, all-data segmentation, and positive-only segmentation. Exponential Moving Average (EMA) with a decay of 0.998 is applied.\n\n## 2D Model Details\nThe 2D models rely on a UNet implementation from Segmentation Models Pytorch, using backbones like `res2net50d`, `regnetz_d8`, `regnetz_d32`, and `regnetz_e8`. A critical technical choice involves training on 11 channels derived from band combinations (`band15 - band14`, `band14 - band11`, and all 9 bands). While these 11-channel models struggle in short training runs (20-30 epochs), they outperform false-color inputs when trained for longer durations (specifically 100 epochs). Channels are standardized using global mean and variance. Loss is `0.9*BCE + 0.1*Dice`, with EMA decay set to 0.9999.\n\n## Postprocessing and Thresholding\nInference optimization leverages the observation that roughly 30% of test images contain empty masks, mirroring the validation set. Instead of a fixed threshold, the authors optimize a percentile threshold on the validation set for both classification and segmentation heads, which proves more effective than static threshold tuning.\n\n## Failed Attempts\nSeveral strategies were explicitly tested and discarded, including pseudo-labeling and mean teacher, 2D pretraining followed by 2.5D fine-tuning (deemed unstable), additional augmentations, mixup/cutmix/label smoothing, TTA, and EfficientNet architectures.",
+  "rank": 6,
+  "competition_flow": "Raw satellite imagery is loaded and standardized, then passed through a two-stage pipeline where a screening classification model filters images, followed by segmentation models (2.5D and 2D variants) trained on positive-only and all-data subsets, with outputs combined using percentile thresholding for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Channel standardization using global mean and variance",
+    "11-channel spectral combinations (band15 - band14, band14 - band11, and all 9 bands)",
+    "Input resizing to 384x384 or 512x512",
+    "Train-time augmentations (Flip, RandomRotate90, ShiftScaleRotate, GridDistortion, CoarseDropout, RandomResizedCrop)",
+    "Percentile threshold optimization on validation set for postprocessing"
+  ],
+  "features_engineering": [],
+  "models": [
+    "resnetrs101",
+    "resnest101e",
+    "swin_base_patch4_window12",
+    "swinv2_base_window16",
+    "convnext_base",
+    "convnext_large",
+    "res2net50d",
+    "regnetz_d8",
+    "regnetz_d32",
+    "regnetz_e8",
+    "UNet",
+    "3D CNN",
+    "FC layer"
+  ],
+  "frameworks_used": [
+    "Segmentation Models Pytorch",
+    "albu"
+  ],
+  "loss_functions": [
+    "BCE+Dice*0.25",
+    "BCE",
+    "0.9*BCE + 0.1*Dice"
+  ],
+  "cv_strategy": "Trained on all data in the train folder, validated on the validation folder.",
+  "ensembling": "Ensemble of 2.5D models (using 5 or 7 frame inputs) and 11-channel 2D models, combined with percentile threshold optimization for both classification and segmentation heads to maximize inference efficiency and score.",
+  "insights": [
+    "Training 2D models on 11 spectral channels over long schedules (100 epochs) significantly outperforms false-color inputs despite poor short-term performance.",
+    "Splitting training into positive-only and all-data subsets amplifies ensemble effects and improves inference routing.",
+    "Optimizing a percentile threshold on the validation set yields better generalization than fixed threshold tuning."
+  ],
+  "critical_findings": [
+    "The 11-channel 2D models exhibited poor public leaderboard scores but strong private leaderboard performance, which was the key factor pushing the solution into the prize zone.",
+    "Approximately 30% of test images contain empty masks, matching the validation distribution and justifying percentile-based thresholding."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling and mean teacher",
+    "2D pretraining followed by 2.5D fine-tuning (unstable)",
+    "Additional augmentations",
+    "Mixup/cutmix/label smoothing",
+    "TTA",
+    "EfficientNet architectures"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tattaka/google-research-identify-contrails-reduce-global-warming",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/tawatawara/kaggle-google-research-identify-contrails-reduce-global-warming",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Vesuvius Challenge discussion referenced for the 2.5D model origin",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417255"
+    },
+    {
+      "description": "Inference code for the best submission",
+      "url": "https://www.kaggle.com/code/tattaka/contrail-submission-ensemble?scriptVersionId=139455030"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/discussion/430581"
+}

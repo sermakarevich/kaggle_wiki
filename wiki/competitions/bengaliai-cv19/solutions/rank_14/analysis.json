@@ -1,0 +1,38 @@
+{
+  "summary": "The author contributed to a 14th place solution for the Bengali AI CV competition by training an EfficientNet-B6 model with a custom CAM-based augmentation pipeline. A key insight was hacking the macro recall metric by adjusting predictions based on class frequency distributions, which significantly boosted the leaderboard score without retraining. The author also implemented a two-stage Class Activation Map process to guide data augmentation, forcing the model to learn from less salient but discriminative image regions.",
+  "extensive_summary": "## Metric Hacking & Post-Processing\nThe competition metric is macro recall, calculated as the average of recall per class (`recall = found / exist`). The author highlights a critical paradox: false positives carry no penalty, and predicting a minority class can yield a higher expected macro recall increase than a majority class, even when the model's confidence is lower. By analyzing class frequencies and applying a frequency-weighted matrix to the model's output probabilities before argmax, the author achieved a public LB increase of 0.0027 and a private LB increase of 0.0241.\n\n## Model Architecture & Training\nThe author trained a 128x256 EfficientNet-B6 model for 150 epochs across four Nvidia V100 GPUs. The training pipeline incorporated standard augmentations (rotation, scale, shift, cutout, cutmix) alongside a custom augmentation technique. The model achieved a cross-validation score of 0.9967, a public LB of 0.9916, and a private LB of 0.9544.\n\n## CAM CutMix Augmentation\nTo improve generalization, the author implemented CAM CutMix, a two-stage process. First, a 256x256 EfficientNet-B6 is trained to generate Class Activation Maps (CAMs) that identify the most salient regions for each component type (root, vowel, consonant). In the second stage, during training, 15-25% of the most important CAM regions in a target image are masked out and replaced with the corresponding region from a randomly selected second image. This is applied to 50% of training batches, while the other 50% use standard CutMix. CAM CutMix improved both CV and LB scores by 0.001 over regular CutMix.",
+  "rank": 14,
+  "competition_flow": "Raw Bengali script images are processed through a two-stage CAM generation pipeline to inform a custom CAM CutMix augmentation, which is applied during the training of an EfficientNet-B6 model, followed by frequency-weighted post-processing of predictions to optimize macro recall.",
+  "data_reading": [],
+  "data_processing": [
+    "Resizing to 128x256 and 256x256",
+    "Basic rotation, scale, shift, cutout, cutmix",
+    "CAM CutMix: masking 15-25% of class activation map regions and replacing with corresponding regions from a second image"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B6"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The team utilized an ensemble approach, and the author specifically applied a frequency-weighted post-processing step to the model's output probabilities to hack the macro recall metric, which yielded significant leaderboard gains.",
+  "insights": [
+    "Macro recall rewards predicting minority classes more aggressively than majority classes, even with lower confidence scores.",
+    "Using Class Activation Maps to guide data augmentation forces the model to focus on less salient but discriminative regions, improving generalization."
+  ],
+  "critical_findings": [
+    "Adjusting predictions based on class frequency distribution can yield a 0.0241 private LB increase purely through post-processing, without retraining the model.",
+    "CAM CutMix outperforms standard CutMix by 0.001 on both CV and LB, proving that targeted region replacement is more effective than random patch mixing."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CAM maps discussion thread",
+      "url": "https://www.kaggle.com/c/bengaliai-cv19/discussion/136025"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136021"
+}

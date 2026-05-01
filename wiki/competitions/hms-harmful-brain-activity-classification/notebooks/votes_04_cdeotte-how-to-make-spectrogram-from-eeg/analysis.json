@@ -1,0 +1,47 @@
+{
+  "summary": "This notebook demonstrates a method for converting raw EEG time-series data into image-based spectrograms for the HMS Harmful Brain Activity Classification competition. It details a specific channel montage formula that computes differences between consecutive electrodes, generates individual mel spectrograms for each difference, and averages them to produce four final spectrogram channels. The author validates this approach by comparing it against older formulas and Kaggle's official spectrograms, showing superior cross-validation and leaderboard performance. Readers learn how to properly handle EEG channel combinations, apply non-linear feature transformations, and extract the middle 50 seconds of signal for consistent inference. The notebook also provides optional wavelet denoising and complete code to generate and save these features for downstream modeling.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads raw EEG parquet files and a CSV label file, applies a novel channel-difference montage formula to generate mel spectrograms, and saves the resulting image features to disk for use in downstream classification models.",
+  "data_reading": [
+    "pd.read_csv for train.csv",
+    "pd.read_parquet for individual EEG signal files in /kaggle/input/hms-harmful-brain-activity-classification/train_eegs/"
+  ],
+  "data_processing": [
+    "Extracts the middle 50 seconds (10,000 samples) of each EEG signal",
+    "Handles NaNs by replacing with mean or zero",
+    "Optionally applies wavelet denoising via pywt",
+    "Computes mel spectrograms using librosa with sr=200, n_fft=1024, n_mels=128, fmin=0, fmax=20, win_length=128",
+    "Applies log power transform and standardizes values to [-1, 1]",
+    "Saves outputs as .npy arrays"
+  ],
+  "features_engineering": [
+    "Constructs 4 montage spectrograms (LL, LP, RP, RR) by computing differences between consecutive electrodes, generating individual mel spectrograms for each difference, and averaging them",
+    "Uses a non-linear averaging strategy over spectrograms rather than raw signals to preserve frequency information"
+  ],
+  "models": [],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "librosa",
+    "pywt"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Averaging spectrograms of electrode differences yields better performance than averaging raw signals first, due to the non-linear nature of spectrogram generation.",
+    "Using only the middle 50 seconds of EEG data aligns with test-time constraints and is sufficient for feature extraction.",
+    "The proposed montage formula likely closely matches or improves upon the official Kaggle spectrogram generation process."
+  ],
+  "critical_findings": [
+    "The previously used formula LL = (Fp1 - O1)/4 incorrectly reduces the montage and fails to utilize all available EEG signals.",
+    "The new formula LL Spec = ( spec(Fp1 - F7) + spec(F7 - T3) + spec(T3 - T5) + spec(T5 - O1) )/4 successfully incorporates all electrodes and achieves higher CV and LB scores than Kaggle's provided spectrograms."
+  ],
+  "what_did_not_work": [
+    "The simplified formula LL = (Fp1 - O1)/4 was found to be incorrect because it collapses the montage and ignores intermediate electrodes.",
+    "The alternative averaging formula LL = (Fp1 + F7 + T3 + T5 + O1)/5 produced worse CV scores than the difference-based approach."
+  ],
+  "source_url": "https://www.kaggle.com/code/cdeotte/how-to-make-spectrogram-from-eeg",
+  "votes": 761
+}

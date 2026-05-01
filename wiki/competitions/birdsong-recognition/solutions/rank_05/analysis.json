@@ -1,0 +1,51 @@
+{
+  "summary": "The author achieved 5th place in a bird sound recognition competition by decomposing the task into handling domain shift and transitioning from clipwise to framewise classification. Key insights included training on longer clips (10-30 seconds) to reduce label noise, applying label smoothing for noisy secondary classes, and recognizing that backbone receptive field size critically impacts attention-based decision heads. The final pipeline relied on PANNs models (ResNet38 and Cnn14_DecisionLevelAtt) trained on 12-15 second clips with mixup, combined with careful threshold tuning and a custom validation strategy focused on nocall distribution.",
+  "extensive_summary": "## Problem Decomposition & Validation Strategy\nThe author approached the bird sound recognition task by identifying two core challenges: a significant domain shift (due to the lack of a target test set) and the transition from clipwise to framewise classification, which introduced a heavily influential \"nocall\" class and label noise. To address validation, the author constructed a small but highly controlled validation set using only 6 records and 2 example audios, carefully manipulating the percentage of \"nocall\" samples (50%, 60%, 80%) to correlate with the private leaderboard. The primary metric used was F1 with `average=\"samples\"`, supplemented by monitoring default CV split primary/secondary F1 scores, as standard mAP proved insufficient.\n\n## Domain Shift & Augmentations\nInitially, the author spent considerable time on domain adaptation techniques, including collecting batch norm statistics from test examples, but found them unproductive. Instead, the final pipeline relied on a diverse set of audio augmentations: external background tracks, pink and brown noise, pitch shifting, low-pass filtering, and SpecAugment (time and frequency masking).\n\n## Clipwise to Framewise Transition\nA major insight was that cropping 5-second clips inherently introduced label noise, particularly for secondary classes. The author applied label smoothing (0.2) to mitigate this. While others used energy-based cuts, the author experimented with both soft (random sampling based on energy) and hard (thresholding) approaches. Crucially, the author discovered that using the model's own avg/MAP pooling head could generate free segmentation masks, which served as soft or hard binarized labels.\n\n## Model Architecture & Receptive Field Discovery\nThe most critical finding involved the receptive field size of the backbone networks. The author initially tried an EfficientNet-B4 with an attention decision head but failed because the receptive field was too large (~630), preventing the attention mechanism from building meaningful framewise feature maps. Switching to smaller kernels (3x3) or fewer blocks degraded performance due to lost pretrained weights. Instead, the author found that training Cnn14_DecisionLevelAtt and ResNet38 (PANNs models) on longer clips (10-30 seconds) drastically reduced label noise and improved training loss/mAP. These models could then be run on 5-second inference clips with strong performance. The final submission used PANNs models trained on 12-15 second clips (128 mel spectrograms) with mixup, alongside a few EfficientNets.\n\n## Inference & Thresholding\nInference was optimized using `kaiser_fast` and `kaiser_best` resampling. The author selected thresholds based on the validation test set (0.3) and applied a skeptical threshold (0.4) to secure the score, ultimately avoiding complex post-processing that might fail on the private leaderboard.",
+  "rank": 5,
+  "competition_flow": "Audio clips were resampled using `kaiser_fast`/`kaiser_best`, converted to 128 mel spectrograms, and trained on PANNs (ResNet38, Cnn14_DecisionLevelAtt) and EfficientNets with mixup and extensive audio augmentations; inference on 5-second clips used threshold tuning (0.3/0.4) and validation-driven decision metrics to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Audio resampling via `kaiser_fast` and `kaiser_best`",
+    "Conversion to 128 mel spectrograms",
+    "Augmentations: external backgrounds, pink/brown noise, pitch shifting, low-pass filtering, SpecAugment (time/frequency masking)",
+    "Label smoothing (0.2) for noisy secondary labels",
+    "Energy-based cropping (soft random sampling vs hard thresholding)",
+    "Training on longer clips (10-30 seconds) to reduce label noise while inferring on 5-second clips"
+  ],
+  "features_engineering": [],
+  "models": [
+    "PANNs ResNet38",
+    "PANNs Cnn14_DecisionLevelAtt",
+    "EfficientNet-B4",
+    "EfficientNets"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Custom holdout validation set built from 6 records and 2 example audios, split into 3 subsets with 50%, 60%, and 80% \"nocall\" distributions to control label noise; monitored default CV split primary+secondary F1 scores alongside F1 with `average='samples'`.",
+  "ensembling": "Combined predictions from multiple models (Cnn14, ResNet38, and several EfficientNets) with threshold tuning (0.3 and 0.4) and avoided complex post-processing to secure the private leaderboard score.",
+  "insights": [
+    "Longer training clips (10-30s) significantly reduce label noise and improve model performance compared to standard 5s clips.",
+    "The receptive field size of the backbone CNN critically impacts the effectiveness of attention-based decision heads for framewise segmentation.",
+    "Standard mAP is insufficient for validation; monitoring primary/secondary F1 scores and controlling nocall distribution in validation is crucial.",
+    "Label smoothing is highly effective for handling noisy labels, especially for secondary classes in audio classification."
+  ],
+  "critical_findings": [
+    "EfficientNet-B4's large receptive field (~630) prevented the attention head from building meaningful framewise feature maps, whereas smaller receptive fields or PANNs architectures worked better.",
+    "Collecting batch norm statistics from test examples for domain adaptation did not work well.",
+    "Adding a separate \"nocall\" class to the model did not work for the author."
+  ],
+  "what_did_not_work": [
+    "Adding a separate \"nocall\" class to the model.",
+    "Using batch norm statistics from test examples for domain adaptation.",
+    "Relying solely on mAP or primary F1 for validation decision-making."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Validation records source",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/158877#911336"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183300"
+}

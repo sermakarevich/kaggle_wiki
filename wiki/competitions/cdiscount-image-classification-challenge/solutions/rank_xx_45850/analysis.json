@@ -1,0 +1,56 @@
+{
+  "summary": "The author achieved a top-tier score on a Kaggle competition by finetuning SE-ResNet-50 and SE-ResNet-101 with a carefully tuned learning rate schedule and minimal augmentation. A key technical insight was replacing random crops with simple resizing, which improved validation performance, and integrating a cosine-similarity KNN retrieval system on top of extracted deep features. The final submission combined classifier softmax outputs with KNN scores using a power-scaled formula, averaged across test-time augmentations and two model variants, while leveraging numpy.memmap to manage massive feature matrices that exceeded RAM.",
+  "extensive_summary": "## Model Selection and Training Protocol\nThe author primarily relied on SE-ResNet-50 and SE-ResNet-101, initializing with pre-trained weights sourced from the official SENet repository. Training utilized Nesterov Momentum SGD with a step-decay learning rate schedule. The SE-ResNet-50 was trained for 7 epochs with a batch size of 256, while the SE-ResNet-101 was trained for 15 epochs with a batch size of 512. Both models processed 161x161 RGB inputs and incorporated a dropout layer (p=0.2) after global average pooling in the final configuration.\n\n## Augmentation and Feature Extraction Insights\nInitial experiments combined random crops with horizontal flips, but the author discovered that simply resizing images to 161x161 while retaining only random horizontal flips yielded a ~0.01 improvement. This finding drove the decision to strip out random crops entirely. For feature extraction, the author L2-normalized the deep features and averaged the flip and no-flip variants to create robust representations. These features were stored using numpy.memmap on SSDs and HDDs to bypass the 64 GB RAM limitation.\n\n## KNN Integration and Scoring Strategy\nRather than relying solely on classifier softmax outputs, the author implemented a retrieval-based scoring mechanism. For each test image, the 5 closest training examples (by cosine similarity) per class were retrieved. A tuned scoring formula, `numpy.power((1 + search_scores[label, picture, :]) / 2, 35).sum()`, was applied to these neighbors. The top-10 class scores per image were masked and summed to produce product-level predictions. This KNN approach consistently outperformed standard softmax classification by ~0.03 on the validation set.\n\n## Ensembling and Final Pipeline\nThe final submission combined classifier predictions with KNN scores by multiplying KNN scores by 300, applying softmax to the top-10 classes, and summing them with the classifier logits. Test-time augmentation was applied via horizontal flips, and predictions were averaged across product images. The final ensemble averaged the SE-ResNet-50 and SE-ResNet-101 outputs, with KNN recalculated using a combined train+validation set, ultimately securing a private set score of 0.77883.",
+  "rank": null,
+  "competition_flow": "Raw images are resized to 161x161 and passed through finetuned SE-ResNet-50/101 models to extract L2-normalized features; classifier logits and cosine-similarity KNN scores are computed, combined via a power-scaled formula, averaged across test-time flips and model variants, and summed across product images to generate final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Input images resized to 161x161.",
+    "Random crops were initially used but abandoned in favor of resizing only + random horizontal flips.",
+    "Test time augmentation applied horizontal flips.",
+    "Features were L2-normalized and averaged across flip/no-flip variants.",
+    "Large feature matrices were persisted to disk using numpy.memmap due to RAM constraints."
+  ],
+  "features_engineering": [
+    "Extracted deep features from SE-ResNet-50/101, L2-normalized them, and averaged flip/no-flip feature vectors.",
+    "Computed cosine similarity to find 5 nearest neighbors per class from the training set.",
+    "Applied a tuned scoring formula: numpy.power((1 + search_scores[label, picture, :]) / 2, 35).sum().",
+    "Kept only top-10 class scores per image and summed them for product-level predictions."
+  ],
+  "models": [
+    "SE-ResNet-50",
+    "SE-ResNet-101"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "Caffe",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Final submission averaged classifier predictions with KNN scores (KNN scores multiplied by 300, softmax applied to top-10 classes, then summed with classifier predictions), and combined two models (SE-ResNet-50 and SE-ResNet-101) with recalculated KNN using combined train+val data.",
+  "insights": [
+    "Using only random horizontal flip augmentation outperformed random crops + flips.",
+    "KNN retrieval on deep features significantly outperformed standard softmax classification.",
+    "L2-normalization and averaging flip/no-flip features improved feature consistency.",
+    "numpy.memmap was necessary to handle massive feature matrices that exceeded RAM."
+  ],
+  "critical_findings": [
+    "Removing random crops during training and relying solely on resizing + horizontal flip yielded a ~0.01 improvement.",
+    "Multiplying KNN scores by 300 before applying softmax and summing with classifier predictions was a crucial score-moving trick.",
+    "KNN retrieval scored ~0.03 better than softmax alone."
+  ],
+  "what_did_not_work": [
+    "Random crops during training were found to be inferior to simple resizing.",
+    "Caffe consumed too much memory, necessitating a switch to PyTorch for weight conversion and training."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/hujie-frank/SENet",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/cdiscount-image-classification-challenge/discussion/45850"
+}

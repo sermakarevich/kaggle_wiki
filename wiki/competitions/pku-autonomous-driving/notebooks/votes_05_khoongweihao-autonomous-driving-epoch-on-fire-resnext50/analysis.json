@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook demonstrates how varying the number of training epochs impacts the public leaderboard score for a 3D car detection task in autonomous driving. It walks through a complete pipeline including custom image preprocessing, coordinate transformation, and a ResNeXt50-based U-Net model for pixel-wise detection and regression. The author highlights that early leaderboard scores are highly volatile due to a small test split, and shows that switching loss weights after epoch 5 stabilizes training. Readers should take away the importance of monitoring epoch count for early rankings, the utility of GroupNorm for small batch sizes, and the full workflow for converting model outputs back to 3D bounding boxes for submission.",
+  "purpose": "baseline",
+  "competition_flow": "Loads CSV labels and image paths, preprocesses images and 3D coordinates, trains a ResNeXt50-based U-Net model for pixel-wise detection and regression, extracts coordinates via thresholding and optimization, and generates a submission CSV.",
+  "data_reading": [
+    "CSV files loaded via pandas (train.csv, sample_submission.csv)",
+    "Image paths constructed from ImageId column",
+    "Camera matrix hardcoded as a 3x3 numpy array"
+  ],
+  "data_processing": [
+    "Images cropped to bottom half, padded with mean background, resized to 1600x700, and normalized to [0,1]",
+    "3D coordinates parsed from PredictionString, roll rotated by \u03c0, pitch converted to sin/cos, and x/y/z scaled by 100",
+    "Detection mask and regression maps generated at 1/8th resolution"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50 (custom GroupNorm implementation)",
+    "CentResnet (U-Net style decoder with skip connections)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "opencv",
+    "matplotlib",
+    "seaborn",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "Custom combined loss: BCE-like mask loss + L1 regression loss for 7 channels (x, y, z, yaw, pitch_sin, pitch_cos, roll), with dynamic weighting (weight=1.0 for epochs < 5, 0.5 for epochs >= 5)"
+  ],
+  "cv_strategy": "train_test_split with test_size=0.1 and random_state=63 (fixed holdout validation)",
+  "ensembling": "",
+  "insights": [
+    "Varying the epoch count directly impacts early public leaderboard scores, with 8-10 epochs being sufficient for a competitive baseline.",
+    "Switching the mask loss weight after epoch 5 helps balance detection and regression training dynamics.",
+    "Using GroupNorm instead of BatchNorm enables stable training with a batch size of 1.",
+    "Early public leaderboard rankings are highly volatile due to the small test split (~9%)."
+  ],
+  "critical_findings": [
+    "The public leaderboard is calculated on only ~9% of the test set, making early rankings unreliable for final standings.",
+    "The official documentation incorrectly states the label format order as yaw, pitch, roll, but the actual data uses pitch, yaw, roll.",
+    "A specific list of image IDs is explicitly excluded as 'bad' data during loading."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/khoongweihao/autonomous-driving-epoch-on-fire-resnext50",
+  "votes": 259
+}

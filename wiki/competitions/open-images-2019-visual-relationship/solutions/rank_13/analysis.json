@@ -1,0 +1,64 @@
+{
+  "summary": "The author split the visual relationship detection task into `non-is` and `is` relationship categories. For `non-is` relationships, they used a modified Cascade-RCNN for object detection and merged rare triplets into 90 classes based on IoU and IoF features, training separate 4-fold LightGBM models per class. For `is` relationships, they used Cascade-RCNN to directly detect attributed objects. The final submission combined both parts, achieving a private score of 0.30781.",
+  "extensive_summary": "## Problem Split\nThe solution addresses the Google AI Open Images Visual Relationship Track by dividing the task into two distinct pipelines: `non-is` relationships and `is` relationships, as they exhibit different characteristics.\n\n## Non-Is Relationship Pipeline\nObject detection was performed using a modified Cascade-RCNN from MMDetection. The configuration was adjusted to include two additional RPN anchor boxes for high aspect ratios, switched the learning rate scheduler to CosineAnnealing, lowered the RCNN score threshold to 0.0001, set NMS to 0.4, and increased `max_per_image` to 400. To reduce training time, frequent classes (Man, Woman, Chair) were under-sampled, limiting the dataset to 150,000 images.\n\nFor relationship prediction, the 287 original triplet classes were merged into 90 broader classes using engineered geometric features (IoU, IoF). Separate 4-fold LightGBM models were trained for each merged class, yielding an averaged AUC of 0.9641. Predictions were then unmerged back to the original 287 classes, resulting in an averaged AUC of 0.9623.\n\n## Is Relationship Pipeline\nCascade-RCNN was adapted to directly detect 42 attributed object classes. The author notes this approach mirrors a previous year's winning solution but did not achieve the same performance.\n\n## Final Submission\nPredictions from both pipelines were concatenated. The final public score was 0.38469 and the private score was 0.30781. The author suggests future improvements include using full image resolution, the complete dataset, external datasets like COCO or Objects365, and replacing hand-crafted features with a CNN for triplet classification, as simple geometric features struggle with semantically similar relationships.",
+  "rank": 13,
+  "competition_flow": "Raw images are processed through a modified Cascade-RCNN for object detection, followed by geometric feature extraction (IoU, IoF) and LightGBM classification for `non-is` triplets, while a separate Cascade-RCNN handles `is` attributed objects; predictions are concatenated for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Under-sampled frequent classes (Man, Woman, Chair) to limit training to 150,000 images",
+    "Merged rare triplets into 90 broader classes based on IoU and IoF features",
+    "Unmerged triplet predictions back to original 287 classes",
+    "Concatenated `non-is` and `is` pipeline outputs for final submission"
+  ],
+  "features_engineering": [
+    "IoU and IoF used to merge similar triplets into broader classes for training"
+  ],
+  "models": [
+    "Cascade-RCNN",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "mmdet",
+    "LightGBM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold cross-validation for each merged triplet class in the LightGBM pipeline",
+  "ensembling": "Averaged predictions across the 4 LightGBM folds, unmerged triplet classes back to original granularity, and concatenated `non-is` and `is` pipeline outputs for the final submission.",
+  "insights": [
+    "Merging rare triplets into broader classes based on IoU/IoF features improves training stability and performance.",
+    "Simple geometric features like IoU and IoF are insufficient for distinguishing semantically similar relationships, suggesting a CNN-based approach would be more effective."
+  ],
+  "critical_findings": [
+    "Under-sampling frequent classes and restricting training to 150,000 images saved time but cost accuracy.",
+    "Merging triplets boosted AUC to 0.9641, but unmerging them dropped it slightly to 0.9623, highlighting the trade-off between class balance and granularity."
+  ],
+  "what_did_not_work": [
+    "Failed to match the performance of toshif's solution for the `is` relationship task using Cascade-RCNN."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/open-mmlab/mmdetection",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/appian42/kaggle",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "anokas's solution",
+      "url": "https://www.kaggle.com/c/google-ai-open-images-visual-relationship-track/discussion/64630"
+    },
+    {
+      "description": "toshif's solution",
+      "url": "https://www.kaggle.com/c/google-ai-open-images-visual-relationship-track/discussion/64642"
+    },
+    {
+      "description": "tito's solution",
+      "url": "https://www.kaggle.com/c/google-ai-open-images-visual-relationship-track/discussion/64651"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/open-images-2019-visual-relationship/discussion/110935"
+}

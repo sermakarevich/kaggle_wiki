@@ -1,0 +1,44 @@
+{
+  "summary": "The author approached the Feedback Prize competition as a YOLO-like text span detection task rather than a traditional NER problem. They implemented a token classification backbone with custom heads for objectness, span boundary regression, and discourse type classification. Key technical choices included aggregating token-level logits to word-level using RoIAlign, defining positive samples at the first word of a span with a lowest-cost strategy inspired by YOLOX, and applying simple weight averaging for ensembling. The final submission combined deberta-large and deberta-xlarge models, achieving 6th place.",
+  "extensive_summary": "## Modeling Architecture\nThe author framed the text span detection task as a YOLO-like object detection problem, deliberately ignoring shared NER baselines. They used `AutoModelForTokenClassification` with a custom output head producing three components: a 1-dimensional objectness score (foreground/background classification), a 2-dimensional regression output for the distance from the foreground location to the first and last indices of the span, and `num_classes` for discourse type classification.\n\n## Token Aggregation & Training Targets\nTo resolve the inconvenience of decoding token-level logits and ensembling models with different tokenizers, the author aggregated logits from `(num_tokens, 10)` to `(num_words, 10)` using RoIAlign. For training targets, they identified the first word of a span as a strong positive anchor for objectness, diverging from the center-of-object approach in vision. Additionally, inspired by YOLOX, they assigned the lowest-cost word within each span as positive during training.\n\n## Training, Post-processing, and Ensembling\nTraining incorporated random token masking as an augmentation. The only post-processing step applied was Non-Maximum Suppression (NMS). For ensembling, the author used a one cycle policy and averaged the weights of the last few epochs. Cross-model and cross-fold ensembling was done by simply averaging outputs. WBF ensemble was attempted but failed locally.\n\n## Results & Backbones\nMultiple backbones were evaluated, including BigBird, Longformer, and DeBERTa variants. The best validation and LB performance came from combining `microsoft/deberta-large` and `microsoft/deberta-xlarge`. Adding more models provided no benefit. The final submission used 2 weights per model across 5 folds, taking roughly 2 hours to submit.",
+  "rank": 6,
+  "competition_flow": "Raw text is processed through a token classification backbone with custom heads for objectness, boundary regression, and discourse classification, followed by RoIAlign aggregation to word-level logits, decoding with NMS, and weight averaging across folds to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Randomly replaced tokens with mask tokens during training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "google/bigbird-roberta-base",
+    "allenai/longformer-base-4096",
+    "allenai/longformer-large-4096",
+    "microsoft/deberta-base",
+    "microsoft/deberta-large",
+    "microsoft/deberta-xlarge"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averaged weights of the last few epochs during training with a one cycle policy, and simply averaged model outputs across folds for final ensembling; WBF ensemble was attempted but failed locally.",
+  "insights": [
+    "Treating text span detection as an object detection task with post-processing can outperform traditional segmentation approaches.",
+    "Aggregating token-level logits to word-level via RoIAlign simplifies decoding and enables ensembling across models with different tokenizers.",
+    "Using the first word of a span as the positive anchor for objectness training is an effective strategy for text data."
+  ],
+  "critical_findings": [
+    "WBF ensemble failed in local validation, suggesting potential implementation pitfalls or validation leakage differences.",
+    "Ensembling more than two models did not improve validation or LB scores."
+  ],
+  "what_did_not_work": [
+    "WBF ensemble did not work in local validation."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tascj/kaggle-feedback-prize-2021",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313424"
+}

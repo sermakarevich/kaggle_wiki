@@ -1,0 +1,54 @@
+{
+  "summary": "The author achieved 12th place by treating the restaurant visitor prediction task as a time series forecasting problem using LightGBM. Key insights included modeling holidays based on whether the next day is a holiday (converting them to Saturday/Sunday equivalents) and carefully handling reservation data by shifting and truncating it according to the prediction horizon to prevent information leakage. The approach involved training separate weekly models, using rolling temporal features, blending in Lasso and Ridge regression for extrapolation, and applying strict time-based validation to avoid future data leaks. These strategies collectively secured a gold medal and a significant leaderboard climb.",
+  "extensive_summary": "## Core Approach & Modeling Strategy\nThe author approached the restaurant visitor prediction task as a time series forecasting problem, primarily using LightGBM. They trained five separate weekly models and one daily model for week 2, recognizing that reservation data decays exponentially and is most predictive closer to the public leaderboard date. To handle store heterogeneity, they split stores into two groups: those with data before 2016-03-01 (\"good\" stores) were modeled separately, while the rest (\"bad\" stores) were trained together. The final submission averaged these models with equal weights.\n\n## Key Feature Engineering Insights\nA major breakthrough came from analyzing holiday patterns. The author observed that visitor counts on holidays closely match weekend averages, and specifically depend on whether the *next* day is a holiday. This led to the creation of a `dows` feature that converts all holidays into Saturdays (5) or Sundays (6) based on the following day. They also noted a missed opportunity to create a `dowsf` feature for days preceding holidays.\n\nReservation data required careful temporal handling to prevent leakage. Since most reservations occur within a week of the visit, raw reserve counts would artificially depress predictions for future months. The author mitigated this by shifting (lagging) reserve data by `n` weeks (matching the prediction horizon) and \"shrinking\" it to only include reservations made within the model's prediction window (e.g., using only reserves with `reserve_and_visit_date_diff > 7` for week 2). Additional features included rolling statistics (mean, median, max, skewness) over 1, 5, 15, and 55 weeks grouped by store and day of week, temporal encodings (month, year, holiday counts), and weather data (precipitation, avg_temperature). For extrapolation, they blended in Lasso and Ridge regression grouped by store, using day-delta and day of week as predictors over previous 3 and 13 months.\n\n## Validation & Leakage Prevention\nThe author implemented a strict time-based validation scheme with four rolling periods, training on data up to day `n` and testing on `n+1` to `n+7`. They emphasized extreme caution against information leakage, noting that many public kernels failed due to future data leaks. They also performed manual holdout validation for Golden Week by omitting specific days from training to verify model confidence, though they avoided building features directly from it to prevent overfitting given only one year of Golden Week data. The final model was trained on the full available period up to 2017-04-15 to maximize data for recently appearing stores.\n\n## What Didn't Work & Missed Opportunities\nManual greedy backward elimination revealed that week of year, day of month, rolling kurtosis, log-transformed features, rolling-min, and many day-of-week grouped features were either overfitting or provided no benefit. Extracting prefecture and city from area names actually degraded performance, as did summing air and hpg reserves. The author also noted they missed adding `air_genre` grouped rolling features.",
+  "rank": 12,
+  "competition_flow": "Raw tabular time-series data was processed with temporal and rolling features, split into weekly prediction models, trained with LightGBM and blended with Lasso/Ridge regression, validated via strict time-based holdouts to prevent leakage, and finally averaged into a single submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Used external weather data (precipitation, avg_temperature).",
+    "Split stores into two groups based on data availability before 2016-03-01.",
+    "Removed outliers from the dataset.",
+    "Truncated and shifted reservation data based on prediction horizon to prevent leakage.",
+    "Started training from 2016-01-16 to avoid nulls in early rolling features."
+  ],
+  "features_engineering": [
+    "dows feature (converts holidays to Saturday/Sunday based on next day)",
+    "shifted/lagged reserve data",
+    "shrunk reserve data (filtered by reservation-to-visit date difference)",
+    "rolling statistics (mean, median, max, skewness) over 1, 5, 15, 55 weeks grouped by store and day of week",
+    "temporal encodings (is_holiday, is_before_holiday, dow, month, year, holiday counts)",
+    "regression features (day-delta, day of week)",
+    "rolling medians divided by another rolling median",
+    "exponential weighted mean",
+    "weather features (precipitation, avg_temperature)"
+  ],
+  "models": [
+    "LightGBM",
+    "Lasso",
+    "Ridge"
+  ],
+  "frameworks_used": [
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Time-based rolling validation with 4 periods (training up to day n, testing n+1 to n+7), plus manual Golden Week holdout validation. Final submission used a single train/test split from 2016-01-16 to 2017-04-15 and 2017-04-16 to 2017-04-22.",
+  "ensembling": "Averaged predictions from multiple LightGBM models (weekly and daily variants, plus separate models for stores with early data) and regression blends with equal weights for the final submission.",
+  "insights": [
+    "Holidays should be modeled based on whether the next day is a holiday, as visitor patterns closely align with weekends.",
+    "Reservation data must be temporally aligned with the prediction horizon to avoid artificially depressing future predictions.",
+    "Strict time-based validation is critical to prevent information leakage, which heavily impacted public leaderboard rankings.",
+    "Store heterogeneity matters; splitting stores by data availability history improves generalization."
+  ],
+  "critical_findings": [
+    "Raw reservation counts severely overfit and depress predictions for future months because most bookings happen within a week of the visit.",
+    "Extracting prefecture and city from area names actually degraded model performance.",
+    "Summing air and hpg reserves together was detrimental to the model."
+  ],
+  "what_did_not_work": [
+    "Week of year, day of month, rolling-kurtosis, log-transformed features, rolling-min, many day-of-week grouped features, extracted prefecture and city from area names, and the total sum of air and hpg reserves."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/recruit-restaurant-visitor-forecasting/discussion/49251"
+}

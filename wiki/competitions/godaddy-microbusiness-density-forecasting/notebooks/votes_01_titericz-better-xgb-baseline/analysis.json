@@ -1,0 +1,45 @@
+{
+  "summary": "The notebook demonstrates a time-series forecasting baseline for county-level microbusiness density using XGBoost. It focuses on transforming the target to relative change to align with the SMAPE metric, engineering lag and rolling features, and implementing a walk-forward validation loop. Key insights include handling zero-density and inactive counties via fallback strategies, blacklisting specific regions to improve robustness, and adapting tree models for relative metrics. Readers learn how to prevent temporal leakage, manage economic time-series anomalies, and structure a reproducible forecasting pipeline.",
+  "purpose": "baseline",
+  "competition_flow": "Loads county-level time-series data, transforms the target to relative change, engineers lag and rolling features, trains XGBoost models via walk-forward validation, applies fallback logic for inactive regions, and generates a submission file.",
+  "data_reading": [
+    "pd.read_csv on train.csv, test.csv, census_starter.csv, and sample_submission.csv from a local input directory."
+  ],
+  "data_processing": [
+    "Concatenates train and test, sorts by cfips and row_id, forward-fills county/state, extracts date components, creates cumulative time index, corrects outliers via threshold-based value adjustment, fills missing values with bfill, and clips target values during training."
+  ],
+  "features_engineering": [
+    "Lag features for target and active count, rolling mean features over windows of 2, 4, and 6, factorized state/county indices, relative change target, and fallback indicators for inactive/zero-density counties."
+  ],
+  "models": [
+    "XGBRegressor"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "pandas",
+    "numpy",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "reg:pseudohubererror",
+    "mae"
+  ],
+  "cv_strategy": "Walk-forward validation (time-series split) training on dcount < TS and validating on dcount == TS for TS in 29-37, with early_stopping_rounds=70.",
+  "ensembling": "Averages predictions from two identically configured XGBoost models trained on the full training window.",
+  "insights": [
+    "Transforming the target to relative change aligns better with the SMAPE metric than absolute values.",
+    "Fallback to the last known value significantly improves predictions for inactive or zero-density counties.",
+    "Blacklisting specific states and counties prevents model overfitting to noisy or irrelevant regions.",
+    "Time-series cross-validation is essential for temporal data to avoid leakage and simulate real forecasting conditions."
+  ],
+  "critical_findings": [
+    "SMAPE requires relative target transformation rather than absolute values to avoid division by zero and metric misalignment.",
+    "Some counties exhibit anomalies at specific timesteps that require manual threshold-based correction.",
+    "Zero-density counties must be handled separately to avoid misleading gradients and prediction instability."
+  ],
+  "what_did_not_work": [
+    "The author explicitly comments out objective='reg:squarederror', indicating it was tried but abandoned in favor of reg:pseudohubererror for better robustness to outliers."
+  ],
+  "source_url": "https://www.kaggle.com/code/titericz/better-xgb-baseline",
+  "votes": 1203
+}

@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 7th place by prioritizing targeted feature engineering and careful model selection over complex stacking pipelines. Key techniques included constructing 8 filtered datasets based on transaction timestamps and authorization flags, deriving interval and interaction features, and applying dimensionality reduction via SVD and Word2Vec on merchant/category sequences. The pipeline culminated in a blend of 12 LightGBM and 40 neural network models, with post-processing using isotonic regression and outlier thresholding. A late realization highlighted that isotonic regression and certain stacking configurations caused overfitting, emphasizing the value of simpler, well-tuned single models.",
+  "extensive_summary": "## Preprocessing & Data Preparation\nThe author sorted historical and new data by timestamp and constructed 8 distinct datasets by combining historical data, new data, and merchants data, with variations based on an `authorized_flag=1` filter. This multi-dataset approach allowed for targeted feature extraction across different transaction contexts.\n\n## Feature Engineering\nFeature creation was the core of the solution. Aggregation features were standard, but the author highlighted `purchase_amount_new` as a valuable addition. Interval features were computed as the difference between current and next `purchase_date` and `purchase_amount`. A strong interaction feature was derived from `new.purchase_date.max() / historical.purchase_date.max()`. For sequence data, the author applied TruncatedSVD to TF-IDF vectors of `card_id`'s `merchant|merchant_category` transaction sequences, reducing dimensionality to 5 components. Additionally, Word2Vec embeddings were generated for `merchant_id`, `merchant_category_id`, and `purchase_date`, followed by group-by aggregations (min/max/mean/std) per `card_id`. A transaction-based meta-feature approach used LightGBM to predict targets per transaction row, which were then grouped by `card_id` to yield card-level features, boosting CV/LB scores by 0.005~0.006. Feature selection was initially incremental but later switched to target permutation using a Kaggle kernel by ogrellier, ultimately yielding 12 feature sets ranging from 200 to 700 features.\n\n## Modeling & Training\nThe primary models were LightGBM and a simple 3-layer dense neural network implemented with Keras (`Sequential`, `Dense`, `Dropout`, `BatchNormalization`, `Adam` optimizer, MSE loss). The best single LightGBM model used 385 features, achieving a CV of 3.6144 and LB of 3.668. The neural network used a hidden architecture of 1024, 512, and 32 units with ReLU activations and 0.25 dropout rates. XGBoost, CatBoost, Ridge, KNN, and FFM were also tested but offered minimal gains over the primary models.\n\n## Ensembling & Post-processing\nThe final submission blended 12 LightGBM and 40 neural network models from Stage 1 stacking, with Stage 2 models also being LightGBM and neural networks. Post-processing involved isotonic regression, which provided a 0.005~0.006 boost on CV/LB but hurt the public leaderboard (PB) score. A combination with a non-outlier model using a binary model's optimal threshold yielded a smaller 0.001~0.002 boost across all metrics. Leaderboard probing with 100 submissions helped identify 24 public-test outliers and 6 non-outliers, though pseudo-labelling did not improve scores.\n\n## Key Insights & Lessons\nThe author noted that early-stage LightGBM models were surprisingly effective for a gold medal. A critical late discovery was that isotonic regression overfits on both CV and LB, and stacking with LightGBM/ExtraTrees as stage-2 models causes severe overfitting; switching stage-2 to neural networks or Ridge mitigates this. The author also questioned the necessity of stacking, observing that the best single model often outperforms complex stacking ensembles.",
+  "rank": 7,
+  "competition_flow": "Raw historical, new, and merchant transaction data were sorted by timestamp, split into 8 filtered datasets, and processed through extensive sequence-based feature engineering (SVD, Word2Vec, intervals, aggregations) before being fed into LightGBM and dense neural networks, which were stacked, blended, and post-processed with isotonic regression and outlier handling for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "sorted historical and new data by timestamp",
+    "created 8 datasets by merging historical, new, and merchants data with/without authorized_flag=1"
+  ],
+  "features_engineering": [
+    "aggregation features",
+    "interval features (days and purchase_amount difference to next transaction)",
+    "interaction features (new.purchase_date.max() / historical.purchase_date.max())",
+    "SVD on TF-IDF vectors of card_id's merchant|merchant_category transaction sequences (5 components)",
+    "Word2Vec embeddings for merchant_id, merchant_category_id, purchase_date with groupby min/max/mean/std per card_id",
+    "transaction-based meta-features via LightGBM grouped by card_id",
+    "target permutation feature selection yielding 12 sets of 200-700 features"
+  ],
+  "models": [
+    "LightGBM",
+    "3-layer dense neural network",
+    "XGBoost",
+    "CatBoost",
+    "Ridge",
+    "KNN",
+    "FFM"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "scikit-learn",
+    "gensim",
+    "keras"
+  ],
+  "loss_functions": [
+    "mean_squared_error"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Stacked 12 LightGBM and 40 neural network models in Stage 1, used LightGBM and neural networks as Stage 2 models, then blended them via averaging, followed by isotonic regression and a non-outlier model threshold combination for post-processing.",
+  "insights": [
+    "Early-stage LightGBM models are surprisingly effective for securing a gold medal.",
+    "Stacking can be counterproductive if the stage-2 model overfits, so using neural networks or Ridge for stage-2 is preferable.",
+    "The best single model often outperforms complex stacking ensembles."
+  ],
+  "critical_findings": [
+    "Isotonic regression overfits on both CV and LB despite boosting local scores.",
+    "Leaderboard probing with 100 submissions revealed 24 public-test outliers and 6 non-outliers.",
+    "Pseudo-labelling did not improve scores but helped determine a perfect threshold to override outliers."
+  ],
+  "what_did_not_work": [
+    "Target transformation using minmaxscaler to 0-1 range with xentropy boosting type and reversing to original range did not improve CV/LB.",
+    "XGBoost, CatBoost, Ridge, KNN, and FFM provided almost no improvement over stacking.",
+    "Pseudo-labelling failed to boost scores."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Feature selection with null importances",
+      "url": "https://www.kaggle.com/ogrellier/feature-selection-with-null-importances"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/discussion/82055"
+}

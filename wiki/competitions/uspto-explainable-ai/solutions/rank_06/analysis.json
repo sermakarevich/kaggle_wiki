@@ -1,0 +1,60 @@
+{
+  "summary": "The author achieved 6th place in a patent retrieval competition by replacing traditional machine learning models with a custom C++ search engine and a probabilistic validation metric. The core pipeline generated optimized search queries through a two-phase process: pre-calculating highly specific subquery candidates and refining them via beam search to maximize an approximate version of the leaderboard metric. Key technical decisions included aligning the validation data distribution with the test set by filtering on publication year and CPC codes, and using token frequency thresholds to prune the search space efficiently. The approach prioritized fast, rule-based query generation over heavy model training, demonstrating that careful metric approximation and candidate engineering can outperform complex ML pipelines in retrieval tasks.",
+  "extensive_summary": "## Validation Strategy and Metric Approximation\nThe author recognized that the competition's `AP'@50` metric was a flawed implementation that heavily penalized certain negatives. To enable fast local validation without rebuilding a massive Whoosh index, they designed a custom C++ searcher and derived an alternative metric (`score2`). By applying three constraints (no proximity operators, no score weighting, no wildcards), they simplified the retrieval problem. They modeled the inclusion of Potential Negatives using a binomial distribution probability mass function, calculating `score1` via random sampling of result patterns and `score2` via weighted summation. A probability of `p=0.2` was deliberately chosen for Potential Negatives to prevent optimistic validation scores.\n\n## Data Alignment and Filtering\nA critical step was aligning the validation set with the leaderboard test distribution. Initial filtering by publication year (>= 1975) caused score drift. Investigation revealed that design patents (US-D) were rarely in the training index but present in the LB test set, and often had empty `cpc_codes`. Adding the filter `len(cpc_codes) > 0` resolved the discrepancy, keeping the validation-to-LB score difference within 0.01.\n\n## Solution Pipeline\nThe query generation was split into two phases implemented entirely in C++ for speed:\n- **Phase 1: Subquery Candidate Generation**: The author engineered two candidate types. `n-shot subqueries` were pre-calculated and embedded; these use single or dual tokens/CPC codes to uniquely identify exactly one patent. `conjunctive subqueries` were generated on-the-fly by combining 2-3 tokens via AND. DFS explored combinations of CPC codes and tokens from title/abstract, claims, and description, applying strict frequency thresholds (<= 400k, <= 100k, <= 10k respectively) and pruning branches that included Certain Negatives.\n- **Phase 2: Beam Search Optimization**: Beam search (width W=100) combined subqueries using OR to maximize `score2(n, m, 0.2)`. Common tokens across subqueries were merged to conserve the token budget. The author found that increasing W yielded diminishing returns (~0.001 gain for 10x width), confirming that Phase 1 candidate quality was the primary driver of performance.\n\n## Key Takeaways\nThe solution demonstrates that in retrieval competitions with flawed or opaque metrics, building a fast, approximate local validator and focusing on heuristic candidate engineering often yields better results than training complex models. Aligning validation data distributions with the official test set is equally critical to avoid score leakage.",
+  "rank": 6,
+  "competition_flow": "Raw patent metadata was filtered and indexed in a custom C++ searcher; subquery candidates were generated via DFS and frequency filtering; beam search optimized OR-combined subqueries to maximize an approximate validation metric; final queries were submitted for each test patent.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered patents by publication year (>= 1975) and required non-empty CPC codes to align with the leaderboard test set",
+    "Applied token frequency thresholds for DFS exploration (title/abstract <= 400,000, claims <= 100,000, description <= 10,000)",
+    "Excluded proximity operators, score weighting, and wildcards to simplify validation constraints"
+  ],
+  "features_engineering": [
+    "Engineered two types of subquery candidates: 'n-shot subqueries' that uniquely identify single patents using single or dual tokens/CPC codes, and 'conjunctive subqueries' formed by combining 2-3 tokens via AND",
+    "Pre-calculated and embedded n-shot candidates while computing conjunctive candidates on-the-fly",
+    "Used token frequency limits and negative patent avoidance to prune the search space"
+  ],
+  "models": [],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Constructed a custom validation set of 2,500 patents (published since 1975 with non-empty CPC codes); used a custom C++ searcher and an alternative probabilistic metric (`score2`) to approximate the flawed `AP'@50` metric; applied validation constraints (no proximity operators, no score weighting, no wildcards) and set the Potential Negative inclusion probability to `p=0.2` to prevent optimistic scores.",
+  "ensembling": "",
+  "insights": [
+    "Aligning validation data distribution with the leaderboard test set is critical to prevent score leakage and ensure reliable local optimization.",
+    "Approximating a flawed metric like `AP'@50` with a probabilistic binomial model enables fast, reliable local validation without full re-indexing.",
+    "Beam search width has diminishing returns; a width of 100 was sufficient, and combining subqueries with common tokens efficiently saves token budget.",
+    "Pre-calculating 'n-shot' subqueries that uniquely identify single patents significantly accelerates candidate generation and improves search efficiency."
+  ],
+  "critical_findings": [
+    "The competition's `AP'@50` metric is a flawed implementation that heavily penalizes certain negatives, making probabilistic approximation necessary for practical validation.",
+    "Design patents (US-D) are rarely included in the training index but are present in the leaderboard test set, necessitating a CPC code filter to align distributions.",
+    "Increasing beam search width by a factor of 10 only improved the validation score by ~0.001, showing that candidate quality (Phase 1) matters more than search breadth (Phase 2)."
+  ],
+  "what_did_not_work": [
+    "Using `NOT` operators to eliminate negatives was considered but abandoned due to implementation time constraints.",
+    "Hill climbing and simulated annealing for Phase 2 performed worse than simple beam search and random candidate replacement.",
+    "Deep optimization of Phase 2 alone yielded less than 0.01 validation improvement, shifting focus to Phase 1 candidate generation."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/sash2104/kaggle-uspto-public",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on AND operator implication",
+      "url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/516104"
+    },
+    {
+      "description": "Discussion on AP'@50 metric flaws",
+      "url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/499981#2791642"
+    },
+    {
+      "description": "Discussion on validation query construction",
+      "url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/501169"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522202"
+}

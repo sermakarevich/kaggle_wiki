@@ -1,0 +1,73 @@
+{
+  "overall_summary": "The American Express Default Prediction competition required robust handling of tabular financial data with significant class imbalance and temporal drift. Winning approaches predominantly relied on heavy ensembles of tree-based models (LightGBM, CatBoost) and neural networks (Transformers, GRUs), heavily augmented by rigorous feature engineering, knowledge distillation, and leak-free cross-validation strategies.",
+  "competition_flows": [
+    "Raw data is preprocessed with zero-filling for missing values and sequence padding, fed into a heavy ensemble of LightGBM and a PyTorch neural network, and submitted as the final prediction.",
+    "Raw data is processed using GPU-accelerated RAPIDS cuDF for feature engineering, followed by feature selection via XGBoost importance and RAPIDS FIL permutation importance; a LightGBM model is trained and used to generate soft labels for knowledge distillation into a 4-layer Transformer with a GRU head, both models are tuned via Nested K-Fold CV, and their predictions are averaged across 5 seeds each to form a 50/50 ensemble submission.",
+    "Raw data was joined train/test, cleaned with custom noise removal, expanded via brute-force feature engineering (~7k features), reduced to ~2.5k features through multi-stage permutation and forward selection, trained on DART LightGBM with a temporal normalization trick, and submitted via a power rank blend with client-statement-specific post-processing."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "fillna(0) for missing values",
+    "nn.utils.rnn.pack_padded_sequence for padding variable-length sequences",
+    "Joined train and test to prevent leakage",
+    "Removed noise via a custom \"isle\" identification algorithm",
+    "Unified customer IDs",
+    "Created an internal subset feature based on the last statement month",
+    "Established a unified kfold/holdout split",
+    "Separated columns by type to minimize memory usage",
+    "Applied temporal normalization by computing mean/std by dt_month and subset, removing the last statement per client to avoid leakage while effectively doubling training rows"
+  ],
+  "features_engineering": [
+    "GPU-accelerated groupby aggregations via RAPIDS cuDF",
+    "Feature selection via XGBoost feature importance and RAPIDS FIL permutation importance",
+    "Brute-force aggregations (last, mean, std, median, min, max, nunique)",
+    "Diffs, ratios, and lags (1,2,3,6,11)",
+    "Special transforms (ewm, count_month_enc, monotonic_increase, diff_mean, major_class, normalization, top/bottom outlier)",
+    "PCA (horizontal/vertical) and horizontal combinations",
+    "Temporal normalization features",
+    "Final subset contained ~2,500 features"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Network",
+    "Neural Network Transformer",
+    "GRU",
+    "XGBoost",
+    "LightGBM Dart",
+    "DART LightGBM",
+    "GBDT LightGBM",
+    "CatBoost"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "LightGBM",
+    "XGBoost",
+    "RAPIDS cuDF",
+    "RAPIDS FIL",
+    "TensorFlow",
+    "CatBoost"
+  ],
+  "loss_functions": [
+    "cross_entropy"
+  ],
+  "cv_strategies": [
+    "Nested K-Fold CV (10 outer folds, each split into 10 inner folds) to generate leak-free OOF and test predictions for hyperparameter tuning.",
+    "Standard 5-fold CV split by client ID with a unified presplit to align team members, plus a 20% holdout group for blending tests. Time-series CV was used for doubtful features (train on first 6 months, validate on last 6)."
+  ],
+  "ensembling": [
+    "A heavy ensemble combining LightGBM and a neural network was used for the final submission.",
+    "The final submission is a 50/50 weighted average of predictions from the LightGBM and Transformer models, with each model's predictions averaged across 5 different seeds and slight architectural variations.",
+    "Power (2) rank blend of DART LightGBM, GBDT LightGBM, and Catboost models, with a separate 300-feature model exclusively for clients with <=2 statements whose predictions were resorted within their initial ranking group to preserve the final ranking."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 1 (1st solution(update github code)): The author attributes their 1st place finish partly to luck rather than purely deterministic methods.",
+    "Rank 14 (14th Place Gold \u2013 NN Transformer using LGBM Knowledge Distillation): Using knowledge distillation from a trained LightGBM allows the Transformer to learn the test data distribution effectively.",
+    "Rank 14 (14th Place Gold \u2013 NN Transformer using LGBM Knowledge Distillation): Nested K-Fold CV is essential for creating a leak-free validation score when tuning complex ensembles on tabular data.",
+    "Rank 2 (2nd place solution - team JuneHomes (writeup)): High min_data_in_leaf was critical for aligning CV with LB.",
+    "Rank 2 (2nd place solution - team JuneHomes (writeup)): Temporal normalization with a shifted target effectively handled data drift and improved generalization.",
+    "Rank 2 (2nd place solution - team JuneHomes (writeup)): Stacking and massive blending consistently degraded the public leaderboard score despite working well on local holdout sets."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "summary": "The author secured 1st place in an Optiver financial competition by combining a CatBoost model, a GRU network, and a Transformer encoder, weighted at 0.5, 0.3, and 0.2 respectively. The pipeline relies on a carefully engineered set of 300 features, heavily leveraging group-based aggregations over seconds_in_bucket and rank statistics. A critical component of the approach is an online learning strategy that retrains the models every 12 days, coupled with a weighted-mean post-processing step to align predictions with the competition metric. The author emphasizes that memory-efficient data loading and strict feature selection were essential to enable this iterative training workflow.",
+  "extensive_summary": "## Overview & Validation\nThe solution achieves a private leaderboard score of 5.4030 through a weighted ensemble of CatBoost, GRU, and Transformer models. The validation strategy is straightforward: training on the first 400 days with the last 81 days held out, which closely mirrored the public/private leaderboard split.\n\n## Feature Engineering & Selection\nThe final feature set consists of exactly 300 features, selected via CatBoost feature importance to balance performance with memory constraints. Beyond standard inputs like raw price, mid price, imbalance, rolling, and historical target features, the author introduces highly effective group-based aggregations. Features are grouped by seconds_in_bucket (binned into <300, <480, and otherwise) to compute expanding means, first-ratio, and rank statistics. These grouped features significantly boost model performance by capturing temporal dynamics within specific market intervals.\n\n## Model Architecture & Training\n- **CatBoost:** Trained conventionally without complex modifications.\n- **GRU:** Processes a tensor of shape (batch_size, 55 time steps, dense_feature_dim) through 4 GRU layers, outputting predictions for each time step.\n- **Transformer:** Takes a tensor of shape (batch_size, 200 stocks, dense_feature_dim) and passes it through 4 transformer encoder layers. A simple zero-mean normalization trick on the output (out - out.mean(1, keepdim=True)) proved beneficial.\n- **Online Learning:** Models are retrained every 12 days (up to 5 times). To manage memory, the author saves training data as one HDF5 file per day and loads it sequentially day-by-day, avoiding the memory spike of concatenating historical and online data.\n\n## Post-Processing & Ensembling\nThe final submission uses a weighted ensemble (CatBoost: 0.5, GRU: 0.3, Transformer: 0.2) with weights optimized on the validation set. A crucial post-processing step subtracts a weighted-mean from the predictions based on stock_weights, which outperforms simple average-mean subtraction. The author notes that the final submission was submitted at the last minute (overtime) and skipped the final online training update due to inference time constraints, estimating a slightly better score (~5.400) was possible.",
+  "rank": 1,
+  "competition_flow": "Raw financial data is loaded day-by-day from HDF5 files, processed into 300 grouped and rank-based features, fed into a CatBoost/GRU/Transformer ensemble, retrained online every 12 days, and finally adjusted via weighted-mean post-processing before submission.",
+  "data_reading": [
+    "Data is loaded sequentially from HDF5 files (one per day) using h5py and numpy, with feature grouping and aggregation logic implemented via polars."
+  ],
+  "data_processing": [
+    "Grouped aggregations over seconds_in_bucket (expanding mean, first-ratio, rank)",
+    "Feature selection to top 300 via CatBoost importance",
+    "Online retraining every 12 days",
+    "Weighted-mean post-processing subtraction"
+  ],
+  "features_engineering": [
+    "Grouped expanding mean and first-ratio features over seconds_in_bucket bins",
+    "Rank features grouped by seconds_in_bucket",
+    "Raw price, mid price, imbalance features, rolling features, historical target features",
+    "Stock weight mappings for post-processing"
+  ],
+  "models": [
+    "CatBoost",
+    "GRU",
+    "Transformer"
+  ],
+  "frameworks_used": [
+    "catboost",
+    "polars",
+    "numpy",
+    "h5py"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Train on first 400 days and holdout last 81 days.",
+  "ensembling": "Weighted ensemble of CatBoost (0.5), GRU (0.3), and Transformer (0.2) with validation-set-searched weights, followed by subtracting a weighted-mean based on stock weights.",
+  "insights": [
+    "Online learning and post-processing are critical for maximizing the final score.",
+    "Grouping features by seconds_in_bucket captures highly predictive temporal market dynamics.",
+    "Strict feature selection to 300 features is necessary to enable memory-efficient online retraining."
+  ],
+  "critical_findings": [
+    "The best score was achieved by skipping the final online training update due to inference time limits, suggesting a trade-off between training frequency and inference latency.",
+    "Weighted-mean post-processing significantly outperforms average-mean subtraction for this metric.",
+    "Memory-efficient day-by-day HDF5 loading is essential to avoid OOM errors during online learning."
+  ],
+  "what_did_not_work": [
+    "Ensemble with 1D CNN or MLP.",
+    "Multi-days input for GRU models.",
+    "Larger transformer architectures like DeBERTa.",
+    "Predicting target bucket mean by GBDT."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/487446"
+}

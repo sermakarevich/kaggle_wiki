@@ -1,0 +1,68 @@
+{
+  "summary": "The author recovered the true chronological order of the competition's `time_id` by reverse-engineering tick sizes and applying t-SNE to a compressed price matrix. This temporal reconstruction enabled proper time-series cross-validation and the creation of powerful nearest-neighbor aggregation features across similar time-ids and stocks. The final solution blended LightGBM, an MLP, and a simplified 1D-CNN, with the NN-derived features providing the primary score improvement. Adversarial validation was used to detect temporal covariate shifts, leading to targeted feature transformations like ranking and log1p to stabilize predictions.",
+  "extensive_summary": "## Recovering Temporal Order\nThe competition data provided normalized prices, but the author demonstrated that real prices could be recovered using the minimum `tick size` (`0.01 / tick`). By building a `time_id` x `stock_id` price matrix, filling NaNs with the mean, and applying `minmax_scale`, the data was compressed to one dimension using `t-SNE` (`n_components=1`, `perplexity=400`, `n_iter=2000`). This successfully recovered the chronological order of `time_id`, which was verified against real market data (yfinance) for the period 2020/1/1~2021/3/31. The direction was corrected using a known stock (id61 = AMZN). This recovered order was critical for constructing valid time-series validation sets and detecting covariate shifts, though it was not used directly in test-time features due to uncertainty.\n\n## Nearest Neighbor Feature Engineering\nLeveraging the recovered temporal order, the author introduced nearest-neighbor aggregation as the core feature engineering strategy. Using `NearestNeighbors` with L1 distance on the scaled price matrix, they identified N=2,3,5,10,20,40 similar time-ids and stocks. Features like `book.log_return1.realized_volatility` and tau were aggregated across these neighbors using `np.mean`. Cross-aggregations were also computed, such as the average tau of 20 similar stocks with similar volatility in the 5 closest time-ids. This approach yielded approximately 600 features total, with 360 being NN-derived, and drove the majority of the score improvement.\n\n## Feature Processing & Validation\nAdversarial validation was applied to identify features exhibiting temporal covariate shifts. The author found that `trade.order_count` and `book.total_volume` shifted remarkably over time, so they were converted to ranks within the same `time_id` instead of using raw values. Additionally, `np.log1p` was applied to highly skewed features to mitigate the impact of potential outliers during inference. These transformations were noted as primarily reducing the risk of leaderboard shakiness rather than directly boosting public scores.\n\n## Modeling & Ensembling\nThe final prediction pipeline blended three models: `LightGBM`, `MLP`, and a simplified `1D-CNN` (inspired by MoA's 2nd place solution). The author avoided pretrained models to allow test data usage for feature calculation. The neural network component was trained on 10 different seeds, and the top 5 models with the best validation scores were cherry-picked for final predictions. The ensemble of these three architectures formed the submission.",
+  "rank": 1,
+  "competition_flow": "Raw parquet book/trade data -> recover time-id order via tick-size and t-SNE -> compute nearest-neighbor aggregation features across similar time-ids/stocks -> apply rank/log1p transformations based on adversarial validation -> train LightGBM, MLP, and 1D-CNN -> blend predictions for submission.",
+  "data_reading": [
+    "pd.read_parquet for book_train.parquet files, extracting columns time_id, ask_price1, ask_price2, bid_price1, bid_price2."
+  ],
+  "data_processing": [
+    "Recovered real prices using tick size (0.01 / tick), pivoted to time_id x stock_id matrix, filled NaNs with mean, applied minmax_scale, used t-SNE (n_components=1, perplexity=400, n_iter=2000) to recover time-id order, corrected direction using stock 61 (AMZN), applied np.log1p to skewed features, converted covariate-shifted features (trade.order_count, book.total_volume) to ranks within time-id."
+  ],
+  "features_engineering": [
+    "Nearest-neighbor aggregation features using NearestNeighbors (L1 distance) on scaled price matrix to find N=2,3,5,10,20,40 similar time-ids/stocks; aggregated features like book.log_return1.realized_volatility and tau across neighbors; created ~600 features total, 360 from NN; cross-aggregations like average tau of 20 similar stocks with similar volatility in 5 closest time-ids."
+  ],
+  "models": [
+    "LightGBM",
+    "MLP",
+    "1D-CNN"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "joblib",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold time-series cross-validation with 10% validation per fold, constructed using the reverse-engineered time-id order.",
+  "ensembling": "Blended predictions from LightGBM, MLP, and a 1D-CNN, with the neural network component trained on 10 different seeds and the top 5 models cherry-picked for final predictions.",
+  "insights": [
+    "Recovering the true chronological order of time-id via tick-size and t-SNE is crucial for proper time-series validation and feature engineering.",
+    "Nearest-neighbor aggregation across similar time-ids and stocks provides a massive boost by leveraging temporal and cross-sectional similarity in volatility prediction.",
+    "Adversarial validation effectively identifies features that shift over time, allowing for targeted transformations like ranking to improve robustness."
+  ],
+  "critical_findings": [
+    "The competition's normalized prices can be reverse-engineered to real prices using the minimum tick size, enabling accurate temporal reconstruction.",
+    "Using future time-id information (via recovered order) for nearest-neighbor feature aggregation significantly improved scores, despite not being directly usable in production.",
+    "A simplified 1D-CNN architecture performed surprisingly well on this tabular/time-series financial task, matching results from other competitions."
+  ],
+  "what_did_not_work": [
+    "Domain-specific features like beta coefficients.",
+    "TabNet due to excessive training time.",
+    "Training neural networks on residuals (target - book.log_return.realized_volatility).",
+    "Dimensionality reduction features."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tuero/perturbations-differential-pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/teddykoker/torchsort",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/nyanp/optiver-realized-volatility-prediction",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's public 2nd place solution notebook",
+      "url": "https://www.kaggle.com/nyanpn/public-2nd-place-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/discussion/274970"
+}

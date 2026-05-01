@@ -1,0 +1,77 @@
+{
+  "summary": "The author achieved 3rd place using a straightforward 2.5D architecture combining an EfficientNet backbone with Temporal Shift Module (TSM) blocks and a simple 1D UNet head. Key training innovations include pretraining on ball detection annotations, designing 1D Gaussian heatmap labels with a binary evaluation mask, applying manifold mixup, and customizing focal loss alpha weights to handle severe class imbalance. Inference leverages custom multi-threaded video loading, multi-scale processing, and strategic edge-dropping to improve prediction stability. The final score was boosted by ensembling six models with varied backbone depths, image sizes, and sequence lengths.",
+  "extensive_summary": "## Model Architecture & Training Strategy\nThe solution centers on a 2.5D model using an EfficientNet backbone integrated with TSM (Temporal Shift Module) blocks, followed by a lightweight 1D UNet head. LayerNorm was deliberately chosen over BatchNorm in the UNet to prevent convergence issues caused by small batch sizes. Training begins with a relatively short clip (32 frames) and fine-tunes on longer sequences (128 frames) with a frozen backbone to manage GPU memory constraints. LR warmup, EMA, gradient checkpointing, and mixed precision (float16) are applied throughout.\n\n## Labeling, Sampling & Pretraining\nLabels are constructed as 1D Gaussian heatmaps \u00b15 frames around each event, accompanied by a binary mask indicating the evaluation interval. The dataset is sampled with a strict 50/50 positive-to-negative ratio. Before the main task, the model is pretrained on ball detection using annotations from the SoccerNet tracking dataset (or ~20,000 self-annotated frames), outputting a 2D Gaussian heatmap at 1/32 resolution.\n\n## Loss & Optimization\nThe primary loss is focal loss, but the alpha factor is dynamically adjusted per class based on sample counts using an effective number formula inspired by class balanced loss. This modification stabilizes training, particularly for underrepresented classes like challenge and throwin events.\n\n## Inference & Post-processing\nVideo decoding is handled via a custom multi-threaded implementation using `imutils` and `cv2.VideoCapture` to bypass standard dataloader bottlenecks. Inference runs across three image sizes [(540, 960), (480, 800), (360, 640)] with resizing performed on the GPU for speed. Since predictions near window edges are unreliable, the model drops the outer frames and retains only the center 48 of every 64-frame window. Post-processing applies NMS with thresholds [12, 6, 6] for challenge, play, and throwin respectively.\n\n## Ensembling & Results\nA single best model (EfficientNet-b2, 360x640, seq_len=128) scores 0.768. The final submission ensembles six models trained with different combinations of backbone depth (b2/b3/b4), image size, and sequence length (32/64/128), pushing the score to 0.827.",
+  "rank": 3,
+  "competition_flow": "Raw video frames are loaded via custom multi-threaded dataloaders, processed through multi-scale EfficientNet-TSM models with 1D UNet heads, and predictions are post-processed with edge-dropping and NMS before being ensembled across 6 model variants to produce the final submission.",
+  "data_reading": [
+    "cv2.VideoCapture + imutils multi-threading + PyTorch dataloaders"
+  ],
+  "data_processing": [
+    "Multi-scale resizing [(540, 960), (480, 800), (360, 640)]",
+    "Cast images to float16",
+    "RandomHorizontalFlip, RandomRotation, ColorJitter",
+    "Manifold mixup on image-wise features",
+    "Pretraining on SoccerNet ball annotations",
+    "1D Gaussian heatmap labels \u00b15 frames with binary evaluation mask"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet (b2, b3, b4)",
+    "TSM (Temporal Shift Module)",
+    "1D UNet"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "imutils",
+    "cv2"
+  ],
+  "loss_functions": [
+    "focal loss (with custom alpha weighting)"
+  ],
+  "cv_strategy": ":[",
+  "ensembling": "The author ensembles 6 models trained with varying combinations of EfficientNet depths (b2/b3/b4), image sizes, and sequence lengths, applying NMS with thresholds [12, 6, 6] to the predictions before final aggregation.",
+  "insights": [
+    "LayerNorm is preferred over BatchNorm in the UNet head to ensure convergence with small batch sizes.",
+    "Adjusting focal loss alpha based on class sample counts effectively stabilizes training for highly imbalanced tasks.",
+    "Dropping edge predictions from overlapping inference windows significantly improves accuracy.",
+    "Multi-scale inference combined with GPU-side resizing mitigates video decoding bottlenecks."
+  ],
+  "critical_findings": [
+    "Pretraining on ball detection annotations improved pretrain metrics but did not significantly impact the final competition score.",
+    "Feeding the ball heatmap as an additional input to the model yielded no successful results.",
+    "Transformer-based heads like ActionFormer or VideoMAE underperformed compared to the simpler 1D UNet architecture."
+  ],
+  "what_did_not_work": [
+    "Crop around ball area",
+    "Crop out no player area",
+    "Feed ball heatmap as additional input",
+    "Transformer head like ActionFormer or VideoMAE",
+    "Larger backbone",
+    "Pseudo label"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/MIT-HAN-LAB/temporal-shift-module",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/SoccerNet/sn-tracking",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/cybertronai/gradient-checkpointing",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/PyImageSearch/imutils",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/360236"
+}

@@ -1,0 +1,114 @@
+{
+  "summary": "The team secured 1st place by combining a diverse ensemble of 8 models, including LightGBM, MLP, DeBERTa variants, Ridge, and TextCNN, trained on a rich mix of typing behavior logs and reconstructed essay text. They engineered extensive time-series features (pause durations, latency aggregations) and text features (char-level TF-IDF, n-grams, paragraph aggregations), while also leveraging predictions from external essay scoring datasets as strong meta-features. Key technical decisions included using a custom `plr` embedder in LightAutoML, applying PCA to fixed-interval time statistics, and carefully weighting the final ensemble with a learned intercept.",
+  "extensive_summary": "## Ensemble Architecture & Model Selection\nThe solution relies on a carefully weighted ensemble of eight models, blending traditional machine learning with deep learning. The core components include multiple LightGBM models, an MLP via LightAutoML, a LightAutoML denselight model, a Ridge regression model, a TextCNN, and DeBERTa variants (base and xsmall). The team leveraged the `silver-bullet` and `KAA_model2` architectures as foundational baselines, adapting them with custom feature sets and tuning.\n\n## Feature Engineering & Data Processing\nA major focus was extracting rich signals from typing logs and essay text. Time-series features were engineered by calculating time differences, latency aggregations, and pause durations binned into specific intervals (e.g., 0.5-1s, 1-1.5s). To reduce dimensionality and decorrelate features, PCA factors were computed on fixed 60-second intervals. Text processing involved reconstructing essays using external constructors, replacing letters with 'q' for external dataset training, and applying `TfidfVectorizer` with a custom `word_tokenize` function. Crucially, using `analyzer=\"char\"` for TF-IDF significantly boosted performance. Paragraph and sentence aggregations were also computed using functions like `split_essays_into_paragraphs`.\n\n## External Data & Meta-Features\nThe team heavily utilized external datasets (FB3, FB2, AES, IELTS) by replacing letters with 'q' and training Ridge, TextCNN, and DeBERTa-v3-xsmall models on them. Predictions from these external models served as highly predictive meta-features, providing a substantial score boost when integrated. Additionally, KNN regressor predictions based on word length statistics, text_change metrics, and punctuation-only TF-IDF were added as strong supplementary features.\n\n## Key Technical Insights & Lessons\nSeveral non-obvious decisions proved critical. The `plr` embedder in LightAutoML (`nn_params={\"cont_embedder\": \"plr\"}`) improved both CV and public LB scores. Lowercase reconstructed essays performed comparably to base/large models for DeBERTa, while uppercase reconstruction slightly degraded scores. Training a language model from scratch on a custom small vocabulary (punctuation + 'q'*n) failed to push scores below 0.63, and adding pseudo-labeled Feedback 2/3 data yielded no gains. The final submission combined all models with precise weights and an intercept of -0.200474 to maximize ensemble performance.",
+  "rank": 1,
+  "competition_flow": "Raw typing logs and essay text were processed into time-series aggregations, text features (TF-IDF, n-grams), and reconstructed essay inputs, which were fed into a diverse ensemble of gradient boosting, neural networks, and linear models, then weighted and combined with an intercept for final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Text cleaning (replacing '.' with ' .', lowercase conversion, replacing letters with 'q' for external data)",
+    "Essay reconstruction using external constructors",
+    "Time-series feature calculation (time differences, pause durations binned into intervals)",
+    "PCA for time features",
+    "Custom tokenization for external data"
+  ],
+  "features_engineering": [
+    "Time-series aggregations (time_diff, latency max/min, pause durations in specific bins)",
+    "Text features (nonspace ngrams, CountVectorizer, char-level TFidfVectorizer, paragraph/sentence aggregations)",
+    "External data predictions (FB3, FB2, AES, IELTS)",
+    "PCA factors on fixed 60s intervals",
+    "KNN regressor predictions on word lengths/text_change/punctuation TF-IDF"
+  ],
+  "models": [
+    "LightGBM",
+    "MLP",
+    "DeBERTa-v3-base",
+    "DeBERTa-v3-xsmall",
+    "Ridge",
+    "TextCNN",
+    "LightAutoML denselight"
+  ],
+  "frameworks_used": [
+    "LightAutoML",
+    "scikit-learn",
+    "pandas"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "StratifiedKFold with 5 folds, stratified on (train['score'] * 2).astype(int). Some models also used 10-fold CV.",
+  "ensembling": "Weighted average of 8 models with specific weights and an intercept of -0.200474.",
+  "insights": [
+    "Character-level TF-IDF analyzer significantly boosts performance.",
+    "Using a plr embedder in LightAutoML improves CV and public LB.",
+    "External dataset predictions are highly valuable features.",
+    "Reconstructed essays with lowercase text work well for DeBERTa."
+  ],
+  "critical_findings": [
+    "Training a language model from scratch on a custom small vocabulary (punctuation + 'q'*n) failed to improve scores.",
+    "Adding pseudo-labeled Feedback 2/3 data did not help.",
+    "Using a constructor that doesn't output uppercase slightly worsened scores."
+  ],
+  "what_did_not_work": [
+    "Training LM with small vocabulary from scratch",
+    "Text CNN (CV ~0.63)",
+    "Other NN architectures (RNN, Transformers)",
+    "Adding pseudo-labeled data",
+    "Changing base model to large",
+    "Adding specific tokens like ['q' * n]"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "LGBM and NN on sentences reference",
+      "url": "https://www.kaggle.com/code/alexryzhkov/lgbm-and-nn-on-sentences"
+    },
+    {
+      "description": "Essay constructor reference",
+      "url": "https://www.kaggle.com/code/kawaiicoderuwu/essay-contructor"
+    },
+    {
+      "description": "Time-series space aggregations reference",
+      "url": "https://www.kaggle.com/code/abdullahmeda/enter-ing-the-timeseries-space-sec-3-new-aggs"
+    },
+    {
+      "description": "Feature engineering sentence/paragraph features reference",
+      "url": "https://www.kaggle.com/code/hiarsl/feature-engineering-sentence-paragraph-features"
+    },
+    {
+      "description": "Revealing hidden words essay constructor",
+      "url": "https://www.kaggle.com/code/jasonheesanglee/updated-75-35-acc-revealing-hidden-words"
+    },
+    {
+      "description": "Silver-bullet single model reference",
+      "url": "https://www.kaggle.com/code/awqatak/silver-bullet-single-model-165-features"
+    },
+    {
+      "description": "Fast essay constructor reference",
+      "url": "https://www.kaggle.com/code/yuriao/fast-essay-constructor"
+    },
+    {
+      "description": "Transformer architecture reference",
+      "url": "https://www.kaggle.com/competitions/predict-student-performance-from-game-play/discussion/420217"
+    },
+    {
+      "description": "Team disqualification discussion",
+      "url": "https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/discussion/469199"
+    },
+    {
+      "description": "External dataset: Feedback Prize 3",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-english-language-learning"
+    },
+    {
+      "description": "External dataset: CommonLit",
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries"
+    },
+    {
+      "description": "External dataset: Automated Essay Scoring",
+      "url": "https://www.kaggle.com/datasets/thevirusx3/automated-essay-scoring-dataset"
+    },
+    {
+      "description": "External dataset: IELTS Writing",
+      "url": "https://www.kaggle.com/datasets/mazlumi/ielts-writing-scored-essays-dataset"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/discussion/467154"
+}

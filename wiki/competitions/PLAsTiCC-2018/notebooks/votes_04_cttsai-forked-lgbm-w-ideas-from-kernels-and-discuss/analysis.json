@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook implements a LightGBM baseline for the PLAsTiCC-2018 astronomical transient classification competition, focusing on time-series feature engineering and memory-efficient inference. It extracts aggregated flux statistics and applies the tsfresh library to capture periodicity and distributional properties across multiple passbands. Class imbalance is addressed by manually weighting classes 15 and 64, while an unseen class (99) is handled via probability complementation. The pipeline uses 5-fold stratified cross-validation with early stopping and averages fold predictions before grouping by object_id for the final submission. Readers should learn how to adapt tsfresh for multi-passband light curves, implement custom multi-class weighted log-loss metrics, and manage large-scale test inference with chunking.",
+  "purpose": "baseline",
+  "competition_flow": "Loads training and test CSVs, extracts time-series and aggregated flux features using tsfresh and custom math, trains a LightGBM classifier with 5-fold stratified CV and early stopping, averages fold predictions, computes class 99 probability, and outputs a grouped submission CSV.",
+  "data_reading": [
+    "pd.read_csv for training_set.csv and test_set.csv",
+    "process_meta reads training_set_metadata.csv and test_set_metadata.csv, computing Haversine distances and host galaxy photoz features"
+  ],
+  "data_processing": [
+    "Chunked test reading (chunksize=5000000) to prevent memory overflow",
+    "fillna(0) for missing values",
+    "Custom flux ratio calculations (flux_ratio_sq, flux_by_flux_ratio_sq) and derived differences",
+    "Haversine distance computation for spatial coordinates",
+    "Grouping final predictions by object_id and taking the mean"
+  ],
+  "features_engineering": [
+    "Aggregations (min, max, mean, median, std, skew, sum) on flux, flux_err, detected, flux_ratio_sq, and flux_by_flux_ratio_sq",
+    "Custom flux features: flux_w_mean, flux_diff1, flux_diff2, flux_diff3",
+    "tsfresh time-series features on flux, flux_by_flux_ratio_sq, passband, and mjd (FFT coefficients, kurtosis, skewness, longest strikes above/below mean, mean changes)",
+    "Metadata features: Haversine distance, hostgal_photoz_certain",
+    "mjd_diff_det computed as max(mjd) - min(mjd) for detected objects"
+  ],
+  "models": [
+    "LightGBM (LGBMClassifier)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "scikit-learn",
+    "tsfresh",
+    "numba",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "multi_weighted_logloss (custom multi-class weighted log loss)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=1) with early stopping (50 rounds)",
+  "ensembling": "Averages out-of-fold predictions across 5 LightGBM folds, computes class 99 probability via the complement of other class probabilities, scales it by 0.14 and normalizes it, then groups final predictions by object_id taking the mean.",
+  "insights": [
+    "Using tsfresh with FFT coefficients effectively captures periodicity in multi-passband astronomical light curves.",
+    "Weighting classes 15 and 64 by 2 mitigates class imbalance for rare transients.",
+    "Computing class 99 probability via the complement of other class probabilities provides a practical workaround for unseen classes.",
+    "Chunking test data prevents memory overflow during large-scale inference."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cttsai/forked-lgbm-w-ideas-from-kernels-and-discuss",
+  "votes": 233
+}

@@ -1,0 +1,58 @@
+{
+  "summary": "The authors solved a nuclei instance segmentation task by predicting touching borders alongside masks, using a custom combined loss to mitigate pixel imbalance, and training deep encoder-decoder architectures. They designed task-specific augmentations, including channel shuffling and nucleus copying, to handle overlapping cells and prevent overfitting on a small dataset. Postprocessing combined watershed segmentation, morphological features, and a LightGBM model to filter and threshold candidates, ultimately achieving first place with a single model and simple mask averaging.",
+  "extensive_summary": "## Target Design & Loss\nThe team shifted from predicting full masks with watershed lines to predicting only the borders between cells. This approach, combined with a custom loss function, prevented pixel imbalance from skewing results. For sigmoid-activated networks, they used a 2-channel target `(mask - border, border)` with `binary_crossentropy` + `soft_dice` per channel. For softmax-activated networks, they used a 3-channel target `(mask - border, border, 1 - mask - border)` with `categorical_crossentropy` + `soft_dice` (applied only to mask and border channels). Using softmax with empty borders improved nucleus separation, though it required additional networks trained on full masks to maintain MaP.\n\n## Augmentations & Training\nWith only hundreds of training images, the authors applied heavy, task-specific augmentations to prevent overfitting. These included CLAHE, sharpening, embossing, Gaussian noise, color-to-gray conversion, blur variants, contrast/brightness adjustments, random scaling/rotation/flipping, elastic/perspective/piecewise affine transforms, pincushion distortion, random HSV shifts, channel shuffling, and nucleus copying to simulate overlaps. Training used 256x256 random crops, a batch size of 16, Adam optimizer, and a learning rate capped at 1e-4 with decay. Preprocessing matched ImageNet standards per encoder.\n\n## Architecture & Postprocessing\nThe team abandoned simple encoders like VGG16 after they failed on ambiguous tissue/nucleus cases, opting instead for deeper architectures: DPN-92, Resnet-152, InceptionResnetV2, and Resnet101. Predictions were postprocessed using watershed segmentation and morphological features (solidity, circularity, convexity, area, neighbors median area, count). A second-level LightGBM model predicted the IoU with ground truth for each candidate, enabling dynamic threshold selection and removal of low-confidence candidates (IoU < 0.3 or 0.2). Test-time augmentations used standard flips and rotations (0, 90, 180, 270 degrees). Ensembling was performed by simply averaging masks before postprocessing.\n\n## Lessons & External Data\nThe authors noted that channel shuffling was likely critical due to the data's nature, and nucleus copying helped networks learn borders for overlapping cells. They also experimented with external datasets (janowczyk, nucleisegmentationbenchmark, isbi2009, BBBC020, TNBC), but found that some decreased the Public LB score and reduced confidence on color images. They explicitly warned against inverting images and remapping grayscale to random colors, as these caused incorrect stage 2 predictions.",
+  "rank": 1,
+  "competition_flow": "Raw microscopy images were processed with heavy task-specific augmentations and cropped to 256x256, then fed into deep UNet-like encoder-decoder networks trained with a combined cross-entropy and soft dice loss; predictions were postprocessed via watershed segmentation, morphological feature extraction, and a LightGBM thresholding model, with final masks averaged before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Heavy augmentations: CLAHE, sharpen, emboss, Gaussian noise, color to gray, inverting, remapping grayscale to random colors, blur/median/motion blur, contrast/brightness, random scale/rotate/flip, elastic/perspective/piecewise affine transforms, pincushion distortion, random HSV, channel shuffle, nucleus copying",
+    "Random crops: 256x256",
+    "Preprocessing: same as ImageNet depending on network",
+    "TTA: standard flips/rotations (0, 90, 180, 270)"
+  ],
+  "features_engineering": [
+    "Morphological features for LightGBM: solidity, circularity, convexity, area, neighbors median area, count"
+  ],
+  "models": [
+    "UNet-like encoder-decoder architectures",
+    "DPN-92",
+    "Resnet-152",
+    "InceptionResnetV2",
+    "Resnet101",
+    "LightGBM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "binary_crossentropy + soft_dice per channel (sigmoid/2-channel)",
+    "categorical_crossentropy + soft_dice per channel (softmax/3-channel)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Simple averaging of predicted masks before postprocessing.",
+  "insights": [
+    "Predicting only cell borders is more effective than predicting full masks with contours.",
+    "Using softmax activation with empty borders on masks better separates nuclei.",
+    "Channel shuffle augmentation is likely critical due to the nature of the microscopy data.",
+    "Nucleus copying helps networks learn accurate borders for overlapping cells.",
+    "Deeper encoders are mandatory; shallow architectures fail on ambiguous tissue/nucleus cases."
+  ],
+  "critical_findings": [
+    "Inverting images and remapping grayscale to random colors caused incorrect predictions in stage 2.",
+    "Adding external datasets (janowczyk, nucleisegmentationbenchmark, isbi2009, BBBC020, TNBC) decreased the Public LB score and reduced confidence on color images.",
+    "VGG16 completely failed on hard cases where tissue visually resembled nuclei."
+  ],
+  "what_did_not_work": [
+    "Inverting images",
+    "Remapping grayscale images to random color images",
+    "Simple encoders like VGG16",
+    "Some external datasets that decreased Public LB score"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/selimsef/dsb2018_topcoders",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2018/discussion/54741"
+}

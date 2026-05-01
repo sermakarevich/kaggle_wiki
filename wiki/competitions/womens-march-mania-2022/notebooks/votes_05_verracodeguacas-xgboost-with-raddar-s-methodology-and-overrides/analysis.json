@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook implements a submission-ready baseline for predicting win probabilities in women's college basketball tournaments, adapting a methodology originally used by a 2018 tournament winner. It demonstrates how to transform raw game logs into team-level seasonal statistics, engineer domain-specific features like effective shooting ratios and logistic regression-based team quality scores, and train an XGBoost regressor with a custom smooth loss function. The author shows how to convert point differential predictions into calibrated win probabilities using splines and apply strategic overrides based on seed differentials and team biases. Readers should learn how to handle asymmetric team perspectives, adapt proven sports analytics pipelines, and calibrate regression outputs for binary tournament outcomes.",
+  "purpose": "baseline",
+  "competition_flow": "Loads regular season and tournament game logs, aggregates team statistics and logistic regression quality scores, trains an XGBoost regressor with a custom loss function, converts point differential predictions to win probabilities via splines, applies seed-based overrides, and generates two CSV submissions.",
+  "data_reading": [
+    "Reads CSV files (WNCAATourneyDetailedResults.csv, WNCAATourneySeeds.csv, WRegularSeasonDetailedResults.csv) using pandas.",
+    "Parses Season and TeamID strings from the sample submission ID column using string slicing."
+  ],
+  "data_processing": [
+    "Duplicates data to view each game from both team perspectives, swapping home/away labels and normalizing location to integers (-1, 0, 1).",
+    "Calculates point differentials, fills missing quality scores with 0.2, clips regression predictions to [-30, 30], and applies post-processing splines and manual overrides."
+  ],
+  "features_engineering": [
+    "Computes per-team seasonal mean aggregates of box score stats (FGM, FGA, 3PM, OR, Ast, TO, Stl, PF).",
+    "Creates derived ratios (EFFG, EFFG3, DARE, TOQUETOQUE) for shooting efficiency and turnover dynamics.",
+    "Generates team quality scores using per-season logistic regression coefficients normalized and exponentiated.",
+    "Extracts seed values, computes seed differentials, and merges opponent statistics."
+  ],
+  "models": [
+    "XGBoost (gbtree)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "xgboost",
+    "scikit-learn",
+    "scipy",
+    "statsmodels",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "Custom Cauchy-like objective approximating MAE gradient/hessian"
+  ],
+  "cv_strategy": "Repeated K-Fold cross-validation: 5-fold splits repeated 13 times with shuffling (KFold(n_splits=5, shuffle=True, random_state=i)).",
+  "ensembling": "Averages predictions across 13 repeated CV runs, applies UnivariateSpline calibration to map regression outputs to win probabilities, clips probabilities, and applies manual seed/team overrides before final submission.",
+  "insights": [
+    "Asymmetric team perspectives are necessary to correctly frame regression targets for game outcomes.",
+    "Logistic regression coefficients on regular season data provide a robust, season-specific quality metric for tournament teams.",
+    "A custom smooth loss function improves MAE optimization compared to standard XGBoost objectives.",
+    "Spline calibration effectively maps continuous point differential predictions to binary win probabilities.",
+    "Seed differentials and specific team biases can be leveraged as post-processing overrides to gain a competitive edge."
+  ],
+  "critical_findings": [
+    "The original quality measure had issues with infinities, prompting a modified normalized and exponentiated logistic regression approach.",
+    "Some tournament teams may not have faced each other in the regular season, requiring left joins and fallback fills for quality scores."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/verracodeguacas/xgboost-with-raddar-s-methodology-and-overrides",
+  "votes": 90
+}

@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook implements a RoBERTa-based baseline for the Tweet Sentiment Extraction competition, focusing on both model training and extensive error analysis. It tokenizes tweets using RoBERTa's ByteLevel BPE, trains a custom dual-branch CNN head to predict start and end token indices, and evaluates performance via 5-fold stratified cross-validation. The author conducts thorough outlier analysis using WordClouds, PCA, KMeans clustering, and character repetition checks to identify failure modes. Key takeaways include the model's difficulty with extreme subtext lengths, its sensitivity to punctuation, and clear clustering patterns in prediction errors that suggest avenues for improvement. Readers learn how to systematically debug NLP sequence labeling models and interpret token-level prediction distributions.",
+  "purpose": "training",
+  "competition_flow": "Loads tweet CSVs, tokenizes them with RoBERTa BPE, trains a RoBERTa-CNN model with 5-fold stratified CV to predict start/end token indices, averages fold predictions, and generates a submission file with extracted subtexts.",
+  "data_reading": [
+    "pd.read_csv for train/test data with fillna('')",
+    "tokenizers.ByteLevelBPETokenizer loaded from local vocab-roberta-base.json and merges-roberta-base.txt files"
+  ],
+  "data_processing": [
+    "Tokenization with RoBERTa's ByteLevel BPE",
+    "Padding/truncation to 96 tokens",
+    "Custom input formatting ([0, sentiment_id, enc.ids, 2])",
+    "Start/end target generation via string overlap mapping to token offsets",
+    "Label smoothing (0.1)",
+    "Batch sorting by padding length"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-base with custom dual-branch Conv1D head (768->64 filters, kernel size 2, LeakyReLU activation, softmax output)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "transformers",
+    "tokenizers",
+    "scikit-learn",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "plotly",
+    "seaborn",
+    "wordcloud"
+  ],
+  "loss_functions": [
+    "categorical_crossentropy with label smoothing (0.1)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=88888) stratified on sentiment",
+  "ensembling": "Averages start and end position probability predictions across 5 folds before argmax decoding.",
+  "insights": [
+    "Long and short extracted subtexts are the most challenging cases for the model.",
+    "Single-word texts are almost always predicted correctly.",
+    "Punctuation marks and special characters (e.g., !, http) are frequent sources of prediction errors.",
+    "PCA and KMeans clustering reveal distinct error patterns, suggesting targeted improvements are possible."
+  ],
+  "critical_findings": [
+    "The model consistently over-predicts the length of long selected texts.",
+    "Outliers heavily correlate with specific punctuation, special characters, and full-text matches rather than semantic content."
+  ],
+  "what_did_not_work": [
+    "Increasing the learning rate to 1e-4 or changing the batch size to 24 degraded the private LB score.",
+    "Modifying the CNN head dimensions (num_cnn2=96) or LeakyReLU alpha did not improve performance.",
+    "Changing the random seed or number of splits (7) yielded worse or equal results compared to the baseline configuration."
+  ],
+  "source_url": "https://www.kaggle.com/code/vbmokin/tse2020-roberta-0-7175-prlb-outlier-analysis",
+  "votes": 651
+}

@@ -1,0 +1,146 @@
+{
+  "overall_summary": "The Quora Insincere Questions Classification competition demanded robust text preprocessing, custom embedding strategies, and careful ensemble calibration to handle high F1 score variance across splits. Winning approaches predominantly combined lightweight recurrent architectures (Bi-LSTMs/Bi-GRUs) with statistical features, emphasizing rank-averaging, seed averaging, or checkpoint ensembling over architectural complexity. A standout strategy involved unconventional data acquisition via web scraping to bypass label limitations, highlighting that creative data engineering and stable cross-validation often outweigh model scaling.",
+  "competition_flows": [
+    "Raw text is space-split and combined with GloVe/ParaEmbeddings, fed into a batch-optimized Bi-LSTM + Conv1D + GlobalMaxPooling architecture trained with Nadam and a one-cycle policy, then predictions are rank-averaged across >10 models and thresholded using a fixed CV-derived value for final submission.",
+    "Raw text is processed using Spacy without truncation, normalized via various stemmers/lemmatizers/spell correctors to generate word vectors, passed through a two-layer global max pooling network, tuned via local CV, and aggregated through checkpoint ensembling for the final submission.",
+    "Scraped Quora moderation logs and toxic user histories to generate ground truth labels, compressed the data to bypass notebook size limits, and submitted the results to secure 1st place.",
+    "Raw text is tokenized and spell-corrected, combined with frozen pretrained and custom fastText embeddings plus binary features, fed into a Bi-GRU and statistical feature dense branches, concatenated, and passed through final dense layers; predictions are seed-averaged across six models and thresholded for submission.",
+    "Raw text data was preprocessed with misspell correction and custom tokenization, fed into a fine-tuned Word2Vec embedding pipeline, processed through a 2-layer BiLSTM with max pooling and statistical features, and averaged across 5 cross-validation folds to generate the final submission."
+  ],
+  "data_reading": [
+    "Space-split tokenization preserving uppercase, with vocabulary constructed from all train and test tokens without size limits.",
+    "Scraped Quora HTML via python requests and Selenium for JS rendering; stored extracted questions in base64-encoded .tar.gz archives."
+  ],
+  "data_processing": [
+    "Basic pre-cleaning, space-splitting without lowercasing, vocabulary expansion via singular/plural and lowercase checks, special token removal, replacing multi-word collocations with hyphenated versions, mapping unknown tokens to a single random embedding vector, and dynamic batch-level padding/truncation at the 95th percentile sequence length.",
+    "Spacy tokenizer without truncation",
+    "Experimentation with stemmers, lemmatizers, and spell correctors for word vector generation",
+    "Retention of all punctuation marks during tokenization",
+    "Applied URL heuristics to reverse-engineer question links, used proxy rotation and multi-threading for parallel scraping, and compressed raw text data to fit Kaggle's 1MB environment constraints.",
+    "Inserted spaces around non-alphanumeric characters",
+    "Keras tokenizer with space-splitting",
+    "Levenshtein distance-based spell correction for OOV words",
+    "Concatenation of GloVe, wiki-news, and custom fastText embeddings with 4 binary features",
+    "Adaptive sequence length truncation (55 for training, 70 for inference)",
+    "misspell corrections before punctuation spacing",
+    "insert spaces around characters except alphabets and numbers",
+    "exclude default Keras Tokenizer punctuation filter",
+    "fine-tune Word2Vec (CBOW) on train+test data",
+    "randomly sample 400 dimensions from 600-dimensional embeddings per CV fold"
+  ],
+  "features_engineering": [
+    "A few statistical features (specifics not detailed)",
+    "sentiment and bag-of-words features",
+    "Number of words",
+    "Number of unique words",
+    "Number of characters",
+    "Number of upper characters",
+    "Bag of characters via CountVectorizer (ngram_range=(1,1), min_df=1e-4, token_pattern=r'\\w+', analyzer='char')",
+    "4 binary word-level features (all upper, first char upper, only first char upper, OOV)",
+    "word presence in pretrained embedding",
+    "IDF score",
+    "sentence character count",
+    "sentence uppercase character count",
+    "sentence uppercase character rate",
+    "sentence word count",
+    "sentence unique word count",
+    "sentence unique word rate"
+  ],
+  "models": [
+    "Bi-LSTM 128",
+    "Conv1D (kernel size 1)",
+    "GlobalMaxPooling",
+    "dropout layers",
+    "1-layer Bi-GRU (hidden size 128)",
+    "Embedding layers",
+    "Dense/Linear layers",
+    "BatchNorm1d",
+    "Dropout",
+    "ReLU",
+    "BiLSTM",
+    "MLP",
+    "MaxPoolingAggregator"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "spacy",
+    "nltk",
+    "gensim",
+    "keras",
+    "fasttext",
+    "python requests",
+    "Selenium"
+  ],
+  "loss_functions": [
+    "focal loss (tested)",
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategies": [
+    "10-fold cross-validation with repeated model fits per fold to average out F1 score variance across splits.",
+    "Local cross-validation used to tune all hyperparameters.",
+    "5-fold cross-validation on the full training dataset, using ensemble predictions per fold for stable hyperparameter tuning and better leaderboard alignment.",
+    "5-fold cross-validation with averaged model outputs"
+  ],
+  "ensembling": [
+    "Predictions from over 10 models trained on the full dataset are averaged by rank rather than probability, then thresholded using a fixed value derived from cross-validation to minimize F1 score deviation.",
+    "Checkpoint ensembling was used to combine multiple trained model states for the final submission.",
+    "Seed averaging of 6 models trained on the full dataset, followed by thresholding the averaged predictions at 0.36 for final binary classification.",
+    "Model outputs from 5 cross-validation folds were averaged to produce the final submission."
+  ],
+  "insights": [
+    "Averaging predicted ranks across models yields more stable results than averaging probabilities.",
+    "Selecting a fixed threshold via CV that minimizes F1 deviation outperforms fold-specific threshold estimation.",
+    "Robust cross-validation requires averaging multiple model fits per fold to account for high F1 score variance across splits.",
+    "Embracing CUDNN randomness across different random initializations improves ensemble diversity.",
+    "Balancing overfitting and underfitting is critical, as underfitting reduces ensemble diversity while overfitting demands careful regularization.",
+    "Avoiding token truncation preserves critical sequence information that impacts downstream performance.",
+    "Experimenting with multiple text normalization techniques is essential for optimal word vector quality.",
+    "Retaining punctuation during tokenization is necessary and filtering it out provides no benefit.",
+    "Creative, unconventional data acquisition strategies can outperform complex modeling when standard approaches are restricted.",
+    "Learning from failed attempts and maintaining an experimental mindset are critical to long-term success in competitions.",
+    "Understanding platform constraints (like notebook size limits) enables effective workarounds for large-scale data handling.",
+    "Fine-tuning Word2Vec on the combined train/test dataset effectively captures frequent out-of-vocabulary words.",
+    "Randomly reducing embedding dimensions per fold boosts model diversity and improves public leaderboard scores despite hurting local CV scores.",
+    "Training custom word embeddings on the competition dataset significantly improved performance.",
+    "Adaptive sequence lengths per batch enabled training more models in less time.",
+    "Batch size selection requires balancing validation score degradation against training speed.",
+    "Using ensemble predictions for local CV validation yields more stable hyperparameter tuning and better leaderboard alignment."
+  ],
+  "critical_findings": [
+    "Estimating classification thresholds on validation data and applying them to test data leads to large performance variations.",
+    "Padding and truncating sequences at the 95th percentile of batch lengths drastically improves training runtime while maintaining accuracy.",
+    "Ordering training data by sentence length dramatically speeds up fitting but significantly hurts model accuracy.",
+    "Replacing multi-word collocations with hyphenated versions to match GloVe embeddings yielded no improvement.",
+    "Filtering out punctuation tokens has no actual effect on performance, so all punctuation should be kept.",
+    "Appending /log to Quora question URLs reliably reveals moderation history, providing a direct path to ground truth labels.",
+    "Scraping questions from toxic users initially appeared promising for capturing missed private test labels but ultimately failed to match the official scores.",
+    "Spell correction for OOV words had negligible impact on the CV score.",
+    "Larger batch sizes (e.g., 320 vs 256) degraded CV score but accelerated training, necessitating a careful trade-off.",
+    "Training models on the full dataset without k-fold splits was viable when combined with seed averaging.",
+    "Randomly sampling 400 dimensions from 600-dimensional embeddings per fold improved the public leaderboard score despite decreasing the local CV score, revealing a local-to-public LB discrepancy."
+  ],
+  "what_did_not_work": [
+    "Different optimizers",
+    "Label smoothing",
+    "Auxiliary/multitask learning",
+    "Snapshot learning",
+    "Pseudo labeling",
+    "Fitting own embeddings with gensim",
+    "Spelling correction",
+    "Taking median/percentile of predictions instead of average",
+    "More complex architectures (Attention, QRNN, Capsule, larger/multiple LSTMs, larger CNN kernels, LGBM, bag-of-words)",
+    "Replacing words with synonyms (e.g., nationalities)",
+    "Ordering training data by sentence length",
+    "Scraping questions from toxic users (non-anonymous accounts with many insincere questions) did not yield accurate second-stage labels for the private test set.",
+    "Concatenating word vectors before and after fine-tuning was abandoned due to excessive computational cost."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Averaging predicted ranks across models yields more stable results than averaging probabilities.",
+    "rank 1 (1st place solution): Robust cross-validation requires averaging multiple model fits per fold to account for high F1 score variance across splits.",
+    "rank 3 (3rd place kernel): Avoiding token truncation preserves critical sequence information that impacts downstream performance.",
+    "rank 1 (1st place solution (public LB)): Appending /log to Quora question URLs reliably reveals moderation history, providing a direct path to ground truth labels.",
+    "rank 4 (4th place solution (with github)): Randomly sampling 400 dimensions from 600-dimensional embeddings per fold improved the public leaderboard score despite decreasing the local CV score, revealing a local-to-public LB discrepancy.",
+    "rank 2 (2nd place solution): Training custom word embeddings on the competition dataset significantly improved performance.",
+    "rank 1 (1st place solution): Embracing CUDNN randomness across different random initializations improves ensemble diversity."
+  ]
+}

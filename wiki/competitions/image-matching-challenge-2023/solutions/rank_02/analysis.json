@@ -1,0 +1,78 @@
+{
+  "summary": "The team secured 2nd place in the IMC 2023 image matching competition by stabilizing a COLMAP-based pipeline that relies on pretrained SuperPoint and SuperGlue models. They mitigated COLMAP's inherent randomness through a multi-scale TTA strategy, exhaustive matching consensus, and multiple reconstruction runs with varying thresholds. Key technical choices included caching descriptors, using half-precision inference, explicitly initializing the reconstruction seed image, and correcting image orientations using EXIF data. These interventions collectively boosted their private leaderboard score from 0.382 to 0.562.",
+  "extensive_summary": "The solution tackles the IMC 2023 challenge by focusing on robustness and stability within a COLMAP-driven structure-from-motion pipeline. Rather than relying on complex learned similarity metrics, the authors strip down the pair selection process to use all possible unique image pairs, filtering only those with fewer than 100 raw matches. The core matching backbone consists of pretrained SuperPoint and SuperGlue models, configured with specific hyperparameters: a keypoint threshold of 0.005, a match threshold of 0.2, and 20 Sinkhorn iterations. To manage computational constraints, they leverage half-precision inference and aggressively cache both keypoints/descriptors per image and pairwise matches.\n\nA major focus of the writeup is combating the stochastic nature of COLMAP's reconstruction. The authors implement a multi-scale Test-Time Augmentation (TTA) strategy, extracting matches at scales [1088, 1280, 1376] and concatenating the results. They further stabilize the pipeline by running `match_exhaustive` multiple times and retaining only matches that appear in 8 out of 10 runs. For scenes with fewer than 45 images, they run the full reconstruction pipeline multiple times with different matching thresholds (e.g., [100, 125, 75, 100]), selecting the run that yields the highest number of registered images and 3D points.\n\nAdditional pipeline stabilizers include explicitly setting the initial image for COLMAP based on pair frequency and match count, and correcting image orientations using EXIF metadata via a third-party orientation detection script. The authors note that scenes like Cyprus and Dioscuri heavily benefited from this rotation correction. Despite exploring numerous alternatives\u2014including dense matchers like LoFTR, adaptive image sizing, manual RANSAC, and Pixel-Perfect SfM\u2014the authors found that the refined SuperPoint/SuperGlue + COLMAP combination, when carefully tuned and stabilized, remained the most effective approach.",
+  "rank": 2,
+  "competition_flow": "Raw scene images are orientation-corrected and resized to multiple scales, then processed through cached SuperPoint/SuperGlue matches; exhaustive matches are filtered via consensus, concatenated across scales, and fed into COLMAP with explicit seed initialization and multiple reconstruction runs to select the most stable 3D model for final scoring.",
+  "data_reading": [],
+  "data_processing": [
+    "Orientation correction using EXIF metadata",
+    "Multi-scale resizing for TTA ([1088, 1280, 1376])",
+    "Half-precision inference",
+    "Caching keypoints/descriptors and pairwise matches",
+    "Filtering image pairs by minimum match count (100)",
+    "Consensus filtering on matches (8/10 threshold)",
+    "Multiple reconstruction runs with varying match thresholds"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SuperPoint",
+    "SuperGlue",
+    "COLMAP"
+  ],
+  "frameworks_used": [
+    "COLMAP",
+    "SuperPoint",
+    "SuperGlue",
+    "pycolmap"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Multi-scale TTA ensemble of matches extracted at [1088, 1280, 1376] concatenated via np.concatenate, combined with consensus filtering across multiple match_exhaustive runs and multiple full reconstruction runs with different match thresholds to select the best output.",
+  "insights": [
+    "Using all possible unique image pairs outperformed learned similarity ranking.",
+    "Half-precision inference significantly reduced memory without hurting accuracy.",
+    "Explicitly initializing COLMAP's seed image based on pair/match counts stabilized reconstruction.",
+    "Running reconstruction multiple times with varied thresholds effectively mitigated COLMAP's randomness for smaller scenes."
+  ],
+  "critical_findings": [
+    "Some training scenes contained many 90/270-degree rotated images with EXIF data, and correcting orientation boosted the Cyprus score from ~0.02 to ~0.55.",
+    "Dense matchers like LoFTR achieved higher local mAA but failed to translate to competition success due to repeatability issues and noise.",
+    "Pixel-Perfect SfM provided strong local boosts but was too memory-intensive for Kaggle's environment."
+  ],
+  "what_did_not_work": [
+    "TTA multi-crop",
+    "Square-sized images",
+    "Bigger image size (1600)",
+    "Manual RANSAC",
+    "NMS filtering with ANMS",
+    "Filtering pairs by outlier count",
+    "Downscaling before COLMAP",
+    "Pixel-Perfect SfM (too heavy RAM, crashed)",
+    "Adaptive image sizes",
+    "Alternative detectors/matchers (LoFTR, QuadreeAttention, AspanFormer, DKM v3, GlueStick, Patch2Pix, KeyNetAffNetHardNet, DISK, PatchNetVLAD)",
+    "CNNs for similarity (NetVLAD, timm backbones, CosPlace)",
+    "Refinement methods (AdaMatcher)",
+    "pycolmap.incremental_mapping"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ternaus/check_orientation",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/BAILOOL/ANMS-Codes",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/cvg/pixel-perfect-sfm",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/TencentYoutuResearch/AdaMatcher",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/416873"
+}

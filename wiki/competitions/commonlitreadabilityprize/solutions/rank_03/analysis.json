@@ -1,0 +1,55 @@
+{
+  "summary": "The author secured 3rd place in the CommonLit Readability Prize by fine-tuning transformer models (RoBERTa and DeBERTa) on a small, noisy dataset generated via the Bradley-Terry algorithm. Key to their success was a carefully managed pseudo-labeling pipeline that leveraged external corpora (Wiki, children's books, OneStopEnglishCorpus) using a fold-specific strategy to prevent data leakage. They combined architectural tweaks like multi-sample dropout, weighted layer averaging, and a 3-group learning rate decay schedule with a relabeling technique that mixed original and pseudo-labeled data at a 0.5 weight. The final submission relied on a simple average of three distinct models, demonstrating that strategic data augmentation and training dynamics outweighed complex ensembling for this task.",
+  "extensive_summary": "## Objective & Data Characteristics\nThe competition focused on predicting text readability scores derived from the Bradley-Terry algorithm, which translates pairwise comparisons into \"strength\" ratings. The author noted that the target values are inherently noisy because each text is only compared to roughly 1% of the dataset on average, making the regression task highly sensitive to comparison variance.\n\n## Model Architecture & Training Dynamics\nInitial experiments utilized a GRU with multihead attention and later shifted to RoBERTa-base and RoBERTa-large. To stabilize training and improve generalization, the author implemented several specific techniques:\n- **Learning Rate Scheduling:** A 3-stage decaying LR schedule (1.0, 0.5, 0.25 per epoch) without warmup, combined with a 3-group LR decay for the encoder and a separate LR for the classification head.\n- **Regularization & Aggregation:** Multi-sample dropout and a weighted average of all hidden layers were applied to the final predictions.\n- **Early Stopping:** Training was truncated early, stopping at the beginning of the 3rd epoch to prevent overfitting on the noisy targets.\n\n## Pseudo-Labeling & External Data\nA major breakthrough came from leveraging external datasets (simple Wiki dump, children's book test, and OneStopEnglishCorpus). The author initially attempted to label all data using all folds, which caused severe data leakage and unrealistically low CV scores. Switching to a fold-specific pseudo-labeling strategy (inspired by a Google Quest solution) resolved the leak. The pseudo-labeled data was used to retrain the model, followed by a low-LR fine-tuning phase. Crucially, relabeling the original training data and mixing it with the pseudo-labeled extra data at a 0.5 weight outperformed higher mixing ratios.\n\n## Final Submission & Lessons Learned\nThe pipeline culminated in training a DeBERTa-large model on the refined data, which was then blended with two RoBERTa-large models. The final submission used a simple average of these three models. The author highlighted that while better ensembling techniques were desired, time constraints limited exploration. They also noted that ignoring CV scores early on caused them to miss a model with a superior private score, emphasizing the need to trust CV metrics despite public/private discrepancies.",
+  "rank": 3,
+  "competition_flow": "Raw text data is processed through a 5-fold pseudo-labeling pipeline on external corpora, fine-tuned with RoBERTa/DeBERTa using custom LR schedules, multi-sample dropout, and weighted layer averaging, then retrained with relabeled data before being combined via simple average for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Pseudo-labeling external corpora (Wiki, children's books, OneStopEnglishCorpus) using a fold-specific strategy to prevent leakage",
+    "Relabeling original training data and mixing it with pseudo-labeled data at a 0.5 weight",
+    "Applying multi-sample dropout and weighted average of hidden layers",
+    "Using a 3-group learning rate decay for the encoder with a separate head LR",
+    "Applying a 3-stage LR schedule (1, 0.5, 0.25) without warmup",
+    "Early stopping at the beginning of the 3rd epoch"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "DeBERTa-large",
+    "GRU+multihead attention"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation with fold-specific pseudo-labeling to prevent data leakage.",
+  "ensembling": "Simple average of three fine-tuned transformer models (two RoBERTa-large and one DeBERTa-large).",
+  "insights": [
+    "The Bradley-Terry algorithm generates noisy targets because each text is only compared to ~1% of the dataset on average.",
+    "Fold-specific pseudo-labeling is essential to prevent data leakage when labeling external datasets.",
+    "Relabeling the original training data and mixing it with pseudo-labeled extra data at a 0.5 weight yields the best performance."
+  ],
+  "critical_findings": [
+    "Labeling extra data using all folds simultaneously causes severe data leakage, resulting in unrealistically low CV scores and no leaderboard improvement.",
+    "The private leaderboard did not reflect early public leaderboard improvements, highlighting the unreliability of early CV tracking.",
+    "Mixing relabeled training data with original training data at a 0.5 weight outperformed higher weights like 0.8 or 1.0."
+  ],
+  "what_did_not_work": [
+    "Using all folds to label extra data caused CV leakage and failed to improve the leaderboard.",
+    "Relying solely on simple average ensembling due to time constraints.",
+    "Ignoring the CV score early on caused the author to miss a model with a better private score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Danielhuxc/CLRP-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Submission notebook link",
+      "url": "https://www.kaggle.com/potatoc5/final-sub"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/discussion/258095"
+}

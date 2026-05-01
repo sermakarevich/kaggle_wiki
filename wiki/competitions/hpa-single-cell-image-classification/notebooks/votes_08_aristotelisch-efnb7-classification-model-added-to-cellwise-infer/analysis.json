@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook implements an inference pipeline for the HPA Single Cell Image Classification competition, combining instance segmentation with a pre-trained EfficientNet model to classify individual cells in microscopy images. It loads 4-channel test images, segments cells using CellSegmentator, crops and resizes tiles to 224x224, and runs inference with test-time augmentation. The pipeline also generates slide-level predictions on the green channel and blends both streams (60% cell-level, 40% slide-level) to produce the final submission. Readers should learn how to structure a cell-wise inference workflow, apply TTA for robustness, and effectively merge multi-scale predictions.",
+  "purpose": "inference",
+  "competition_flow": "Loads 4-channel microscopy test images, segments individual cells using CellSegmentator, crops and resizes cell tiles to 224x224, runs inference with a pre-trained EfficientNet model with TTA, generates slide-level predictions on the green channel, blends both prediction streams, and formats the output for submission.",
+  "data_reading": [
+    "Reads 4-channel PNG images (red, green, blue, yellow) per slide ID from the test directory.",
+    "Loads sample submission CSV for metadata and pre-computed mask RLEs.",
+    "Uses tf.io.read_file and tf.image.decode_png for tensor loading."
+  ],
+  "data_processing": [
+    "Segments cells/nuclei using hpacellseg.cellsegmentator.",
+    "Crops bounding boxes around cells, pads non-square crops to squares, and resizes tiles to 224x224 using cv2.INTER_CUBIC.",
+    "Applies TTA (random flips, rotations, saturation/brightness/contrast adjustments) with 2 repeats and averages predictions.",
+    "Converts RLE masks to binary masks and back for submission formatting."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B2 (checkpoint path: ebnet_b2_wdensehead)",
+    "EfficientNet-B7 (referenced in title)",
+    "CellSegmentator (DPN-UNet for nuclei/cells)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "efficientnet.tfkeras",
+    "hpacellseg",
+    "opencv",
+    "numpy",
+    "pandas",
+    "pycocotools"
+  ],
+  "loss_functions": [
+    "BinaryFocalLoss (defined in code for training, not applied during inference)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions over 2 TTA repeats per cell tile and blends cell-level multi-label predictions with slide-level green channel predictions using a 0.6/0.4 weighted average before formatting the final submission string.",
+  "insights": [
+    "Cell-wise inference with precise segmentation outperforms slide-level only approaches for multi-label classification.",
+    "TTA provides stable predictions without retraining by averaging over augmented views.",
+    "Blending multi-scale predictions (cell tiles + slide-level) leverages complementary information for better final scores."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/aristotelisch/efnb7-classification-model-added-to-cellwise-infer",
+  "votes": 265
+}

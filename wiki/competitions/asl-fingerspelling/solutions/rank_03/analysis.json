@@ -1,0 +1,80 @@
+{
+  "summary": "The author secured 3rd place by training a 17-layer SqueezeFormer model with Rotary Positional Encoding (RoPE) and a single downsampling layer to efficiently process 320-frame sequences. Key technical choices included combining original, normalized, and absolute 3D pose features, applying heavy time-scale and frame masking augmentations, and using stochastic path regularization to prevent overfitting in the deep network. The pipeline leveraged TensorFlow for data handling, switched to PyTorch for faster training, and converted the final model to Keras via Nobuco for submission. A two-stage training strategy mixed original and supplemental datasets, applied Adversarial Weight Perturbation (AWP), and concluded with a short fine-tuning phase on original data only.",
+  "extensive_summary": "## Data Preparation & Features\nThe author processed 3D pose sequences (hands, lips, eyes, nose) by retaining frames without hands rather than discarding them. The sequence length was standardized to 320 frames for training. Features were constructed by combining original coordinates, normalized coordinates, and absolute positions divided by 1000, yielding 769 total features per frame. Data was stored in TFRecord format and loaded via a custom PyTorch iterable dataset that wrapped a TFRecord reader, while TensorFlow handled the initial processing and augmentation pipeline.\n\n## Model Architecture\nThe core architecture is a 17-layer SqueezeFormer (code sourced from NEMO). To enable a deeper network without excessive computational overhead, a single downsampling layer reduced the sequence length from 320 to 160 frames. Positional encoding was heavily optimized; the author tested multiple methods and found Rotary Positional Encoding (RoPE) by Jianlin Su to be both the most performant and fastest. Dropout was applied exclusively to the final classification layer (0.1), with all other layers kept dropout-free. To combat overfitting in the deep architecture, stochastic path regularization was integrated into each SqueezeFormer block, utilizing InstDropout and a 0.5 skip factor.\n\n## Training Strategy & Augmentations\nTraining combined original and supplemental datasets with a weight of 0.1 for the supplemental data over 400 epochs. The author switched from TensorFlow to PyTorch for training to leverage faster execution and access open-source ASR implementations. Key augmentations included time-scale interpolation, heavy time-dimension masking (randomly masking 50% of frames), and affine transformations (left-right flip with 0.25 probability). Adversarial Weight Perturbation (AWP) was applied starting at 15% of training epochs. A final fine-tuning phase used only the original training data for 10 epochs with a lower learning rate. Post-processing relied on a rule-based approach for the blank index (0) in CTC decoding.\n\n## Frameworks & Deployment\nThe author utilized PyTorch for model training due to its speed advantage over TensorFlow on their hardware. TensorFlow was retained for data processing, augmentation, and post-processing. To meet submission requirements, the PyTorch model was converted to Keras using the `nobuco` library. The author notes that while the solution performed well, there were missed opportunities like CutMix, seq2seq decoding, and longer input sequences that could have further improved the score.",
+  "rank": 3,
+  "competition_flow": "Raw 3D pose sequences were standardized to 320 frames and combined into TFRecord datasets, processed via TensorFlow, fed into a PyTorch-based 17-layer SqueezeFormer with RoPE and stochastic path regularization, trained with AWP and heavy time masking, then converted to Keras via Nobuco for rule-based CTC post-processing and submission.",
+  "data_reading": [
+    "TFRecord format via a custom PyTorch iterable dataset wrapping a TFRecord reader; TensorFlow used for initial processing/augmentation"
+  ],
+  "data_processing": [
+    "Retained frames without hands",
+    "Standardized sequence length to 320 frames",
+    "Combined original, normalized, and absolute position (/1000.) features",
+    "Applied time-scale interpolation",
+    "Applied heavy time-dimension masking (randomly masking 50% of frames)",
+    "Applied affine transformations (left-right flip with 0.25 probability)",
+    "Combined original and supplemental datasets (weight 0.1)",
+    "Applied AWP starting at 15% of epochs",
+    "Fine-tuned on original train data only for 10 epochs"
+  ],
+  "features_engineering": [
+    "Combined original coordinates, normalized coordinates, and absolute positions divided by 1000 for hands, lips, eyes, and nose, yielding 769 total features per frame"
+  ],
+  "models": [
+    "SqueezeFormer (17 layers)",
+    "RoPE (Rotary Positional Encoding)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "tensorflow",
+    "keras",
+    "nobuco",
+    "nemo",
+    "espnet"
+  ],
+  "loss_functions": [
+    "CTC"
+  ],
+  "cv_strategy": "",
+  "ensembling": "No explicit ensembling was used; post-processing relied on a rule-based approach for the blank index (0) in CTC decoding.",
+  "insights": [
+    "Normalized features accelerate convergence, but original features also provide a performance boost.",
+    "Heavy time-dimension masking and time-scale interpolation are the most critical augmentations for this task.",
+    "Stochastic path regularization with InstDropout and a 0.5 skip factor is essential to prevent overfitting in deep SqueezeFormer blocks.",
+    "Switching to PyTorch for training significantly accelerated experimentation and enabled easy integration of open-source ASR codebases."
+  ],
+  "critical_findings": [
+    "Frames without hands should not be discarded, as they contain valuable information.",
+    "Rotary Positional Encoding (RoPE) outperformed other positional encoding methods in both accuracy and inference speed.",
+    "Applying dropout only to the final classification layer (0.1) while keeping all other layers dropout-free was crucial for stability and performance."
+  ],
+  "what_did_not_work": [
+    "Initial attempts at seq2seq decoding using TensorFlow yielded poor results, and the author regrets not implementing CutMix or testing longer input sequences (384/512 frames) due to time constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/AlexanderLutsenko/nobuco",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/chenghuige/Google-American_Sign_Language_Fingerspelling_Recognition",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "1st place solution training",
+      "url": "https://www.kaggle.com/code/hoyso48/1st-place-solution-training"
+    },
+    {
+      "description": "ASLFR CTC-based on previous competition 1st place",
+      "url": "https://www.kaggle.com/code/irohith/aslfr-ctc-based-on-prev-comp-1st-place"
+    },
+    {
+      "description": "ASLFR transformer training inference",
+      "url": "https://www.kaggle.com/code/markwijkhuizen/aslfr-transformer-training-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/asl-fingerspelling/discussion/434393"
+}

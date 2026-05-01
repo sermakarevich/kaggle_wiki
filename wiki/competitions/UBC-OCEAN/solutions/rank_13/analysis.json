@@ -1,0 +1,91 @@
+{
+  "summary": "The authors achieved 13th place in the UBC-OCEAN competition by building separate high-scoring models for Whole Slide Images (WSI) and Tissue Microarrays (TMA). For WSI, they leveraged self-supervised pretrained feature extractors (CTransPath and Lunit-DINO) on 224px tiles processed through Multiple Instance Learning (MIL) architectures. For TMA, they synthesized training data from WSI tiles and trained both MIL and standard Transformer/CNN backbones with extensive stain augmentations. The final submission combined these branches with post-processing that detects outliers using FAISS embedding distances and probability distribution thresholds.",
+  "extensive_summary": "## Approach Overview\nThe solution splits the pipeline into two parallel branches: WSI models and TMA models, combined in a final ensemble. The authors leveraged medical intuition that relevant information for subtype prediction resides at a lower magnification level, prompting them to downscale all 513 training WSIs to 10x magnification. After applying Otsu thresholding to remove black backgrounds, they tiled the tissue into non-overlapping 224px patches.\n\n## WSI Model Pipeline\nTiles were encoded using two self-supervised learning (SSL) pretrained feature extractors: CTransPath and Lunit-DINO. Following literature on stain robustness, no augmentation or normalization was applied to these features. The encoded tiles fed into a weighted ensemble of Multiple Instance Learning (MIL) architectures, specifically Clustering-constrained attention MIL (CLAM), Dual-stream MIL (DSMIL), and a simple weighted sum of embeddings. Training used Stratified Group KFold (CV4), AdamW with CosineAnnealingLR, and Cross-Entropy Loss over 32 epochs with a batch size of 1.\n\n## TMA Model Pipeline & Data Generation\nRecognizing the severe class imbalance and scarcity of real TMA samples (only 25 provided), the authors developed a custom augmentation pipeline to synthesize TMA images from WSI data. This involved cropping elliptical tumor regions and applying stain normalization/augmentation using Vahadane, Macenko, and Reinhard methods against reference TMA images. The generated dataset (~23k samples) was manually reviewed for quality. These synthetic TMAs were trained using both MIL architectures and standard ImageNet-pretrained backbones (TinyViT and EfficientNetV2) with extensive augmentations including flips, rotations, stain variations, color jitter, blur, noise, CutMix, and DropOut.\n\n## Post-Processing & Inference Optimization\nOutlier detection was handled in post-processing using two strategies: a distance threshold on embeddings (computed via FAISS) and a probability distribution threshold to flag low-confidence predictions as outliers. Inference was heavily optimized with multiprocess loading and tiling to manage memory, capping tiles at 350 per image to reduce runtime to ~11 hours.",
+  "rank": 13,
+  "competition_flow": "Raw WSIs and TMAs were preprocessed (downscaled, tiled, background removed, synthetic TMA generated), encoded via SSL feature extractors, passed through MIL and standard CNN/Transformer models, and finally combined with embedding-distance and probability-threshold post-processing to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "WSI downscaling to 10x magnification, Otsu background removal, 224px non-overlapping tiling",
+    "Synthetic TMA generation via custom ellipse cropping and stain augmentation (Vahadane, Macenko, Reinhard)",
+    "TMA CNN/Transformer training augmentations: H/V flips, Rot90, color jitter, CLAHE, blur, noise, CutMix, DropOut",
+    "Inference capped at 350 tiles per image with multiprocess loading"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CTransPath",
+    "Lunit-DINO",
+    "CLAM",
+    "DSMIL",
+    "TinyViT",
+    "EfficientNetV2",
+    "ResNet50",
+    "RetCCL",
+    "Lunit-BT"
+  ],
+  "frameworks_used": [
+    "faiss",
+    "timm"
+  ],
+  "loss_functions": [
+    "ArcFace loss",
+    "ArcMarginProduct",
+    "Cross-Entropy Loss"
+  ],
+  "cv_strategy": "Stratified Group KFold (CV4)",
+  "ensembling": "The final submission combines a weighted ensemble of WSI MIL models (CLAM, DSMIL, and embedding weighted sum) with TMA models, followed by post-processing that flags outliers using FAISS embedding distance thresholds and low probability distribution cutoffs calibrated on CV and public LB.",
+  "insights": [
+    "Medical intuition about low-level information guided downscaling WSIs to 10x magnification.",
+    "SSL pretrained feature extractors are highly robust to stain variations, making augmentation unnecessary during WSI encoding.",
+    "Exponential Moving Average (EMA) effectively mitigated rapid overfitting in MIL models.",
+    "Inference optimization via multiprocessing and tile capping is essential for managing large WSI data within strict time limits."
+  ],
+  "critical_findings": [
+    "Incorporating external datasets (TCGA, ATEC) failed to improve scores, likely due to inconsistent slide quality and ambiguous annotations.",
+    "Attempting to train a tumor segmentation model for TMA sampling failed because of high morphological variation between solid and mucinous architectures.",
+    "Downscaling WSIs to x5 magnification yielded worse results than the chosen x10 magnification."
+  ],
+  "what_did_not_work": [
+    "ResNet50-based feature extractors (RetCCL, Lunit-BT)",
+    "External data augmentation (TCGA, ATEC)",
+    "ImageNet-pretrained backbone for WSI models",
+    "Downscaling WSIs to x5 magnification",
+    "Tumor segmentation model for TMA sampling"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/faiss",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/mahmoodlab/CLAM",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/binli123/dsmil-wsi",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Deep Learning for Detecting BRCA Mutations in High-Grade Ovarian Cancer Based on an Innovative Tumor Segmentation Method From Whole Slide Images",
+      "url": "https://www.modernpathology.org/article/S0893-3952(23)00209-0/fulltext",
+      "arxiv_id": null
+    },
+    {
+      "title": "A Good Feature Extractor Is All You Need for Weakly Supervised Learning in Histopathology",
+      "url": "https://arxiv.org/pdf/2311.11772.pdf",
+      "arxiv_id": "2311.11772"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "TMA generator notebook",
+      "url": "https://www.kaggle.com/code/mpware/ubc-tma-generator-from-wsi"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/UBC-OCEAN/discussion/465358"
+}

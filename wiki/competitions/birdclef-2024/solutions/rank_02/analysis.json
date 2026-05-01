@@ -1,0 +1,85 @@
+{
+  "summary": "The author developed a 2nd place solution by switching from a heavy baseline backbone to EfficientNet B0 to reduce inference time, enabling a larger ensemble. The core innovation was iteratively generating pseudo-labels from the unlabeled test domain and mixing them into training with random amplitude scaling to bridge the domain shift between Xeno-Canto and test soundscapes. Model diversity was engineered through varying Mel spectrogram parameters, input image sizes, pseudo-label probabilities, and amplitude factors. The final submission combined 6 models via mean prediction and a simple sliding window post-processing step.",
+  "extensive_summary": "## Architecture & Baseline Adaptation\nThe solution began with a public baseline notebook using `eca_nfnet_l0` and a 256x256 Mel spectrogram input. To address long inference times (>1h) and improve ensemble scalability, the author switched to `tf_efficientnet_b0_ns` and reduced image sizes. Training utilized an average of BCE and FocalLoss, GEM pooling, and a cosine annealing scheduler with warmup. Instead of early stopping, the author adopted checkpoint soup averaging, combining weights from epochs 13-50 that improved local CV metrics (LRAP, cMAP, F1, AUC), which stabilized LB scores.\n\n## Pseudo-Labeling & Domain Adaptation\nThe most impactful technique was iterative pseudo-labeling from the unlabeled test set. During training, 25-45% of samples were replaced or mixed with 5s segments from the test domain. Before mixing, amplitudes were scaled using `ampFactor = 10**(random.uniform(ampExpMin,ampExpMax))` to vary volume relationships. The training target vector was combined with pseudo-label probabilities via a max operation. This approach served three purposes: noise augmentation (teaching the model species sounds within test-site environmental noise), additional training data reflecting target domain species distribution, and knowledge distillation from a stronger ensemble to smaller models. Pseudo-labels were regenerated 3 times, with normalization to the 0-1 range required after the second iteration to prevent training instability.\n\n## Ensemble Diversity & Post-Processing\nThe final ensemble consisted of 6 models with deliberate diversity: varying Mel parameters (`n_mels`, `hop_length`), image dimensions (256x256 down to 64x64), pseudo-label mixing probabilities, amplitude ranges, and fold counts (5 or 10). One model incorporated external Xeno-Canto data for the 182 competition species. Predictions were ensembled by averaging sigmoid probabilities across all models. A final post-processing step summed each window's predictions with its two neighbors using a factor of 0.5, smoothing temporal inconsistencies before submission.",
+  "rank": 2,
+  "competition_flow": "Raw audio recordings are truncated to the first 5 seconds, converted to Mel spectrograms with varying parameters, fed into an ensemble of EfficientNet B0 models trained with iterative pseudo-labels from the unlabeled test set, and predictions are averaged with a sliding window post-processing step before submission.",
+  "data_reading": [
+    "Audio truncated to first 5s, converted to 3-channel Mel spectrograms (n_fft=2048, hop_length=512, n_mels=128, f_min=20, f_max=16000), resized to various dimensions (e.g., 256x256, 128x128, 64x64); external Xeno-Canto files padded with zeros if shorter than 5s."
+  ],
+  "data_processing": [
+    "Train-time augmentations: HorizontalFlip, CoarseDropout, Mixup of Mel spectrograms, local/global time/frequency stretching via resizing parts/entire image.",
+    "Pseudo-label mixing: Randomly selected 5s segments from unlabeled test set added to training (25-45% chance) with random amplitude scaling (ampExpMin/ampExpMax).",
+    "Target vector construction: Combined with pseudo-label probabilities via max operation.",
+    "Pseudo-label normalization: Scaling to range 0-1 after 2nd iteration to prevent training instability from large minimum values.",
+    "External data: Xeno-Canto recordings for 182 species added to training set."
+  ],
+  "features_engineering": [],
+  "models": [
+    "tf_efficientnet_b0_ns",
+    "eca_nfnet_l0"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Average of BCE and FocalLoss"
+  ],
+  "cv_strategy": "5 or 10 folds with early stopping (7 epochs patience) or checkpoint soup averaging (epochs 13-50) based on local CV metrics (LRAP, cMAP, F1, AUC).",
+  "ensembling": "Ensemble of 6 models averaged via mean of sigmoid probabilities, followed by a sliding window post-processing step summing predictions of a given window with its two neighbors using a factor of 0.5.",
+  "insights": [
+    "Using pseudo-labels from the target domain effectively bridges the domain shift between Xeno-Canto recordings and test soundscapes.",
+    "Mixing pseudo-labeled test data with training audio acts as both noise augmentation and knowledge distillation, improving generalization.",
+    "Model diversity is critical and can be efficiently achieved by varying Mel parameters, input image sizes, pseudo-label probabilities, and amplitude scaling factors.",
+    "Checkpoint soup averaging provides more stable LB scores and better ensemble performance than early stopping."
+  ],
+  "critical_findings": [
+    "Pseudo-label minimum values grew too large after the second iteration, requiring explicit normalization to 0-1 to maintain stable training.",
+    "The public LB score did not perfectly correlate with private LB improvements in later pseudo-label iterations, highlighting the risk of overfitting to the public leaderboard.",
+    "Many techniques that initially hurt the public LB score actually improved the private LB score once pseudo-labels were incorporated, revealing a complex interaction between domain adaptation and validation metrics."
+  ],
+  "what_did_not_work": [
+    "Too many things ;) Unfortunately, I found a good approach to use pseudo labels rather late in the competition. Some post deadline submissions show, that many things that didn\u2019t work at the beginning are actually quite beneficial to improve private LB score if pseudo labels are included."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Model Soups",
+      "url": "https://arxiv.org/abs/2203.05482",
+      "arxiv_id": null
+    },
+    {
+      "title": "Improving Bird Recognition using Pseudo-Labeled Recordings from the Target Location",
+      "url": "https://ceur-ws.org/Vol-3740/paper-199.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Baseline notebook used to restart experiments",
+      "url": "https://www.kaggle.com/code/salmanahmedtamu/training-0-65-0-66"
+    },
+    {
+      "description": "Methods discussed for BirdCLEF 2024",
+      "url": "https://www.kaggle.com/competitions/birdclef-2024/discussion/497539"
+    },
+    {
+      "description": "BirdCLEF 2023 4th place solution reference",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412753"
+    },
+    {
+      "description": "BirdCLEF 2021 2nd place solution reference",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "3rd place solution reference for post-processing technique",
+      "url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183199"
+    },
+    {
+      "description": "Refactored inference notebook for all 6 models",
+      "url": "https://www.kaggle.com/code/mariotsaberlin/bc24-2nd-place-refactored"
+    },
+    {
+      "description": "Refactored inference notebook for best 2 models",
+      "url": "https://www.kaggle.com/code/mariotsaberlin/bc24-2nd-place-refactored-2models"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2024/discussion/512340"
+}

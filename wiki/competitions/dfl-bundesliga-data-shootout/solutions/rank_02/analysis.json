@@ -1,0 +1,46 @@
+{
+  "summary": "The author secured 2nd place by decoupling ball tracking from action recognition, building a multi-stage pipeline that prioritizes explicit target localization over direct end-to-end video classification. Key innovations include using low-resolution optical flow to estimate global camera motion, feeding optical flow difference channels into a CenterNet ball detector, and refining raw detections via Dijkstra-based trajectory cost minimization. A two-stage CNN classifier then processes ball-centric cropped segments and the smoothed trajectory to predict events, followed by Gaussian-weighted peak detection for final post-processing.",
+  "extensive_summary": "## Pipeline Overview\nThe solution tackles video event recognition by explicitly tracking the ball before classifying actions. Recognizing that direct end-to-end approaches struggle with small, occluded targets and redundant background information, the author focuses on refining detector and classifier performance through multi-frame cues and ball-centric cropping.\n\n## Optical Flow & Ball Detection\nGlobal camera motion is estimated using RAFT trained in a self-supervised manner on the provided video. Instead of high-resolution flow (which proved computationally prohibitive), low-resolution flow is used to warp adjacent frames. The ball detector (CenterNet) takes a 9-channel input combining the current RGB frame with forward and backward optical flow difference maps. This drastically improves detection accuracy in crowded scenes where the ball is occluded or blends with the background.\n\n## Trajectory Refinement\nRaw detector outputs are smoothed using a cost minimization approach. The author defines a cost function combining detector confidence and spatial distance, then applies Dijkstra's algorithm to find the most natural ball path across frames. This yields more physically plausible trajectories than greedy max-confidence chaining.\n\n## Two-Stage Action Recognition\nThe classifier operates in two stages to capture both short-term and long-term context. Stage 1 uses a 2D CNN on 1-second cropped images near the ball and a 1D CNN on the ball path to predict events and regression residuals. Stage 2 processes 4-second sequential feature vectors (memory-efficient compared to raw frames) to capture long-term dependencies that Stage 1 misses.\n\n## Post-Processing\nFinal predictions are refined using Gaussian weighting and peak detection via max pooling. A specific Gaussian filter is applied to the \"challenge\" class due to its ambiguous score distribution compared to other classes.",
+  "rank": 2,
+  "competition_flow": "Extract video frames, predict global motion with RAFT, detect the ball with CenterNet using optical flow difference channels, refine locations via Dijkstra-based trajectory cost minimization, classify events with a two-stage CNN pipeline, and apply Gaussian-weighted peak detection for final submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "Low-resolution optical flow prediction for global camera motion",
+    "Construction of 9-channel detector inputs (RGB + forward/backward flow differences)",
+    "Cropping 1-second video segments around the ball for classifier input",
+    "Gaussian weighting and max-pooling peak detection during post-processing"
+  ],
+  "features_engineering": [
+    "Ball trajectory paths optimized via Dijkstra's algorithm combining detector confidence and spatial distance",
+    "Optical flow difference channels as explicit inputs to the detector",
+    "1-second and 4-second sequential feature windows for the two-stage classifier"
+  ],
+  "models": [
+    "RAFT",
+    "CenterNet",
+    "2D CNN",
+    "1D CNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The author mentions an ensemble step in the overview but provides no technical details; post-processing relies on Gaussian weighting and peak detection via max pooling, with a specific Gaussian filter applied to the \"challenge\" class.",
+  "insights": [
+    "Using optical flow to warp adjacent frames provides highly informative cues for ball detection in crowded scenes.",
+    "Cropping video segments around the ball and leveraging attention significantly boosts action classifier accuracy.",
+    "Long-term sequential context is essential for event recognition, necessitating a two-stage architecture.",
+    "Ball trajectory smoothing via cost minimization yields more physically plausible paths than greedy confidence selection."
+  ],
+  "critical_findings": [
+    "High-resolution optical flow was computationally prohibitive, making low-resolution flow for global camera motion the practical choice.",
+    "The \"challenge\" class exhibits an ambiguous score peak compared to other classes, requiring targeted Gaussian filtering.",
+    "Direct end-to-end video models struggle with small, occluded targets, making explicit ball tracking a superior strategy."
+  ],
+  "what_did_not_work": [
+    "High-resolution optical flow implementation was too slow and unsuitable for the competition's scale."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/360097"
+}

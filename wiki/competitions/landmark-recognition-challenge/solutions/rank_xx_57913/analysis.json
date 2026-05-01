@@ -1,0 +1,53 @@
+{
+  "summary": "The authors developed a multi-model ensemble for landmark recognition, combining an Xception-based network with a Hadamard classifier, a VGG16-based distractor detection head, and fine-tuned SE-ResNet 50 models. They employed a progressive training strategy starting with small crops and gradually scaling to 256x256, while delaying data augmentation until after the network saw each image at least once. To handle out-of-distribution and indoor images, they integrated a secondary VGG16 trained on Places1365Hybrid for distractor detection and place category voting. Finally, they boosted predictions using nearest-neighbor cosine similarity on VGG16 features, initially via brute-force TensorFlow and later optimized with FAISS.",
+  "extensive_summary": "## CNN Training & Architecture\nThe primary model was an Xception network implemented in Keras, modified with an extra 16384-feature layer and a Hadamard classifier to prevent massive fully connected weights and concentrate expressive power in the CNN backbone. Training spanned 16 epochs across all 14,591 classes, with images from single-image landmarks duplicated to balance the dataset. A key training regime detail was delaying augmentation until the network had seen each image at least once, and progressively increasing crop sizes from small scales up to 256x256. This model reached a validation accuracy of 0.923113.\n\n## Distractor Detection & Secondary Models\nAfter training, the Xception weights were frozen and a distractor detection head was added. This head concatenated the unscaled 14,591 logits from the Xception with a 512-dimensional feature vector from a VGG16 network trained on Places1365Hybrid. The concatenated features passed through a series of dense layers (1024, 512, 256, 128) with batch normalization and MReLU activations, outputting a sigmoid for distractor classification and the original logits for recognition. This was trained on the recognition dataset plus distractors sourced from Yelp restaurant photos, Open Images, and a landmark retrieval index, achieving 0.88 validation accuracy. Two additional models were fine-tuned SE-ResNet 50s, mapping out-of-distribution images to label 15000, achieving ~94% validation accuracy.\n\n## Post-Processing & NN Search\nIndoor/outdoor classification was handled by voting on the top-5 predicted place categories from the VGG16Places365 model. For score boosting, the authors extracted 4096-dimensional fc1 features from VGG16Places365 and computed cosine distances across all train-test pairs. Initially, brute-force GPU search via TensorFlow was used to increase scores when the CNN prediction matched the top-1 neighbor's label, repeated for class-average features. The pipeline ultimately switched to FAISS for faster, albeit less accurate, nearest-neighbor search on 512-dimensional features.\n\n## Ensembling\nPredictions from the three main networks were combined via voting, yielding a public leaderboard score of 0.156.",
+  "rank": null,
+  "competition_flow": "Raw images were processed through progressive crop training and augmentation, passed through Xception, VGG16, and SE-ResNet 50 models for feature extraction and classification, combined with a distractor detection head and indoor/outdoor voting, then boosted via nearest-neighbor cosine similarity before final ensemble voting.",
+  "data_reading": [],
+  "data_processing": [
+    "Duplicated images for landmarks with only one sample",
+    "Delayed augmentation until after first epoch",
+    "Progressively increased crop sizes from small scales to 256x256",
+    "Mapped out-of-distribution images to label 15000"
+  ],
+  "features_engineering": [
+    "Extracted 4096-dimensional fc1 feature vectors from VGG16Places365 for nearest-neighbor cosine similarity",
+    "Used top-5 predicted place categories from VGG16Places365 for indoor/outdoor voting"
+  ],
+  "models": [
+    "Xception",
+    "HadamardClassifier",
+    "VGG16",
+    "SE-ResNet 50"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "TensorFlow",
+    "FAISS"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from the three main networks were combined via voting, yielding a public leaderboard score of 0.156.",
+  "insights": [
+    "Gradually increasing crop size during training improves performance.",
+    "Delaying augmentation until the network has seen each image at least once is beneficial.",
+    "Using a Hadamard classifier prevents massive fully connected weights and pushes expressive power to the CNN backbone.",
+    "Combining CNN logits with a secondary VGG16 feature vector effectively detects distractors.",
+    "Nearest-neighbor cosine similarity on pre-trained features can significantly boost recognition scores."
+  ],
+  "critical_findings": [
+    "Training on duplicated single-image landmarks and delaying augmentation are crucial for convergence.",
+    "Using a secondary VGG16 trained on Places1365Hybrid effectively identifies distractors and indoor/outdoor scenes.",
+    "Brute-force GPU cosine similarity search is highly effective but computationally expensive, making FAISS a necessary trade-off for speed."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/antorsae/landmark-recognition-challenge",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-challenge/discussion/57913"
+}

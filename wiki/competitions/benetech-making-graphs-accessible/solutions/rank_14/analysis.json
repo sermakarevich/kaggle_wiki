@@ -1,0 +1,35 @@
+{
+  "summary": "The author achieved 14th place by splitting the chart extraction task into three branches based on chart type. They fine-tuned a ResNet-18d model for chart classification, used a custom template matching and robust regression pipeline for scatter plots to handle long token sequences, and applied a fine-tuned Pix2Struct (MatCha-base) model for all other chart types. Key decisions included avoiding hyperparameter-heavy robust regression methods in favor of a median-based slope/intercept approach, and carefully curating training data from ICDAR and synthetic sources.",
+  "extensive_summary": "The solution tackles chart data extraction by first classifying the chart type using a fine-tuned resnet18d model trained on ~70,000 images from the ICDAR dataset, achieving 0.995 accuracy. Based on this classification, the pipeline branches into specialized strategies.\n\nFor scatter plots, which require long token sequences, the author implements a custom template matching approach combined with object detection and OCR. The process involves detecting data points and axis texts with YOLOX (im_size=480), generating a point pattern from the highest-confidence detections, and identifying the pattern shape via RGB distance to the background. The algorithm scans the image using L2 similarity to select ~1000 candidate pixels, fills a rectangular area with the background color, and iteratively places patterns where the L2 error decreases and overlap remains under 30%. To derive the regression line, a simple hyperparameter-free robust regression is used: all two-point pairs are connected, slopes and intercepts are calculated, and the median values are taken. This avoids the overfitting risks of RANSAC or Huber regression on small datasets.\n\nFor all other chart types, a Pix2Struct model (specifically MatCha-base) is fine-tuned. Labels are formatted as xyxy coordinates, with numerical decimals rounded to four significant digits. Training employs augmentations like translation, rotation, noise, and hue shifts. The model is trained with a learning rate of 1e-5, cosine scheduler with 1000 warmup steps, and 1e-5 weight decay, using a maximum sequence length of 512 and 2048 patches. The training dataset combines 1,118 extracted samples, 999 generated samples, and 4,274 ICDAR samples (1,286 labeled plus 2,988 pseudo/hand-labeled).",
+  "rank": 14,
+  "competition_flow": "Chart images are classified into types via a fine-tuned resnet18d, then routed to either a custom YOLOX-based template matching and median-robust-regression pipeline for scatter plots or a fine-tuned Pix2Struct (MatCha-base) model for other types, with outputs formatted as xyxy coordinates and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Augmentations include translation, rotation, noise, and hue shifts.",
+    "Numerical decimals are rounded to 4 significant digits.",
+    "For scatter plots, background filling, L2 similarity scanning, and iterative pattern placement with <30% overlap constraints are applied."
+  ],
+  "features_engineering": [],
+  "models": [
+    "resnet18d",
+    "YOLOX",
+    "Pix2Struct",
+    "MatCha-base"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Scatter plots require long token lengths, which can be effectively handled by combining object detection, OCR, and template matching rather than relying solely on end-to-end models.",
+    "Implementing a simple hyperparameter-free robust regression using median slopes and intercepts prevents overfitting on small datasets compared to parameter-heavy methods like RANSAC or Huber regression."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "RANSAC and Huber regression were avoided because they require scale parameters and tend to overfit on small datasets."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418323"
+}

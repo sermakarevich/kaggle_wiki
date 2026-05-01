@@ -1,0 +1,47 @@
+{
+  "summary": "The author approached the audio classification competition by treating each training row as a ground-truth label for a specific crop on a log-mel spectrogram, framing it as a 26-class multi-label problem solved with masked BCE loss. They used EfficientNet models, avoiding crop resizing and instead padding to a fixed time dimension while adding a linear frequency gradient as positional encoding to preserve spectral information. Despite extensive experimentation with semi-supervised learning and curated external data, the core pipeline relied on sliding window inference with max-pooling per class, ultimately achieving a strong rank through careful model selection and targeted post-processing.",
+  "extensive_summary": "## Approach & Data Representation\nThe competition was framed as a 26-class multi-label classification problem (24 species, with two having two song types). Instead of traditional audio processing, the author treated each row of the training data (TP or FP) as a ground-truth label for a specific crop on the log-mel spectrogram of the corresponding recording. Time corresponds to the x-axis and frequency to the y-axis, with `t_min`, `t_max`, `f_min`, and `f_max` defining the crop bounds. The loss function was Binary Cross-Entropy (BCE), with masking applied to ignore unlabelled classes for each image.\n\n## Model Architecture & Training Details\nThe core architecture was EfficientNet (starting with B0, moving to B3). A key design choice was avoiding resizing of the crops to preserve fine-grained temporal/frequency details, forcing the model to handle highly variable image sizes. To enable batching, all crops were padded to 4 seconds on the time axis; longer crops were resized, and shorter ones were zero-padded. To counteract the CNN's translation invariance (which would erase frequency information), a linear gradient was added to the frequency axis as a positional encoding. Training also incorporated noise injection.\n\n## Inference & Post-Processing\nFor test predictions, the author used sliding window crops across each recording and took the overall maximum prediction per class. This was computationally slow and limited the model's ability to capture long-range temporal patterns or class interactions. The author initially relied on a proxy ROC-AUC metric for validation due to the competition metric's similarity to per-recording ranking, though it proved noisy against the public leaderboard.\n\n## Experiments & Lessons Learned\nExtensive experimentation with semi-supervised learning methods (Noisy Student, Mean Teacher, etc.) improved weaker models but failed to boost the best-performing ones. External data was curated and mapped to species IDs using the best model's predictions, but models trained on it did not significantly improve the score. The author notes that post-processing (specifically Chris Deotte's method) was the missing piece that would have significantly boosted the private LB score, highlighting the importance of analyzing test prediction distributions.",
+  "rank": 11,
+  "competition_flow": "Log-mel spectrograms are cropped using provided time/frequency bounds, padded to a fixed time dimension, and processed through EfficientNet models with masked BCE loss; test predictions are aggregated via sliding window crops with max-pooling per class before post-processing.",
+  "data_reading": [
+    "Parsed from tabular train data containing time/frequency bounds (t_min, t_max, f_min, f_max) to extract crops from log-mel spectrograms of audio recordings."
+  ],
+  "data_processing": [
+    "Crops were not resized to preserve detail; instead, they were padded to 4 seconds on the time axis (longer crops resized, shorter zero-padded).",
+    "A linear gradient was added to the frequency axis as positional encoding.",
+    "Training included noise injection."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B0",
+    "EfficientNet-B3"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE Loss"
+  ],
+  "cv_strategy": "Relied on a noisy proxy ROC-AUC metric correlated with the public leaderboard for iteration, and later used 5-fold validation for models trained on external data.",
+  "ensembling": "Test predictions were aggregated by sliding window crops across recordings and taking the maximum prediction per class, followed by Chris Deotte's post-processing method.",
+  "insights": [
+    "CNNs' translation invariance can erase valuable frequency information, so explicit positional encodings are necessary for spectrogram-based tasks.",
+    "Semi-supervised learning methods like Noisy Student or Mean Teacher can boost weaker architectures but often fail to improve already strong models.",
+    "Analyzing test prediction distributions and applying targeted post-processing can be more impactful than complex modeling changes."
+  ],
+  "critical_findings": [
+    "Avoiding crop resizing and forcing the model to handle highly variable, sometimes tiny image sizes yielded better results than standard resizing.",
+    "Models trained on curated external data significantly outperformed the original models on the private leaderboard but performed worse on the public leaderboard, highlighting potential distribution shifts."
+  ],
+  "what_did_not_work": [
+    "Semi-supervised learning methods (Noisy Student, Mean Teacher, etc.) failed to improve the best-performing models.",
+    "Training on curated external data did not yield significant score improvements on the public leaderboard."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference to previous bird song competition code used as a base.",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183219"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220304"
+}

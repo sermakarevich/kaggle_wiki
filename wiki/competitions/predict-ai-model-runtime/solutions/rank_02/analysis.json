@@ -1,0 +1,61 @@
+{
+  "summary": "The authors developed a SageConv-based graph neural network trained from scratch on five separate subsets of AI model configuration graphs to predict runtime. They introduced a novel DiffMat loss and leveraged ranking losses like ListMLE to effectively model relative runtime predictions. Key technical choices included organizing training data into microbatches/slates, repacking NPZ files for lazy loading, and carefully handling corrupted data and validation instability.",
+  "extensive_summary": "## Dataset Preprocessing & Reading\nThe team processed data from five subsets by deduplicating identical configurations and reducing groups by the minimum runtime. They filtered out specifically corrupted graphs like `unet_3d.4x4.bf16` and `mlperf_bert_batch_24_2x2` to stabilize validation. To accelerate data loading, they repacked Layout NPZ files so each config-runtime measurement could be lazily loaded individually, shifting training from data-loading bound to GPU-bound.\n\n## Model Architecture\nThe core model is a SageConv-based GNN with residual connections. Node types are embedded to 12 dimensions, while raw node features are compressed using `sign(x)*log(abs(x))` and projected to 20 dimensions via a linear layer. For the Tile subset, the graph configuration is broadcast to all nodes. These components are early-fused into a single feature vector before passing through the GNN stack. Node-wise outputs are sum-reduced to produce a single graph-wise prediction.\n\n## Training Procedure & Losses\nTraining utilized a two-level microbatch hierarchy (slates) to enable ranking losses within groups of the same graph. The authors found ranking losses (ListMLE, MarginRankingLoss) essential, heavily outperforming element-wise losses like MAPE. They introduced a novel DiffMat loss, which constructs an antisymmetric pairwise difference matrix for predictions and targets, flattens the upper triangle, and applies a MarginRankingLoss with a 0.01 margin against zeros. This loss, combined with MAPE, consistently outperformed ListMLE on XLA subsets. Training ran for 400k iterations with Adam/AdamW, a 1e-3 learning rate, and a step scheduler.\n\n## Validation & Experiments\nValidation splits were provided by the competition, but Kendall tau proved extremely unstable for XLA subsets due to domain gaps and small dataset size, causing up to 13 percentage point variance across training repeats. Several experiments failed to improve scores, including automatic data filtration via block-wise entropy, GATv2/GINEConv backbones, dropout, merging Random/Default subsets, adding reverse edges, OHEM, training on merged train/val data, 4-fold mean/MRR merging, and periodic LR schedules.",
+  "rank": 2,
+  "competition_flow": "Raw graph configuration data is preprocessed by deduplicating configs and repacking NPZ files for lazy loading, then fed into a SageConv-based GNN trained with ranking/DiffMat losses on microbatches to predict model runtimes.",
+  "data_reading": [
+    "Custom repacking of NPZ files to enable lazy loading of individual config-runtime measurements without loading the entire file."
+  ],
+  "data_processing": [
+    "Deduplicated identical configurations by reducing groups to the minimum runtime.",
+    "Filtered out corrupted graphs (`unet_3d.4x4.bf16`, `mlperf_bert_batch_24_2x2` in Layout-XLA/Default).",
+    "Compressed node features with `sign(x)*log(abs(x))` and projected to 20 dimensions via a linear layer.",
+    "Broadcast graph configurations to all nodes for the Tile subset."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SageConv-based graph neural network (GNN)"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "PyTorch-Geometric"
+  ],
+  "loss_functions": [
+    "ListMLE",
+    "DiffMat loss",
+    "MAPE",
+    "MarginRankingLoss"
+  ],
+  "cv_strategy": "Fixed train/validation splits provided by competition authors; Kendall tau used for evaluation but found extremely unstable for XLA subsets due to domain gap and small dataset size.",
+  "ensembling": "None explicitly described; five separate models were trained from scratch, one per subset, with no post-processing or ensembling mentioned.",
+  "insights": [
+    "Ranking losses are essential and heavily outperform element-wise losses for predicting relative runtimes.",
+    "Validation Kendall tau is extremely unstable for XLA subsets due to domain gaps and small dataset size, making early stopping unreliable.",
+    "Organizing data into microbatches/slates is crucial for effectively applying ranking losses."
+  ],
+  "critical_findings": [
+    "Identical graph configurations can have different runtimes (max-to-min diff 0.4%), requiring deduplication by minimum runtime.",
+    "A novel DiffMat loss consistently outperformed ListMLE on XLA subsets.",
+    "Automatic data recovery via block-wise entropy detection negatively impacted the score despite working visually."
+  ],
+  "what_did_not_work": [
+    "GATv2Conv, GATv2 backbone, GINEConv",
+    "Dropout",
+    "Training on merged Random and Default subsets",
+    "Adding reverse edges",
+    "Online hard negative mining (OHEM)",
+    "Training blindly on merged train and valid (trainval)",
+    "Training 4 folds and merging by mean latency and mean reciprocal rank (MRR)",
+    "Periodic LR schedule",
+    "Automatic data filtration via block-wise entropy"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Obs01ete/kaggle_latenciaga",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/456365"
+}

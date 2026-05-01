@@ -1,0 +1,57 @@
+{
+  "summary": "The author developed a pure machine learning pipeline for satellite image chronology without relying on explicit georeferencing. The approach extracts Harris keypoints and 9x9 oriented patches, then uses RANSAC and KNN to register image pairs and build a matching graph for set clustering. A Siamese XGBoost model predicts signed time differences on patch pairs, which are aggregated and refined via graph propagation to rank images chronologically. Public leaderboard tuning of aggregation thresholds compensated for an unrepresentative training set but caused private leaderboard overfitting.",
+  "extensive_summary": "**Feature Generation & Clustering**\n\nThe pipeline begins by detecting keypoints in each image using the Harris detector and generating 30x30 oriented patches, which are downsampled to 9x9. For inter-set registration, RANSAC identifies common points between image pairs to fit a homomorphic transformation, retaining transformation coefficients and inlier patches. Extra set registration samples descriptors from the full database via KNN to find candidate neighbors, then registers all possible image pairs across sets. Matches are scored using a combination of common keypoint counts and RMSE in overlapping regions. A graph is constructed with sets as nodes and edges weighted by matching values; connected components yield set clusters without explicit georeferencing.\n\n**Patch-Level Model**\n\nA Siamese gradient boosting model is trained on pairs of common keypoints from images within the same set to predict the signed number of days between them. Features include the 9x9 patches from both images, the nine homomorphic transformation coefficients (h1..h9), the number of inliers, and the RMSE in the overlapping region. The model uses XGBoost with a `reg:linear` objective and 4-fold cross-validation, ensuring cluster-aware fold assignment. The author notes it surprisingly discriminates the time arrow well.\n\n**Image-Level Model & Tuning**\n\nImage-level chronology is derived by averaging patch predictions per image, discarding patches with absolute predictions below a threshold `alpha`. The ordering is calculated by sorting these averages. The average is further refined by incorporating weighted contributions from overlapping sets using the previously built graph and a coefficient `beta`, iterating until convergence. Local CV reached ~0.83 +/-0.05. Because the training set was unrepresentative of the test set, `alpha` and `beta` were tuned via public leaderboard feedback. This tuning caused expected overfitting, resulting in a five-position drop on the private leaderboard. The author believes more training data could push scores to the .8x or .9x range.",
+  "rank": null,
+  "competition_flow": "Raw satellite images are processed through Harris keypoint detection and RANSAC-based homographic registration to build a matching graph, which clusters image sets; a Siamese XGBoost model predicts signed time differences on patch pairs, which are aggregated and refined via graph propagation to rank images chronologically.",
+  "data_reading": [],
+  "data_processing": [
+    "Harris keypoint detection",
+    "generation of 30x30 oriented patches downsampled to 9x9",
+    "RANSAC-based homomorphic transformation fitting",
+    "KNN descriptor sampling for candidate neighbors",
+    "graph-based set clustering via connected components"
+  ],
+  "features_engineering": [
+    "Patch im1 (9x9)",
+    "Patch im2 (9x9)",
+    "homomorphic transformation coefficients (h1..h9)",
+    "number of inliers",
+    "RMSE in overlapping region"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "xgboost"
+  ],
+  "loss_functions": [
+    "reg:linear"
+  ],
+  "cv_strategy": "4-fold cross-validation with cluster-aware splitting (images in the same cluster assigned to the same fold)",
+  "ensembling": "No explicit ensembling strategy was used; predictions were aggregated via averaging and graph propagation.",
+  "insights": [
+    "The Siamese gradient boosting model surprisingly discriminates the time arrow well.",
+    "The training set lacks representativeness for the test set, necessitating public leaderboard tuning.",
+    "The methodology has potential to reach .8x or .9x scores with more training data."
+  ],
+  "critical_findings": [
+    "Tuning alpha and beta on the public leaderboard to compensate for unrepresentative training data caused expected overfitting and a five-position drop on the private leaderboard."
+  ],
+  "what_did_not_work": [
+    "Public leaderboard tuning of alpha and beta led to overfitting and a five-position drop on the private leaderboard."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/gaitanv/Draper",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel for image registration in the R language",
+      "url": "https://www.kaggle.com/vicensgaitan/draper-satellite-image-chronology/image-registration-the-r-way"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/draper-satellite-image-chronology/discussion/21931"
+}

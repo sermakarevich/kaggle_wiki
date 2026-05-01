@@ -1,0 +1,68 @@
+{
+  "summary": "The notebook documents an iterative exploration of feature engineering and model tuning for the Liverpool Ion Switching classification competition. It combines rolling window statistics, batch-based aggregations, and signal shift features to create tabular inputs for LightGBM, alongside a custom 1D dilated convolutional network trained on grouped sequences. The author systematically tests feature subsets, hyperparameters, and model weights across dozens of commits, ultimately settling on a weighted ensemble of LightGBM and the Wavenet model. Readers learn how to structure time-series features for classification, implement group-aware cross-validation for sequence data, and effectively blend tree-based and deep learning models for this specific problem.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads raw train/test CSVs, applies rolling window and batch-aggregation feature engineering, trains a LightGBM classifier and a custom 1D dilated CNN using group-aware splits, blends their predictions with fixed weights, rounds clipped outputs to integers, and generates a submission CSV.",
+  "data_reading": [
+    "pd.read_csv for /kaggle/input/liverpool-ion-switching/train.csv",
+    "pd.read_csv for /kaggle/input/liverpool-ion-switching/test.csv"
+  ],
+  "data_processing": [
+    "Standardization via StandardScaler for regression baselines",
+    "Min-max style normalization for Wavenet input",
+    "Dtype casting for memory reduction",
+    "Replacement of infinities and NaNs with 0 or mean values",
+    "Grouping by index division for sequence batching"
+  ],
+  "features_engineering": [
+    "Rolling window statistics (mean, std, var, min, max) over windows [10, 50]",
+    "Batch-based aggregations (mean, median, max, min, std, mean_abs_chg, abs_max, abs_min, range, maxtomin, abs_avg) on batch and batch_slices2",
+    "Signal shift features (+1, +2, -1, -2)",
+    "Difference features (c_msignal)",
+    "Wavenet-specific lag features (1, 2, 3) and signal^2",
+    "External probability features (proba_0 to proba_10)"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "Wavenet (custom 1D dilated CNN)",
+    "Ridge Regression",
+    "SGDRegressor",
+    "Logistic Regression",
+    "MLP"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "lightgbm",
+    "xgboost",
+    "tensorflow",
+    "keras",
+    "tensorflow_addons",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "logloss",
+    "categorical_crossentropy"
+  ],
+  "cv_strategy": "train_test_split(0.3) for LightGBM/XGBoost; GroupKFold(n_splits=2) for Wavenet",
+  "ensembling": "Weighted average of LightGBM and Wavenet predictions (w_lgb=0.5, w_wnet=0.5), followed by clipping predictions to [0, 10] and rounding to integers.",
+  "insights": [
+    "Rolling window sizes of [10, 50] combined with batch aggregations and signal shifts provide strong tabular features for this time-series classification task.",
+    "Group-aware cross-validation is necessary for the Wavenet model to prevent data leakage across sequence batches.",
+    "Removing low-importance features significantly reduces computation time without degrading leaderboard performance.",
+    "Blending a tree-based model with a sequence-aware CNN yields more robust predictions than either model alone."
+  ],
+  "critical_findings": [
+    "Using f1_score and logloss together as metrics improved training stability compared to using rmse.",
+    "External probability features from a shifted random forest model were successfully integrated into the Wavenet pipeline.",
+    "The best leaderboard score plateaued around 0.939 despite extensive ablation of hyperparameters and feature subsets."
+  ],
+  "what_did_not_work": [
+    "Commits 1-12 using FE-1 under the first metric variant were explicitly noted as unsuccessful.",
+    "Ridge, SGD, Logistic Regression, and MLP models contributed negligibly and were dropped in favor of the LGB+Wavenet ensemble."
+  ],
+  "source_url": "https://www.kaggle.com/code/vbmokin/ion-switching-advfe-lgb-wavenet-confmatrix",
+  "votes": 280
+}

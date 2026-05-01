@@ -1,0 +1,75 @@
+{
+  "summary": "The author developed a hybrid ensemble combining neural networks, gradient boosting trees, and a reference-based model to predict sleep states from long accelerometer time-series data. Key innovations include patching long sequences into 1,600-step windows, shifting inputs during inference to average predictions across multiple positions, and engineering cycle-aware features to detect data deficiencies. A custom post-processing step inspired by Non-Maximum Suppression filters low-confidence forecasts and ensures minimum event counts per series. The final submission averages predictions from the NN, GBDT, and tubo components with a 5:2:3 weight ratio.",
+  "extensive_summary": "## Model Architecture & Input Processing\nThe solution centers on a hybrid ensemble combining four neural network (NN) models, two gradient boosting decision tree (GBDT) models, and a third component based on an external reference implementation. The core challenge was processing long time-series data (19,200 steps) efficiently. The author introduced a patching strategy where the input series is divided into segments of 19,200 steps, sampled every 12 steps, resulting in a sequence length of 1,600 and a feature shape of `(bs, 1600, 12*num_features)`. This patching allows training on long series without overfitting while keeping computational costs manageable. During both training and inference, the input series is shifted by 1/8 of its length, ensuring each position is predicted approximately 8 times before averaging. The sequence is processed through transformer, wavenet, or 1dcnn backbones, followed by a GRU layer.\n\n## Feature Engineering & GBDT Pipelines\nInput features include standardized `anglez` and `enmo` values. A critical domain-specific feature is the \"perfectly matched counts in 24-hour cycles,\" which identifies deficiencies by comparing values across identical times on different days (since the GGIR library replaces missing data with daily averages). The author also engineered binary flags for large `anglez` differences (`> 5`), and incorporated `is_longest_sleep_episode` and `is_sleep_block` features from another competitor's notebook. Lag features derived from these inputs were added to both the NN and GBDT pipelines. For the tree-based models, XGBoost and LightGBM were trained on minute-level predictions. While richer lag features improved cross-validation scores, they were ultimately excluded from the final ensemble as they did not change the final CV. The third component leverages @tubotubo's repository, enhanced with the described features and a sliding window approach.\n\n## Post-Processing & Ensemble Strategy\nA crucial post-processing step mimics Non-Maximum Suppression (NMS) but permits non-peak predictions. It filters steps to `12n+6` intervals, then iteratively selects the highest-confidence triplet `(step, event, score)` while dynamically adjusting a `reduce_rate` array using tunable hyperparameters (`RANGE`, `EXP`, `COEFF`). This ensures at least 1,000 predictions per series. The final submission averages predictions from the NN, GBDT, and tubo models with a 5:2:3 weight ratio. The author notes that their teammate Nikhil refined the post-processing for the final team submission.",
+  "rank": 4,
+  "competition_flow": "Raw accelerometer time-series data is patched into 1,600-step windows and shifted during inference, processed through transformer/CNN/GRU backbones and tree-based models, filtered via an NMS-inspired post-processing step, and finally averaged with a 5:2:3 weight ratio across NN, GBDT, and tubo components for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Input series patched every 12 steps into 19,200-step windows",
+    "Standardized anglez and enmo",
+    "Engineered 24-hour cycle matched counts to identify GGIR deficiencies",
+    "Binary flags for large anglez differences (> 5)",
+    "Lag features applied to NN and GBDT pipelines",
+    "Sliding window applied to tubo model",
+    "Input shifted by 1/8 length during inference"
+  ],
+  "features_engineering": [
+    "Standardized anglez and enmo",
+    "24-hour cycle matched counts (same_count)",
+    "Binary flag for anglez.diff() > 5",
+    "is_longest_sleep_episode and is_sleep_block from external notebook",
+    "Lag features of the above"
+  ],
+  "models": [
+    "Transformer",
+    "WaveNet",
+    "1D CNN",
+    "GRU",
+    "XGBoost",
+    "LightGBM",
+    "tubo"
+  ],
+  "frameworks_used": [
+    "XGBoost",
+    "LightGBM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from 4 NN models, 2 GBDT models, and the tubo model are averaged with a 5:2:3 weight ratio, followed by an NMS-inspired iterative filtering process that adjusts confidence scores via a reduce_rate array to ensure a minimum of 1,000 predictions per series.",
+  "insights": [
+    "Patching long sequences into 1,600-step windows and shifting inputs by 1/8 length during inference effectively prevents overfitting while capturing long-range dependencies.",
+    "Engineering 24-hour cycle matched counts is crucial for identifying data deficiencies caused by the GGIR library's imputation method.",
+    "An NMS-inspired post-processing step that dynamically adjusts confidence scores is more effective than simple thresholding for ranking-based sleep state detection."
+  ],
+  "critical_findings": [
+    "Adding richer lag features to the GBDT models improved cross-validation scores but did not translate to final ensemble gains, indicating diminishing returns on feature complexity.",
+    "The GGIR library's practice of replacing deficiencies with daily averages can be directly detected and leveraged as a predictive signal through 24-hour cycle matching."
+  ],
+  "what_did_not_work": [
+    "Longer series inputs",
+    "BigBird-like sparse attention",
+    "Re-ranking by a ranker regressing on direct target matches",
+    "Data augmentation (copy-paste, time flip)",
+    "Hand labeling unlabeled training data",
+    "Focal loss",
+    "Pseudo labeling during submission"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/penguin-prg/child-mind-institute-detect-sleep-states",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/penguin-prg/cmi-tubo-base",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Referenced for is_longest_sleep_episode and is_sleep_block features",
+      "url": "https://www.kaggle.com/code/tatamikenn/sleep-hdcza-a-pure-heuristic-approach-lb-0-447"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/459597"
+}

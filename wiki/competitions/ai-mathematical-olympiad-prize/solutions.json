@@ -1,0 +1,92 @@
+{
+  "overall_summary": "This competition focused on mathematical reasoning and code generation tasks, where top solutions leveraged large language models fine-tuned or adapted for multi-step problem solving. Winning approaches consistently combined iterative code execution with feedback, custom scoring mechanisms, and majority voting to aggregate multiple candidate solutions. Hardware constraints on Kaggle's infrastructure heavily influenced technical choices, driving the use of quantization, FP16 optimizations, and efficient sampling strategies.",
+  "competition_flows": [
+    "Raw math problems are processed into training data via CoT and synthetic tool-integrated reasoning templates, fine-tuned on DeepSeekMath-7B using two-stage full fine-tuning, then deployed with 8-bit quantization and decoded via SC-TIR (N=48, M=4) with code execution feedback and majority voting to produce final answers.",
+    "Raw problem inputs are fed into DeepSeek-Math-7B-RL via vLLM to generate 120-160 candidate code solutions over multiple iterations, which are then executed, scored using a custom rule that penalizes small numbers and problem-statement extractions, and finally aggregated via majority voting to produce the submission.",
+    "Math problems are filtered for integer answers, fine-tuned into a policy model for code generation, scored by a reward model via iterative sampling, and aggregated using weighted geometric mean voting to produce final integer answers."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Two-stage fine-tuning data preparation with Chain of Thought and synthetic tool-integrated reasoning templates",
+    "Internal validation set curation by filtering AMC, AIME, and MATH datasets for integer outputs",
+    "Filtering problems to retain only those with integer answers",
+    "Removing multiple-choice options from AMC problems",
+    "Generating code solutions via GPT-4 few-shot prompting",
+    "Collecting reward datasets via parameter interpolation and multi-epoch fine-tuning",
+    "Filtering out wrong solutions with non-integer answers",
+    "Balancing positive and negative labels at a 1:1 ratio per problem"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeepSeekMath-Base 7B",
+    "DeepSeekMath-7B-RL",
+    "InternLM-20B",
+    "CodeLlama-33B",
+    "Mixtral-8x7B",
+    "NuminaMath-7B-TIR",
+    "NuminaMath-7B-TIR-GPTQ",
+    "GPT-4"
+  ],
+  "frameworks_used": [
+    "TRL",
+    "PyTorch",
+    "vLLM",
+    "DeepSpeed",
+    "AutoGPTQ",
+    "mergekit",
+    "Hugging Face accelerate",
+    "Weights and Biases",
+    "Hugging Face Transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Internal validation sets (AMC, AIME, MATH levels 4 & 5) evaluated with 5-10 seeds per model to measure variance and guide hyperparameter selection."
+  ],
+  "ensembling": [
+    "Majority voting over N=48 solution candidates generated with a decoding depth of M=4, applied after code execution feedback and trace pruning.",
+    "Majority voting with a custom scoring rule was used to aggregate 120-160 candidate solutions per problem, with post-processing that penalizes small numbers (<10) and numbers appearing in the problem statement.",
+    "Weighted majority voting using the geometric mean of ORM scores multiplied by the count of solutions per answer, with a penalty applied to answer 0."
+  ],
+  "insights": [
+    "rank 1 (Numina 1st Place Solution): Combining small, representative validation sets with larger ones effectively guides model selection under stochastic sampling conditions.",
+    "rank 1 (Numina 1st Place Solution): Quantizing to 8-bit trades minimal accuracy for significant VRAM savings and faster inference, which is crucial when generating many candidates.",
+    "rank 3 (3rd place solution): Penalizing specific error types like small numbers (<10) and problem-statement extractions as a percentage of total generations significantly boosted the validation score.",
+    "rank 2 (2nd place solution (All code and datasets released) - CMU_MATH): Reward model training requires both diverse solutions and a balanced ratio of correct to incorrect labels per problem.",
+    "rank 2 (2nd place solution (All code and datasets released) - CMU_MATH): Using geometric mean times N for weighting prevents over-optimization and false positives from the reward model.",
+    "rank 3 (3rd place solution): Running code execution in parallel batches significantly reduced runtime."
+  ],
+  "critical_findings": [
+    "The MMOS dataset was a misnomer; Kaggle notebooks actually ran the DeepSeekMath 7B RL model capable of multi-step reasoning, explaining its superior performance.",
+    "Modern LLM inference optimizations (Flash Attention 2, torch.compile, bfloat16) are unusable on Kaggle's T4 GPUs, necessitating quantization and alternative decoding strategies.",
+    "Larger models and model merging techniques (DARE, TIES, WARP) led to performance regressions or timeouts rather than improvements.",
+    "The model frequently outputs small numbers (<10) due to code errors, and often extracts numbers directly from the problem statement, which outweighs the chance of the problem statement containing the correct answer.",
+    "Penalizing these specific error types as a percentage of total generations significantly boosted the validation score.",
+    "Parameter interpolation between RL and Base models yields diverse solutions with better label balance than sampling from a single model.",
+    "The policy model exhibits a strong tendency to generate solutions with the wrong answer 0, necessitating a specific penalty.",
+    "Sampling with the RL model alone yields mostly wrong answers on AIMO/Odyssey, while the base model fails to output correct answers on some problems."
+  ],
+  "what_did_not_work": [
+    "Pure CoT training with majority voting",
+    "Single-step MMOS training",
+    "Applying KTO to SFT completions (abandoned due to time)",
+    "Reinforcement learning with RLOO algorithm",
+    "Using larger models (InternLM-20B, CodeLlama-33B, Mixtral-8x7B)",
+    "Model merging via mergekit (DARE, TIES, WARP)",
+    "Static KV cache with torch compilation on T4s",
+    "Full BF16 implementation was unstable and capped at a public leaderboard score of 25 despite high validation scores.",
+    "Keeping the MLP in BF16 made the model very slow.",
+    "The continuous generation version using logit processors to feed code outputs back to the model was liked by the author but could not score as high as the final submission due to time constraints.",
+    "De-duplicating similar solutions in the policy model training dataset.",
+    "Including GPT-4's wrong solutions in the policy model training dataset.",
+    "Keeping all sampled solutions with labels in the reward training dataset without filtering.",
+    "Using a label ratio range of 1:2 to 2:1 instead of 1:1 for the reward dataset."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (Numina 1st Place Solution): Combining small, representative validation sets with larger ones effectively guides model selection under stochastic sampling conditions.",
+    "rank 1 (Numina 1st Place Solution): Quantizing to 8-bit trades minimal accuracy for significant VRAM savings and faster inference, which is crucial when generating many candidates.",
+    "rank 3 (3rd place solution): Penalizing specific error types like small numbers (<10) and problem-statement extractions as a percentage of total generations significantly boosted the validation score.",
+    "rank 2 (2nd place solution (All code and datasets released) - CMU_MATH): Reward model training requires both diverse solutions and a balanced ratio of correct to incorrect labels per problem.",
+    "rank 2 (2nd place solution (All code and datasets released) - CMU_MATH): Using geometric mean times N for weighting prevents over-optimization and false positives from the reward model.",
+    "rank 3 (3rd place solution): Running code execution in parallel batches significantly reduced runtime."
+  ]
+}

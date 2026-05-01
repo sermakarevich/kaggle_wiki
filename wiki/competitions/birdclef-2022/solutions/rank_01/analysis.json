@@ -1,0 +1,63 @@
+{
+  "summary": "The author details their first-place approach for the BirdCLEF 2022 competition, centering on a Sound Event Detection (SED) architecture backed by EfficientNet and NFNet. They implemented a two-stage training pipeline that pretrains on combined 2021/2022 data before fine-tuning on a filtered subset containing scored birds. Key technical choices include modifying backbone strides for larger feature maps, applying audio-specific augmentations, and using class-weighted dataloaders to handle severe label imbalance. During inference, they adopted a centered 5-second prediction head on 15-second chunks paired with quantile thresholding, which collectively drove their final private leaderboard score of 0.78.",
+  "extensive_summary": "## Architecture & Backbone Modifications\nThe solution relies on a Sound Event Detection (SED) architecture originally proposed by @tattaka. The author selected two backbones: `tf_efficientnet_b3_ns` and `eca_nfnet_l0`. A critical architectural tweak involved changing the first stride from `(2,2)` to `(1,1)`, a technique borrowed from a SETI competition, to preserve temporal and spectral resolution and produce a larger CNN encoder output.\n\n## Training Strategy & Data Handling\nModels were trained on 15-second audio chunks with secondary labels. To combat the highly unbalanced dataset, particularly for `scored_birds`, the author implemented weights computed by `primary_label` for both the dataloader and loss function. Training augmentations included `GaussianNoise`, `PinkNoise`, `OR Mixup` on waveforms, and `BackgroundNoise` sourced from the ESD-50 dataset for initial training and ESC50 + nocall from 2021 BirdClef soundscapes for fine-tuning. The loss function was a straightforward BCE applied to `clipwise` logits.\n\n## Two-Stage Pipeline\nTraining followed a strict two-stage process: first, pretraining on all available 2021 and 2022 competition data; second, fine-tuning on data filtered to only include samples where `scored_bird` appeared in either `primary_label` or `secondary_labels`. Checkpoints were tracked using both LB metric and validation loss, with the final model weights averaged across the top 3 checkpoints (described as naive SWA).\n\n## Inference & Thresholding\nTwo inference strategies were evaluated. The first used an AND rule for short (5s) and long (15s) clipwise predictions. The second, which proved superior, fed 15-second chunks but applied the prediction head only on a centered 5-second reduced CNN image, taking the maximum over the time dimension. For threshold selection, the author compared ordinary thresholds (0.2\u20130.3) against a quantile threshold (0.25). Quantile thresholding yielded better results for the solo model, while ordinary thresholds performed better in the final ensemble.",
+  "rank": 1,
+  "competition_flow": "Raw 15-second audio chunks are loaded and augmented, passed through SED models with modified EfficientNet/NFNet backbones, trained in two stages with class-weighted BCE loss, and inferred using a centered 5-second head with quantile thresholding to generate final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "GaussianNoise",
+    "PinkNoise",
+    "OR Mixup on waveforms",
+    "BackgroundNoise (ESD-50 for training, ESC50 + nocall from 2021 BirdClef soundscapes for finetuning)",
+    "Class weighting by primary_label for dataloader and loss",
+    "Fine-tuning data filtered to samples containing scored_bird in primary or secondary labels"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SED architecture",
+    "tf_efficientnet_b3_ns",
+    "eca_nfnet_l0"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE on clipwise logits"
+  ],
+  "cv_strategy": "5-fold Stratified CV where validation samples are sliced into pieces, predicted individually, and aggregated via max over pieces; metric computed only on samples containing scored_bird, with threshold optimized in steps of 0.1.",
+  "ensembling": "Averaged weights of the 3 best checkpoints (naive SWA); final competition blend combined this with BirdNet and other team models, using ordinary thresholds for ensembles.",
+  "insights": [
+    "Changing the first stride from (2,2) to (1,1) preserves temporal and spectral resolution, yielding a larger CNN encoder output beneficial for audio tasks.",
+    "Quantile thresholding is more robust for solo models, whereas ordinary thresholds are better suited for ensembles.",
+    "Filtering fine-tuning data to only include samples with scored_bird in primary or secondary labels significantly improves model performance."
+  ],
+  "critical_findings": [
+    "Applying the prediction head only on a centered 5-second reduced CNN image within a 15-second chunk outperformed the standard AND rule for short/long clips.",
+    "Quantile thresholding at 0.25 provided a more effective decision boundary for solo models compared to fixed thresholds."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/Selimonder/birdclef-2022",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Original SED architecture post by @tattaka",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243293"
+    },
+    {
+      "description": "Stride modification trick from @ilu000",
+      "url": "https://www.kaggle.com/competitions/seti-breakthrough-listen/discussion/266385"
+    },
+    {
+      "description": "Quantile thresholding proposal by @philippsinger",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "Inference kernel by @ivanpan",
+      "url": "https://www.kaggle.com/code/ivanpan/fork-of-fork-of-cls-exp-1-870246-021187-967146/notebook?scriptVersionId=96433080"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/327047"
+}

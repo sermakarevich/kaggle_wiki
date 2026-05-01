@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 26th place by integrating three public approaches: a Weighted Least Squares (WLS) baseline, an RTKLIB-based positioning pipeline, and an offset correction method. They replaced the standard Kalman smoother with a custom 9-state model tracking position, velocity, and acceleration, deriving measurement noise from the WLS Jacobian. A variance-weighted merging algorithm combined multiple solution variants, and a final lat/lon offset correction provided a minor score boost. All tuning was strictly performed on the training set to avoid leaderboard overfitting.",
+  "extensive_summary": "## Core Methodology\nThe solution combines three publicly available approaches: a WLS algorithm with Kalman smoothing, an RTKLIB-based pipeline, and an offset correction technique. Rather than relying on a single processing path, the author focused on refining state estimation, measurement fusion, and outlier handling.\n\n## Algorithmic Modifications\nStarting from the WLS approach, the author replaced the standard Kalman smoother with a custom 9-state model that tracks position (x, y, z), velocity, and acceleration. Measurements were derived from the WLS algorithm, specifically using position and velocity (the latter obtained from Doppler shift). Measurement noise was calculated using the Jacobian of the L1 solution to estimate uncertainty in pseudorange and pseudorange velocity. The implementation followed the forward-backward Kalman smoothing procedure described in \"Applied Optimal Estimation\" by Art Gelb. Process noise (Q) and Mahalanobis distance thresholds for outlier rejection were tuned via trial and error.\n\n## Merging & Post-Processing\nThe author generated an RTKLIB solution and initially used it to replace known bad points (Q!=2) from the WLS pipeline. To improve point positioning, they explored using RTKLIB's base positions but could not successfully integrate them. They also tested RTKLIB's ionosphere and troposphere correction functions, finding no improvement over the device_gnss file's corrections. A key insight was that pseudorange estimates could be generated directly from timing numbers in the RTKLIB observation data, leading to two additional WLS/Kalman smoother variants. These four solutions were combined using a weighted mean algorithm, where weights were inversely proportional to variance estimates at each point. Proper NaN handling was critical to this merge step. A final lat/lon offset correction against ground truth yielded a small but consistent score improvement.\n\n## Validation & Tuning\nAll parameter tuning and method selection were strictly performed on the training set. The author explicitly avoided any leaderboard fitting to maintain a \"clean\" pipeline free from overfitting, noting that submissions consistently mirrored training set improvements.",
+  "rank": 26,
+  "competition_flow": "Raw GNSS timing and observation data is processed through WLS and RTKLIB to generate position/velocity estimates, which are fed into a custom 9-state Kalman smoother, merged via variance-weighted averaging, and corrected with a final lat/lon offset before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "handling blanks in device_gnss entries",
+    "generating pseudorange estimates from timing numbers",
+    "RTKLIB ionosphere and troposphere correction functions",
+    "NaN handling during solution merging"
+  ],
+  "features_engineering": [],
+  "models": [
+    "WLS",
+    "Kalman smoother",
+    "Kalman filter",
+    "RTKLIB",
+    "9-state model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Multiple solutions were combined using a weighted mean algorithm where weights were inversely proportional to point-wise variance estimates, followed by a final lat/lon offset correction against ground truth.",
+  "insights": [
+    "Measurement noise for the Kalman smoother can be accurately derived from the Jacobian of the L1 WLS solution.",
+    "Pseudorange estimates can be generated directly from RTKLIB observation timing numbers when baseline predictions are missing.",
+    "Strictly tuning parameters on the training set without leaderboard feedback prevents overfitting and yields consistent LB improvements."
+  ],
+  "critical_findings": [
+    "The offset correction method initially applied seemed to diminish in impact as the core solution improved, suggesting it was compensating for earlier pipeline errors rather than adding independent value.",
+    "RTKLIB's built-in ionosphere and troposphere correction functions provided no improvement over the corrections already present in the device_gnss file."
+  ],
+  "what_did_not_work": [
+    "Attempting to use RTKLIB base positions to improve point positioning for the Kalman smoother failed.",
+    "Replacing device_gnss corrections with RTKLIB's ionosphere and troposphere functions did not improve results."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Applied Optimal Estimation",
+      "url": "Applied Optimal Estimation"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Carrier-Smoothing-WLS-Kalman Filtering notebook",
+      "url": "https://www.kaggle.com/code/saurabhbagchi/carrier-smoothing-robust-wls-kalman-smootherv2"
+    },
+    {
+      "description": "Carrier-Smoothing-WLS-Kalman Smoother notebook",
+      "url": "https://www.kaggle.com/code/taroz1461/carrier-smoothing-robust-wls-kalman-smoother"
+    },
+    {
+      "description": "Getting started with RTKLIB notebook",
+      "url": "https://www.kaggle.com/code/timeverett/getting-started-with-rtklib"
+    },
+    {
+      "description": "GSDC bias correction notebook",
+      "url": "https://www.kaggle.com/code/saitodevel01/gsdc-bias-correction"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/smartphone-decimeter-2022/discussion/340693"
+}

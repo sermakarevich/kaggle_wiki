@@ -1,0 +1,41 @@
+{
+  "summary": "The author achieved 2nd place in a patent search competition by discovering two query syntax \"magics\" that drastically simplify document retrieval. Instead of relying on standard search libraries like Whoosh, they implemented a custom C++ inverted index and search pipeline optimized for memory and speed. The solution constructs base word sets for individual targets and target pairs, then uses a greedy algorithm (later refined with beam search) to select and combine subqueries with OR/NOT operators, prioritizing the elimination of non-targets to maximize the competition metric.",
+  "extensive_summary": "## Overview & Key Insights\nThe competition focuses on retrieving patent documents based on specific target queries. The author discovered two query syntax \"magics\" (no-whitespace AND and no-whitespace n-grams with delimiters) that allow trivial solutions to achieve scores above 0.8. A critical insight is that the test set intentionally includes non-targets similar to targets, and the metric heavily penalizes their presence. Therefore, the primary goal shifted from maximizing recall to constructing queries that guarantee zero non-targets.\n\n## Index Construction & Data Handling\nTo bypass memory limitations of building a Whoosh index on full patent data, the author implemented a custom C++ indexing system. Patent fields (title, abstract, claims, description, CPC) are scanned, and words/patents are mapped to integer IDs for memory efficiency. High-frequency terms in claims and descriptions are aggressively filtered, reducing data volume to 13% and 1.5% respectively, keeping RAM usage around 25GB.\n\n## Query Generation & Selection\nThe pipeline generates subquery candidates for 50 single targets and 1,225 target pairs. Base word sets are derived from common terms between targets. To optimize intersection set calculations, words are sorted by patent set size, and computation terminates early once non-targets are eliminated. A greedy algorithm scores subqueries based on new targets covered minus a tie-breaking penalty for target difficulty. This was slightly improved with beam search in the final submission. Subqueries are combined using `(subquery1 OR subquery2) NOT (negative-subquery1 OR ...)` to cancel out residual non-targets.",
+  "rank": 2,
+  "competition_flow": "Raw patent text data is scanned and converted into a custom C++ inverted index with integer-mapped terms; subquery candidates are generated for targets and pairs, optimized via greedy/beam search, and combined with OR/NOT operators to produce final retrieval queries for submission.",
+  "data_reading": [
+    "Custom C++ scanning of patent fields (title, abstract, claims, description, cpc) with words and patents converted to integer IDs for memory efficiency."
+  ],
+  "data_processing": [
+    "High-frequency words in claims and descriptions are filtered out (reducing data volume to 13% and 1.5% respectively); text is mapped to integer IDs; query syntax leverages specific delimiter-based \"magics\" for n-grams and AND operations."
+  ],
+  "features_engineering": [
+    "Hand-crafted query components using field-specific prefixes (ti:, ab:, clm:, cpc:, detd:); base word sets for single targets and target pairs; negative-subqueries designed to cancel out non-targets; greedy/beam search scoring function incorporating target coverage and difficulty penalties."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "C++"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Randomly sampled 2,500 rows from patents published in 1975 or later with non-null title/abstract/claims/description fields; restricted validation queries to exclude non-targets to align CV scores with the LB metric's penalty structure.",
+  "ensembling": "Subquery candidates are combined using a greedy algorithm (later refined with beam search) that selects the highest-scoring subqueries until all targets are covered or the 25-subquery limit is reached, then merged with OR/NOT operators to eliminate non-targets.",
+  "insights": [
+    "The test set intentionally contains non-targets similar to targets, causing large CV-LB gaps if not accounted for.",
+    "The competition metric heavily rewards queries that completely exclude non-targets, making zero-non-target retrieval more valuable than high recall.",
+    "Building a Whoosh index on full patent data exceeds memory limits, necessitating a custom fast search implementation.",
+    "Converting text to integer IDs and filtering high-frequency terms drastically reduces memory footprint without sacrificing retrieval quality."
+  ],
+  "critical_findings": [
+    "Two overlooked query syntax \"magics\" (no-whitespace AND and delimiter-based n-grams) allow scores above 0.8 with trivial solutions.",
+    "Terminating intersection set computation early once non-targets are removed both speeds up execution and improves the final score.",
+    "The metric's expected value drops significantly when non-targets are present, confirming that query precision is the primary driver of success."
+  ],
+  "what_did_not_work": [
+    "Using a simple base word set connected by AND takes too long to execute due to expensive intersection set calculations.",
+    "Building a Whoosh index on all patent data exceeds the 30GB notebook memory limit."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522258"
+}

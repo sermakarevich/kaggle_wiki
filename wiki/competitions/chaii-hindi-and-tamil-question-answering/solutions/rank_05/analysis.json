@@ -1,0 +1,57 @@
+{
+  "summary": "The author placed 5th by addressing a severe distribution shift between the unclean public training data and the clean private test set. They combined multiple multilingual QA models trained on a curated mix of external datasets and a heavily oversampled target dataset. A key technical contribution was a custom softmax normalization that aligned logits across different context splits, enabling effective ensembling despite differing tokenizers. The approach highlights the critical role of data strategy and logit scaling in QA competitions.",
+  "extensive_summary": "## Data Strategy & Training Setup\nThe author identified a major distribution mismatch between the unclean public training data and the clean hidden test set, which broke standard cross-validation correlation. To mitigate this, they split the public training data into 5 folds and trained models on a combination of external QA datasets: SQuAD v2, Google-translated SQuAD v2, all TyDi QA, Hindi portions of MLQA and XQUAD, and a 5-10x oversampled version of the target Chaii dataset. Oversampling the target dataset proved crucial for improving both CV and leaderboard scores. Models were trained for 1-2 epochs with early stopping based on CV Jaccard score, using `max_length=384` and `doc_stride=128`; other lengths/strides were tested but underperformed.\n\n## Models & Ensembling\nThree transformer models were trained: XLM-RoBERTa Large, MuRIL Large, and RemBERT. Because these models use different tokenizers, simple averaging or score selection failed to yield significant gains. The author initially tried normalizing scores to the same scale, which only provided marginal improvement. The breakthrough came from implementing a custom softmax that normalizes logits across all context splits for each example. This custom function subtracts the maximum logit per split for numerical stability, sums the exponentiated logits across splits, and then applies softmax, effectively aligning the prediction scales across different tokenizers and boosting the public score.\n\n## Post-processing & Lessons\nPost-processing involved a custom punctuation list to avoid performance drops from removing symbols, and Tamil word stemming in answers to boost MuRIL's performance. The author avoided heavy rule-based post-processing to prevent public leaderboard overfitting. They also attempted a late-stage meta-model for answer re-ranking but lacked time to iterate. The competition ultimately underscored that data collection and distribution alignment were more decisive than model architecture or complex post-processing.",
+  "rank": 5,
+  "competition_flow": "Trained multiple multilingual QA models on a mix of external datasets and oversampled target data, then combined their logits using a custom context-aware softmax normalization to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Oversampled the target Chaii dataset 5-10x",
+    "Applied a custom punctuation list to preserve symbols",
+    "Stemmed Tamil words in answers",
+    "Used max_length=384 and doc_stride=128 for tokenization"
+  ],
+  "features_engineering": [],
+  "models": [
+    "XLM-RoBERTa Large",
+    "MuRIL Large",
+    "RemBERT"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold split of public training data with early stopping based on CV Jaccard score.",
+  "ensembling": "Combined predictions from three models using a custom softmax that normalizes logits across context splits to align different tokenizers, replacing simple averaging or score normalization.",
+  "insights": [
+    "Data distribution mismatch between public train and private test is a critical failure point that requires external data and oversampling to fix.",
+    "Different transformer models produce logits on incompatible scales, making standard ensembling ineffective without custom normalization.",
+    "Oversampling the target competition dataset directly improves both cross-validation and leaderboard performance."
+  ],
+  "critical_findings": [
+    "Vanilla softmax and simple score averaging fail when ensembling models with different tokenizers due to incompatible logit scales.",
+    "Testing larger context lengths (400, 512) and larger strides (192) degraded performance compared to the chosen 384/128 configuration.",
+    "Removing symbols during preprocessing hurt performance, necessitating a custom punctuation list."
+  ],
+  "what_did_not_work": [
+    "Simple average ensembling failed due to different tokenizers.",
+    "Normalizing scores to the same scale only gave marginal improvement.",
+    "Trying context lengths of 400/512 and strides of 192 underperformed.",
+    "A meta-model for re-ranking was attempted too late to be effective."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/abhishekkrthakur/chaii-hindi-tamil-question-answering",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread on Tamil prediction handling",
+      "url": "https://www.kaggle.com/c/chaii-hindi-and-tamil-question-answering/discussion/264831"
+    },
+    {
+      "description": "Inference kernel for the ensemble",
+      "url": "https://www.kaggle.com/abhishek/chaii-xlm-roberta-x-muril-x-rembert-score-based"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/chaii-hindi-and-tamil-question-answering/discussion/288049"
+}

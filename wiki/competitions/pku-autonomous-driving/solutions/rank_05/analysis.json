@@ -1,0 +1,73 @@
+{
+  "summary": "The author achieved 5th place in the PKU Autonomous Driving competition by adapting the CenterNet architecture for 3D object detection. They experimented with two backbone networks (ResNet18 and DLA34) combined with FPN, focusing heavily on input resolution and auxiliary tasks. Key insights included the dramatic performance gains from increasing input size, the utility of learning bounding box width/height as an auxiliary task, and the effectiveness of averaging raw output maps from multiple folds and architectures during ensembling.",
+  "extensive_summary": "## Approach & Architecture\nThe solution builds upon the CenterNet framework for 3D object detection. The pipeline outputs multiple heads: a heatmap, xy offset, z (depth), pose (yaw, pitch, roll encoded as cos/sin pairs), and wh (width/height). While wh is not used for final prediction, learning it as an auxiliary task significantly improved the PublicLB score. The loss function combines Focal Loss for the heatmap with L1Loss for all other heads, applying a 0.05 weight to the wh loss and masking out regions in the mask images during loss calculation.\n\n## Network Variants & Input Resolution\nTwo primary architectures were tested: ResNet18 (pretrained on ImageNet) and DLA34 (pretrained on KITTI 3DOP), both followed by an FPN with channel dimensions of 256\u2192128\u219264 and 256\u2192256\u2192256 respectively. A major finding was the dramatic mAP improvement from increasing the input size to 2560x2048 (outputting at 640x512). The author notes that deeper networks like ResNet34/50 did not work, and extremely large inputs (3360x2688) also failed.\n\n## Training & Augmentation\nTraining utilized the RAdam optimizer with a CosineAnnealingLR scheduler (1e-3 to 1e-5) over 50 epochs with a batch size of 4. Extensive augmentations were applied, including horizontal flips (with pose sign inversion), random shifts, random scaling, and color jittering (Hue/Saturation, Brightness, Contrast). The validation strategy employed a 5-fold cross-validation scheme.\n\n## Post-Processing & Ensembling\nPredictions were refined by masking out invalid regions and applying NMS with a distance threshold of 0.1. Duplicate images were identified via imagehash and ensembled for a slight PublicLB boost. Score thresholds were tuned to 0.3 for the public leaderboard and 0.1 for validation. The final submission averaged raw output maps across all 5 folds and both the ResNet18 and DLA34 models.",
+  "rank": 5,
+  "competition_flow": "Raw images are processed through ResNet18 or DLA34 backbones with FPN to predict 3D object heatmaps, offsets, depth, and pose, followed by masking, NMS, thresholding, and averaging raw output maps across 5 folds and two architectures for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Horizontal flips with pose sign inversion (yaw *= -1, roll *= -1)",
+    "RandomShift (limit=0.1)",
+    "RandomScale (limit=0.1)",
+    "RandomHueSaturationValue (hue_limit=20)",
+    "RandomBrightness (limit=0.2)",
+    "RandomContrast (limit=0.2)",
+    "Mask regions ignored during loss calculation",
+    "Post-processing: mask multiplication, NMS (distance threshold 0.1), duplicate detection via imagehash, score thresholding (0.3 public, 0.1 val)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CenterNet",
+    "ResNet18",
+    "DLA34",
+    "FPN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Focal Loss",
+    "L1Loss"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "Averaged raw output maps across all 5 fold models and two architectures (ResNet18 and DLA34), with duplicate images identified via imagehash also ensembled for a slight PublicLB improvement.",
+  "insights": [
+    "Increasing input size dramatically improves mAP.",
+    "Learning bounding box width/height as an auxiliary task improves PublicLB.",
+    "Averaging raw output maps across folds and architectures is an effective ensembling strategy."
+  ],
+  "critical_findings": [
+    "Deeper networks (ResNet34/50) and very large inputs (3360x2688) failed to improve performance.",
+    "The original CenterNet depth prediction formula (`z = 1 / sigmoid(output) \u2212 1`) did not work.",
+    "NMS effectiveness was uncertain and TTA/hflip yielded no benefit."
+  ],
+  "what_did_not_work": [
+    "Pseudo labeling",
+    "TTA (hflip)",
+    "Weight Standardization",
+    "Group Normalization",
+    "Deformable Convolution V2",
+    "Quaternion + L1Loss",
+    "Very large input size (3360 x 2688)",
+    "Eigen's depth prediction method used in CenterNet paper (`z = 1 / sigmoid(output) \u2212 1`)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/4uiiurz1/kaggle-pku-autonomous-driving",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/xingyizhou/CenterNet",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/Cadene/pretrained-models.pytorch",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link to the other part of the solution",
+      "url": "https://www.kaggle.com/c/pku-autonomous-driving/discussion/127145"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pku-autonomous-driving/discussion/127065"
+}

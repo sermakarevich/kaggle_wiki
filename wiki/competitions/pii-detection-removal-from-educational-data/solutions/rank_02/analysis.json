@@ -1,0 +1,55 @@
+{
+  "summary": "The author achieved 2nd place using a bag of six DeBERTa-v3-large models trained on a mix of original and externally generated PII datasets. Key technical choices included leveraging pre-tokenized substrings with the Hugging Face `is_split_into_words=True` option, averaging token probabilities for multi-token words, and removing BIO prefixes to simplify the target space to 7 classes. Post-processing steps addressed class propagation issues for `NAME_STUDENT` and fixed address prediction holes caused by untokenized newline characters. The final submission relied on careful probability scaling and consistent hyperparameter variations rather than complex augmentations.",
+  "extensive_summary": "## Pre-processing and Data Handling\nThe author leveraged a dataset split into substrings (words, punctuation, and whitespace) rather than raw text. Tokenization utilized the Hugging Face `is_split_into_words=True` option, and probabilities were averaged when a word spanned multiple tokens. Whitespace substrings were ignored by the tokenizer, defaulting predictions to class O. To simplify the task, BIO prefixes (B- and I-) were stripped from the targets, reducing the classification space to 7 classes. Since whitespace naturally separates PII items, the BIO format could be precisely reconstructed later. The author also incorporated an externally generated dataset from @nbroad, mixing it with the original training data at a 0.5 weight.\n\n## Model Training\nAfter testing various architectures, only DeBERTa-v3-large backbones proved effective on both cross-validation and the leaderboard. The final submission consisted of a bag of 6 models trained on the full dataset with slight hyperparameter variations: sequence lengths of 512, 1024, and 2048; a stride of 32; batch size of 8; and a learning rate of 2e-5 over 4 epochs (with 1 epoch of warmup) using a cosine annealing scheduler and AdamW optimizer. Notably, data augmentations that initially looked promising on the public LB and CV did not contribute to the final top score.\n\n## Post-processing and Submission\nTwo main post-processing steps were applied. First, for the `NAME_STUDENT` class, once a substring was classified as such, all other occurrences in the document were relabeled accordingly. To prevent single-character \".\" predictions from propagating incorrectly, length-1 substrings and non-title-cased words were forced to class O. Second, newline (`\\n`) substrings, which appeared only twice in the training data as part of `STREET_ADDRESS`, were explicitly forced to predict as `STREET_ADDRESS` to fix prediction holes caused by the tokenizer skipping them. Hard predictions were generated via argmax after scaling down class O probabilities by a coefficient of 0.02-0.03, tuned on the public LB.",
+  "rank": 2,
+  "competition_flow": "Pre-split substring data was tokenized with Hugging Face's `is_split_into_words=True`, mixed with an external dataset, and fed into a bag of six DeBERTa-v3-large models trained with varied sequence lengths and learning rates, followed by BIO reconstruction, class propagation fixes, and probability scaling to produce the final submission.",
+  "data_reading": [
+    "Pre-split substring lists (words, punctuation, whitespace) loaded and tokenized using Hugging Face's `is_split_into_words=True` option."
+  ],
+  "data_processing": [
+    "Mixed original training data with an externally generated dataset (0.5 weight).",
+    "Stripped B- and I- prefixes from targets to reduce classes to 7.",
+    "Averaged token probabilities for multi-token words.",
+    "Ignored whitespace substrings during tokenization.",
+    "Tested data augmentations but removed them for the final submission.",
+    "Scaled down class O probabilities by 0.02-0.03 for threshold tuning.",
+    "Forced newline substrings to predict as STREET_ADDRESS.",
+    "Relabeled length-1 and non-title-cased substrings to O."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa-v3-large"
+  ],
+  "frameworks_used": [
+    "transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission averaged predictions from a bag of six DeBERTa-v3-large models trained with varied sequence lengths and hyperparameters, followed by scaling down class O probabilities by 0.02-0.03 and applying argmax for hard predictions.",
+  "insights": [
+    "Stripping BIO prefixes and leveraging natural whitespace separators allows precise reconstruction of entity boundaries without complex sequence labeling constraints.",
+    "Data augmentations that initially improved public LB and CV scores did not translate to leaderboard gains and were ultimately excluded.",
+    "Artificial data modification quirks (like newline characters in addresses) can be exploited through targeted post-processing to fix prediction holes."
+  ],
+  "critical_findings": [
+    "The tokenizer skipping newline characters created prediction holes in addresses, which were resolved by explicitly forcing those substrings to predict as STREET_ADDRESS.",
+    "Data augmentations that initially boosted public LB and CV scores provided no benefit to the final leaderboard submission."
+  ],
+  "what_did_not_work": [
+    "Alternative model backbones performed worse on both cross-validation and the leaderboard.",
+    "Data augmentations that initially looked promising on public LB and CV did not contribute to the final top score."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "External PII dataset generated by @nbroad",
+      "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/discussion/472221"
+    },
+    {
+      "description": "Inference notebook for the 2nd place solution",
+      "url": "https://www.kaggle.com/code/dott1718/piid-2nd-place-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/discussion/497352"
+}

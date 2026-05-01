@@ -1,0 +1,63 @@
+{
+  "summary": "The authors collaborated to solve a recommendation system competition by combining two distinct recall and ranking pipelines. One approach relied on a simple popularity-based candidate generation strategy followed by two LightGBM models for narrowing candidates and final ranking. The other approach focused on diverse recall strategies using counters, image embeddings, co-occurrences, and graph walks, implemented via a custom Rust-based parallel feature extraction framework. By merging candidate sets and ensembling the models, they achieved a final leaderboard score of 0.0368.",
+  "extensive_summary": "## Candidate Generation & Recall Strategies\nThe solution split into two complementary recall pipelines. The first author adopted a minimalist approach, selecting approximately 600 of the most popular products per user with basic history-based adjustments. This candidate pool was then filtered by a LightGBM model down to 130 candidates, after which all historically purchased products were appended to form the final set. The second author focused on generating a diverse candidate pool using multiple strategies: popularity counters across customer and article attributes (with recency windows of 1, 3, 7, 30, and 90 days), intersecting counters with customer history, MobileNet image embeddings, within-basket and basket-to-basket co-occurrences, and random graph walks over the item-user graph. This pipeline ultimately yielded 1000 candidates per customer.\n\n## Feature Engineering\nExtensive hand-crafted features were constructed across several categories. User basic features included `num`, `price`, and `sales_channel_id`. Product basic features aggregated statistics per attribute such as `times`, `price`, `age`, `sales_channel_id`, `FN`, `Active`, `club_member_status`, `fashion_news_frequency`, `last purchase time`, and `average purchase interval`. Combination features captured user-product interactions, age-product popularity groupings, repurchase likelihoods, and higher-order combinatorial signals like predicted next purchase time. The second author added streaks measuring consecutive purchases of specific attributes, average similarity measures between items and customer history, and counters for postal codes.\n\n## Modeling & Validation\nBoth pipelines relied on LightGBM, specifically the `LGBMRanker` variant. The second author implemented a custom LambdaRank/MAP objective for `LGBMRanker` by adapting code from XGBoost, noting it slightly outperformed the standard NDCG-based LambdaRank. Models were trained on 2-3 months of historical transactions with the final week held out for validation. Deep learning approaches (specifically several Recbole models) were attempted but underperformed traditional gradient boosting.\n\n## Collaboration & Ensembling\nThe authors merged their candidate sets and ensembled their respective models, pushing the single-model score from 0.0355 to 0.0362 and finally to 0.0368 after ensembling. The collaboration highlighted the value of combining simple, robust recall strategies with complex, diverse candidate generation, alongside high-performance feature extraction tools like Rust for parallel processing.",
+  "rank": 2,
+  "competition_flow": "Raw transaction data is processed into extensive user-product and item-item features using counters, embeddings, and graph walks, fed into two-stage LightGBM models for candidate recall and ranking, with candidate sets merged and ensembled for the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "User basic features: num, price, sales_channel_id",
+    "Product basic features: statistics on times, price, age, sales_channel_id, FN, Active, club_member_status, fashion_news_frequency, last purchase time, average purchase interval",
+    "User-product combination features: statistics on num, time, sales_channel_id, last purchase time, average purchase interval",
+    "Age-product combination features: product popularity under each age group",
+    "User-product repurchase features: likelihood of user repurchasing product and product being repurchased",
+    "Higher-order combinatorial features: predicted next purchase time",
+    "itemCF features: item similarity scores and purchase likelihood",
+    "Customer/article attribute counters with recency windows (1, 3, 7, 30, 90 days)",
+    "Postal code counters",
+    "MobileNet image embeddings",
+    "Basket-to-basket and within-basket co-occurrences",
+    "Random graph walks over item-user graph",
+    "Streaks measuring consecutive purchases of specific attributes",
+    "Average similarity measures between items and customer history"
+  ],
+  "models": [
+    "LightGBM",
+    "LGBMRanker",
+    "MobileNet",
+    "Recbole"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "recbole"
+  ],
+  "loss_functions": [
+    "LambdaRank/MAP",
+    "NDCG"
+  ],
+  "cv_strategy": "Trained on 2-3 months of transactions with the last week held out for validation.",
+  "ensembling": "Merged candidate sets from both authors and ensembled the models to achieve a final leaderboard score of 0.0368.",
+  "insights": [
+    "Postal code availability heavily influenced the competition outcome, acting as a disguised product availability signal.",
+    "Deep learning models underperformed compared to traditional gradient boosting in this tabular/recommendation setting.",
+    "Rust-based parallel feature extraction enabled complex rule-based logic without sacrificing computational speed."
+  ],
+  "critical_findings": [
+    "Simple popularity-based recall initially outperformed complex itemCF recall methods.",
+    "Including postal_code in customer attribute counters significantly boosted the score.",
+    "A custom LambdaRank/MAP objective slightly outperformed the standard NDCG-based LambdaRank in LightGBM."
+  ],
+  "what_did_not_work": [
+    "Deep learning models (specifically several Recbole models) performed poorly.",
+    "Initial itemCF recall method yielded worse results than simply selecting popular products."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/recoai/visual-search",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion/324197"
+}

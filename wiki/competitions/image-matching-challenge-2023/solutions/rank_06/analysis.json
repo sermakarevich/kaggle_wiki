@@ -1,0 +1,67 @@
+{
+  "summary": "The author achieved 6th place by optimizing a traditional SfM pipeline using KeyNetAffNetHardNet and the AdaLAM matcher within COLMAP. Key improvements included extracting focal length from EXIF metadata, enabling OriNet for rotation robustness, filtering image pairs via AdaLAM matching distance, and combining features from four similar detectors. The pipeline leveraged multiprocessing and deterministic two-view geometry estimation to stabilize reconstruction scores.",
+  "extensive_summary": "The solution builds upon the official submission example, pushing the limits of the KeyNetAffNetHardNet detector paired with the AdaLAM matcher inside COLMAP. The author implemented four local feature detectors similar to KeyNetAffNetHardNet, extracting up to 8000 features per image with a maximum longer edge of 1600. Instead of relying on COLMAP's built-in exhaustive matching, the author used AdaLAM to match all possible pairs, filtering them by keeping only those with an average matching distance below 0.5. To ensure deterministic results and avoid randomness in COLMAP's `match_exhaustive()`, fundamental matrices were computed using USAC_MAGSAC from OpenCV, and inliers were written directly to the database as two-view geometry. Incremental mapping was then run without exhaustive matching.\n\nA critical technical choice involved correctly extracting focal length from EXIF metadata. The author noted that the standard `FocalLengthIn35mmFilm` property is often missing, requiring a fallback to the `exif_ifd` (0x8769) tag. Setting COLMAP's `prior_focal_length` flag to true upon camera initialization improved reconstruction accuracy for specific scenes. Additionally, disabling the Upright option to enable OriNet made AdaLAM matching significantly more robust to rotated images.\n\nThe pipeline was optimized for speed and stability using multiprocessing, sorting scenes by image count, and running matching and reconstruction stages in parallel. While the author experimented with modern learning-based matchers (LoFTR, SE-LoFTR, DKMv3) and alternative detectors (DISK, SiLK, ALIKE), they found the optimized KeyNetAffNetHardNet + AdaLAM combination to be the most effective and efficient for this competition.",
+  "rank": 6,
+  "competition_flow": "Extract EXIF focal length and resize images to a max edge of 1600, extract 8000 features per image using KeyNetAffNetHardNet (and three similar detectors), match all pairs with AdaLAM, filter pairs by average matching distance < 0.5, compute fundamental matrices via USAC_MAGSAC, write two-view geometry to a COLMAP database, and run incremental mapping.",
+  "data_reading": [
+    "Images loaded via Python's `image.getexif()` to extract EXIF metadata; specific file format not explicitly stated."
+  ],
+  "data_processing": [
+    "Resized images to a maximum longer edge of 1600 (or 2048); extracted EXIF focal length with fallback to `exif_ifd`; filtered image pairs using AdaLAM average matching distance threshold (< 0.5); combined matches from four detectors; computed inliers via USAC_MAGSAC."
+  ],
+  "features_engineering": [],
+  "models": [
+    "KeyNetAffNetHardNet",
+    "HardNet8",
+    "AdaLAM",
+    "USAC_MAGSAC",
+    "OriNet",
+    "AffNet",
+    "DISK",
+    "SiLK",
+    "ALIKE",
+    "LoFTR",
+    "SE-LoFTR",
+    "DKMv3",
+    "COLMAP"
+  ],
+  "frameworks_used": [
+    "Kornia",
+    "OpenCV",
+    "COLMAP"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combined matches from four similar local feature detectors; no explicit post-processing or calibration mentioned.",
+  "insights": [
+    "Matching distance from AdaLAM effectively identifies overlapping image pairs.",
+    "Enabling OriNet (disabling Upright) improves rotation robustness.",
+    "EXIF focal length often resides in the `exif_ifd` tag rather than standard properties.",
+    "Setting `prior_focal_length` to true in COLMAP improves reconstruction for certain scenes."
+  ],
+  "critical_findings": [
+    "KeyNetAffNetHardNet performance was surprisingly strong when paired with AdaLAM for exhaustive pairing.",
+    "The standard EXIF focal length property is frequently missing, requiring manual `exif_ifd` extraction.",
+    "COLMAP's `match_exhaustive()` introduces unwanted randomness, necessitating a bypass with OpenCV's USAC_MAGSAC."
+  ],
+  "what_did_not_work": [
+    "Learning-based matchers (LoFTR, SE-LoFTR, DKMv3) were too slow and did not improve scores.",
+    "AdaLAM with DISK, SiLK, and ALIKE was not fully explored.",
+    "Splitting large images to avoid GPU memory limits was extremely slow and yielded no gains.",
+    "Tuning COLMAP mapping options was too complex to evaluate effectively."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/colmap/colmap",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Test Notebook",
+      "url": "https://www.kaggle.com/code/maxchen303/imc2023-test-notes"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/417045"
+}

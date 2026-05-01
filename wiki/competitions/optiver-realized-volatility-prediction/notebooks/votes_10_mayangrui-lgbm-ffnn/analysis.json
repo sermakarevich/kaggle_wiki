@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the Optiver Realized Volatility Prediction competition, combining extensive feature engineering, LightGBM, and a custom FFNN. It highlights how to handle high-frequency financial data by computing WAP, spreads, and volume metrics, then aggregating them across multiple time windows. The author shows how to approximate RMSPE optimization in LightGBM via inverse-squared target weighting and uses KMeans clustering on target correlations to create cross-stock aggregated features. A key takeaway is that simple tabular feature engineering combined with a lightweight neural network and weighted ensembling can form a competitive starting point.",
+  "purpose": "baseline",
+  "competition_flow": "Loads CSV and parquet market data, engineers temporal and cross-stock features, trains a LightGBM model and a Keras FFNN with custom RMSPE-aware weighting, and combines their predictions via a weighted average for submission.",
+  "data_reading": [
+    "pd.read_csv for train/test metadata",
+    "pd.read_parquet for book and trade data partitioned by stock_id"
+  ],
+  "data_processing": [
+    "Replaces infinities with NaNs",
+    "Fills missing values with column means",
+    "Applies per-column QuantileTransformer to normalize features for the NN",
+    "Scales numerical inputs to [-1, 1] using MinMaxScaler"
+  ],
+  "features_engineering": [
+    "WAP calculations (bid/ask weighted averages)",
+    "Log returns and realized volatility",
+    "Bid/ask/price spreads and volume imbalance",
+    "Multi-window aggregations (100s-500s) using sum, mean, std, and realized_volatility",
+    "Tau-based scaling features derived from order count and unique seconds",
+    "KMeans clustering on target correlation matrix for cross-stock aggregation",
+    "Stock and time_id group statistics (mean, std, max, min)"
+  ],
+  "models": [
+    "LightGBM (GBDT)",
+    "FFNN (Embedding + Dense layers with Swish activation)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "tensorflow",
+    "keras",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "joblib"
+  ],
+  "loss_functions": [
+    "RMSPE (custom Keras loss)",
+    "RMSE (LightGBM objective with 1/y^2 sample weights to approximate RMSPE)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=2021) for LightGBM; custom KNN++ based split on target correlation matrix for FFNN",
+  "ensembling": "Combines LightGBM and FFNN predictions using a fixed weighted average (0.415 for LGBM, 0.585 for FFNN) before generating the final submission.",
+  "insights": [
+    "Inverse-squared target weighting effectively optimizes LightGBM for RMSPE without a custom objective.",
+    "Clustering stocks by target correlation and aggregating features by cluster captures latent market relationships.",
+    "Quantile transformation per column stabilizes training for financial tabular data.",
+    "Multi-window aggregations preserve volatility information across different temporal scales."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Attempting different cross-validation folds failed, though the specific reason is not detailed."
+  ],
+  "source_url": "https://www.kaggle.com/code/mayangrui/lgbm-ffnn",
+  "votes": 547
+}

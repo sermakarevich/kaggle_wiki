@@ -1,0 +1,48 @@
+{
+  "summary": "The author developed a 2nd place solution for March Madness 2023 using a pipeline that combines R preprocessing, DataRobot AutoML, and R-based post-processing. Key innovations included deriving season-specific conference effects from non-conference regular season games using glmnet, handling neutral site tournament games by duplicating rows with a zero home indicator, and leveraging time-aware feature engineering via rolling windows of box score statistics and Massey rankings. The final win probabilities were calibrated by smoothing them against predicted point differentials using a generalized additive model (GAM).",
+  "extensive_summary": "### Pipeline Overview\nThe solution follows a structured workflow: R-based preprocessing, conference effects offset calculation, DataRobot time-aware feature engineering, DataRobot AutoML modeling, and R-based probability smoothing. The author emphasizes replicating an original DataRobot AutoML workflow entirely in R to ensure accessibility, achieving >0.993 correlation with the original submission while keeping RAM usage under 30GB.\n\n### Conference Effects & Neutral Site Handling\nA major methodological insight was isolating conference strength using only non-conference regular season games to prevent data leakage. Using `glmnet` in R, the author modeled home team point differential and win indicators. A novel modeling trick involved creating a single column per conference where the home team's conference was labeled +1 and the away team's -1, allowing conference effects to be extracted as log-odds coefficients. These were appended to training data and used as offsets in the main models. For neutral site tournament games, rows were duplicated with flipped home/away teams and a home indicator set to 0, effectively doubling tournament game weight and equalizing home/away feature impacts. Predictions for tournament matchups were averaged across these duplicated rows.\n\n### Feature Engineering & Modeling\nTime-aware features were generated using DataRobot's Feature Discovery tool. This included rolling 2-week statistics for Massey rankings and rolling averages, medians, maxes, mins, and standard deviations for box score statistics across 6-month, 3-month, 1-month, and 2-week windows. Box score stats were normalized per 67 possessions before aggregation. Team differentials (e.g., offensive rebounding differential) were also aggregated. Four separate models were trained: point differential and home win models for both men and women. The author notes that elastic net regressors performed exceptionally well, likely due to the monotonic and linear nature of sports performance effects.\n\n### Probability Smoothing\nTo better leverage point differentials for win probability calibration, the author fitted a `gam()` model using the `mgcv` package. This model regressed the log-odds of predicted home win probability against predicted home point differentials, effectively smoothing the probabilities. This step notably improved predictions for teams like the Iowa women, whose point differentials were disproportionately high relative to their raw win probabilities.",
+  "rank": 2,
+  "competition_flow": "Raw data is preprocessed in R to calculate conference effects and handle neutral sites, fed into DataRobot for time-aware feature engineering and AutoML modeling, then post-processed in R with a GAM to smooth win probabilities before final submission formatting.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalized box score statistics per 67 possessions before aggregation",
+    "Duplicated neutral site tournament rows with flipped home/away teams and a home indicator set to 0 to equalize court effects and double tournament game weight",
+    "Computed rolling window statistics (averages, medians, maxes, mins, standard deviations) over 6-month, 3-month, 1-month, and 2-week windows for Massey rankings and box score differentials"
+  ],
+  "features_engineering": [
+    "Season-specific conference effects derived from non-conference games using a novel +1/-1 home/away conference column trick",
+    "In-conference point differential, home court indicator, season factor, and season-conference interactions",
+    "Rolling window statistics (mean, median, max, min, std) for Massey rankings and box score stats",
+    "Aggregated team differentials (offensive rebounding, score, FGM, FTM) over multiple time horizons"
+  ],
+  "models": [
+    "DataRobot AutoML",
+    "elastic net regressors",
+    "glmnet",
+    "gam (mgcv package)"
+  ],
+  "frameworks_used": [
+    "R",
+    "DataRobot",
+    "glmnet",
+    "mgcv"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "No explicit model ensembling was used; instead, tournament predictions were averaged across duplicated neutral-site row pairs, and final win probabilities were smoothed using a GAM regression on predicted point differentials.",
+  "insights": [
+    "Conference effects are massive and must be isolated using non-conference regular season data to prevent leakage and capture true team strength.",
+    "Elastic net regressors are highly effective for sports prediction because team performance effects are typically monotonic and linear.",
+    "Point differentials contain valuable calibration signal that should be leveraged via smoothing rather than relying solely on raw win probabilities."
+  ],
+  "critical_findings": [
+    "Individual Massey ranking systems (DOK and 7OT) outperformed aggregated rank metrics, contradicting the expectation that median ranks would be more robust.",
+    "Shorter rolling windows for free throw attempts were highly predictive for men, suggesting teams have significant control over getting to the line.",
+    "The quantified home court advantage (~3.44 points) aligned closely with betting lines rather than typical statistical estimates."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/march-machine-learning-mania-2023/discussion/401578"
+}

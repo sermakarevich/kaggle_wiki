@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook explores how to quantify the competitiveness of college basketball games using historical play-by-play data from 2015 to 2020. It begins by establishing a heuristic binary label for competitive games based on score margins and lead changes, then trains an XGBoost classifier to predict a continuous competitiveness score. The author analyzes feature importance and partial dependence plots to interpret how specific game statistics drive competitiveness. Finally, the notebook validates the ML-derived score against the heuristic definition, discusses its limitations, and proposes future applications like pre-game competitiveness prediction.",
+  "purpose": "eda",
+  "competition_flow": "Loads men's and women's college basketball play-by-play and detailed results, defines a heuristic competitive label, engineers game-level statistics, trains a 5-fold XGBoost classifier to predict competitiveness probability, and interprets the results through feature analysis and score validation.",
+  "data_reading": [
+    "Reads CSV files from /kaggle/input/march-madness-analytics-2020/ including regular season and tournament detailed results, season info, team rosters, and seeds.",
+    "Loads yearly MEvents{year}.csv and WEvents{year}.csv play-by-play files for years 2015-2020.",
+    "Processes raw data via custom utility scripts (mm_data_manipulation, mm_plots)."
+  ],
+  "data_processing": [
+    "Concatenates regular season and tournament data, filters out columns directly tied to the target label, and merges rolling statistics for both winning and losing teams.",
+    "Creates a binary competitive label using hard thresholds (final score diff \u2264 3, within 2 pts in last 3 mins, OT, or lead change counts).",
+    "Drops label-leaking features (game_lc, half2_lc, crunchtime_lc, Score_diff, NumOT, off_rating_diff) before training.",
+    "Splits data into 5 folds for out-of-fold prediction and evaluation."
+  ],
+  "features_engineering": [
+    "Computes absolute differences in team statistics to remove winner/loser bias.",
+    "Calculates total event counts per period (full game, second half, last 3 minutes).",
+    "Derives proportions such as shooting percentages and rebound distribution across halves.",
+    "Constructs a custom impact_diff metric combining PTS, FGM, FTM, FGA, DREB, OREB, AST, STL, BLK, PF, and TO differences.",
+    "Adds a male binary feature (1 for men, 0 for women) to pool both tournaments."
+  ],
+  "models": [
+    "XGBClassifier"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "xgboost",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "binary:logistic",
+    "logloss"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=345) with out-of-fold predictions for evaluation and scoring.",
+  "ensembling": "",
+  "insights": [
+    "A game decided in the first half yields a low competitiveness score even if the second half is close.",
+    "Large point differentials in the second half indicate a comeback, increasing the score until it drops again during a blowout.",
+    "Higher total rebounds correlate with lower competitiveness due to increased missed shots.",
+    "The custom impact_diff feature is the strongest predictor, effectively capturing overall team performance balance."
+  ],
+  "critical_findings": [
+    "The proportion of competitive games remains stable across regular seasons but spiked during the 2018 NCAA tournament, correlating with lower Kaggle competition prediction accuracy that year.",
+    "Hard-cut definitions mislabel some blowouts as competitive and some close games as non-competitive, demonstrating the need for a continuous ML-derived score.",
+    "Stricter feature selection that excludes stats indirectly related to the target increases misclassification by approximately 10%, highlighting a trade-off between feature purity and model performance."
+  ],
+  "what_did_not_work": [
+    "Attempting to predict the competitiveness score before the game starts using rolling statistics from the 30 days prior proved unsuccessful.",
+    "Applying stricter feature selection to remove indirectly related statistics increased the misclassification rate to approximately 20-25%."
+  ],
+  "source_url": "https://www.kaggle.com/code/lucabasa/quantify-the-madness-a-study-of-competitiveness",
+  "votes": 79
+}

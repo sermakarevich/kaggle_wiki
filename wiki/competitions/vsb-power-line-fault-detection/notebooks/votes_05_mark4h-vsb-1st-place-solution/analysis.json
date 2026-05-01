@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook presents the first-place solution to the VSB Power Line Fault Detection competition, demonstrating that a highly efficient, feature-engineering-heavy approach can outperform complex deep learning baselines. It focuses on extracting localized signal peaks, aligning them with the 50Hz power grid phase, and aggregating them into just nine hand-crafted features per measurement. The author emphasizes computational efficiency, using Numba-accelerated peak detection and Fourier analysis to keep preprocessing under 15 minutes. Readers should take away that domain-specific signal processing and careful threshold optimization via Matthews Correlation Coefficient (MCC) are often more impactful than model complexity in time-series fault detection tasks.",
+  "purpose": "training",
+  "competition_flow": "Reads parquet signal data and CSV metadata, extracts and phase-aligns signal peaks using Numba-accelerated functions, aggregates nine domain-derived features per measurement, trains a LightGBM classifier across 25 iterations of stratified 5-fold CV, and outputs a thresholded binary submission.",
+  "data_reading": [
+    "Loads train.parquet and test.parquet via pyarrow.parquet.read_pandas.",
+    "Reads metadata_train.csv and metadata_test.csv via pandas.read_csv."
+  ],
+  "data_processing": [
+    "Flattens signals with a custom flatiron function.",
+    "Detects local maxima via sliding window and filters noise using knee detection on sorted peak heights.",
+    "Computes 50Hz Fourier coefficients for phase alignment and chunks test data for memory efficiency.",
+    "Compiles all heavy loops with numba.jit for speed."
+  ],
+  "features_engineering": [
+    "Nine aggregated features per measurement: peak counts in phase-resolved quarters (0, 2 vs 1, 3) and total, plus mean/std of peak heights, mean sawtooth RMSE, mean absolute small distance to minimum, and mean ratios of adjacent peak heights, all derived from peaks in quarters 0 and 2."
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "numba",
+    "pyarrow",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "binary_logloss"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5) with 25 iterations (125 total models), using a custom random split stratified by the target variable.",
+  "ensembling": "Averages probability predictions across all 125 models, then applies a single optimal probability threshold optimized via MCC on the validation set to generate binary predictions.",
+  "insights": [
+    "Domain-specific peak detection and phase alignment capture fault signatures more effectively than raw signal inputs.",
+    "A minimal set of nine aggregated features is sufficient to achieve first-place performance.",
+    "Optimizing the classification threshold using MCC rather than a fixed 0.5 cutoff significantly improves the final competition score.",
+    "Numba JIT compilation is essential for keeping feature extraction computationally feasible on Kaggle."
+  ],
+  "critical_findings": [
+    "The author explicitly notes that filtering peaks based on ratio_next and height thresholds may not be critical, as removing it yields similar results.",
+    "The sawtooth RMSE feature, which measures deviation from a theoretical fault template, is highlighted as a key driver of model performance."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/mark4h/vsb-1st-place-solution",
+  "votes": 291
+}

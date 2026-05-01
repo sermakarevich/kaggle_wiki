@@ -1,0 +1,60 @@
+{
+  "summary": "The author secured 8th place by training an ensemble of 29 EfficientNet and EfficientNet V2 models equipped with Spectral Energy Distribution (SED) classification heads. Audio inputs were converted to log-mel spectrograms and processed in varying chunk lengths, with a custom BCE focal loss and a two-stage pseudo-labeling strategy driving the training process. Key insights included the optimal balance of 40-second inference chunks for memory and performance, and treating secondary labels identically to primary labels. Post-processing relied on Optuna-optimized weighted blending, dual thresholds, and rule-based location masking to align with the competition's evaluation metric.",
+  "extensive_summary": "## Preprocessing & Data Representation\nRaw audio was converted to log-mel spectrograms using torchaudio. Standard parameters were `n_fft=2048`, `sr=32000`, `hop_length=512`, and `n_mels=256`, with two models using `n_mels=320`. No special data cleaning or normalization was applied beyond this spectrogram generation.\n\n## Model Architecture & Training Strategy\nThe solution employed 29 CNNs from the EfficientNet and EfficientNet V2 families, each paired with an SED classification head. Training utilized a custom `BCEFocal2WayLoss`, treating secondary labels identically to primary labels with equal weighting. A two-stage training strategy was implemented for some models: an initial standard training phase followed by pseudo-label generation on out-of-fold clips. These soft pseudo-labels were then used to mask loss terms for specific classes during the second stage.\n\n## Augmentations & Inference\nTraining augmentations included Gaussian Noise, Pink Noise, and Volume Control across all models. PitchShift and mixup were found beneficial but excluded from the final ensemble due to high CPU overhead. For inference, models processed 40-second chunks, which provided the best trade-off between memory consumption and performance saturation. Time-to-argument (TTA) was achieved by predicting on overlapping chunks (e.g., 0s-40s, 20s-60s).\n\n## Ensemble & Post-processing\nPredictions were combined via weighted blending, with Optuna optimizing both blending weights and dual thresholds (call and nocall thresholds) simultaneously. Post-processing applied a grid search for thresholds, enforced a mandatory `nocall` label if all 5s chunk predictions fell below the nocall threshold, and masked out species that cannot exist at specific geographic locations using a rule-based approach.\n\n## Validation Scheme\nTo align with the public leaderboard's nocall ratio, the validation metric was adjusted to `overall_f1 = 0.54 * nocall_f1 + 0.46 * call_f1`.",
+  "rank": 8,
+  "competition_flow": "Raw audio is converted to log-mel spectrograms, fed into an ensemble of EfficientNet-based CNNs trained with a custom focal loss and pseudo-labeling, then predictions are blended, thresholded, and masked based on location rules before submission.",
+  "data_reading": [
+    "Log-mel spectrograms generated via torchaudio (n_fft=2048, sr=32000, hop_length=512, n_mels=256/320)"
+  ],
+  "data_processing": [
+    "Log-mel spectrogram conversion; train-time augmentations: Gaussian Noise, Pink Noise, Volume Control, PitchShift (limited), mixup (excluded from final); inference TTA: overlapping 40s chunks"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet families",
+    "EfficientNet V2 families",
+    "CNNs with SED heads"
+  ],
+  "frameworks_used": [
+    "torchaudio",
+    "pytorch",
+    "optuna"
+  ],
+  "loss_functions": [
+    "BCEFocal2WayLoss"
+  ],
+  "cv_strategy": "Out-of-fold pseudo-labeling for two-stage training; validation metric weighted as `overall_f1 = 0.54 * nocall_f1 + 0.46 * call_f1` to match public leaderboard nocall ratio.",
+  "ensembling": "Weighted blending of 29 models optimized via Optuna (jointly tuning weights and thresholds), followed by dual threshold application and rule-based location masking.",
+  "insights": [
+    "Longer input chunks improve performance up to a saturation point, making 40s the optimal balance for memory and accuracy.",
+    "Treating secondary labels identically to primary labels yielded the best training results.",
+    "Overlapping inference chunks serves as an effective and simple form of test-time augmentation."
+  ],
+  "critical_findings": [
+    "PitchShift and mixup improve performance but are too computationally expensive to include in the final ensemble.",
+    "Location information (via OHE encoding or location-wise models) did not improve scores despite initial promise.",
+    "The public leaderboard's nocall ratio requires a custom validation metric (`0.54 * nocall_f1 + 0.46 * call_f1`) rather than standard F1."
+  ],
+  "what_did_not_work": [
+    "OHE encoding for location information.",
+    "Training location-wise models using a species-location mapping table.",
+    "Including PitchShift and mixup in the final ensemble due to CPU load."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/hidehisaarai1213/birdclef2021-infer-between-chunk"
+    },
+    {
+      "description": "Inference starter notebook",
+      "url": "https://www.kaggle.com/hidehisaarai1213/pytorch-inference-birdclef2021-starter"
+    },
+    {
+      "description": "Training starter notebook",
+      "url": "https://www.kaggle.com/hidehisaarai1213/pytorch-training-birdclef2021-starter"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243756"
+}

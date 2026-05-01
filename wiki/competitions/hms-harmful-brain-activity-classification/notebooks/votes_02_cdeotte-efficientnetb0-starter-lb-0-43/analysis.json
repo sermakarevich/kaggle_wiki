@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the HMS Harmful Brain Activity Classification competition using EfficientNetB0 on spectrogram data. It shows how to load and preprocess both Kaggle-provided spectrograms and custom-generated EEG spectrograms, aggregate multi-label targets by eeg_id, and train a multi-channel CNN with GroupKFold cross-validation. The author highlights that combining both spectrogram types and using KL divergence loss significantly improves validation and leaderboard scores compared to earlier versions. Readers learn practical techniques for handling multi-label probability targets, building custom Keras data generators, and efficiently generating spectrograms from raw EEG waveforms.",
+  "purpose": "baseline",
+  "competition_flow": "Loads train/test CSVs and spectrogram data, aggregates targets by eeg_id, generates custom EEG spectrograms, trains an EfficientNetB0 model on 8-channel spectrogram inputs using GroupKFold cross-validation with KL divergence loss, and averages 5-fold predictions to generate a submission.",
+  "data_reading": [
+    "Reads train/test metadata via pd.read_csv",
+    "Loads Kaggle spectrograms from a pre-compiled .npy file or loops through parquet files",
+    "Loads EEG spectrograms from .npy files or generates them on-the-fly using pd.read_parquet and librosa"
+  ],
+  "data_processing": [
+    "Groups training data by eeg_id to prevent overlapping crops, sums multi-label targets per eeg_id, and normalizes targets by row sum",
+    "Custom Keras DataGenerator extracts 4-channel Kaggle spectrograms and 4-channel EEG spectrograms, applies log transform, per-image standardization, and crops to 256 time steps",
+    "Test EEG spectrograms are generated via channel differences, wavelet denoising (pywt), and mel-spectrograms (librosa)",
+    "Albumentations augmentations (HorizontalFlip, CoarseDropout) are implemented but disabled in the final version"
+  ],
+  "features_engineering": [
+    "Aggregates multi-label targets by eeg_id (summing probabilities across overlapping crops)",
+    "Generates custom EEG spectrograms from raw waveforms using pairwise channel differences, wavelet denoising, and mel-spectrogram extraction"
+  ],
+  "models": [
+    "EfficientNetB0"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "efficientnet.tfkeras",
+    "albumentations",
+    "librosa",
+    "pywt",
+    "numpy",
+    "pandas",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "KLDivergence"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) on patient_id, with train/val split constrained to one crop per eeg_id to prevent leakage.",
+  "ensembling": "Averages the softmax predictions from all 5 cross-validation folds to produce the final submission probabilities.",
+  "insights": [
+    "Combining Kaggle-provided spectrograms with custom EEG spectrograms yields better performance than using either alone.",
+    "KL divergence loss is more suitable than cross-entropy for multi-label probability targets.",
+    "GroupKFold by patient_id is necessary to prevent data leakage between train and validation sets.",
+    "Log-transforming and standardizing spectrogram channels stabilizes training."
+  ],
+  "critical_findings": [
+    "Test data contains only one crop per eeg_id, requiring the training/validation split to also use only one crop per eeg_id to match the test distribution.",
+    "Custom-generated EEG spectrograms perform equally or better than the official Kaggle spectrograms.",
+    "KL divergence loss significantly outperforms cross-entropy for this competition's evaluation metric."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/cdeotte/efficientnetb0-starter-lb-0-43",
+  "votes": 1563
+}

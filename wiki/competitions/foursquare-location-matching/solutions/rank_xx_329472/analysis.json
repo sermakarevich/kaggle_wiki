@@ -1,0 +1,105 @@
+{
+  "summary": "This writeup synthesizes matching and clustering techniques from multiple top Kaggle solutions for the Shopee Product Matching competition. It highlights iterative neighborhood blending, graph-based post-processing, and cross-modal embedding fusion as key strategies for improving product matching recall and precision. The author emphasizes that refining embeddings via neighbor-weighted averaging and applying graph algorithms to merge image/text similarities significantly boost leaderboard scores.",
+  "extensive_summary": "## Embedding Refinement and Neighborhood Blending\nMultiple top solutions leveraged iterative neighborhood blending (INB) and query expansion (QE) to refine image and text embeddings. By performing KNN search (e.g., using FAISS with k=51) and thresholding cosine distances, authors constructed a similarity graph where nodes are items and edges represent neighborhood connections. Embeddings are then refined by weighted-summing neighbor embeddings (using log-space decreasing weights) and normalizing them. This process is applied iteratively across stages to sharpen cluster boundaries and improve recall.\n\n## Graph-Based Matching and Post-Processing\nGraph Attention Networks (GAT) were employed to model relationships between product pairs, leveraging image, text, multimodal, and TF-IDF similarities as edge features. Post-processing heavily relied on graph algorithms: recursively removing edges with high betweenness centrality to separate cliques, and applying Dijkstra\u2019s algorithm to merge image and title graphs based on Euclidean distances. Rank-based matching tricks, such as bidirectional rank-2 matching and merging groups based on rank-1 to rank-X predictions, were also critical for score improvement.\n\n## Cross-Modal Feature Engineering and Modeling\nSolutions combined image embeddings (NFNet-F0, ViT) and text embeddings (Indonesian-BERT, Multilingual-BERT, Paraphrase-XLM) with TF-IDF features. Pairwise cosine similarities and vector distances were computed across modalities. Some approaches used XGBoost (XGB) models trained on GPU to predict match probabilities from features like `img_dist`, `text_dist`, `cos_sim`, and their ranks. A secondary XGB model trained on percentage rank features was ensembled to handle distribution shifts between train and test sets.\n\n## Clustering and Thresholding Strategies\nInstead of simple thresholding, several solutions used agglomerative clustering over pairwise distances or GBM duplicate probabilities. One approach forced predicted group size distributions to match the training set by assigning group sizes based on sorted probability thresholds. Another balanced recall by shifting top-3 neighbor embeddings into new clusters while keeping others intact. Final decisions often involved polynomial transformations of similarity matrices fed into Logistic Regression or threshold tuning on leaderboard scores.",
+  "rank": null,
+  "competition_flow": "The pipeline involves extracting image and text embeddings, computing pairwise cross-modal similarities, refining embeddings via iterative neighborhood blending or query expansion, modeling match probabilities with XGBoost or Logistic Regression, and applying graph-based post-processing or agglomerative clustering to generate final product group predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "L2 normalization of embeddings",
+    "Log-space decreasing weights for neighbor embeddings",
+    "Polynomial transformation (1,X,X^2,Y,Y^2,XY) of similarity matrices",
+    "Downsampling negative data based on label groups",
+    "Replacing embeddings with mean of identical products"
+  ],
+  "features_engineering": [
+    "Image similarity",
+    "Cosine similarities of NFNet-F0/ViT embeddings",
+    "Cosine similarities of Indonesian-BERT/Multilingual-BERT/Paraphrase-XLM embeddings",
+    "TF-IDF features",
+    "Text length and word count",
+    "Levenshtein distance",
+    "Image file size, width, and height",
+    "Average and standard deviation of top-K cosine similarities",
+    "PageRank",
+    "Query Expansion embeddings",
+    "Vector distances and their ranks",
+    "Polynomial features from similarity matrices"
+  ],
+  "models": [
+    "NFNet-F0",
+    "ViT",
+    "Indonesian-BERT",
+    "Multilingual-BERT",
+    "Paraphrase-XLM",
+    "GAT",
+    "XGBoost",
+    "Logistic Regression",
+    "GBM"
+  ],
+  "frameworks_used": [
+    "faiss",
+    "pytorch",
+    "numpy"
+  ],
+  "loss_functions": [
+    "CurricularFace"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Solutions combined image and text embeddings via concatenation and normalization, ensembled XGBoost models trained on raw and percentage-rank features, and merged similarity matrices using weighted averages or polynomial transformations before applying graph-based post-processing or agglomerative clustering to finalize predictions.",
+  "insights": [
+    "Iterative neighborhood blending significantly sharpens embedding clusters by iteratively refining them with weighted neighbor information.",
+    "Graph-based post-processing, particularly removing high betweenness centrality edges, effectively separates overlapping product clusters.",
+    "Aligning predicted group size distributions with the training set distribution is a highly effective strategy for boosting leaderboard scores.",
+    "Using training set nearest-neighbor distances as features helps mitigate distribution shifts between train and test sets."
+  ],
+  "critical_findings": [
+    "Simple concatenation of text and image predictions decreases recall, necessitating neighbor-based balancing techniques to restore performance.",
+    "Replacing individual title or image embeddings with the mean of identical product embeddings drastically improves precision without complex modeling.",
+    "Training a secondary XGBoost model on percentage rank features specifically addresses false positive distribution shifts caused by larger test sets."
+  ],
+  "what_did_not_work": [
+    "Tried many different ensemble strategies that did not help for the 26th place solution."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/faiss",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Shopee's 1st Place Solution",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238136"
+    },
+    {
+      "description": "2nd place solution (matching prediction by GAT & LGB)",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238022"
+    },
+    {
+      "description": "18th place solution",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/237972"
+    },
+    {
+      "description": "5th Place Solution",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238078"
+    },
+    {
+      "description": "26th Place Solution - Effective Cluster Separation and Neighbour Search",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238126"
+    },
+    {
+      "description": "62th Place Solution (Stacking Logistic Regression)",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238149"
+    },
+    {
+      "description": "4th Place Solution",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238295"
+    },
+    {
+      "description": "3rd Place Solution (Triplet loss, Boosting, Clustering)",
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238515"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/329472"
+}

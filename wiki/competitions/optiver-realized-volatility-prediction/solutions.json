@@ -1,0 +1,78 @@
+{
+  "overall_summary": "This competition focused on predicting short-term financial volatility using high-frequency orderbook and trade data, where success hinged on reconstructing temporal sequences and engineering highly predictive market microstructure features. Top approaches combined rigorous temporal alignment and adversarial validation with diverse modeling strategies, ranging from nearest-neighbor aggregation and tree-based ensembles to specialized architectures like 1D-CNNs and Graph Neural Networks. Ultimately, the winning pipelines prioritized robust feature derivation over complex model tuning, leveraging cross-sectional and temporal similarity alongside careful ensembling to secure top leaderboard positions.",
+  "competition_flows": [
+    "Raw parquet book/trade data -> recover time-id order via tick-size and t-SNE -> compute nearest-neighbor aggregation features across similar time-ids/stocks -> apply rank/log1p transformations based on adversarial validation -> train LightGBM, MLP, and 1D-CNN -> blend predictions for submission.",
+    "Raw data was converted into a timeid-distance graph, processed through TransformerConv-based GNN models with varying neighbor counts and random seeds, and finally ensembled via prediction averaging to generate the submission.",
+    "The pipeline focused on deriving novel orderbook-derived features (extended WAP, liquidity, TVPL) from market depth data, applying specific time-windowing strategies, and submitting the results via a Kaggle notebook."
+  ],
+  "data_reading": [
+    "pd.read_parquet for book_train.parquet files, extracting columns time_id, ask_price1, ask_price2, bid_price1, bid_price2."
+  ],
+  "data_processing": [
+    "Recovered real prices using tick size (0.01 / tick), pivoted to time_id x stock_id matrix, filled NaNs with mean, applied minmax_scale, used t-SNE (n_components=1, perplexity=400, n_iter=2000) to recover time-id order, corrected direction using stock 61 (AMZN), applied np.log1p to skewed features, converted covariate-shifted features (trade.order_count, book.total_volume) to ranks within time-id.",
+    "Applied different time windows to trade volume (full window) and liquidity (latter portion of the window)",
+    "Performed aggregations across stock_id"
+  ],
+  "features_engineering": [
+    "Nearest-neighbor aggregation features using NearestNeighbors (L1 distance) on scaled price matrix to find N=2,3,5,10,20,40 similar time-ids/stocks; aggregated features like book.log_return1.realized_volatility and tau across neighbors; created ~600 features total, 360 from NN; cross-aggregations like average tau of 20 similar stocks with similar volatility in 5 closest time-ids.",
+    "Extended weighted average price (WAP) to multiple market depth levels using logarithmic functions",
+    "Derived liquidity measures from the minimum values of alternative WAP functions",
+    "Calculated Trade Volume Per Liquidity (TVPL) with log transformations",
+    "Aggregated features across stock_id"
+  ],
+  "models": [
+    "LightGBM",
+    "MLP",
+    "1D-CNN",
+    "GraphSAGE",
+    "TransformerConv"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "joblib",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "4-fold time-series cross-validation with 10% validation per fold, constructed using the reverse-engineered time-id order.",
+    "Public time_id-based cross-validation"
+  ],
+  "ensembling": [
+    "Blended predictions from LightGBM, MLP, and a 1D-CNN, with the neural network component trained on 10 different seeds and the top 5 models cherry-picked for final predictions.",
+    "Averaged predictions from two TransformerConv configurations (A and B), each trained with 5 different random seeds."
+  ],
+  "insights": [
+    "Recovering the true chronological order of time-id via tick-size and t-SNE is crucial for proper time-series validation and feature engineering.",
+    "Nearest-neighbor aggregation across similar time-ids and stocks provides a massive boost by leveraging temporal and cross-sectional similarity in volatility prediction.",
+    "Adversarial validation effectively identifies features that shift over time, allowing for targeted transformations like ranking to improve robustness.",
+    "Reducing the number of graph neighbors from 5 to 2 improved model performance.",
+    "Averaging predictions across multiple random seeds significantly boosted the final score.",
+    "TVPL is the primary driver of short-term volatility.",
+    "Trade volume is noisier than liquidity, warranting different time windows for each."
+  ],
+  "critical_findings": [
+    "The competition's normalized prices can be reverse-engineered to real prices using the minimum tick size, enabling accurate temporal reconstruction.",
+    "Using future time-id information (via recovered order) for nearest-neighbor feature aggregation significantly improved scores, despite not being directly usable in production.",
+    "A simplified 1D-CNN architecture performed surprisingly well on this tabular/time-series financial task, matching results from other competitions.",
+    "Alternative WAP functions (`wap_k`) did not provide significant performance benefits on their own.",
+    "The correlation between log(TVPL) and log(vol1) is remarkably high (~0.88), highlighting the importance of volume-liquidity ratios over raw volume or liquidity alone."
+  ],
+  "what_did_not_work": [
+    "Domain-specific features like beta coefficients.",
+    "TabNet due to excessive training time.",
+    "Training neural networks on residuals (target - book.log_return.realized_volatility).",
+    "Dimensionality reduction features.",
+    "Features derived from alternative WAP definitions (`wap_k`) did not provide much of a performance benefit."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution - Nearest Neighbors): Recovering the true chronological order of time-id via tick-size and t-SNE is crucial for proper time-series validation and feature engineering.",
+    "rank 1 (1st Place Solution - Nearest Neighbors): Nearest-neighbor aggregation across similar time-ids and stocks provides a massive boost by leveraging temporal and cross-sectional similarity in volatility prediction.",
+    "rank 1 (1st Place Solution - Nearest Neighbors): Adversarial validation effectively identifies features that shift over time, allowing for targeted transformations like ranking to improve robustness.",
+    "rank null (GNN short GOLD solution LB=0.18345 PB=0.20139): Reducing the number of graph neighbors from 5 to 2 improved model performance.",
+    "rank null (GNN short GOLD solution LB=0.18345 PB=0.20139): Averaging predictions across multiple random seeds significantly boosted the final score.",
+    "rank 15 (15th Place, Interesting Features - No Phishing): TVPL is the primary driver of short-term volatility.",
+    "rank 15 (15th Place, Interesting Features - No Phishing): Trade volume is noisier than liquidity, warranting different time windows for each."
+  ]
+}

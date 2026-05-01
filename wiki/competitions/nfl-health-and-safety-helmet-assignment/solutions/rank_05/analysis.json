@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved 5th place by building a custom tracking pipeline centered on YOLOv5 detection and a novel label assignment strategy using Hungarian algorithm optimization on Euclidean distance. Key innovations included 'gravity features' that scaled the assignment cost matrix using digit, orientation, and direction classifiers, alongside a custom dynamic programming bitmask approach to maximize IOU between tracker and detector boxes. The solution heavily emphasized detector quality and label assignment accuracy, while revealing that detector overfitting and image noise severely limited downstream tracking performance.",
+  "extensive_summary": "## Detection & Label Assignment\nThe pipeline began with YOLOv5 (yolov5x6.pt) trained at 1280x720 and 1472 resolutions using standard augmentations. Detector outputs were fused using Weighted Box Fusion (WBF) with horizontal flip TTA (iou_thres=0.35, min_confidence=0.01, capped at 22 boxes). The core innovation lay in the label assignment phase, where the author implemented Euclidean distance minimization via Hungarian assignment (using `scipy.linear_sum_assignment` and `lapsolver`). This was enhanced by sweeping rotations, dynamic outlier tracker boundaries, and min-max normalization. To refine the cost matrix, the author engineered 'gravity features' that scaled distances based on classifier outputs: a multi-output digit matcher with a side input branch for player digits, an 8-class orientation classifier (45-degree increments), and a 2.5D CNN for direction matching across +/-4 frames. Past label IOU thresholds were also applied to dampen tracker drift.\n\n## Tracking & Post-Processing\nDeepSORT served as the base tracker, with parameters tuned for low max age and high IOU. The author replaced standard correspondence logic with a custom dynamic programming bitmask function to maximize the sum of IOUs between DeepSORT cluster boxes and YOLO detector boxes. Post-tracking cleanup involved reassigning duplicate labels by sorting cluster counts, filling NaNs via nearest-neighbor unassigned lookups, and heuristically breaking bi-modal label clusters to mitigate ID switching.\n\n## Key Insights & Lessons\nDetector performance proved to be the primary bottleneck; using ground truth boxes yielded ~0.958+ scores, confirming that upstream detection quality dictates downstream tracking success. The Hungarian assignment on Euclidean distance and the custom DP bitmask IOU maximization were the most impactful components. While gravity features significantly boosted pre-tracking validation scores, they offered diminishing returns post-tracking due to noisy frames and occlusions, while also inflating pipeline runtime to 8+ hours. Detector training was found to be highly volatile, with overfitting beyond 10 epochs causing notable score drops.",
+  "rank": 5,
+  "competition_flow": "Raw video frames are processed through a resized YOLOv5 detector, fused via WBF with TTA, assigned to tracker states using a custom Hungarian algorithm with gravity-feature cost scaling, tracked with DeepSORT, and cleaned via custom duplicate/cluster post-processing before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Standard YOLOv5 augmentations",
+    "Horizontal flip TTA",
+    "Resizing to 1280x720 and 1472",
+    "Min-max normalization on images and tracker coordinates",
+    "Sweeping rotations and dynamic outlier boundary limits based on past frames",
+    "Majority vote on first 50 frames to fix rotation side"
+  ],
+  "features_engineering": [
+    "Digit matching classifier with side input branch for player digits (~35% accuracy)",
+    "8-class orientation matching classifier (45-degree increments)",
+    "2.5D CNN direction matching on +/-4 frames generating 8x angles",
+    "Past label IOU scaling for cost matrix dampening",
+    "Gravity feature scaling factors applied to Euclidean distance cost matrix"
+  ],
+  "models": [
+    "YOLOv5 (yolov5x6.pt)",
+    "DeepSORT",
+    "Multi-output digit classifier",
+    "8-class orientation classifier",
+    "2.5D CNN for direction matching"
+  ],
+  "frameworks_used": [
+    "scipy",
+    "lapsolver",
+    "cv2",
+    "fast-reid"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Weighted Box Fusion (WBF) applied to detector outputs and horizontal flip TTA versions (iou_thres=0.35, min_confidence=0.01, max 22 boxes), combined with an ensemble of 3 orientation models.",
+  "insights": [
+    "Detector performance is the primary bottleneck for downstream tracking and validation scores.",
+    "Hungarian assignment on Euclidean distance is the most critical component for accurate label matching.",
+    "Gravity features significantly improve pre-tracking scores but yield diminishing returns post-tracking due to image noise and occlusions.",
+    "Detector models easily overfit beyond 10 epochs, causing high score variability in top positions."
+  ],
+  "critical_findings": [
+    "Using ground truth boxes achieved ~0.958+ score, proving the detector was the main bottleneck rather than the tracking logic.",
+    "Reducing detector training from 34 to 10 epochs improved the private score from 0.885 to 0.911, revealing severe overfitting and score volatility.",
+    "Gravity features increased pipeline runtime to 8+ hours with minimal post-tracking impact, highlighting a poor accuracy-to-compute tradeoff."
+  ],
+  "what_did_not_work": [
+    "FairMOT, SORT, and V-IOU tracker",
+    "Adding homography, cv2.AffinePartial2D, or additional ICP on top of Hungarian distance minimization",
+    "Performing tracking first then using tracked clusters to assist matching directly",
+    "fast-reid retraining (marginal help but severely slowed pipeline)",
+    "Forward and reverse tracking intersection to break clusters",
+    "Tuning Kalman Filter parameters in DeepSort",
+    "Matching acceleration/velocity via 2.5D CNN regression"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285286"
+}

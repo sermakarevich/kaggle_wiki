@@ -1,0 +1,57 @@
+{
+  "summary": "The author developed a novel approach for the QuickDraw competition by replacing standard rasterization and RGB encoding with a differentiable, trainable module that processes raw stroke data. They used a dilated 1D CNN sequence module to extract features from stroke segments, then mapped these features to a 32x32x64 grid via a custom differentiable rasterization function. The core classifier consisted of SEResNeXt and ResNet architectures initialized with ImageNet weights, trained with mixed precision and gradient accumulation. A weighted ensemble of six models, tuned via local validation loss, produced the final submission.",
+  "extensive_summary": "## Key Insight & Architecture\nThe author\u2019s core philosophy was to let the network learn features rather than hand-craft them, rejecting the standard practice of rasterizing drawings and crudely encoding time as color. Instead, they implemented a differentiable, trainable pipeline that preserves native stroke data, connectedness, and temporal information. The architecture begins by converting raw stroke points into segment vectors (dx, dy) and averaged timestamps. These segments are processed by a sequence module composed of dilated 1D convolutions (dilation rates 1, 2, 4, 8) with BatchNorm and ReLU, outputting 32 features. A window-2 convolution expands this to 64 features per point.\n\n## Differentiable Rasterization & Training\nA custom PyTorch `autograd.Function` handles the rasterization, mapping point features onto a 32x32x64 grid. When multiple points map to the same grid cell, their feature vectors are averaged (with max-pooling considered but not implemented). This grid is then fed into a SEResNeXt or ResNet backbone. The author replaced the initial `nn.Conv2d` and `MaxPool` layers of the ResNet with the same differentiable module to compute deep features directly from the time component. Training was conducted on all raw, unsimplified data stored in LMDB. The author used PyTorch 0.4.1 with NVIDIA\u2019s apex amp for exclusive half-precision training, Adam optimizer, and gradient accumulation to simulate huge batch sizes. Pre-trained ImageNet weights were frozen for only 1k-5k iterations before full fine-tuning, prioritizing convergence over epoch count.\n\n## Results & Ensembling\nThe final ensemble combined six models: two SEResNeXt50 32x4d, three SEResNeXt101, and one ResNet34. Probabilities were combined via a weighted arithmetic mean, with weights calculated as `(1/loss)^24` based on local validation Cross-Entropy loss. The approach achieved a private LB score of 0.95101, with zero overfitting to the public leaderboard. The author explicitly notes that alternative approaches like Deep Residual PointNet++ networks failed to surpass a public LB of 0.916, reinforcing the effectiveness of the grid-based convolutional approach.",
+  "rank": 8,
+  "competition_flow": "Raw stroke points are converted to segment vectors, processed by a dilated 1D CNN sequence module, mapped to a 32x32x64 grid via a custom differentiable rasterization function, classified by a SEResNeXt/ResNet backbone, and combined into a loss-weighted ensemble for submission.",
+  "data_reading": [
+    "Raw stroke data stored in LMDB, loaded as fixed-size tensors containing x, y coordinates and timestamps for varying-length strokes."
+  ],
+  "data_processing": [
+    "Computed dx/dy segment vectors and averaged timestamps from raw points; packed variable-length strokes into fixed-size tensors; rasterized features onto a 32x32x64 grid by averaging colliding points; trained on raw unsimplified data without standard image augmentations."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SEResNeXt50 32x4d",
+    "SEResNeXt101",
+    "ResNet34",
+    "Dilated Conv1d sequence module",
+    "Custom differentiable rasterization module"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "NVIDIA apex",
+    "LMDB"
+  ],
+  "loss_functions": [
+    "Cross-Entropy Loss"
+  ],
+  "cv_strategy": "Held out 50k examples for validation during training and 1 million for blending; used local validation CE loss to select the six best models and tune ensemble weights.",
+  "ensembling": "Weighted arithmetic mean of probabilities from six best models (2x SEResNeXt50, 3x SEResNeXt101, 1x ResNet34) using weights calculated as (1/loss)^24 based on local validation CE loss.",
+  "insights": [
+    "Let the network learn features rather than hand-crafting them to preserve native stroke and temporal information.",
+    "Differentiable rasterization enables efficient grid-based convolutions while retaining connectedness and time data that pure sequence models miss.",
+    "Prioritizing convergence over epoch count is critical when training complex, novel architectures with gradient accumulation.",
+    "Freezing pre-trained weights for a very short period (1k-5k iterations) is sufficient before unfreezing for full fine-tuning."
+  ],
+  "critical_findings": [
+    "Averaging feature vectors at colliding grid points during rasterization worked effectively, though max-pooling was considered.",
+    "Gradient accumulation via multiple backward passes enabled training at huge effective batch sizes without full precision overhead.",
+    "Relying strictly on local validation for model selection and weight tuning prevented any overfitting to the public leaderboard."
+  ],
+  "what_did_not_work": [
+    "Deep Residual PointNet++ networks failed to surpass a public LB score of 0.916 despite weeks of experimentation."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/alekseynp/kaggle-quickdraw",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/NVIDIA/apex",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/quickdraw-doodle-recognition/discussion/73967"
+}

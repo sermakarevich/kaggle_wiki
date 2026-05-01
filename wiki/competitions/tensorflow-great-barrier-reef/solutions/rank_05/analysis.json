@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 5th place by combining multiple object detection models with a custom homography-based tracking pipeline and synthetic data augmentation via Poisson blending. Key ideas included generating realistic training samples by pasting cropped starfish onto background images using Poisson blending, and using SuperPoint/SuperGlue to estimate homography matrices for robust cross-frame tracking instead of standard Kalman filters or optical flow. The final submission was produced by filtering low-IOU predictions across models and merging the remaining boxes using Weighted Box Fusion (WBF).",
+  "extensive_summary": "## Data Augmentation & Synthetic Data\nThe author addressed the small dataset size by generating synthetic training samples. Instead of naively cropping starfish from the training set and pasting them onto background images\u2014which caused unrealistic boundaries, color mismatches, and unnatural placements\u2014they applied **Poisson blending** to integrate the cutouts seamlessly. To prevent the detection model from learning augmentation artifacts, they trained a separate classification model to filter out fake boxes. They also experimented with GANs for generation and image harmonization techniques, but neither improved the score.\n\n## Model Training & Architecture\nFive detection models were trained and used for inference: **YOLOv5-S6**, **YOLOv5-M6**, **YOLOv5-L6**, **YOLOX-L**, **YOLOR-P6**, and **HRNetV2P-W18**. Each model used distinct training and inference resolutions (e.g., YOLOv5 trained at 3600 and inferred at 4800, YOLOX at 1280/1600, YOLOR and HRNet at 3600). All models used SGD as the optimizer with various warmup and linear learning rate schedulers. Augmentations heavily featured mosaic, mixup, HSV adjustments, and geometric transforms, with YOLOv5/YOLOR specifically including a custom `water-augment`.\n\n## Tracking Pipeline\nFor temporal consistency, the author rejected standard Kalman filters and optical flow in favor of **homography matrix estimation**. Using **SuperPoint/SuperGlue** to extract keypoint descriptors, they projected bounding boxes from frame `t-10` to the current frame `t`. This process was iteratively applied from `t-9` to `t`. The projected boxes were fed into **DeepSort** for tracking. Finally, tracks were pruned by calculating the ratio of model-predicted boxes along the track; tracks with a low ratio were discarded as false positives.\n\n## Ensembling & Post-processing\nPredictions from all models were combined by first calculating pairwise IOU. Boxes with a maximum IOU below 0.55 against other predictions were dropped. The remaining boxes were merged using **Weighted Box Fusion (WBF)**.",
+  "rank": 5,
+  "competition_flow": "Raw underwater images were augmented with Poisson-blended synthetic starfish, fed into an ensemble of five detection models trained with varied resolutions and augmentations, tracked across frames using SuperPoint/SuperGlue homography and DeepSort, and finally merged via WBF after IOU-based filtering.",
+  "data_reading": [],
+  "data_processing": [
+    "Poisson blending for synthetic starfish augmentation",
+    "Classification model to filter fake synthetic boxes",
+    "Augmentations: hsv, translate, scale, flipud, fliplr, mosaic, mixup, water-augment, transpose, degrees, shear, Resize, RandomFlip",
+    "no_aug_epochs=5 for YOLOX",
+    "Training sizes: 3600 (YOLOv5/HRNet), 1280 (YOLOX), 2560 (YOLOR)",
+    "Inference sizes: 4800 (YOLOv5), 1600 (YOLOX), 2560/3600 (YOLOR/HRNet)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5-S6",
+    "YOLOv5-M6",
+    "YOLOv5-L6",
+    "YOLOX-L",
+    "YOLOR-P6",
+    "HRNetV2P-W18",
+    "DeepSort",
+    "SuperPoint/SuperGlue"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Split 5 folds by sequence",
+  "ensembling": "Boxes from different models were filtered by dropping those with max IOU < 0.55 against other predictions, then merged using Weighted Box Fusion (WBF).",
+  "insights": [
+    "Poisson blending significantly improves synthetic data realism compared to naive pasting.",
+    "Homography-based tracking outperforms Kalman filters and optical flow for this specific underwater dataset.",
+    "Using a separate classifier to filter synthetic training samples prevents the detection model from learning augmentation artifacts."
+  ],
+  "critical_findings": [
+    "Training GANs to generate starfish produced realistic samples but failed to improve the competition score, likely due to limited unique COTS samples.",
+    "Image harmonization techniques did not bring any improvement despite attempts."
+  ],
+  "what_did_not_work": [
+    "GANs for starfish generation did not improve the score.",
+    "Image harmonization methods did not bring improvement."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/PPPW/poisson-image-editing",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/discussion/308007"
+}

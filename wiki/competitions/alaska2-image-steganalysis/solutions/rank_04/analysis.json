@@ -1,0 +1,60 @@
+{
+  "summary": "The author achieved 4th place in the Alaska2 image steganalysis competition by training EfficientNet B6, B7, and B8 models on DCT data converted to YCbCr space. Key technical choices included on-the-fly DCT-to-YCbCr conversion, block shuffling augmentations to force wavelet-focused learning, and using quality factor and draft payload as auxiliary inputs. The final submission combined an ensemble of the three model sizes with test-time augmentation, though the author notes significant overfitting to the public leaderboard.",
+  "extensive_summary": "## Data Preparation & Reading\nThe author stored lossless DCT coefficients (512x512x16) as PNGs within `.tfrec` files, alongside the image quality factor and a binary draft payload indicator (counting 8x8 area changes as 1). During training, DCT data was converted to YCbCr color space directly in TensorFlow to accelerate epoch times (15-45 mins depending on model size).\n\n## Augmentation & Processing\nAll augmentations were implemented in TensorFlow. The pipeline included left/right and up/down flips, sign flips, random scaling (0.98-1.02), and random shuffling of 24x24, 32x32, or 40x40 blocks while preserving a 16-pixel border (to account for UERD artifacts). Rotation by 90 degrees was explicitly excluded due to the non-diagonal symmetry of the quantization table. Test-time augmentation applied 8 variations per image.\n\n## Models & Training\nThe core architecture relied on EfficientNet B6, B7, and B8. The author trained a multiclass (4-class) model with an auxiliary loss for payload prediction (MAE). The quality factor was fed as an input feature rather than a target. Training focused on a single fold before refining on the full dataset, using a small learning rate in the final stages.\n\n## Results & Insights\nThe final submission was an ensemble of B6, B7, and B8 predictions. The author observed that modifying a single DCT pixel alters an 8x8 block in YCbCr, creating complex patterns that necessitate larger models. Block shuffling successfully shifted model focus from semantic content to wavelet statistics. Despite achieving a solo gold-tier score, the author acknowledges widespread overfitting to the public leaderboard across the competition.",
+  "rank": 4,
+  "competition_flow": "Raw DCT coefficients and metadata are stored in lossless PNG-based TFRecords, converted to YCbCr on-the-fly during training, augmented via block shuffling and flips, fed into EfficientNet models with multiclass and auxiliary losses, and finally ensembled with TTA for submission.",
+  "data_reading": [
+    "DCT(512x512x16) saved as lossless PNGs in .tfrec files, alongside quality factor and draft payload metadata."
+  ],
+  "data_processing": [
+    "On-the-fly DCT to YCbCr conversion in TF; TF-based augmentations (LR/UD flips, sign flips, 0.98-1.02 scaling, random shuffling of 24x24/32x32/40x40 blocks with 16px border preservation); TTA with 8 variations per image."
+  ],
+  "features_engineering": [
+    "Quality factor and draft payload used as auxiliary inputs; DCT-to-YCbCr conversion to isolate wavelet statistics from semantic content."
+  ],
+  "models": [
+    "EfficientNet B6",
+    "EfficientNet B7",
+    "EfficientNet B8"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "TPU"
+  ],
+  "loss_functions": [
+    "Multiclass(4) + Aux loss (payload, mae)"
+  ],
+  "cv_strategy": "Focused on a single fold and refined it on the full dataset.",
+  "ensembling": "Ensemble of EfficientNet B6, B7, and B8 predictions combined with test-time augmentation (8 variations per image).",
+  "insights": [
+    "Converting DCT to YCbCr forces the model to focus on wavelet statistics rather than image content.",
+    "Shuffling image blocks while preserving borders effectively decouples wavelet pattern learning from semantic context.",
+    "The quantization table's lack of diagonal symmetry makes 90-degree rotations inappropriate for this task."
+  ],
+  "critical_findings": [
+    "Modifying a single DCT coefficient propagates to an entire 8x8 block in YCbCr space, creating highly complex patterns that require larger model capacities.",
+    "Overfitting to the public leaderboard was a widespread issue among competitors, not just the author."
+  ],
+  "what_did_not_work": [
+    "90-degree rotation augmentation was excluded due to quantization table symmetry constraints.",
+    "TensorFlow-based augmentation implementation may contain errors, as noted by the author."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/fhanau/Efficient-Compression-Tool",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Best single model inference notebook",
+      "url": "https://www.kaggle.com/wuliaokaola/alaska2-best-b6-inference"
+    },
+    {
+      "description": "Discussion explaining YCbCr conversion rationale",
+      "url": "https://www.kaggle.com/c/alaska2-image-steganalysis/discussion/150359#845167"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/alaska2-image-steganalysis/discussion/168537"
+}

@@ -1,0 +1,106 @@
+{
+  "summary": "The authors developed a custom 12-layer Transformer Encoder to predict RNA nucleotide reactivities (DMS_MaP and 2A3_MaP) by fusing tokenized sequence embeddings with externally computed base pair probability matrices (BPPMs). To address the distribution shift between training and test sequence lengths, they replaced standard positional encodings with a learnable Dynamic Positional Bias that scales with sequence length. The final submission averaged predictions across 27 models with slight architectural variations and applied a weighted correction for 2A3 reactivities using a secondary dms-to-2a3 model. Crucially, they mitigated public test leakage by zeroing out predictions for ~13% of test sequences that exactly matched training data.",
+  "extensive_summary": "## Architecture & Core Design\nThe solution centers on a custom Transformer Encoder with 12 layers, designed to process RNA sequences alongside structural features. Each nucleotide is tokenized and passed through a learnable embedding layer (dimension 192), augmented with a learnable embedding for the `SN_filter` signal-to-noise indicator. Special `<start>` and `<end>` tokens frame the sequence. The model ingests a Base Pair Probability Matrix (BPPM) generated externally via EternaFold, which is padded with zeros to match the token sequence length.\n\n## Modified Self-Attention & Convolutional Blocks\nA key innovation lies in the Self-Attention block, where BPPM features are processed through a convolutional block and added to the attention values before the softmax operation. The authors experimented with two convolutional block variants: a standard 2D convolution with batch normalization and learnable gamma scaling, and a modified version incorporating a Squeeze-and-Excitation (SE) layer for channel-wise rescaling. The ensemble mixes models using both block types.\n\n## Handling Sequence Length Distribution Shift\nRecognizing that test sequences are significantly longer than training sequences, the team replaced standard positional encodings with a learnable Dynamic Positional Bias. This bias generates a relative positional map per attention head that scales with sequence length, effectively mitigating extrapolation issues that plagued absolute, rotary (xPos), and ALiBi encodings. The `<start>` and `<end>` tokens were crucial for anchoring positional information at the sequence boundaries.\n\n## Training & Inference Strategy\nTraining utilized AdamW with a one-cycle learning rate schedule (`pct_start=0.05`, `lr_max=2.5e-3`) and weight decay of 0.05. Sequences were sampled with weights proportional to their SN ratio. A secondary training phase with SGD for ~15 epochs further refined performance. For inference, all test inputs were forced to have an `SN_filter` value of 1. The final submission averaged predictions from 27 models and applied a weighted correction for 2A3 reactivities using a dedicated dms-to-2a3 model.\n\n## Validation & Data Leakage Mitigation\nThe authors noted high sequence similarity in the training set and distinct test distributions, prompting exploration of Hamming distance-based clustering and length-based splits. While stricter splits degraded absolute validation scores, relative metric trends remained consistent with KFold, justifying the use of standard KFold. Crucially, ~13% of public test sequences overlapped with training data; the team zeroed out predictions for these overlapping sequences in most submissions to prevent memorization bias.",
+  "rank": 1,
+  "competition_flow": "RNA sequences are tokenized and paired with EternaFold-computed BPPMs, fed into a modified 12-layer Transformer with dynamic positional bias and convolutional feature fusion, trained with SN-weighted sampling and a one-cycle LR schedule, then ensembled with a dms-to-2a3 correction model and leakage-mitigated for submission.",
+  "data_reading": [
+    "RNA sequences tokenized by nucleotide with learnable embeddings, augmented with `<start>`/`<end>` tokens and a learnable `SN_filter` embedding; BPPMs padded with zeros to match sequence length."
+  ],
+  "data_processing": [
+    "BPPMs computed externally using EternaFold and zero-padded to align with tokenized sequence lengths; training sequences sampled with weights proportional to their SN ratio (`0.5 * torch.clamp_min(torch.log(sn + 1.01), 0.01)`); inference forces `SN_filter` to 1; predictions for ~13% of test sequences identical to training data were zeroed out to prevent leakage; reverse and shift augmentations were tested but largely abandoned."
+  ],
+  "features_engineering": [
+    "Base pair probability matrices (BPPMs) computed via EternaFold; learnable embeddings for `SN_filter` signal-to-noise values; tested but ultimately discarded features include EternaFold/ContraFold/ViennaRNA brackets, capR, SQUARNA matrices, and predicted 3D structure coordinates."
+  ],
+  "models": [
+    "Custom 12-layer Transformer Encoder",
+    "2D Convolutional blocks",
+    "Squeeze-and-Excitation layers",
+    "Dynamic Positional Bias",
+    "dms-to-2a3 prediction model"
+  ],
+  "frameworks_used": [
+    "torch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Simple KFold split; explored Hamming distance-based clustering and length-based splits but found relative metric trends consistent with KFold.",
+  "ensembling": "Averaged predictions across 27 models (15 with SE-Conv blocks, 10 with plain Conv blocks, and 2 trained on length-split data), then applied a weighted correction for 2A3 reactivities using a dms-to-2a3 model and zeroed out predictions for ~13% of test sequences overlapping with training data.",
+  "insights": [
+    "Dynamic Positional Bias outperformed absolute, rotary, and ALiBi encodings for extrapolating to longer test sequences.",
+    "EternaFold BPPMs are sufficient; averaging multiple BPPM sources or using alternative folding tools yields no performance gain.",
+    "SN-weighted sampling effectively superseded simple data subsetting or filtering strategies.",
+    "Standard KFold validation trends reliably predict leaderboard performance despite high training sequence similarity and distribution shifts."
+  ],
+  "critical_findings": [
+    "Approximately 13% of public test sequences are identical to training sequences, requiring prediction zeroing to prevent memorization bias.",
+    "Stricter sequence identity splits degrade absolute validation scores, yet relative metric trends remain highly correlated with KFold, justifying its use.",
+    "Reverse sequence augmentation only improved performance when combined with specific positional encodings and fine-tuning, but failed to benefit the final architecture."
+  ],
+  "what_did_not_work": [
+    "capR features",
+    "multi-tool bracket predictions",
+    "averaging BPPMs",
+    "SQUARNA matrices",
+    "predicted 3D structure data",
+    "fine-tuning on public datasets",
+    "sliding window inference",
+    "pseudolabeling the test set",
+    "masking high reactivity error positions",
+    "weighting loss by SN ratio",
+    "absolute/rotary/ALiBi positional encodings",
+    "reverse/shift augmentations",
+    "fully-convolutional LegNet architecture"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/bob80333/investigating_extrapolation",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/autosome-ru/vigg_ribonanza",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/febos/SQUARNA",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/lucidrains/x-transformers",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/DasLab/arnie",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/eternagame/eternafold",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Crossformer++: A versatile vision transformer hinging on cross-scale attention",
+      "url": "https://arxiv.org/abs/2303.06908",
+      "arxiv_id": "2303.06908"
+    },
+    {
+      "title": "LegNet",
+      "url": "https://academic.oup.com/bioinformatics/article/39/8/btad457/7230784"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "shujun717 solution to the Open Vaccine challenge",
+      "url": "https://www.kaggle.com/competitions/stanford-covid-vaccine/discussion/189564"
+    },
+    {
+      "description": "IAFOSS RNA starter notebook",
+      "url": "https://www.kaggle.com/code/iafoss/rna-starter-0-186-lb/notebook"
+    },
+    {
+      "description": "nullrecurrent Open Vaccine challenge discussion",
+      "url": "https://www.kaggle.com/competitions/stanford-covid-vaccine/discussion/189620"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460121"
+}

@@ -1,0 +1,152 @@
+{
+  "overall_summary": "The community's top-voted notebooks for the Global Wheat Detection competition focus heavily on establishing robust object detection baselines using architectures like Faster R-CNN, EfficientDet, YOLOv5, and DETR, alongside comprehensive exploratory data analysis to address dataset noise and lighting variability. Contributors emphasize practical training pipelines, advanced data augmentation strategies, and pseudo-labeling workflows to expand limited training data. Post-processing techniques, particularly Weighted Boxes Fusion (WBF) and automated parameter optimization, are widely adopted to stabilize predictions and maximize leaderboard scores.",
+  "common_purposes": [
+    "training",
+    "baseline",
+    "inference",
+    "eda",
+    "ensemble"
+  ],
+  "competition_flows": [
+    "Loads competition CSV annotations, parses bounding boxes, builds a custom PyTorch dataset with Albumentations augmentations, trains a pre-trained Faster R-CNN (ResNet-50 FPN) for two epochs using SGD, and saves the model weights for later inference.",
+    "Loads wheat detection CSV annotations and images, splits data into 5 stratified folds, applies Albumentations and custom CutMix augmentations, trains an EfficientDet-D5 model for 40 epochs using a ReduceLROnPlateau scheduler, and saves the best checkpoint.",
+    "Parses CSV bounding boxes and images, generates pseudo-labels for the test set using a pre-trained YOLOv5 model with TTA and WBF, retrains YOLOv5x on the augmented dataset, and produces a final submission CSV with fused predictions.",
+    "Loads CSV annotations and images, splits them into 5 stratified folds, fine-tunes a pre-trained DETR model with a custom bipartite matching loss over 20 epochs per fold, and evaluates performance using mAP@0.5-0.95 on the validation set.",
+    "Loads test images from the Global Wheat Detection dataset, runs them through a pre-trained EfficientDet-D5 model, applies Weighted Boxes Fusion for post-processing, scales coordinates to the required submission format, and exports the results to a CSV file.",
+    "Reads test image IDs from a CSV, loads and normalizes images, runs them through a pre-trained Faster R-CNN model, filters detections by a 0.5 confidence threshold, formats bounding boxes and scores into the required submission CSV, and saves it.",
+    "Loads the Global Wheat Detection CSV annotations, converts bounding boxes to YOLO format, splits data into a single fold, and runs a one-epoch YOLOv5x training script.",
+    "Parses train.csv annotations into YOLO format, runs YOLOv5 inference with TTA on a holdout validation set, fuses predictions using WBF, optimizes the confidence threshold via OOF evaluation, generates pseudo-labels for retraining, and outputs a final submission CSV.",
+    "Reads raw training images and bounding box CSV, analyzes annotation quality and image properties, and outputs a validated augmentation pipeline and data cleaning recommendations for downstream model training.",
+    "Loads pre-trained EfficientDet predictions on a holdout set, optimizes ensemble fusion parameters via Bayesian optimization, and applies the best parameters to generate a test submission."
+  ],
+  "data_reading": [
+    "Reads train.csv with pandas, extracts bounding box coordinates from a string column using regex, splits them into x, y, w, h float columns, and drops the original string column.",
+    "Parses bounding box strings from a CSV into numpy arrays, converts to x,y,w,h coordinates, loads images with cv2.imread, converts BGR to RGB, and normalizes pixel values to [0, 1].",
+    "Reads bounding boxes from a CSV file by parsing string representations into numpy arrays. Loads images directly from the input directory using cv2.imread.",
+    "Reads bounding box annotations from a CSV file, parses string-formatted coordinates using numpy, and loads images via OpenCV, converting them to RGB and normalizing pixel values to [0,1].",
+    "Images are loaded from the test directory using cv2.imread, converted from BGR to RGB color space, and normalized to [0, 1] by dividing pixel values by 255.0.",
+    "Loads image IDs from sample_submission.csv. Reads test images using cv2.imread. Converts BGR to RGB and normalizes pixel values by dividing by 255.0.",
+    "Reads ../input/global-wheat-detection/train.csv using pd.read_csv, then parses the string-formatted bounding boxes in the 'bbox' column using np.fromstring with a comma separator.",
+    "Reads train.csv and parses the bbox column (formatted as [x,y,w,h]) into separate numeric columns using np.fromstring and np.stack.",
+    "Uses glob to list image files and pd.read_csv to load the bounding box annotations. Parses the string-formatted bounding boxes into separate numeric columns (xmin, ymin, width, height) using pandas string methods.",
+    "Bounding boxes are parsed from CSV strings using np.fromstring and converted to x,y,w,h coordinates. Images are loaded via cv2.imread with BGR to RGB conversion."
+  ],
+  "data_processing": [
+    "Loads images with OpenCV, converts BGR to RGB, normalizes pixel values to [0, 1], converts bounding box format from [x, y, w, h] to [x_min, y_min, x_max, y_max], and applies Albumentations transforms (horizontal flip with 0.5 probability for training, ToTensorV2 for both splits) with pascal_voc bbox format.",
+    "Albumentations pipeline with RandomSizedCrop, HueSaturationValue, RandomBrightnessContrast, ToGray, HorizontalFlip, VerticalFlip, Resize to 512x512, and Cutout. Custom CutMix implementation that crops and pastes images and adjusts bounding box coordinates accordingly. Validation uses only Resize and ToTensorV2.",
+    "Converts COCO-style bounding boxes to YOLO format (normalized center coordinates and dimensions). Splits data into train/val directories for a single fold. Applies letterbox padding for inference. Implements TTA via 90-degree image rotations with corresponding bounding box transformations. Filters predictions by confidence threshold (0.05).",
+    "Applies an Albumentations pipeline including color shifts, geometric transforms, fog, and Cutout, resizes images to 512x512, normalizes bounding boxes to [0,1], and formats targets in COCO (x,y,w,h) layout.",
+    "Resizes images to 512x512, converts BGR to RGB, normalizes pixel values to [0, 1], and applies Albumentations' ToTensorV2. Post-inference, bounding box coordinates are scaled by a factor of 2 to match the 1024x1024 submission format and converted from xyxy to xywh.",
+    "Applies Albumentations ToTensorV2 for tensor conversion. Normalizes images by 255.0. No resizing or augmentations are applied during inference.",
+    "Converts raw bounding box strings to numpy arrays, splits them into x, y, w, h columns, calculates x_center and y_center, normalizes coordinates by dividing by 1024, and organizes images and labels into YOLO-compatible directory structures.",
+    "Converts bounding box coordinates to YOLO format (normalized center-x, center-y, width, height). Applies test-time augmentation via 90-degree rotations and flips. Normalizes pixel values to [0,1], rescales predictions to original image dimensions, and clips coordinates to image bounds.",
+    "Parses and splits bounding box strings, computes bounding box areas and coverage percentages. Calculates per-image brightness and HSV color channel percentages. Proposes filtering out anomalously large bounding boxes based on area thresholds. Defines an Albumentations pipeline with bbox-safe crops, flips, and lighting adjustments (CLAHE, contrast, gamma).",
+    "Images are resized to 512x512, normalized to [0, 1], and converted to PyTorch tensors using Albumentations. Bounding boxes are converted from width/height to xmax/ymax format and clipped to valid ranges."
+  ],
+  "features_engineering": [
+    "Per-image average brightness.",
+    "Percentage of green and yellow pixels via HSV masking.",
+    "Bounding box area.",
+    "Total bounding box area coverage per image."
+  ],
+  "models": [
+    "Faster R-CNN with ResNet-50 FPN backbone",
+    "EfficientDet-D5",
+    "YOLOv5x",
+    "DETR (ResNet-50)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "pandas",
+    "numpy",
+    "opencv",
+    "albumentations",
+    "matplotlib",
+    "efficientdet-pytorch",
+    "timm",
+    "ensemble_boxes",
+    "tqdm",
+    "scikit-learn",
+    "effdet",
+    "ultralytics/yolov5",
+    "skopt",
+    "PIL",
+    "seaborn",
+    "bokeh"
+  ],
+  "loss_functions": [
+    "Default Faster R-CNN classification and regression losses (summed from model output dictionary)",
+    "Bipartite matching loss via SetCriterion (loss_ce: 0.5, loss_bbox: 1, loss_giou: 1) with Hungarian matcher and eos_coef 0.5."
+  ],
+  "cv_strategies": [
+    "Fixed holdout split (last 665 unique image IDs reserved for validation, rest for training)",
+    "StratifiedKFold(n_splits=5, shuffle=True, random_state=42) with custom stratification labels derived from image source and floor(bbox_count / 15).",
+    "StratifiedKFold(n_splits=5, shuffle=True, random_state=1001) stratified by image source and integer-bucketed bounding box counts.",
+    "5-fold split logic implemented, but only fold 0 is executed in this notebook.",
+    "Holdout validation on fold 0 (20% of training images), evaluated using custom precision calculation over IoU thresholds [0.5, 0.55, 0.6, 0.65, 0.7, 0.75].",
+    "StratifiedKFold(n_splits=5) used to create a holdout set for evaluating ensemble parameters; models were trained on the remaining folds."
+  ],
+  "ensembling": [
+    "Combines predictions from multiple TTA rotations using Weighted Boxes Fusion (WBF) with an IoU threshold of 0.6 and skip box threshold of 0.43/0.5 during pseudo-labeling and final inference.",
+    "Applies Weighted Boxes Fusion (WBF) with an IoU threshold of 0.44 and a skip threshold of 0.43 to merge overlapping bounding boxes and scores across multiple predictions.",
+    "Single model inference with no ensembling; post-processing includes filtering detections by a 0.5 confidence threshold and converting bounding boxes from absolute coordinates to width/height format for submission.",
+    "Uses Weighted Boxes Fusion (WBF) to combine predictions from 5 TTA variants (4 rotations + 1 flip) per image, followed by confidence threshold filtering and sorting by descending confidence.",
+    "Combines predictions from 5 EfficientDet folds using Weighted Boxes Fusion (WBF), NMS, Soft NMS, or NMW, with IoU and skip-box thresholds optimized via Gaussian process Bayesian optimization to maximize precision."
+  ],
+  "insights": [
+    "Custom PyTorch datasets for object detection must handle variable numbers of bounding boxes per image, typically solved with a custom collate_fn that zips batch elements.",
+    "Normalizing images to [0, 1] and converting bounding boxes to absolute coordinates (x_min, y_min, x_max, y_max) is required before passing them to torchvision detection models.",
+    "Albumentations can seamlessly integrate with PyTorch detection pipelines by specifying bbox_params with the correct format and label fields.",
+    "Custom stratification by image source and bounding box count distribution prevents data leakage and ensures balanced folds.",
+    "CutMix can be effectively adapted for object detection by adjusting bounding box coordinates during image pasting.",
+    "Separating weight decay for biases and LayerNorm parameters stabilizes training.",
+    "ReduceLROnPlateau with early patience effectively manages learning rate decay during detection training.",
+    "Pseudo-labeling effectively expands the training dataset for object detection tasks.",
+    "Test-time augmentation with rotation and Weighted Boxes Fusion improves prediction stability and recall.",
+    "Adjusting bounding boxes according to image rotation is straightforward and preserves detection quality.",
+    "DETR removes the need for anchor generation and non-maximum suppression, simplifying the object detection pipeline.",
+    "Stratified K-Fold validation is critical for this competition due to varying image sources and zoom levels.",
+    "Albumentations augmentations are essential for handling diverse lighting conditions and crop variations.",
+    "Labeling the primary class as 0 and normalizing bounding boxes improves DETR's training stability.",
+    "EfficientDet can be efficiently deployed for inference using the effdet and timm libraries with minimal boilerplate.",
+    "Weighted Boxes Fusion provides a simple, effective post-processing step to clean up overlapping detections without requiring traditional NMS.",
+    "Coordinate scaling must be carefully handled when the model's input resolution differs from the competition's required submission format.",
+    "Adapting torchvision detection outputs requires converting bounding boxes from absolute coordinates to width/height format to match Kaggle's submission schema.",
+    "Minimal preprocessing (normalization and tensor conversion) is sufficient for inference when using pre-trained weights.",
+    "Batched inference with a custom collate function efficiently handles variable-length image lists in PyTorch DataLoader.",
+    "Adapting CSV-based bounding box annotations to YOLO format requires parsing strings, computing centers, and normalizing coordinates to [0,1].",
+    "A quick baseline can be established by cloning the official YOLOv5 repository and running its training script with minimal configuration changes.",
+    "Using a single fold for initial experimentation allows for rapid iteration before committing to full cross-validation.",
+    "OOF evaluation for threshold tuning provides a measurable leaderboard improvement (~1%) compared to manual threshold selection.",
+    "Bayesian optimization over WBF and threshold parameters did not improve results over simple grid search.",
+    "TTA with 90-degree rotations is effective for object detection in this domain.",
+    "Data augmentation is critical due to the small training set size and high environmental variability.",
+    "Bounding box annotations contain significant noise, including missing boxes and extreme size outliers.",
+    "Lighting conditions vary drastically across images, requiring contrast and brightness normalization techniques like CLAHE.",
+    "The dataset contains plants at different maturity stages, reflected in varying green-to-yellow pixel ratios.",
+    "Automated Bayesian optimization of ensemble post-processing parameters can outperform default settings.",
+    "Weighted Boxes Fusion generally benefits from tuned thresholds compared to standard NMS.",
+    "Pre-trained model predictions can be reused across different fusion strategies without retraining."
+  ],
+  "critical_findings": [
+    "Bounding boxes in the dataset contain significant noise (giant and micro boxes) that should be retained rather than filtered out.",
+    "DETR requires a custom Hungarian matcher and SetCriterion implementation instead of standard classification and regression losses.",
+    "Using label 0 for the main class aligns better with DETR's background handling mechanism and yields improved results.",
+    "The maximum bounding box area coverage per image exceeds 100%, indicating significant overlap between annotations.",
+    "The most green images actually contain only approximately 60% green pixels, contradicting the expectation that healthy plants dominate the dataset.",
+    "Some bounding boxes are extremely small and located at image corners, likely artifacts from image cropping during annotation."
+  ],
+  "what_did_not_work": [
+    "Bayesian optimization over iou_thr, skip_box_thr, and score_threshold yielded worse results than a simple grid search over the score threshold."
+  ],
+  "notable_individual_insights": [
+    "votes 2950 (Pytorch Starter - FasterRCNN Train): Custom collate_fn is essential for handling variable-length bounding box tensors in PyTorch detection pipelines.",
+    "votes 2722 ([Training] EfficientDet): Separating weight decay for biases and LayerNorm parameters significantly stabilizes detection model training.",
+    "votes 2037 (YoloV5 Pseudo Labeling): Test-time augmentation with 90-degree rotations combined with Weighted Boxes Fusion markedly improves prediction stability and recall.",
+    "votes 1385 (End to End Object Detection with Transformers:DETR): DETR eliminates anchor generation and NMS, but requires label 0 for the primary class and a custom Hungarian matcher for stable training.",
+    "votes 1160 ([Inference] EfficientDet): Coordinate scaling must be explicitly handled when model input resolution (512x512) differs from the submission format (1024x1024).",
+    "votes 759 (YoloV5 Pseudo Labeling + OOF Evaluation): Automated OOF threshold tuning yields a measurable ~1% leaderboard improvement over manual selection, while Bayesian optimization over fusion parameters underperforms simple grid search.",
+    "votes 681 (GlobalWheatDetection EDA): Maximum bounding box area coverage exceeds 100%, indicating heavy annotation overlap, and lighting variability necessitates CLAHE/brightness normalization."
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "summary": "The team focused on heavy feature engineering accelerated by a custom Numba framework, ultimately combining a CatBoost model with a custom Transformer architecture. Key technical choices included using Axial Positional Embeddings, Mixup-Transformer augmentation, and carefully engineered lagtime and user-ability features. They found that CatBoost outperformed LightGBM and XGBoost in speed and memory, while lectures provided no validation benefit. The final submission was an ensemble of one CatBoost and two Transformer models, constrained by inference time limits.",
+  "extensive_summary": "## Optimization & Feature Engineering\nThe authors developed a Numba-accelerated framework to drastically speed up feature engineering, processing 10 million rows in roughly 5 minutes. Data was sorted by `['user_id', 'timestamp', 'content_id']` and split into arrays, enabling custom rolling and cumulative functions. They engineered 183 features for a CatBoost model, including global item statistics, cumulative/rolling user statistics, TF-IDF SVD, Word2Vec embeddings, and timedelta features. Notable feature creations included bundling continuous content IDs within parts, calculating user ability across 11 bins, and deriving lagtime distributions split by correct/wrong answers.\n\n## Model Training & Architecture\nThey benchmarked LightGBM, XGBoost, and CatBoost, selecting CatBoost for its superior speed and memory efficiency. For deep learning, they trained a custom Transformer using only question data (lectures were excluded as they did not improve validation scores). The architecture featured 4 layers, a dimension of 256, an FFN dimension of 2048, and a batch size of 80. Training utilized Adam with a learning rate of 8e-4, beta values of (0.9, 0.999), and warmup steps to 4000. Inputs included question ID, part, normalized elapsed time, log-transformed lagtime, answered correctness, and top GBT importance features.\n\n## Key Technical Choices & Findings\nAxial Positional Embeddings were integrated and noted to significantly improve scores. Mixup-Transformer augmentation was applied during training. The authors emphasized that larger training windows (800) and inference windows (300) yielded better results, though at a higher computational cost. They also discovered that transformer convergence strictly required warmup steps and a minimum batch size of 80.\n\n## Ensembling & Final Submission\nDue to inference time constraints, the final submission combined one CatBoost model and two Transformer models. The team noted a bug in their final inference notebook that cost them approximately 0.0006 in score despite late-stage improvements.",
+  "rank": 18,
+  "competition_flow": "Raw data is sorted and split into arrays, processed through a Numba-accelerated feature engineering pipeline to generate rolling, cumulative, and user-ability features, then trained on CatBoost and a custom Transformer with Axial Positional Embeddings, and finally combined into an ensemble submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Data sorted by ['user_id', 'timestamp', 'content_id'] and split into arrays",
+    "Custom rolling/cumulative functions applied via Numba",
+    "prior_question_elapsed_time divided by 1000",
+    "lagtime transformed via log1p((timestamp_t - timestamp_(t-1)) /1000 / 60)",
+    "Continuous content IDs within parts bundled",
+    "Lectures excluded from training"
+  ],
+  "features_engineering": [
+    "183 features including global item stats, cumulative/rolling user stats, TF-IDF SVD on question user lists, Word2Vec on user question lists, timedelta features, part-group connections, user ability bins (11), lagtime distributions split by correct/wrong answers, frequent answer counts, and GBT importance features"
+  ],
+  "models": [
+    "CatBoost",
+    "Transformer"
+  ],
+  "frameworks_used": [
+    "numba",
+    "pandas",
+    "joblib",
+    "multiprocessing",
+    "lightgbm",
+    "xgboost",
+    "catboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensemble of one CatBoost model and two Transformer models, constrained by inference time limits.",
+  "insights": [
+    "Numba-based rolling/cumulative functions enable rapid feature iteration",
+    "CatBoost offers the best trade-off between training speed and memory usage",
+    "Axial positional embeddings significantly boost transformer performance",
+    "Lagtime (log-transformed time difference) is a highly impactful feature",
+    "User ability stratified by correct/wrong answers provides strong predictive signal"
+  ],
+  "critical_findings": [
+    "Lectures do not improve validation scores despite users watching them after incorrect answers",
+    "Content IDs within a part are continuous and can be bundled for feature generation",
+    "Transformer training fails to converge without warmup steps or a batch size of at least 80"
+  ],
+  "what_did_not_work": [
+    "LightGBM required over 100 hours for full data training",
+    "XGBoost caused out-of-memory errors even with Dask on 4 RTX 3090 GPUs",
+    "The final inference notebook contained a bug that cost approximately 0.0006 in score"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZiwenYeee/Riiid-numba-framework",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/lucidrains/axial-positional-embedding",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/riiid-test-answer-prediction/discussion/209597"
+}

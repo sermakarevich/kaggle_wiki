@@ -1,0 +1,104 @@
+{
+  "summary": "The author secured 4th place in BirdCLEF 2023 by leveraging knowledge distillation from a highly capable Kaggle-hosted bird vocalization classifier. The pipeline combined multiple external datasets (xeno-canto, Zenodo background noise, ff1010bird_nocall, esc50) for pretraining and training, alongside aggressive audio augmentations. Four models based on the eca_nfnet_l0 backbone were trained on MelSpectrogram and PCEN features using a weighted loss of BCE and KL divergence, with a softmax temperature of 20. The solution emphasizes that distillation, strategic external data usage, and prioritizing changes that improve both CV and LB scores were the primary drivers of success.",
+  "extensive_summary": "## Core Approach & Knowledge Distillation\nThe solution's cornerstone is knowledge distillation from a powerful Kaggle-hosted model (`bird-vocalization-classifier`). Since direct integration was impractical, the author pre-computed its predictions and used them as soft targets. Following the referenced paper's guidance on efficient distillation, they applied aggressive mixup (p=1.0) and trained for 400 epochs to maximize knowledge transfer. The loss function combined 0.1 * BCEWithLogitsLoss on primary labels with 0.9 * KLDivLoss from the teacher model, using a softmax temperature of 20.\n\n## Data & Preprocessing\nThe training pipeline heavily relies on external data to improve generalization. This includes Bird CLEF 2021/2022 for pretraining, ff1010bird_nocall for no-call samples, xeno-canto recordings, and background noise from Zenodo and aicrowd2020_noise_30sec. Audio inputs were converted into MelSpectrograms and PCEN features with specific parameters (sample_rate: 32000, mel_bins: 128/64, fmin/fmax variations, window/hop sizes). The author used randomly sampled 20-second clips, repeating shorter audios, and represented no-call classes as all zeros.\n\n## Training & Augmentation\nFour models were trained using the `eca_nfnet_l0` backbone via `timm`. Training utilized AdamW with a CosineLRScheduler, early stopping, and extensive audio augmentations including Gain, Gaussian Noise/SNR, AddShortNoises (esc50), AddBackgroundNoise (Zenodo/aicrowd), LowPassFilter, and PitchShift. The author strictly prioritized changes that improved both cross-validation and leaderboard scores, avoiding overfitting to the LB.\n\n## Inference & Ensembling\nTo address slow inference times, the author adopted PyTorch JIT compilation, reducing total inference time to 110 minutes across 4 models. Final predictions were combined via simple averaging. The solution demonstrates that distillation, strategic external data usage, and robust augmentation outweighed complex architectural changes or alternative optimizers.",
+  "rank": 4,
+  "competition_flow": "Raw audio files are converted into MelSpectrogram and PCEN features, augmented with noise and pitch shifts, and fed into four eca_nfnet_l0 models trained with knowledge distillation from a Kaggle-hosted teacher model, followed by PyTorch JIT inference and simple averaging for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Pretraining on Bird CLEF 2021/2022, ff1010bird_nocall, xeno-canto, Zenodo background noise, esc50, aicrowd2020_noise_30sec",
+    "Training uses 20-sec random clips (repeating shorter ones), no-call represented as all zeros",
+    "Augmentations: Gain, GainTransition, AddGaussianNoise, AddGaussianSNR, AddShortNoises (esc50), AddBackgroundNoise (Zenodo/aicrowd), LowPassFilter, PitchShift",
+    "MelSpectrogram and PCEN feature extraction with specified parameters"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l0",
+    "eca_nfnet_l1",
+    "bird-vocalization-classifier"
+  ],
+  "frameworks_used": [
+    "timm",
+    "pytorch"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "KLDivLoss",
+    "focal loss"
+  ],
+  "cv_strategy": "5 StratifiedKFold (used 4 folds due to one missing classes), evaluated using padded_cmap1 metric.",
+  "ensembling": "Predictions from four models were combined via simple averaging, with PyTorch JIT compilation used to reduce total inference time to 110 minutes.",
+  "insights": [
+    "Knowledge distillation from a powerful external model is highly effective for this task.",
+    "Aggressive mixup (p=1.0) and long training schedules (400 epochs) are crucial for efficient distillation.",
+    "Prioritizing changes that improve both CV and LB scores prevents overfitting to the leaderboard.",
+    "Using external background noise and no-call data significantly boosts generalization."
+  ],
+  "critical_findings": [
+    "Softmax temperature of 20 yielded the best distillation results compared to 5, 10, or 30.",
+    "Integrating MelSpectrogram, PCEN, and CQT into combined input channels provided no synergistic effect.",
+    "Pretraining on past competition data significantly increased training time, requiring careful time management.",
+    "Changing the first stride to (1, 1) improved CV but made inference unacceptably slow without improving LB."
+  ],
+  "what_did_not_work": [
+    "focal loss",
+    "Split a low-sample class",
+    "Backbone other than eca_nfnet_l0 and eca_nfnet_l1",
+    "Optimizers (adan, lion, ranger21, shampoo)",
+    "CMO (mixup worked better when using distillation)",
+    "CQT (slow and degraded)",
+    "Change to first stride(1, 1)",
+    "Pretraining Zenodo data (story before trying distillation)",
+    "Distillation training from scratch (not use imagenet weights)",
+    "MelSpectrogram, PCEN, and CQT integrated into input channels in all combinations"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/daemon/pytorch-pcen",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/naver-ai/cmo",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/KinWaiCheuk/nnAudio",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/AtsunoriFujita/BirdCLEF-2023-Identify-bird-calls-in-soundscapes",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "BirdCLEF 2021 2nd place solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "MelSpectrogram preprocessing reference",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243293"
+    },
+    {
+      "description": "Extract from Kaggle models notebook",
+      "url": "https://www.kaggle.com/code/atsunorifujita/extract-from-kaggle-models/notebook"
+    },
+    {
+      "description": "Faster inference approach",
+      "url": "https://www.kaggle.com/code/leonshangguan/faster-eb0-sed-model-inference"
+    },
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/atsunorifujita/4th-place-solution-inference-kernel"
+    },
+    {
+      "description": "Zenodo background noise discussion",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/394358#2179605"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412753"
+}

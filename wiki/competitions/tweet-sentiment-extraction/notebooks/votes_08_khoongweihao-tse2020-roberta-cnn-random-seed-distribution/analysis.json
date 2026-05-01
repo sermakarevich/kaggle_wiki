@@ -1,0 +1,38 @@
+{
+  "summary": "This notebook demonstrates how random seed selection significantly impacts leaderboard scores in a RoBERTa-based sequence-to-sequence task for tweet sentiment extraction. It replicates a TensorFlow RoBERTa implementation with a custom CNN-based question-answering head, trains it across multiple folds, and analyzes the distribution of resulting scores across dozens of random seeds. The author highlights that certain seeds yield consistently higher or more variable scores, and suggests that using 10 CV splits may improve score consistency over the standard 5. Readers should take away the importance of seed stability, careful CV split configuration, and the potential for early stopping on OOF folds to artificially inflate leaderboard metrics.",
+  "purpose": "training",
+  "competition_flow": "Loads tweet text and sentiment labels, tokenizes them using ByteLevel BPE, trains a custom TensorFlow RoBERTa model with a CNN-based start/end token prediction head across 5 stratified folds, and generates a submission CSV by decoding the predicted token indices back to text.",
+  "data_reading": [
+    "pd.read_csv on train.csv and test.csv from Kaggle inputs, with .fillna('') to handle missing values."
+  ],
+  "data_processing": [
+    "Tokenization via tokenizers.ByteLevelBPETokenizer (lowercase, add_prefix_space, MAX_LEN=96); manual offset calculation to align selected_text spans with token IDs for start/end targets; batch sorting by padding count; label smoothing (0.1); sentiment-to-ID mapping."
+  ],
+  "features_engineering": [],
+  "models": [
+    "TFRobertaModel (RoBERTa-base) with a custom CNN-based question-answering head (Conv1D, LeakyReLU, Dense, Flatten, softmax for start/end positions)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "transformers",
+    "tokenizers",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "tf.keras.losses.categorical_crossentropy with label smoothing (0.1)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED) stratified on the sentiment column; author notes experimenting with 10 splits for better consistency.",
+  "ensembling": "Averages predictions across 5 folds before decoding token indices back to text and saving the submission CSV.",
+  "insights": [
+    "Random seed choice has a measurable impact on leaderboard score distribution and stability.",
+    "Using 10 CV splits can yield more consistent cross-validation and leaderboard scores than 5.",
+    "Early stopping on OOF folds may artificially inflate leaderboard scores compared to a true hold-out dev set."
+  ],
+  "critical_findings": [
+    "Certain random seeds consistently produce higher or wider leaderboard score ranges, acting as 'magical' seeds.",
+    "Early stopping on OOF folds causes the actual leaderboard score to be lower than the reported CV score, as it effectively uses the validation data for model selection."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/khoongweihao/tse2020-roberta-cnn-random-seed-distribution",
+  "votes": 571
+}

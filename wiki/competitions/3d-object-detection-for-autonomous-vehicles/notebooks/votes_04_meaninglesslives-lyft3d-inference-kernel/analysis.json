@@ -1,0 +1,47 @@
+{
+  "summary": "This notebook demonstrates an end-to-end inference pipeline for the Lyft 3D object detection competition. It loads precomputed Bird's Eye View (BEV) test images, runs a custom lightweight U-Net to generate 2D segmentation masks, and converts these 2D predictions back into 3D world-space boxes for submission. Key takeaways include using category-specific mean heights for box dimensions, applying morphological filtering to reduce false positives, and carefully handling coordinate transformations between voxel, car, and world spaces. The author emphasizes keeping the model architecture shallow to minimize inference time while maintaining competitive accuracy.",
+  "purpose": "inference",
+  "competition_flow": "Loads precomputed BEV test images, runs a lightweight U-Net to generate 2D segmentation masks, extracts bounding boxes via contour detection, transforms them to 3D world coordinates using category-specific heights and custom matrix math, and formats the results into a competition submission CSV.",
+  "data_reading": [
+    "Loads precomputed BEV test images as PNGs via cv2.imread and glob.",
+    "Uses a custom LyftTestDataset class derived from the lyft_dataset_sdk to parse JSON annotations and access lidar/ego_pose metadata."
+  ],
+  "data_processing": [
+    "Normalizes input images to [0,1].",
+    "Applies morphological opening with a 3x3 ellipse kernel to filter small detections.",
+    "Thresholds predictions at 200/255.",
+    "Scales down boxes during BEV projection to reduce overlap, then transforms 2D voxel coordinates to 3D world space using custom transformation matrices."
+  ],
+  "features_engineering": [
+    "Computes mean height per object category from the training dataset to replace a fixed height assumption.",
+    "Scales predicted 2D boxes by a factor of 0.8 during projection to improve separation in coarse voxel space, then scales them back up during post-processing."
+  ],
+  "models": [
+    "U-Net (custom implementation, depth=4, wf=5, half filters of original)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "opencv",
+    "numpy",
+    "scipy",
+    "lyft_dataset_sdk",
+    "pandas"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Using category-specific mean heights significantly improves 3D box accuracy over a fixed height assumption.",
+    "Scaling down boxes during BEV projection reduces overlap artifacts, and scaling them back up preserves accurate dimensions.",
+    "Morphological opening effectively filters out noisy, tiny segmentation artifacts without heavily impacting valid small objects.",
+    "Careful coordinate transformation matrices are required to accurately map 2D voxel predictions back to 3D world space."
+  ],
+  "critical_findings": [
+    "The original Lyft SDK throws a missing table error on test data, necessitating a custom dataset class.",
+    "A fixed 1.75m height assumption for all classes is inaccurate; using training-derived mean heights per category yields better results.",
+    "Width and length estimates from 2D BEV segmentation are approximate but sufficient for evaluation metrics."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/meaninglesslives/lyft3d-inference-kernel",
+  "votes": 330
+}

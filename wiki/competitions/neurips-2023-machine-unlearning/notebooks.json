@@ -1,0 +1,124 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily establish baseline machine unlearning pipelines centered on fine-tuning pre-trained vision models like ResNet-18 on retained datasets. While most rely on straightforward cross-entropy optimization and minimal data augmentation, several introduce targeted tricks such as class weight scaling, KL divergence erasure, contrastive learning, and Selective Synaptic Dampening. A strong emphasis is placed on practical competition logistics, including generating exactly 512 model checkpoints, managing Kaggle disk/GPU constraints, and validating logic via CIFAR-10 mock datasets before hidden-data submission.",
+  "common_purposes": [
+    "baseline",
+    "utility",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Fine-tuning pre-trained ResNet-18 on retain data for one epoch and saving 512 checkpoints",
+    "Unified template loading CIFAR-10 or hidden faces data with retain-set finetuning and zip packaging",
+    "Fine-tuning with reciprocal class weights and cosine learning rate scheduling",
+    "Repeating fine-tuning 512 times to generate progressive unlearned checkpoints",
+    "Training hybrid vision models (CoAtNet/EfficientFormerV2) then fine-tuning on retained subsets",
+    "Two-stage unlearning: KL divergence erasure against uniform pseudo-labels followed by contrastive fine-tuning",
+    "Selective Synaptic Dampening (SSD) using gradient-based Fisher information to perturb weights",
+    "Fine-tuning with Membership Inference Attack (MIA) evaluation on per-sample losses",
+    "Computing logits and applying improvised attacks to calculate forgetting quality metrics and total scores",
+    "Iterative fine-tuning with custom unlearning functions and mock CIFAR-10 debugging"
+  ],
+  "data_reading": [
+    "Reads split CSVs (retain.csv, forget.csv, validation.csv) using pandas, constructs image paths from image_id, and loads PNG images via torchvision.io.read_image into a custom PyTorch Dataset class.",
+    "CIFAR-10 data is loaded directly via torchvision.datasets.CIFAR10 with standard normalization transforms.",
+    "A custom HiddenDataset class reads a CSV to construct image paths and loads images via torchvision.io.read_image.",
+    "Raw CIFAR-10 arrays are loaded via keras.datasets.cifar10.load_data(), and the held-out portion is split into validation and test sets using keras.utils.split_dataset.",
+    "Loads CIFAR-10 via keras.datasets.cifar10.load_data(), converts numpy arrays to PyTorch TensorDataset and DataLoader, and downloads retain/forget index splits from S3 using requests.",
+    "Custom load_cifar_script module providing PyTorch DataLoaders for CIFAR-10 splits and pretrained models.",
+    "In mock mode, uses torchvision.datasets.CIFAR10 with a custom DatasetWrapper. In real mode, reads /kaggle/input/neurips-2023-machine-unlearning/{split}.csv, constructs image paths from image_id, and uses torchvision.io.read_image to load PNGs."
+  ],
+  "data_processing": [
+    "Converting images to torch.float32",
+    "Applying no normalization, resizing, or augmentation",
+    "Normalizing images using standard CIFAR-10 mean/std values",
+    "Rescaling pixel values to [0, 1]",
+    "Splitting data into retain, forget, and validation sets via CSV indices or Subset/thinning",
+    "Sorting rows by image path and creating DataLoaders with batch size 64 and shuffling",
+    "Shuffling, batching (size 128), and prefetching datasets",
+    "Normalizing with transforms.ToTensor() and specific mean/std tuples",
+    "Resizing to 36x36, random cropping to 32x32, and random horizontal flipping",
+    "Performing train/test splits (50/50) and retain/forget splits (90/10 or 0.98 ratio)",
+    "Applying ImageNet-like normalization",
+    "Using noise-injection hacks for distribution comparison"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-18",
+    "CoAtNet0",
+    "EfficientFormerV2S0"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "pandas",
+    "tensorflow",
+    "keras",
+    "keras-cv",
+    "keras-cv-attention-models",
+    "wandb",
+    "numpy",
+    "scikit-learn",
+    "matplotlib",
+    "keras-core",
+    "requests"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss",
+    "CrossEntropyLoss with custom class weights",
+    "sparse_categorical_crossentropy",
+    "nn.KLDivLoss",
+    "custom contrastive loss"
+  ],
+  "cv_strategies": [
+    "Holdout split (80% validation, 20% test) of CIFAR-10's validation set",
+    "Fixed validation split provided by competition data (no cross-validation)",
+    "Train/test split (50/50 on held-out CIFAR-10) with StratifiedShuffleSplit(n_splits=10) for MIA",
+    "StratifiedShuffleSplit(n_splits=2) for attack evaluation"
+  ],
+  "ensembling": [],
+  "insights": [
+    "Simple fine-tuning on retain data serves as a straightforward baseline for machine unlearning.",
+    "Saving intermediate checkpoints to /kaggle/tmp is necessary to avoid Kaggle disk space limits.",
+    "Using a P100 GPU is recommended over T4 to meet competition time cutoffs.",
+    "A unified testing environment prevents submission failures by allowing developers to validate logic on CIFAR-10 before running on hidden data.",
+    "Checkpoint count and disk path management are critical for ensuring Kaggle submission compliance.",
+    "Class weights derived from sample counts should be inverted and scaled by the mean count to avoid excessively small values and stabilize the effective learning rate.",
+    "Loading the original model state before each unlearning epoch ensures consistent starting points for checkpoint generation.",
+    "Repeatedly fine-tuning the same model and saving intermediate states is a valid strategy to meet multi-checkpoint submission requirements.",
+    "Fine-tuning exclusively on retained data with a decaying learning rate is a viable, model-agnostic approach to machine unlearning.",
+    "Hybrid architectures combining depthwise convolutions and self-attention can be effectively adapted for unlearning tasks without architectural modifications.",
+    "Weights & Biases integration streamlines experiment tracking and artifact management for unlearning research.",
+    "Unlearning can be effectively approximated by a two-stage process: first erasing forget-set knowledge via KL divergence to uniform logits, then fine-tuning with a contrastive loss to push forget and retain representations apart while preserving retain accuracy.",
+    "Learning rate scaling with batch size (lr = 0.001 * retain_bs / 64) is important for stable fine-tuning.",
+    "SSD identifies and dampens parameters linked to the forget set by comparing gradient-based importance scores against a threshold scaled by alpha.",
+    "The unlearning effectiveness is highly sensitive to the choice of alpha and lambda hyperparameters.",
+    "The method modifies existing weights via perturbation rather than retraining, making it computationally efficient for checkpoint generation.",
+    "Fine-tuning on the retain set provides a simple but inefficient baseline for machine unlearning.",
+    "Membership Inference Attacks based on per-sample losses effectively quantify how well a model has forgotten specific data.",
+    "A successful unlearning algorithm should make the loss distribution of forgotten samples statistically indistinguishable from unseen test samples.",
+    "Unlearning evaluation requires comparing output distributions of unlearned versus retrained models on forget sets to quantify privacy leakage.",
+    "The choice of summary statistic and decision rules (attacks) directly dictates the calculated privacy degree and overall forgetting quality score.",
+    "A 'perfect' unlearning algorithm should yield outputs statistically indistinguishable from a retrained model, resulting in high privacy degrees and a low forgetting quality score.",
+    "Machine unlearning can be approximated by simple fine-tuning on retain data.",
+    "Mock testing with CIFAR-10 is essential for debugging before submission."
+  ],
+  "critical_findings": [
+    "The provided age_class_weights.json contains sample counts rather than pre-computed weights, requiring manual inversion and scaling.",
+    "The checkpoint generation loop reloads the original model state each iteration, resulting in 512 identical checkpoints rather than a progressive unlearning trajectory.",
+    "The forget set is intentionally kept small (10%) compared to the retain set (90%), reflecting typical unlearning scenarios.",
+    "The baseline fine-tuning approach is explicitly noted as computationally inefficient and expected to perform poorly on advanced metrics.",
+    "The original competition paper omits critical implementation details (delta, summary statistic, attacks), requiring improvised choices that may affect metric validity.",
+    "Only one retrained model is provided for CIFAR-10, necessitating a noise-injection hack to approximate multiple retrainings for distribution comparison."
+  ],
+  "what_did_not_work": [
+    "The author explicitly notes that the provided fine-tuning baseline is not computationally efficient and is not expected to work well for most competition metrics."
+  ],
+  "notable_individual_insights": [
+    "votes 173 (run-unlearn-finetune with classweights): Class weights derived from sample counts should be inverted and scaled by the mean count to avoid excessively small values and stabilize the effective learning rate.",
+    "votes 173 (run-unlearn-finetune with classweights): The checkpoint generation loop reloads the original model state each iteration, resulting in 512 identical checkpoints rather than a progressive unlearning trajectory.",
+    "votes 86 (2nd place Machine Unlearning Solution): Unlearning can be effectively approximated by a two-stage process: first erasing forget-set knowledge via KL divergence to uniform logits, then fine-tuning with a contrastive loss to push forget and retain representations apart while preserving retain accuracy.",
+    "votes 86 (Selective Synaptic Dampening): SSD identifies and dampens parameters linked to the forget set by comparing gradient-based importance scores against a threshold scaled by alpha.",
+    "votes 82 ([Keras Core] Machine Unlearning Challenge): Membership Inference Attacks based on per-sample losses effectively quantify how well a model has forgotten specific data.",
+    "votes 77 (Machine Unlearning Evaluation on CIFAR-10): The original competition paper omits critical implementation details (delta, summary statistic, attacks), requiring improvised choices that may affect metric validity.",
+    "votes 1534 (run-unlearn-finetune): Saving intermediate checkpoints to /kaggle/tmp is necessary to avoid Kaggle disk space limits."
+  ]
+}

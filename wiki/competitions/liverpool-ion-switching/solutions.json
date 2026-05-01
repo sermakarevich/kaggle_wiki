@@ -1,0 +1,75 @@
+{
+  "overall_summary": "This signal classification competition required rigorous preprocessing to handle frequency drift, AC hum, and signal shifts before modeling. Winning approaches predominantly favored lightweight tree models, custom Hidden Markov Models, and WaveNet-based architectures, with success heavily dependent on innovative noise removal, target encoding, and post-processing calibration rather than complex hyperparameter tuning.",
+  "competition_flows": [
+    "Raw signals cleaned via custom 50Hz averaging and shift handling fed into LGBM, with a Bayesian HMM model explored but discarded due to private set changes",
+    "Raw data cleaned via outlier filtering and auto-tuned 50Hz notch filtering, aligned via peak shifting, enriched with target encoding/lag features, trained on WaveNet+LSTM, blended into ~40 models, and post-processed with a macro-F1 optimizer",
+    "Raw signals preprocessed to remove drift/frequency peaks, fed into a customized HMM with a modified forward-backward algorithm, aggregated, and converted to integers via unsupervised thresholding",
+    "Raw signals undergo drift removal and noise cleaning, augmented with flipping/random shifts, fed into a Wavenet with RFC probability features, validated on original train data, and blended into two submissions",
+    "Raw data undergoes large noise removal via regression/GMM/FFT, reshaped into signal/baseline arrays, and fed into a WaveNet to predict open channels"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "50Hz cleaning via averaging signal minus LGBM predictions over labeled cycles (mod200)",
+    "Handling signal shifts",
+    "Monte Carlo-based data augmentation using state transition probabilities",
+    "Backward state updating for signal points",
+    "Outlier removal via time-based filtering",
+    "Auto-tuned 50Hz notch filter using FFT/scipy to remove AC hum",
+    "Channel peak alignment via weighted median differences",
+    "Signal flipping for augmentation/TTA",
+    "Drift removal (sine function/offset/gain adjustments)",
+    "Filtering sine peaks at 50Hz, ~350Hz, and ~1150Hz",
+    "Generating multiple preprocessed signal variants",
+    "Removing pick-up electric noise",
+    "Adding random shifts to the signal",
+    "Scaling",
+    "Signal reduction for specific test batches",
+    "Large noise removal via linear regression, GMM, and FFT filters",
+    "Array reshaping to (4000, 2) and (4000,)"
+  ],
+  "features_engineering": [
+    "Target encoding of signal binned via KBinsDiscretizer (unscaled)",
+    "Lag features (\u00b11 to \u00b15 samples)",
+    "Squared signal feature",
+    "DC and 50Hz frequency features",
+    "RFC probabilities stacked as features",
+    "Signal and baseline features (residual noise computation)"
+  ],
+  "models": [
+    "LGBM",
+    "Bayesian inference model",
+    "HMM",
+    "WaveNet",
+    "LSTM",
+    "Random Forest Classifier (RFC)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "tensorflow",
+    "keras",
+    "scipy",
+    "category-encoders",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Out-of-fold validation on the original non-synthetic train data subset to ensure consistency across different augmented datasets."
+  ],
+  "ensembling": [
+    "Blended raw probabilities from ~40 models (straight average or weighted by public LB rank) with a custom macro-F1 optimizer calibrated on simulated private test distributions",
+    "Averaged predictions from several preprocessed signal variants with unsupervised batch-wise thresholding",
+    "Blended two Wavenet models with different scalers/augmentations and combined predictions from a reduced-signal model for specific test batches"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st (or 16th) place short write up): Averaging the signal minus LGBM predictions over cycles (mod200) was a highly effective and simple alternative to Fourier transforms for 50Hz cleaning.",
+    "rank 1 (1st (or 16th) place short write up): The max10 private test set contained a data leak caused by unseeded Matlab RNG producing identical random chains.",
+    "rank 2 (2nd place solution): Preprocessing and data augmentations contribute more to the final score than model tuning.",
+    "rank 3 (Brief 3rd place solution (Kha Vo view)): Approach the competition as an optimization problem with an element of machine learning, rather than a machine learning problem with an element of optimization.",
+    "rank 7 (7th Place - Part 2 - Magical WaveNet): Real-world electrical noise in this competition contains learnable patterns rather than being purely random.",
+    "rank 11 (11th Place Solution): Target encoding should remain unscaled while other features are normalized to preserve its predictive signal."
+  ]
+}

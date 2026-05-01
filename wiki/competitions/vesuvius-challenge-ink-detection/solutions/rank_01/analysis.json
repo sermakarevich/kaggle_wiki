@@ -1,0 +1,58 @@
+{
+  "summary": "The author secured 1st place by developing a depth-invariant segmentation pipeline that processes 3D volumetric data through a 3D feature extractor followed by a 2D SegFormer. Key technical choices included using large 1024x1024 crops to capture contextual letter shapes, applying max pooling across the depth axis to ignore layer-specific ink distribution, and ensembling multiple models with rotation TTA and strided inference. The solution relied on averaging predictions to naturally calibrate outputs around a 0.5 threshold, followed by connected components filtering to remove small noise artifacts.",
+  "extensive_summary": "## Data Preparation & Crop Scaling\nThe pipeline began by extracting the middle 16 layers from the volumetric data and filtering out blank crops to reduce training time. A key early insight was the scaling potential of crop sizes: moving from 128x128 to 512x512 and finally to 1024x1024 significantly improved performance by capturing full letter contexts. Surprisingly, larger crops did not increase epoch time because fewer crops were needed per image, keeping wall-clock convergence identical to smaller resolutions.\n\n## Depth-Invariant Model Architecture\nInitial 2.5D approaches failed because models merely learned which layers contained ink rather than detecting ink depth-invariantly. To solve this, the author designed a two-stage pipeline: a 3D feature extractor (evolving from 3D CNNs to 3D UNet and finally 3D UNETR) processes the input volume and outputs a multi-channel 3D tensor. This tensor is flattened along the depth axis via max pooling, converting depth dimensions into feature channels. These features are then passed to a 2D segmentation backbone, primarily SegFormer (B3 and B5). The SegFormer outputs a 256x256 map, which is upscaled to the original resolution using a simple conv2d transpose. The lower resolution was hypothesized to aid performance by enforcing coarser classification.\n\n## Training, Validation & Augmentations\nTraining utilized AdamW with Dice + BCE loss, gradual warmup scheduling, and Stochastic Weight Averaging (SWA) to stabilize checkpoint selection. Validation was initially anchored to fragment 1 for directional guidance before switching to all folds for final training. Augmentations were heavily weighted toward geometric transformations: 50% horizontal/vertical flips, 75% 90-degree rotations, and channel (depth) dropout proved most critical, while other augmentations had minimal impact.\n\n## Inference, Ensembling & Thresholding\nInference employed 4x rotation TTA combined with 1/4 stride windowing, generating ~16 predictions per pixel per model. Predictions were averaged per pixel, passed through a sigmoid, and then averaged across ~9 models. This heavy ensembling naturally calibrated the outputs, centering the optimal threshold around 0.5. Post-processing applied cv2.connectedcomponents to remove small noise artifacts (<10k pixels). The author noted that threshold calibration is critical, as individual models varied widely, but ensembling stabilized predictions. Multi-class outputs (nothing-mask-ink) showed promise for reducing papyrus noise but were not fully explored before the deadline.",
+  "rank": 1,
+  "competition_flow": "Raw 3D volumetric data is cropped (filtering blanks), processed through a depth-invariant 3D-to-2D pipeline, trained with AdamW and Dice+BCE loss, inferred with strided windows and rotation TTA, averaged across models, thresholded at ~0.5, and cleaned with connected components before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered blank crops to reduce training time",
+    "Scaled crop sizes from 128x128 to 512x512 and 1024x1024",
+    "Flattened 3D depth dimensions via max pooling across the z-axis",
+    "Upscaled 256x256 SegFormer outputs via conv2d transpose",
+    "Applied cv2.connectedcomponents to remove noise <10k pixels"
+  ],
+  "features_engineering": [],
+  "models": [
+    "3D CNN",
+    "3D UNet",
+    "3D UNETR",
+    "SegFormer (B3, B5)"
+  ],
+  "frameworks_used": [
+    "albumentations",
+    "cv2"
+  ],
+  "loss_functions": [
+    "Dice loss",
+    "BCE loss"
+  ],
+  "cv_strategy": "Validated locally against fragment 1 for directional guidance before training on all folds; used gradual warmup learning rate scheduling.",
+  "ensembling": "Averaged ~16x predictions per model (4x strided windows \u00d7 4x rotation TTA), applied sigmoid, then averaged probabilities across ~9 models; post-processing used cv2.connectedcomponents to remove small noise artifacts.",
+  "insights": [
+    "Larger crops (1024x1024) captured crucial x,y context without increasing epoch time due to fewer crops needed.",
+    "Depth-invariant modeling via max pooling across the z-dimension was essential because ink layer distribution varied across fragments.",
+    "Averaging predictions across many models naturally calibrated outputs to center around a 0.5 threshold.",
+    "SegFormer's lower-resolution 256x256 outputs helped by performing coarser classification, simplifying pixel-level segmentation."
+  ],
+  "critical_findings": [
+    "Crop size scaling (128 \u2192 512 \u2192 1024) showed clear performance gains without computational penalty.",
+    "Rotations and flips were the most crucial augmentations, despite no confirmed rotation in the test set.",
+    "Multi-class output (nothing-mask-ink) reduced papyrus noise but was not fully validated before the deadline.",
+    "Threshold selection heavily impacts leaderboard scores; individual models had wide optimal ranges, but ensembled predictions stabilized near 0.5."
+  ],
+  "what_did_not_work": [
+    "The initial 2.5D approach failed because the model learned to detect which layers contained ink rather than learning depth-invariant features.",
+    "The percentile thresholding method was deemed too risky and never submitted.",
+    "Aggressive post-processing cleaning (<25k pixels) was tested locally but reverted to <10k for the final submission.",
+    "Multi-class output exploration was cut short due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "2.5d starter code baseline",
+      "url": "https://www.kaggle.com/code/tanakar/2-5d-segmentaion-baseline-training"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417496"
+}

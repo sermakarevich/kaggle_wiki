@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook demonstrates an inference pipeline for a 3D object detection competition by repurposing a 2D BEV segmentation model to generate 3D bounding boxes. It shows how to load precomputed ego-centered map masks as additional input channels, run inference with an ensemble of models from different training epochs, and convert 2D segmentation contours into 3D boxes via coordinate transformations. The author emphasizes practical optimizations like reducing network depth and filters for faster inference, using class-specific height priors, and visualizing predictions in camera space for better debugging intuition. Readers learn how to bridge semantic segmentation outputs to 3D detection submissions while handling coordinate systems, class imbalance, and memory constraints. The notebook proves that simple ensembling across training epochs and careful post-processing can yield measurable improvements without complex architectural changes.",
+  "purpose": "inference",
+  "competition_flow": "Loads precomputed BEV input and map mask images, runs an ensemble of U-Net models to generate segmentation masks, extracts contours, converts them to 3D bounding boxes via coordinate transformations, and writes a CSV submission file.",
+  "data_reading": [
+    "Uses cv2.imread to load _input.png and _map.png files from a local test folder, concatenates them along the channel axis, normalizes to float32/255, and converts to PyTorch tensors.",
+    "Uses LyftDataset SDK to load scene/sample metadata, camera intrinsics, ego poses, and lidar paths for coordinate transformations."
+  ],
+  "data_processing": [
+    "Concatenates raw BEV images with precomputed map masks as extra channels and normalizes pixel values to [0,1].",
+    "Applies softmax to model outputs, thresholds predictions (>200), and applies morphological opening with a 3x3 elliptical kernel to filter noise.",
+    "Scales predicted box dimensions by a factor of 0.8 to account for target scaling during training and uses class-specific height priors instead of a fixed height."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "U-Net (custom implementation with depth=4, wf=5, up_mode='upsample')"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "opencv",
+    "numpy",
+    "pandas",
+    "lyft-dataset-sdk",
+    "moviepy",
+    "scipy"
+  ],
+  "loss_functions": [
+    ""
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions from three U-Net models loaded at different training epochs (8, 9, 10) using a custom wrapper that stacks and takes the mean of outputs.",
+  "insights": [
+    "Using precomputed map masks as additional input channels improves segmentation performance.",
+    "Ensembling models from different training epochs provides a simple but effective performance boost without retraining.",
+    "Using class-specific height priors instead of a fixed height improves 3D box accuracy.",
+    "Visualizing predictions in camera space is more intuitive than in lidar space for debugging."
+  ],
+  "critical_findings": [
+    "Morphological opening may be problematic for inherently small classes like pedestrians.",
+    "Class imbalance is addressed by assigning a lower weight (0.2) to the background class during training."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/meaninglesslives/lyft3d-inference-prediction-visualization",
+  "votes": 370
+}

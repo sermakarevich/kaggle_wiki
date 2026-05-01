@@ -1,0 +1,61 @@
+{
+  "summary": "The author achieved 7th place by developing a custom WaveNet-based model (`SleepModel`) that processes minutely aggregated 3-day sequences. Key innovations included a dual-head architecture for different prediction horizons, a modulo-15 minute embedding, and a modified loss function that ignores near-miss targets. The pipeline combined fast training cycles with Online Hard Example Mining, followed by a multi-stage sliding window postprocessing routine and an ensemble stacking neural network probabilities with LightGBM and an LSTM+Transformer model.",
+  "extensive_summary": "## Model Architecture\nThe core model is a custom `SleepModel` built on a WaveNet-inspired backbone. It ingests a sequence of minutely aggregated 3-day windows and processes them through a series of `Wave_Block` layers with varying dilation rates and kernel sizes. Temporal information is injected via a `minute_emb` embedding layer that captures `minute % 15` as a critical periodic feature. The architecture employs `BatchNorm1d` and `GroupNorm` for stabilization, alongside `AvgPool1d` and `MaxPool1d` to aggregate temporal context. The network terminates in two heads: `top` (1x1 conv) for the primary 3-class target and `top2` (1x1 conv) for a secondary 15-minute window target.\n\n## Training Strategy\nTraining prioritized speed and robustness, with each epoch completing in ~18 seconds on an RTX 3090. The target was offset by +3 steps to cover the subsequent minute. To prevent over-penalization of adjacent positive predictions, the loss function explicitly masked the 2nd and 3rd minutes around the target by setting them to -1. The model was trained for 6 epochs with a diminishing learning rate and 50% Online Hard Example Mining (OHEM). Two training iterations were run with different seeds: the first excluded problematic series, while the second applied minimal augmentation to maximize diversity.\n\n## Prediction & Postprocessing\nInference utilized a 1-day sliding window with a 3-day span, strictly using the middle day for predictions. Postprocessing was highly structured: starting from the maximum prediction, locations were added to the submission, and probability thresholds were applied within a +-4 minute window. Surrounding +-20 minute windows were dampened by a factor of 0.5, and low-probability predictions were sampled within a +-18 step span for high-confidence scores.\n\n## Ensembling & Stacking\nThe neural network outputs were stacked with a LightGBM model that ingested median absolute `anglez` difference features, NN probabilities, and time-to/till onset/wakeup features derived from those probabilities. This stacking significantly boosted AUC but yielded only a marginal 0.001 improvement on the competition metric. A secondary LSTM+Transformer model was also trained and added to the final ensemble, contributing a final 0.001 metric gain.",
+  "rank": 7,
+  "competition_flow": "Minutely aggregated 3-day sequences are enriched with hand-crafted motion and temporal features, fed into a dual-head WaveNet model trained with modified losses and OHEM, then postprocessed via sliding window probability thresholding and stacked/ensembled with LightGBM and an LSTM+Transformer model.",
+  "data_reading": [],
+  "data_processing": [
+    "Zero-padding sequences for sliding window inference",
+    "Applying modulo-15 operation to minute feature for embedding",
+    "Offsetting target by +3 steps",
+    "Masking near-miss targets (setting 2nd/3rd minutes to -1) during training",
+    "Running two training iterations with varying data exclusion and augmentation levels"
+  ],
+  "features_engineering": [
+    "anglez_mean",
+    "anglez_std",
+    "enmo_mean",
+    "enmo_std",
+    "same_anglez_prev_min",
+    "same_anglez_next_min",
+    "volatility_cols (median over anglez absolute difference on 5, 30, 480 steps)",
+    "hour",
+    "minute",
+    "minute % 15 embedding"
+  ],
+  "models": [
+    "SleepModel (custom WaveNet-based architecture)",
+    "Wave_Block",
+    "LightGBM",
+    "LSTM+Transformer"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "categorical crossentropy",
+    "BCE",
+    "modified loss ignoring near misses (setting 2nd/3rd minutes to -1)",
+    "Online Hard Example Mining (OHEM) with 50%"
+  ],
+  "cv_strategy": "Focused on cross-validation over the public leaderboard; final CV score reached ~0.826.",
+  "ensembling": "Stacked neural network probabilities with LightGBM using time-to/till onset/wakeup features, then combined with an LSTM+Transformer model for a final 0.001 metric improvement.",
+  "insights": [
+    "Minute modulo 15 serves as a highly informative temporal feature for sleep/wake detection.",
+    "The public leaderboard is unreliable, making cross-validation the primary optimization target.",
+    "Offsetting the target by +3 steps effectively covers the next minute for prediction.",
+    "Online Hard Example Mining with 50% helps focus training on difficult samples."
+  ],
+  "critical_findings": [
+    "Masking near-miss targets (setting 2nd/3rd minutes to -1) prevents the model from being overly penalized for adjacent positive predictions.",
+    "Stacking with LightGBM significantly boosted AUC but yielded only a marginal 0.001 improvement on the actual competition metric."
+  ],
+  "what_did_not_work": [
+    "Stacking with LightGBM improved AUC significantly but improved the competition metric very little (0.001)."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/459598"
+}

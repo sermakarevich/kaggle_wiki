@@ -1,0 +1,78 @@
+{
+  "summary": "The authors tackled the CHAMPs Scalar Coupling competition using a pure deep learning approach, deliberately avoiding manual feature engineering and domain expertise. They represented molecules as translated point clouds with normalized coordinates and atom/j-coupling type embeddings, feeding them into a custom Atomic Transformer architecture. By training 14 models with varying dimensions and layers, and fine-tuning specific models on challenging j-coupling types, they achieved a strong ensemble score. Their key insight was leveraging the inherent position invariance of bare transformer encoder layers to learn molecular representations directly from raw inputs.",
+  "extensive_summary": "## Input Representation & Data Strategy\nThe authors adopted a \"domainless\" deep learning strategy, explicitly rejecting manual feature engineering and graph neural networks. Instead, they treated each molecule as a point cloud where the source atom is translated to the origin (0,0,0). For each molecule, they created N siblings (one per source atom), each translated accordingly. The input `x` consists of three arrays of dimension 29 (the maximum number of atoms): normalized `x,y,z` coordinates, atom type indices (e.g., C=0, H=1), and j-coupling type indices. Padding uses -1 for missing atom types and j-coupling types. The target `y` is an array of dimension 29 containing j-couplings at target atom indices. No graph information or external data (like QM9) was used.\n\n## Architecture Evolution\nInitial attempts used a modified PointNet-inspired architecture, which reached a private LB of -2.28200 but suffered from instability and extreme pooling bottlenecks. This led to the adoption of the **Atomic Transformer**. Drawing on the position invariance of bare transformer encoder layers, they fed normalized coordinates alongside atom type and j-coupling type embeddings directly into stacked transformer encoders. The embedding dimensions were tuned so the total input vector matched the transformer's `d_model`. They experimented with `d_model` sizes from 256 to 2048 and 6 to 24 layers, resulting in models ranging from ~12M to ~100M parameters.\n\n## Training & Ensembling\nA total of 14 models were trained, with some trained from scratch and others fine-tuned. Notably, they fine-tuned specific models on challenging j-coupling types (e.g., 1JHC and 1JHN), achieving CV scores of -2.12 and -2.19 respectively. The final submission was an ensemble of all 14 models, yielding a private LB of -3.22349, while the best single model scored -3.16234. Data augmentation included rotations (useful for PointNet but discarded for the transformer) and j-coupling symmetry. The solution was implemented in a single Jupyter notebook using FastAI.",
+  "rank": 2,
+  "competition_flow": "Raw molecular structures are translated so source atoms sit at the origin, padded to 29 atoms with coordinate and type embeddings, fed into stacked Atomic Transformer encoders, and the outputs are ensembled across 14 models to predict j-coupling values.",
+  "data_reading": [],
+  "data_processing": [
+    "Molecules are translated so the source atom is at the origin, creating N siblings per molecule.",
+    "Inputs are padded to 29 atoms with -1s for missing atom types and j-coupling types.",
+    "Coordinates are normalized but otherwise kept as-is.",
+    "Augmentations include rotations (used only for initial PointNet attempts) and j-coupling symmetry."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Pointnet",
+    "Atomic Transformer"
+  ],
+  "frameworks_used": [
+    "FastAI"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission is an ensemble of 14 trained Atomic Transformer models, with some fine-tuned on specific j-coupling types, achieving a private LB of -3.22349.",
+  "insights": [
+    "Letting the model learn features directly from raw coordinates and types outperforms manual feature engineering or graph representations.",
+    "Bare transformer encoder layers possess inherent position invariance, making them well-suited for unordered molecular point clouds.",
+    "Fine-tuning specific models on challenging j-coupling types can significantly improve validation scores.",
+    "A single Atomic Transformer model likely holds potential for even higher scores with extended training."
+  ],
+  "critical_findings": [
+    "Rotations and TTA, while useful for PointNet, provided no meaningful gains or train-val gap reduction for the Atomic Transformer.",
+    "Adding dropout at various stages consistently failed to improve the model.",
+    "Deleting 10% of input atoms during training allowed convergence but failed to reduce the train-validation gap.",
+    "Increasing decoder depth beyond a simple projection provided no performance benefit.",
+    "Mixed precision (fp16) training caused NaN errors in larger models despite attempts to fix them."
+  ],
+  "what_did_not_work": [
+    "Multi-task learning using contributions and other organization provided values.",
+    "Dropout at various stages (embeddings, encoder layers, pre-decoder).",
+    "Knock-out augmentation (deleting 10% of input atoms).",
+    "Rotations and TTA in the Atomic Transformer.",
+    "Deep decoder architectures.",
+    "Fp16 training for larger models."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/antorsae/champs-scalar-coupling",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Pointnet",
+      "url": "https://arxiv.org/abs/1612.00593",
+      "arxiv_id": "1612.00593"
+    },
+    {
+      "title": "Attention is all you need paper",
+      "url": "https://arxiv.org/abs/1706.03762",
+      "arxiv_id": "1706.03762"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "CPMP approach to manually align test ~ train in the Microsoft malware comp",
+      "url": "https://www.kaggle.com/c/microsoft-malware-prediction/discussion/84069#latest-499864"
+    },
+    {
+      "description": "Discussion on j-coupling symmetry",
+      "url": "https://www.kaggle.com/c/champs-scalar-coupling/discussion/94706#latest-563148"
+    },
+    {
+      "description": "Useful results for the organizers",
+      "url": "https://www.kaggle.com/c/champs-scalar-coupling/discussion/98375#latest-569312"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/champs-scalar-coupling/discussion/106468"
+}

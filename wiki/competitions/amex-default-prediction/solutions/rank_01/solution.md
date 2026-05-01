@@ -1,0 +1,29 @@
+# 1st solution(update github code)
+
+- **Author:** Correlation
+- **Date:** 2022-08-27T01:05:50.197Z
+- **Topic ID:** 348111
+- **URL:** https://www.kaggle.com/competitions/amex-default-prediction/discussion/348111
+
+**GitHub links found:**
+- https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution
+
+---
+
+First time be a solo winner, I must say there is luck in winning the competition. 
+
+My best result is a heavy ensemble with LGB and NN.
+
+1. Data
+![](https://www.googleapis.com/download/storage/v1/b/kaggle-forum-message-attachments/o/inbox%2F1098915%2F7fe1db545b78d6ded19e76a3c8497052%2Fdata.jpg?generation=1661566215137056&alt=media)
+
+2. Model
+
+![](https://www.googleapis.com/download/storage/v1/b/kaggle-forum-message-attachments/o/inbox%2F1098915%2F3c5fa34a54082283ce20f7b373d36524%2Fmodel.jpg?generation=1661562190912958&alt=media)
+
+for NN model, all data fillna(0) and using nn.utils.rnn.pack_padded_sequence to pad.
+
+I have to look for my early stage model, sorry for small font size in figure.
+
+update: I release a clean code at https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution.
+note: You may not be able to reproduce the best result due to random fluctuations.

@@ -1,0 +1,46 @@
+{
+  "summary": "The author contributed to a 2nd place solution for prostate cancer grade assessment using only Kaggle/Colab TPUs. The core strategy involved decoupling the loss function per data center to handle label noise, applying Huber loss to the noisy Radboud dataset and MSE loss to the Karolinska dataset. This prevented overfitting to Radboud's inherent label noise while maintaining strong Karolinska performance. The final ranking was achieved through a diverse ensemble of well-performing single models rather than a single architectural breakthrough.",
+  "extensive_summary": "## Strategy & Core Insight\nThe competition presented two main challenges: huge image sizes and noisy labels. The author identified that the Radboud dataset contained significantly more label noise than the Karolinska dataset, with a human-graded QWK around 0.85. Recognizing that pushing Radboud cross-validation scores too high would lead to overfitting on noisy labels, the author deliberately capped the Radboud CV score around 0.84\u20130.86. This was achieved by decoupling the loss function per data center.\n\n## Loss Function & Training Dynamics\nInitially, LogCosh loss was applied to both centers due to its noise robustness. However, after observing a teammate's validation split performance, the author switched to a hybrid approach: Huber loss with delta=1 for Radboud instances and MSE loss for Karolinska instances. This strategy successfully limited Radboud overfitting while boosting Karolinska CV scores, yielding a 0.903 LB score. The author emphasizes that the final 2nd place ranking stemmed from the diversity and strong individual performance of the ensemble models rather than a single breakthrough technique.\n\n## Data Preparation & Augmentation\nWhole slide images were processed by extracting 144 tiles of size 128x128. Instead of using MIL, the tiles were resized to their foreground and glued together into a single 1536x1536 image. These were encoded as JPEGs and saved in TFRecord format. Training utilized H&E color jitter, random contrast/brightness, saturation adjustments, transposes, flips, and geometric transformations (shift, rotate, scale). A one-cycle cosine annealing schedule was used with an initial LR of 5e-4 and minimum LR of 5e-6 over 40 epochs. Separate checkpoints were saved for each center, with the Karolinska checkpoint typically used for inference.",
+  "rank": 2,
+  "competition_flow": "Whole slide images are tiled into 144 foreground-extracted 128x128 patches, glued into 1536x1536 JPEGs stored in TFRecords, and fed into an Efficientnet b3 model trained with a center-specific hybrid loss and cosine annealing, followed by ensembling multiple diverse models for the final submission.",
+  "data_reading": [
+    "Tiles extracted from slides are resized to their foreground, glued into 1536x1536 JPEGs, and stored in TFRecord format."
+  ],
+  "data_processing": [
+    "Extracted 144 tiles (128x128) per slide, resized each to its foreground, and glued them into a single 1536x1536 image.",
+    "Augmentations include H&E color jitter (0.25 random prob), random contrast/brightness (0.25), random saturation (0.15), image transpose (0.5), random H/V flip, and shift (50px)/rotate (10\u00b0)/scale (0.05) (0.25)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Efficientnet b3"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Huber loss (delta=1)",
+    "MSE loss",
+    "LogCosh loss"
+  ],
+  "cv_strategy": "null",
+  "ensembling": "The final submission was constructed by ensembling multiple diverse models with strong single-model performance, with detailed ensemble configuration referenced in a separate Kaggle discussion thread.",
+  "insights": [
+    "Capping the cross-validation score for noisy datasets around their human-graded QWK prevents overfitting to label noise.",
+    "Decoupling loss functions per data center can effectively handle heterogeneous label noise across different sources.",
+    "Model diversity in an ensemble is often more critical for stable leaderboard alignment than maximizing individual model scores."
+  ],
+  "critical_findings": [
+    "Pushing Radboud CV scores too high actually harms generalization due to inherent label noise, making a lower CV score (~0.85) more desirable.",
+    "Switching from a uniformly noise-robust loss (LogCosh) to a center-specific hybrid loss (Huber for Radboud, MSE for Karolinska) yielded a significant LB score jump."
+  ],
+  "what_did_not_work": [
+    "Initially using LogCosh loss on both data centers did not yield the best results compared to the center-specific hybrid approach."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Ensemble model details",
+      "url": "https://www.kaggle.com/c/prostate-cancer-grade-assessment/discussion/169108"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/prostate-cancer-grade-assessment/discussion/169303"
+}

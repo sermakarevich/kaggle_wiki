@@ -1,0 +1,63 @@
+{
+  "summary": "The author achieved 17th place by adapting a Conformer architecture with CTC loss for an American Sign Language recognition task, treating it similarly to Automatic Speech Recognition. Key technical choices included standardizing input to a fixed length of 220 frames, using a 2-layer MLP for landmark encoding, a 6-layer 384-dim Conformer, and a 1-layer GRU, trained for 500 epochs on TPUs. A simple post-processing step appending \" -aero\" to predictions shorter than 4 characters improved both CV and LB scores. The approach outperformed autoregressive transformers and masking techniques for variable-length inputs, which suffered from overfitting and score degradation.",
+  "extensive_summary": "## Data Preprocessing and Augmentation\nThe pipeline standardizes all inputs to a fixed length of 220 frames. Shorter inputs are padded, while longer ones are resized. The model ingests 3D positions (including depth) and pose landmarks for the left and right hands, eyes, nose, lips, and full body pose. This landmark representation proved more effective than alternatives for both cross-validation and leaderboard scores.\n\n## Model Architecture\nDrawing parallels to Automatic Speech Recognition (ASR), the author implemented a Conformer architecture with CTC loss. The specific configuration consists of a 2-layer MLP landmark encoder, a 6-layer Conformer with 384-dimensional hidden states, and a 1-layer GRU. Training runs for 500 epochs, taking approximately 8 hours on Kaggle TPUs.\n\n## Post-Processing\nAnalysis of validation errors revealed that shorter predictions consistently performed poorly, often collapsing to single characters or spaces. Since very few ground-truth labels have a length of 5 or fewer, the author experimented with appending common characters (\"a\", \"e\", \"r\", \"o\", \"-\", \" \") to short predictions. The combination \" -aero\" yielded the best validation and leaderboard improvement (+0.003).\n\n## Failed Approaches\nAutoregressive transformer models were heavily explored but ultimately abandoned due to severe overfitting on phrases and an inability to correctly predict partial sequences for truncated inputs. Additionally, masking techniques for variable-length inputs degraded performance by -0.02, likely because masking restricts output length while shorter inputs still demand a larger output space. Finally, using learnable constant weights for padded frames alongside the MLP encoder underperformed compared to directly encoding all frames.",
+  "rank": 17,
+  "competition_flow": "Raw landmark coordinates are standardized to 220 fixed frames, encoded via a 2-layer MLP, passed through a 6-layer 384-dim Conformer with a 1-layer GRU head, and decoded via CTC loss, followed by a heuristic post-processing step that appends \" -aero\" to short predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Standardize all sequences to a fixed length of 220 frames by padding shorter inputs and resizing longer ones.",
+    "Utilize 3D positions (including depth) and pose landmarks for hands, eyes, nose, lips, and full body."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Conformer",
+    "MLP",
+    "GRU",
+    "CTC Loss",
+    "Autoregressive Transformer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "CTC Loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "No ensembling was used; instead, a deterministic post-processing rule appends \" -aero\" to predictions with length 4 or fewer, yielding a +0.003 improvement on both CV and LB.",
+  "insights": [
+    "Treating the sign language recognition task as an ASR problem makes Conformer + CTC loss a highly effective architecture.",
+    "Incorporating 3D positions (including depth) and full pose landmarks significantly boosts validation and leaderboard performance.",
+    "Very short ground-truth labels are rare, so predictions that collapse to single characters or spaces are inherently unreliable and benefit from heuristic correction."
+  ],
+  "critical_findings": [
+    "Autoregressive transformers severely overfit to phrases and consistently produce half-correct, half-random predictions when inputs are truncated.",
+    "Applying masking to handle variable-length inputs actually degrades CV/LB scores by -0.02, likely because masking restricts output length while shorter inputs paradoxically require a larger output space.",
+    "Using learnable constant weights for empty padded frames alongside an MLP encoder performs worse than directly encoding all frames without special padding tokens."
+  ],
+  "what_did_not_work": [
+    "Autoregressive transformer models that strongly overfit phrases and fail to predict partial sequences for truncated inputs.",
+    "Masking techniques for variable-length inputs that degrade CV and LB scores by -0.02.",
+    "Using learnable constant weights for padded empty frames combined with a 2-layer MLP encoder, which underperformed direct frame encoding."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Conformer",
+      "url": "https://arxiv.org/abs/2005.08100",
+      "arxiv_id": "2005.08100"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Previous 1st place solution",
+      "url": "https://www.kaggle.com/code/hoyso48/1st-place-solution-training"
+    },
+    {
+      "description": "Public notebook on landmark embedding",
+      "url": "https://www.kaggle.com/code/markwijkhuizen/aslfr-transformer-training-inference#Landmark-Embedding"
+    },
+    {
+      "description": "Public notebook on CTC on TPU",
+      "url": "https://www.kaggle.com/code/irohith/aslfr-ctc-on-tpu"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/asl-fingerspelling/discussion/434364"
+}

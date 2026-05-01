@@ -1,0 +1,45 @@
+{
+  "summary": "The author achieved 2nd place by fine-tuning multiple DeBERTa variants for a text evaluation task, introducing a novel head masking technique during mean pooling to isolate student answer tokens. They augmented training data with LLM-generated prompt variations and incorporated pseudo labels from the Feedback 3.0 competition as auxiliary targets. These strategies, combined with dynamic maximum length scheduling and specific pooling heads, significantly improved cross-validation scores and enabled successful training of the base model.",
+  "extensive_summary": "## Core Architecture & Pooling Strategy\nThe solution centers on fine-tuning several DeBERTa variants, including `microsoft/deberta-v3-large`, `microsoft/deberta-v3-base`, `OpenAssistant/reward-model-deberta-v3-large-v2`, and `microsoft/deberta-large`. The most impactful technical choice was a custom head masking approach during mean pooling. Instead of relying on the standard tokenizer attention mask, the author applied a head mask containing ones exclusively for the student's answer tokens and zeros for all other input segments (prompt question and separators). This focused the pooling mechanism strictly on the target text, yielding substantial CV gains, particularly on difficult prompts.\n\n## Data Augmentation & Pseudo Labeling\nTo combat data scarcity and improve generalization, the author generated 10 LLM-variations for each prompt question, resulting in 44 unique prompt questions across all folds. During inference, only the default prompt question was used. Additionally, pseudo labels were introduced after reaching a CV score of .4581. These labels were derived by running the competition's text data through models trained on the Feedback 3.0 competition's target classes (`cohesion`, `syntax`, `vocabulary`, `phraseology`, `grammar`, `conventions`). The auxiliary loss was combined with the primary loss at a 0.5/0.5 ratio and applied every second training step.\n\n## Training Dynamics & Inference Configuration\nTraining utilized a dynamic maximum length strategy, starting between 896-1280 and expanding to 1280-2048 during pseudo-labeling phases. Inference lengths were set to 1792 for large models and 2048 for base models. The final ensemble combined five model configurations with varying pooling heads (Mean Pooling + LSTM Layer Pooling, Mean Pooling + LSTM Sequence Pooling, and Mean Pooling + Linear). Key training tricks that proved effective included layer-wise learning rate decay, freezing the bottom 8 layers, disabling dropout in the transformer backbone, and applying multisample dropout in the prediction head.",
+  "rank": 2,
+  "competition_flow": "Raw text prompts and student answers were formatted with custom prompt variations and LLM-augmented questions, processed through DeBERTa models with novel head masking and auxiliary pseudo-label targets, and finally averaged across a five-model ensemble for submission.",
+  "data_reading": [
+    "Concatenated strings formatted as 'Think through this step by step : ' + prompt_question + [SEP] + 'Pay attention to the content and wording : ' + text + [SEP] + prompt_text, processed via standard tokenizer."
+  ],
+  "data_processing": [
+    "LLM-generated prompt question variations (10 per prompt) for training augmentation",
+    "Pseudo labels generated from Feedback 3.0 competition models for auxiliary targets",
+    "Dynamic maximum sequence length scheduling during training (896-1280 -> 1280-2048)",
+    "Custom head masking applied during mean pooling to isolate student answer tokens"
+  ],
+  "features_engineering": [],
+  "models": [
+    "microsoft/deberta-v3-large",
+    "microsoft/deberta-v3-base",
+    "OpenAssistant/reward-model-deberta-v3-large-v2",
+    "microsoft/deberta-large"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "weighted combination of primary loss and auxiliary loss (0.5 * primary_loss + 0.5 * aux_loss)"
+  ],
+  "cv_strategy": "Grouped k-fold cross-validation",
+  "ensembling": "The final submission was an ensemble of five DeBERTa model configurations with varying pooling heads, averaged together for inference.",
+  "insights": [
+    "Applying a custom head mask during mean pooling to isolate student answer tokens was the most impactful technique for improving CV scores.",
+    "Pseudo labels derived from a related competition enabled effective training of the base model and allowed for higher maximum sequence lengths.",
+    "LLM-generated prompt question variations provided valuable training augmentation without requiring additional inference compute."
+  ],
+  "critical_findings": [
+    "The head masking technique yielded disproportionately large gains on specific difficult prompts (3b9047 and 814d6b) compared to others.",
+    "Introducing pseudo labels not only boosted CV scores but fundamentally enabled the successful training of the deberta-v3-base architecture, which previously failed to converge."
+  ],
+  "what_did_not_work": [
+    "AWP (Adaptive Weighted Perturbation)",
+    "SWA (Stochastic Weight Averaging)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/446573"
+}

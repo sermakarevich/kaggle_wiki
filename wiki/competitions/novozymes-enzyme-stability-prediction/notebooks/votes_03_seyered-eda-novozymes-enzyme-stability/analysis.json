@@ -1,0 +1,65 @@
+{
+  "summary": "This notebook performs an extensive exploratory data analysis and feature engineering pipeline for the Novozymes Enzyme Stability Prediction competition. It demonstrates how to extract evolutionary, structural, and biophysical features from protein sequences and AlphaFold2 PDB files, including Levenshtein distance, BLOSUM substitution scores, pLDDT confidence, differential pLDDT, DeepDDG, DeMaSK, RMSD, SASA, Rosetta, and ThermoNet scores. The author normalizes these heterogeneous outputs via rank scaling, applies manually tuned weighted ensembles for substitutions and deletions separately, and generates a submission CSV. Readers should learn how to integrate external computational biology tools into a tabular workflow and why mutation type-aware feature handling is critical for protein stability tasks.",
+  "purpose": "eda",
+  "competition_flow": "Loads raw train/test CSVs and external PDB/input files, computes evolutionary and structural features via external tools and string alignment libraries, normalizes them using rank scaling, combines them with manually tuned weights to generate a ranked submission CSV.",
+  "data_reading": [
+    "pd.read_csv() for train, test, sample submission, and external tool output files",
+    "PandasPdb().read_pdb() for parsing the wild-type AlphaFold2 structure file",
+    "pd.read_csv(sep='\\s+') for parsing space-delimited external inputs (BLOSUM, DeepDDG, DeMaSK, RMSD/SASA, Rosetta, ThermoNet)"
+  ],
+  "data_processing": [
+    "Levenshtein.editops() to identify mutation type (SUB, DEL, WT) and position",
+    "BLOSUM40/100 matrix lookups for substitution scoring",
+    "pLDDT extraction and differential pLDDT calculation by merging wild-type and mutant PDB structures",
+    "Handling missing values with .fillna(), .dropna().median(), and .dropna().min()/max()",
+    "Rank normalization via scipy.stats.rankdata and scaling to [0,1] by dividing by column maximum",
+    "Filtering training groups by pH (6-8) and matching data_source"
+  ],
+  "features_engineering": [
+    "Levenshtein edit distance and mutation type classification",
+    "BLOSUM substitution score",
+    "B-factor from PDB residue mapping",
+    "AlphaFold2 pLDDT confidence score",
+    "Differential pLDDT between mutant and wild-type structures",
+    "DeepDDG predicted stability change",
+    "DeMaSK functional impact score",
+    "RMSD and SASA from molecular dynamics outputs",
+    "Rosetta relaxed score",
+    "ThermoNet prediction",
+    "Rank-normalized versions of all features",
+    "Group-based train data filtering (removing group=-1, pH 6-8 constraint)"
+  ],
+  "models": [],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "plotly",
+    "seaborn",
+    "tqdm",
+    "biopandas",
+    "blosum",
+    "python-Levenshtein",
+    "biopython",
+    "cudf"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combines rank-normalized scores from Rosetta, RMSD, ThermoNet, pLDDT diff, SASA, pLDDT, DeMaSK, DeepDDG, and BLOSUM using manually tuned integer weights (4,2,2,2,1,1,1,1,1) for substitutions and a separate set (2,2,1,1) for deletions, then applies rankdata to the final combined score for submission.",
+  "insights": [
+    "Different mutation types (substitutions vs. deletions) require distinct feature sets and weighting schemes to avoid signal dilution.",
+    "Rank normalization effectively harmonizes heterogeneous external tool outputs into a comparable scale for ensembling.",
+    "Manually tuning ensemble weights based on public leaderboard correlation is a practical fallback when cross-validation stability is low.",
+    "External structural and evolutionary tools provide highly complementary signals that outperform single-method baselines."
+  ],
+  "critical_findings": [
+    "Deletions yield no BLOSUM scores and must be handled separately from substitutions to prevent missing data bias.",
+    "The public leaderboard uses only 50% of the test data, making manual weight tuning prone to overfitting if not carefully monitored.",
+    "GroupKFold requires reassigning group=-1 entries to unique groups to prevent data leakage during validation."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/seyered/eda-novozymes-enzyme-stability",
+  "votes": 586
+}

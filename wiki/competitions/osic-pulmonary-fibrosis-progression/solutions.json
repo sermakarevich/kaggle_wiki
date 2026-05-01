@@ -1,0 +1,87 @@
+{
+  "overall_summary": "This competition focused on predicting FVC and Confidence scores from limited clinical tabular data and chest imaging (X-rays and 3D CT scans). Winning approaches universally prioritized robust cross-validation over public leaderboard chasing, heavily relied on blending or ensembling diverse models (neural networks, tree-based regressors, and linear models), and emphasized careful preprocessing and feature derivation to handle small sample sizes and varying imaging modalities.",
+  "competition_flows": [
+    "Raw data is processed by treating each measurement as a baseline and deriving a 'Week_passed' feature, while chest X-rays are resized to 320x320 and passed through EfficientNet-B0; the resulting image and tabular features are fed into blended Lasso, Ridge, ElasticNet, SVM, and NN models with weights optimized via scipy to predict FVC and Confidence for submission.",
+    "Raw 3D CT scan slices were processed and fed into an EfficientNet-B5 and a modified Quantile Regression model trained from scratch; predictions were blended with adjusted weights, filtered via a custom validation scheme, and debugged using distribution plots before final submission.",
+    "Raw CT scans and tabular visit data are preprocessed with lung masking, signal clipping, and cropping; a 2D CNN with Concatenate Tile Pooling predicts fibrosis metrics, which are combined with tabular neural networks and Bayesian Ridge Regression in a CV-optimized ensemble for final submission.",
+    "Raw tabular data is filtered to six clinical features, fed into an ensemble of eight regressors for FVC prediction, while a parallel confidence modeling pipeline derives error-based metrics, retrains models, and applies a binary classifier for post-processing before submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Resized images to 320x320",
+    "Fixed quantile value at 0.5",
+    "Training on random slices of 3D CT scans",
+    "Removed 'Percent' feature",
+    "Analyzed prediction distributions for debugging",
+    "Lung masking with lungmask",
+    "Signal clipping at [-1024, 600]",
+    "Cropping non-square images",
+    "Correcting incorrect offsets",
+    "Resizing to 256x256",
+    "Selecting 64 layers",
+    "Pretraining on masked lungs then finetuning on original images",
+    "Standard augmentations (rotation, zoom, horizontal flip)",
+    "Random layer selection (tile cutout)",
+    "Referenced public kernel for data augmentation",
+    "Noted linear tabular augmentation as ineffective"
+  ],
+  "features_engineering": [
+    "Treated every single measurement as a baseline measurement",
+    "Derived 'Week_passed' from 'Week'",
+    "Constructed FVC and Confidence labels using FVC OOF predictions and scipy optimization",
+    "base_FVC",
+    "base_Percent",
+    "base_Age",
+    "Week_passed",
+    "Sex",
+    "SmokingStatus"
+  ],
+  "models": [
+    "EfficientNet-B0",
+    "EfficientNet-B5",
+    "Lasso",
+    "Ridge",
+    "ElasticNet",
+    "SVM",
+    "Neural Network",
+    "Quantile Regression",
+    "XGBoost",
+    "Logistic Regression",
+    "ResNeXt50",
+    "ResNet18",
+    "Tabular Neural Network",
+    "Bayesian Ridge Regression",
+    "KNN",
+    "Random Forest",
+    "Linear Regression",
+    "HuberRegressor",
+    "LightGBM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "LLL_loss (Laplace Log Likelihood)",
+    "mloss"
+  ],
+  "cv_strategies": [
+    "4-fold cross-validation",
+    "Custom validation scheme ignoring public leaderboard correlation (used as a heuristic for model filtering)",
+    "Validation based on the last 3 visits (excluding the first visit to prevent leaks when using the percent feature)"
+  ],
+  "ensembling": [
+    "Blended five models (Lasso, Ridge, ElasticNet, SVM, NN) with weights optimized via scipy.optimize.minimize",
+    "Blended EfficientNet-B5 and Quantile Regression outputs with adjusted weights",
+    "Ensemble of CT models, tabular NNs, and Bayesian Ridge Regression selected by CV performance",
+    "Averaged eight regressors for FVC with confidence post-processed via a binary classifier on a Confidence<=100 threshold"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 6 (6th place solution): Public LB contains too little data to be reliable, so chasing it leads to overfitting.",
+    "rank 1 (1st place \"mostly\" unpredictable solution): The 'Percent' feature artificially boosted public leaderboard scores but harmed validation performance, so it was removed.",
+    "rank 1 (1st place \"mostly\" unpredictable solution): Tree-based models (XGBoost) failed immediately on validation, ruling them out early.",
+    "rank 9 (top 9 solution): 3D convolutions are poorly suited for CT scans with varying slice spacing.",
+    "rank 9 (top 9 solution): Training on masked lungs then finetuning on full images enables fast inference without external masking tools at test time.",
+    "rank 10 (10th Place Solution): Deriving confidence directly from prediction error using np.sqrt(2)*np.abs(FVC_true - FVC_pred) provides a reliable metric for model uncertainty."
+  ]
+}

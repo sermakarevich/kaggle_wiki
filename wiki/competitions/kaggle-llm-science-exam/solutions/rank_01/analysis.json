@@ -1,0 +1,67 @@
+{
+  "summary": "The authors achieved first place by shifting from direct classification to a Retrieval-Augmented Generation (RAG) pipeline that retrieves relevant Wikipedia contexts using GPU-accelerated similarity search. They constructed a custom Wikipedia corpus using cirrussearch dumps to fix Lua code parsing issues and chunked texts to optimal lengths. The core modeling approach involved fine-tuning 7B and 13B LLMs with LoRA in a binary classification setup, where each answer option is evaluated independently. A key innovation was fusing the average next-token logits of all distractor options into the classification head to capture cross-option information without introducing positional bias. The final submission blended five 7B and one 13B model with varied context retrieval strategies and answer permutation TTA.",
+  "extensive_summary": "## Context Retrieval & Corpus Construction\nThe team quickly hit a performance ceiling with simple classification and pivoted to RAG. They evaluated top-20 MTEB embedding models, ultimately selecting `e5-base-v2`, `e5-large-v2`, `gte-base`, `gte-large`, and `bge-large` for context retrieval. To build the knowledge base, they moved beyond public Wikipedia dumps, which failed to expand Lua code used in scientific articles, by adopting the `cirrussearch dump`. They joined small paragraphs, merged sentences to 256, 512, or 1024 character targets, and found the 512-character cirrussearch corpus to be the strongest standalone option. Filtering for science articles provided no significant gain, so they used the full corpus.\n\n## Similarity Search & Context Length\nThey implemented a scalable GPU-based similarity search by splitting a 60M chunk database into parts, computing similarity matrices via torch tensor multiplication, and aggregating global Top-k results across 2 GPUs. For context length, they trained with 3-chunk contexts but inferred with 5-chunks, as longer training slowed convergence and longer inference added noise. Inverse context ordering during inference dropped scores, revealing that models learned positional cues.\n\n## Training Strategy & Model Architecture\nTraining relied on synthetically generated multi-choice samples with RAG-generated contexts, which proved more effective than using ground-truth contexts. They fine-tuned `Llama-2-7b`, `Mistral-7B-v0.1`, `xgen-7b-8k-base`, and `Llama-2-13b` using LoRA on all linear layers with a binary classification head trained from scratch. The head used a lower learning rate, trained for one epoch with cosine decay and BCE loss. The architecture leverages decoder-only efficiency: past_key_values are cached after processing the context and question, then reused for batched forward passes on each of the five answer options. Final next-token logits are passed through the classification head, and predictions are ranked by probability.\n\n## Cross-Information & Ensembling\nTo address the lack of cross-option signal in the binary setup without causing positional bias, they fused the average next-token logits of all other options into the classification head, boosting both CV and LB. The final ensemble blended five 7B and one 13B model, each with distinct context retrieval configurations. They mitigated remaining positional bias using TTA with various answer permutations and calibrated the final ranking by sorting predicted probabilities.",
+  "rank": 1,
+  "competition_flow": "Raw competition questions and synthetic multi-choice data are augmented with GPU-accelerated RAG contexts from custom Wikipedia dumps, fed into LoRA-fine-tuned 7B/13B LLMs with a binary classification head and fused distractor logits, then ensembled with answer permutation TTA to produce ranked predictions.",
+  "data_reading": [
+    "Custom Wikipedia corpus parsed via cirrussearch dumps, joined small paragraphs, and merged sentences to 256, 512, or 1024 character targets; similarity search performed via GPU tensor matrix multiplication on split database parts."
+  ],
+  "data_processing": [
+    "Custom Wikipedia corpus creation using newer snapshots and cirrussearch dumps to fix Lua code parsing; chunking and merging sentences to target lengths; generating synthetic multi-choice training data; adding noise via RAG during training; TTA with answer permutations."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Llama-2-7b",
+    "Mistral-7B-v0.1",
+    "xgen-7b-8k-base",
+    "Llama-2-13b",
+    "e5-base-v2",
+    "e5-large-v2",
+    "gte-base",
+    "gte-large",
+    "bge-large"
+  ],
+  "frameworks_used": [
+    "H2O LLM Studio"
+  ],
+  "loss_functions": [
+    "BCE loss"
+  ],
+  "cv_strategy": "Initially used the original 200 provided validation samples, then switched to 6k STEM questions from a publicly shared dataset after context retrieval caused overfitting to 0.99 on the small split.",
+  "ensembling": "Blend of five 7B and one 13B model, each using different context retrieval setups; mitigated positional bias via TTA with answer permutations and fusing average next-token logits of other options; final ranking determined by sorting predicted probabilities.",
+  "insights": [
+    "Context retrieval is critical for performance.",
+    "Training on generated/noisy contexts outperforms training on ground-truth contexts.",
+    "Fusing average next-token logits of distractors provides valuable cross-information without positional bias.",
+    "Full Wikipedia corpora perform as well as science-filtered ones."
+  ],
+  "critical_findings": [
+    "Public Wikipedia parsers fail to expand Lua code, requiring cirrussearch dumps.",
+    "Inverse context ordering during inference significantly drops scores, revealing positional learning.",
+    "Filtering Wikipedia for science articles yields no leaderboard improvement.",
+    "Training on true contexts is worse than training on generated contexts."
+  ],
+  "what_did_not_work": [
+    "Filtering Wikipedia dumps for science articles.",
+    "Using multi-class models or adding other answers as direct context (caused positional bias).",
+    "Relying solely on TTA with answer permutations (shaky and underperformed the binary approach)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/h2oai/h2o-llmstudio",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Winning kernel with 0.933 Private score",
+      "url": "https://www.kaggle.com/code/ybabakhin/1st-place-team-h2o-llm-studio"
+    },
+    {
+      "description": "Single model inference kernel with 0.932 Private score",
+      "url": "https://www.kaggle.com/code/ybabakhin/1st-place-single-model-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/discussion/446422"
+}

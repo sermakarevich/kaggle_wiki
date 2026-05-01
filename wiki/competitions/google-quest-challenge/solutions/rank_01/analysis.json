@@ -1,0 +1,76 @@
+{
+  "summary": "The team secured 1st place by combining pretrained language models, carefully implemented pseudo-labeling, and a simple discretization heuristic. They built upon a public PyTorch BERT baseline, enhancing it with GroupKFold, Multi-Sample Dropout, layer-wise CLS aggregation, and domain-specific pretraining on StackExchange data. A key technical contribution was fixing target leakage in pseudo-labeling by restricting external label generation to fold-specific models. Finally, discretizing predictions for challenging targets based on training set distributions provided a significant score boost.",
+  "extensive_summary": "## Pipeline & Baseline Enhancements\nThe solution started from a public PyTorch BERT baseline and was systematically improved through several architectural and training tricks. The authors implemented GroupKFold using question_title groups, applied Multi-Sample Dropout for accelerated training and better generalization, and used different learning rates for the encoder versus the classification head. Instead of relying solely on the final layer, they aggregated CLS outputs from all BERT layers using a weighted sum with learnable positive weights constrained to sum to 1, which proved highly effective.\n\n## Pretraining & External Data\nA major shift occurred when the team introduced StackExchange (SE) pretrained language models. These models were trained on 7M SE documents using whole-word masking and included a 110k dictionary with code and domain-specific tokens. The pretraining objective combined standard MLM with six auxiliary targets (question_score, question_view_count, question_favorite_count, answer_score, answers_count, is_answer_accepted). Despite experimenting with RoBERTa variants, the initial SE-pretrained BERT model remained the strongest foundation.\n\n## Pseudo-labeling & Leakage Mitigation\nThe team pseudo-labeled 100k additional samples to boost performance. Initial experiments using an all-fold ensemble for pseudo-labeling yielded high local scores but revealed a critical pitfall: highly similar samples in SO&SE data caused target leakage, inflating validation metrics. To resolve this, they generated fold-specific pseudo-labels using only models trained on the corresponding training fold. This approach eliminated leakage and provided a safe, consistent improvement.\n\n## BART & Post-processing\nNear the deadline, the authors experimented with an autoregressive sequence-to-sequence BART model trained on 1080ti hardware. While it scored well locally and decorrelated effectively from BERT predictions, it did not drastically improve the baseline. The final score-moving step was a post-processing heuristic: instead of applying fixed thresholds, they discretized predictions for challenging targets based on their empirical distribution in the training set. This simple adjustment boosted Spearman correlation by 0.027-0.030 across models.\n\n## Final Results & Failed Attempts\nThe final submission achieved a private leaderboard score of 0.430-0.433. The team noted that stacking, backtranslation, GPT/GPT2 variants, and StackExchange meta-features ultimately failed to deliver meaningful gains, with linear blends proving unexpectedly effective.",
+  "rank": 1,
+  "competition_flow": "Raw text data was processed through a PyTorch baseline, fine-tuned with GroupKFold and Multi-Sample Dropout, augmented with fold-safe pseudo-labels from 100k external samples, and post-processed via target-specific discretization before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Pseudo-labeling of 100k external samples",
+    "Discretization of predictions for challenging targets based on training set distribution"
+  ],
+  "features_engineering": [],
+  "models": [
+    "BERT-base",
+    "BERT-large",
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "BART",
+    "StackExchange pretrained LMs"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fairseq"
+  ],
+  "loss_functions": [
+    "BCE loss"
+  ],
+  "cv_strategy": "GroupKFold with question_title groups",
+  "ensembling": "Linear blends of multiple BERT and BART models; pseudo-labels were generated using fold-specific models to prevent target leakage.",
+  "insights": [
+    "Aggregating CLS outputs from all BERT layers with learnable positive weights summing to 1 outperforms using only the final layer.",
+    "Pseudo-labeling external data can cause target leakage if the external set contains samples similar to the training set; using only models trained on the corresponding training fold eliminates this risk.",
+    "Discretizing predictions for challenging targets based on their training set distribution is a simple heuristic that significantly boosts correlation scores."
+  ],
+  "critical_findings": [
+    "Using an all-fold ensemble to generate pseudo-labels creates an unobvious target leakage pitfall due to highly similar samples in SO&SE data, leading to overoptimistic validation scores.",
+    "StackExchange meta-features provided an initial boost but ultimately made no significant difference to the final score."
+  ],
+  "what_did_not_work": [
+    "StackExchange meta-features",
+    "GPT/GPT2-medium/GPT2-large models",
+    "backtranslation",
+    "stacking"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ex4sperans/mag",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/pytorch/fairseq",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/oleg-yaroshevskiy/quest_qa_labeling",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Multi-Sample Dropout for Accelerated Training and Better Generalization",
+      "url": "https://arxiv.org/pdf/1905.09788.pdf",
+      "arxiv_id": "1905.09788"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Public PyTorch BERT baseline",
+      "url": "https://www.kaggle.com/phoenix9032/pytorch-bert-plain"
+    },
+    {
+      "description": "Discussion on discretization heuristic",
+      "url": "https://www.kaggle.com/c/google-quest-challenge/discussion/118724"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-quest-challenge/discussion/129840"
+}

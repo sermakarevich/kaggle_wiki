@@ -1,0 +1,59 @@
+{
+  "summary": "The author achieved 6th place by building an ensemble of spectrogram-based, wavelet-based, and 1D convolutional models to predict movement patterns from noisy physiological wave data. Key insights included transforming 1D wave signals into 2D time-frequency representations to leverage 2D CNNs and UNets, while carefully managing temporal resolution and frequency content. The pipeline incorporated nested cross-validation to handle subject-level leakage, targeted data augmentations from audiomentations, and a custom float bias mask for transformer self-attention to mitigate overfitting. Final model weights were optimized via Gaussian process minimization, with careful handling of an outlier subject and class balance shifts between public and private leaderboards.",
+  "extensive_summary": "## Validation Strategy\nDue to noisy data and subject-level dependencies, the author implemented a nested cross-validation setup. Data was split into 4 outer folds stratified by data type and grouped by subject. Each outer fold's training data was further split into 4 inner folds for cross-validation. Predictions were averaged across inner fold models, and the author later switched to training on full inner fold data multiple times without validation, using the last epoch models for evaluation. This approach better simulated the test-time averaging of 250 sequences.\n\n## Input Representation & Preprocessing\nAll models ingested 3 wave channels and a `pct_time` feature. The core innovation involved converting 1D waveforms into 2D time-frequency representations. For spectrograms, STFT was applied with a hop length of 64/50, effectively creating 0.5-second prediction windows. High-frequency Fourier bins were discarded, retaining only the first 64 bins (0-15 Hz). Frequency bins were encoded via `torch.linspace` and concatenated to the input channels. Waves were resampled to 32, 64, or 128 Hz to reduce noise, with Defog waves resampled to match TDCSFOG sample rates. Sequences were chunked into 128-second segments.\n\n## Model Architectures\n**Spectrogram Models:** 3D waves were transformed into 2D spectrograms. To preserve temporal dimensionality lost by standard 2D CNNs, a UNet architecture was used to upsample feature maps. The output was pooled along the frequency dimension to form a 1D sequence, which was then fed into a transformer network for final predictions.\n**Wavelet Models:** Wavelet transforms generated scaleograms without temporal downsampling. A ResNet-18/34 was applied directly to the scaleograms, maintaining the same time resolution as the spectrogram pipeline. This complemented the spectrogram models by excelling at predicting \"Walking\" while struggling with \"StartHesitation\" and \"Turn\".\n**1D Conv Models:** Designed by a teammate, these aligned Defog and TDCS data on the time axis, used `pct_time`, `total_len`, and `Test` as independent features, and fed cumsum features into the 1D CNN due to short input lengths. Outlier subjects were downweighted, and `notype` data was handled via max pooling on predictions.\n\n## Training & Augmentation\nData augmentation heavily relied on `audiomentations`, including time stretching, Gaussian noise, pitch shifting, wave scale augmentation (multiplying waves by 0.75\u20131.5), and time feature shifting. Transformers initially overfitted, so the author introduced a custom float bias mask to condition self-attention on adjacent time points, calculated via a distance-based formula `(1-abs(i-j)/L)**2`.\n\n## Ensemble & Post-Processing\nThe final ensemble combined spectrogram, wavelet, and 1D conv models. Weights were initially hand-tuned and then optimized using `gp_minimize` to maximize CV scores. Two weight tuning setups were used to account for an outlier subject (`2d57c2`), which was downweighted to 0.2 in certain configurations. The ensemble scored 0.369/0.462, with careful attention to class balance shifts between public and private leaderboards.",
+  "rank": 6,
+  "competition_flow": "Raw 1D wave signals and metadata were resampled, chunked, and transformed into 2D spectrograms and scaleograms, processed through UNet-ResNet and transformer hybrids alongside 1D CNNs, with predictions averaged across nested CV folds and optimized ensemble weights to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resampling waves to 32, 64, or 128 Hz",
+    "Discarding high-frequency Fourier bins beyond 64 (retaining 0-15 Hz)",
+    "Encoding frequency bins with torch.linspace and concatenating to input channels",
+    "Chunking sequences into 128-second segments",
+    "Aligning Defog and TDCS data on the time axis",
+    "Downweighting outlier subjects",
+    "Applying audiomentations (time stretch, Gaussian noise, pitch shift, wave scale multiplication 0.75\u20131.5, time feature shift \u00b10.1)",
+    "Resizing labels with torchvision during training and resizing model outputs back to full dimensionality during inference"
+  ],
+  "features_engineering": [
+    "pct_time feature",
+    "Frequency bin encoding via torch.linspace(0,15,n_bins) concatenated to input channels",
+    "pct_time, total_len, Test used as independent features summed with 1D CNN predictions",
+    "Cumsum features fed into 1D CNN",
+    "Keeping standard deviation as a feature after downsampling Defog/TDCS waves"
+  ],
+  "models": [
+    "ResNet-18",
+    "ResNet-34",
+    "UNet",
+    "Transformer",
+    "1D CNN"
+  ],
+  "frameworks_used": [
+    "torch",
+    "torchvision",
+    "audiomentations",
+    "gp_minimize",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Nested cross-validation: 4 outer folds stratified by data type and grouped by subject; 4 inner folds for cross-validation; predictions averaged across inner fold models; later switched to training on full inner fold data 4 times without validation, using last epoch models.",
+  "ensembling": "The final submission combined spectrogram, wavelet, and 1D conv models using weights optimized via gp_minimize to maximize CV scores, with specific configurations downweighting an outlier subject (2d57c2) and averaging predictions across nested CV folds.",
+  "insights": [
+    "Transforming 1D wave data into 2D time-frequency representations effectively captures temporal patterns for CNN processing.",
+    "Using a UNet preserves the full temporal dimensionality that standard 2D CNNs would otherwise downsample.",
+    "Conditioning transformer self-attention with a float bias mask mitigates overfitting and improves long-event prediction.",
+    "Careful frequency bin selection (0-15 Hz) and resampling significantly reduce noise in the input signals."
+  ],
+  "critical_findings": [
+    "Wavelet models complement spectrogram models by excelling at predicting Walking while struggling with StartHesitation and Turn, making their combination highly effective.",
+    "A significant public-to-private leaderboard gap for spectrogram/1D models versus a smaller gap for wavelet models was attributed to a shift in class balance, with the private set containing more Walking samples.",
+    "Treating subject 2d57c2 as an outlier and downweighting its loss improved CV score optimization."
+  ],
+  "what_did_not_work": [
+    "Plugging in a standard transformer without modification caused significant overfitting, necessitating the addition of a float bias mask to condition attention on adjacent time points."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tlvmc-parkinsons-freezing-gait-prediction/discussion/415992"
+}

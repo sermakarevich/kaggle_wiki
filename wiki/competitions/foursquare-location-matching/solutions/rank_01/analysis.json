@@ -1,0 +1,62 @@
+{
+  "summary": "The author developed a four-stage pipeline to match Points of Interest (POIs) by generating candidates and classifying matches. Initial stages used LightGBM with hand-crafted text and geographic features to narrow down candidates. The final stages leveraged transformer models (XLM-RoBERTa, mDeBERTa-v3) and CatBoost, combined via weighted ensembling. A major breakthrough involved discovering and exploiting train-test data leakage by linking records via name and coordinates, then filtering pairs based on ground truth ties.",
+  "extensive_summary": "## Pipeline Overview\nThe solution tackles POI matching through a multi-stage candidate generation and classification pipeline. In the first stage, candidates are generated using Euclidean distance on coordinates and cosine similarity of name embeddings from `bert-base-multilingual-uncased`, followed by a LightGBM filter to retain the top 40 candidates. The second stage expands feature engineering to include character similarity metrics (Levenshtein, Jaro-Winkler), statistical aggregations by ID, and SVD-reduced embeddings, again filtered by LightGBM to reduce candidates to ~10%. The third stage introduces deeper models: CatBoost, XLM-RoBERTa-large, and mDeBERTa-v3-base, which combine the previous features with text inputs (name, categories, address, city, state) and additional distance metrics. These are weighted together (0.01, 0.32, 0.29, 0.38 respectively) and thresholded at 0.5. A fourth stage handles post-processing by merging matches with >50% common ID overlap and re-predicting new pairs with XLM-RoBERTa-large at a 0.02 threshold.\n\n## Leakage Discovery & Exploitation\nA critical discovery was significant train-test data leakage. The author initially suspected it due to a large CV/LB gap and improved LB scores from overfitted models. After confirming overlap, they linked train and test records via name and coordinates, added true positives from train-train pairs, and removed false positives tied to training data. This leakage exploitation boosted the LB score from ~0.90 to ~0.97. The pipeline used 2-fold CV for validation, with ForestInference for fast LightGBM inference.",
+  "rank": 1,
+  "competition_flow": "Raw data is processed through a four-stage pipeline: candidate generation via geographic and embedding distances, feature engineering and LightGBM filtering, deep learning classification with CatBoost and transformers, and post-processing with leakage exploitation, culminating in a thresholded match prediction.",
+  "data_reading": [],
+  "data_processing": [
+    "Memory-saving feature generation to reduce RAM usage",
+    "ForestInference for accelerated LightGBM inference",
+    "Train-test linkage via name, latitude, and longitude",
+    "Addition of train-train true positives and removal of train-tied false positives",
+    "Stage-wise threshold tuning (0.01, 0.5, 0.02)",
+    "Post-processing merge of matches sharing >50% common ID overlap"
+  ],
+  "features_engineering": [
+    "Jaro distance for names and categories",
+    "Levenshtein distance",
+    "Jaro-Winkler distance",
+    "Character similarity statistics (maximum, minimum, average) keyed by ID",
+    "Ratios of similarity statistics",
+    "Euclidean distance (latitude/longitude)",
+    "SVD-reduced name embeddings",
+    "Manhattan distance",
+    "Haversine distance",
+    "Combined ~70-90 tabular features fed into DL models"
+  ],
+  "models": [
+    "LightGBM",
+    "CatBoost",
+    "xlm-roberta-large",
+    "mdeberta-v3-base",
+    "bert-base-multilingual-uncased"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "2-fold cross validation. Local evaluation used 2-fold; training for submission used all 2-fold data.",
+  "ensembling": "Weighted ensemble of stage 2 LightGBM (0.01), stage 3 CatBoost (0.32), stage 3 XLM-RoBERTa-large (0.29), and stage 3 mDeBERTa-v3-base (0.38), followed by threshold tuning (0.5) and post-processing merging of matches with >50% common ID overlap.",
+  "insights": [
+    "Linking train and test data via name and coordinates and filtering based on ground truth ties significantly improved LB scores.",
+    "Using FGM and EMA improved CV but did not translate to LB gains due to data leakage.",
+    "Threshold tuning at each pipeline stage is critical for balancing candidate recall and precision."
+  ],
+  "critical_findings": [
+    "A large gap between CV and LB scores, along with LB improvements from overfitted models, signaled severe train-test leakage.",
+    "The host confirmed test instances were included in training, which the team exploited by adding train-train true positives and removing train-tied false positives.",
+    "CV/LB correlation disappeared when training NNs with FGM, highlighting the leakage's dominance over model capacity."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline notebook used for feature engineering inspiration",
+      "url": "https://www.kaggle.com/code/ryotayoshinobu/foursquare-lightgbm-baseline"
+    },
+    {
+      "description": "Inference code for the final submission",
+      "url": "https://www.kaggle.com/code/takoihiraokazu/sub-ex73-74-75-ex104-115-90-101-merge-train3"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/336055"
+}

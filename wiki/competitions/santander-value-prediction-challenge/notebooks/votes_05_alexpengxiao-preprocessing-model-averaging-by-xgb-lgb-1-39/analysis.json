@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook demonstrates a structured baseline pipeline for a tabular regression competition, emphasizing distribution-aware preprocessing to prevent overfitting. It systematically cleans data by removing constant/duplicate columns, rounding values for efficiency, and filtering features that exhibit significant training-test distribution shifts via the Kolmogorov-Smirnov test. The author then engineers row-wise statistical aggregations and low-dimensional random projections to capture latent patterns before training XGBoost and LightGBM. Finally, it illustrates a simple model averaging ensemble to combine gradient boosting predictions and generate a leaderboard submission. Readers should learn how to build a reproducible, robust baseline that prioritizes data quality and simple ensembling over architectural complexity.",
+  "purpose": "baseline",
+  "competition_flow": "Loads raw train/test CSVs, applies distribution-aware cleaning and statistical feature engineering, trains XGBoost and LightGBM with 5-fold cross-validation, averages their predictions, and exports a CSV submission.",
+  "data_reading": [
+    "pd.read_csv('../input/train.csv') and pd.read_csv('../input/test.csv')",
+    "Target column extracted and log-transformed via np.log1p",
+    "ID column preserved for submission"
+  ],
+  "data_processing": [
+    "Drops constant (nunique==1) and duplicate columns",
+    "Rounds all features to 32 decimal places",
+    "Removes features with significant training-test distribution shifts using Kolmogorov-Smirnov test (p\u22640.01, |statistic|>0.3)",
+    "Applies log1p transformation to the target variable"
+  ],
+  "features_engineering": [
+    "Selects top 1000 features via RandomForestRegressor importance",
+    "Computes row-wise statistics (count_nonzero, sum, var, median, mean, std, max, min, skew, kurtosis) on non-zero values",
+    "Adds 100-component SparseRandomProjection features"
+  ],
+  "models": [
+    "XGBRegressor",
+    "LGBMRegressor"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "xgboost",
+    "lightgbm",
+    "scipy"
+  ],
+  "loss_functions": [
+    "reg:linear (XGBoost)",
+    "regression (LightGBM)",
+    "rmsle (evaluation metric)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42) with cross_val_score using neg_mean_squared_error",
+  "ensembling": "Custom AveragingModels wrapper clones and trains both models on full training data, averages predictions element-wise, applies np.expm1 to inverse log-transform, and saves to submission.csv",
+  "insights": [
+    "Rounding features improves efficiency without sacrificing accuracy.",
+    "Features with divergent training-test distributions must be removed to ensure generalization.",
+    "Row-wise statistical aggregations and random projections effectively capture latent structure and reduce overfitting.",
+    "Simple model averaging of gradient boosters provides a stable, competitive baseline."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/alexpengxiao/preprocessing-model-averaging-by-xgb-lgb-1-39",
+  "votes": 537
+}

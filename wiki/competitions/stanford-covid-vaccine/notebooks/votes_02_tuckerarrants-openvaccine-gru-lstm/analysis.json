@@ -1,0 +1,53 @@
+{
+  "summary": "This notebook demonstrates a baseline approach for the OpenVaccine competition, focusing on predicting RNA degradation rates using sequence and structural data. It combines bidirectional GRU and LSTM architectures with hand-crafted base-pairing probability features and synthetic augmentation. The author emphasizes effective data handling strategies, such as weighting samples by signal-to-noise ratio and using GroupKFold to prevent sequence leakage. Readers should learn how to adapt RNNs for molecular sequence prediction, handle distribution shifts in auxiliary features, and properly validate against competition-specific test set filters.",
+  "purpose": "baseline",
+  "competition_flow": "Loads RNA sequence and structural JSON data, engineers base-pairing features and synthetic augmentations, trains stacked bidirectional GRU and LSTM models with signal-to-noise weighting across grouped folds, and blends the predictions to generate a submission.",
+  "data_reading": [
+    "pd.read_json(..., lines=True) for train/test JSON files",
+    "pd.read_csv() for submission template"
+  ],
+  "data_processing": [
+    "Tokenization of sequence/structure/loop_type strings into integer arrays",
+    "Concatenation with numerical base-pairing features",
+    "Sample weighting via log1p(signal_to_noise + epsilon) / 2",
+    "Merging pre-generated synthetic structural/loop-type augmentation",
+    "Restricting validation to SN_filter == 1 samples"
+  ],
+  "features_engineering": [
+    "bpps_sum (sum of base-pairing probabilities)",
+    "bpps_max (max of base-pairing probabilities)",
+    "synthetic structural/loop-type augmentation",
+    "KMeans cluster IDs for sequence grouping"
+  ],
+  "models": [
+    "Bidirectional GRU",
+    "Bidirectional LSTM"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "sklearn",
+    "numpy",
+    "pandas",
+    "tensorflow_addons"
+  ],
+  "loss_functions": [
+    "mcrmse (Mean Root Mean Square Error across 5 target columns)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=4) stratified by KMeans cluster_id on sequence embeddings, repeated 3 times; validation restricted to SN_filter == 1 samples.",
+  "ensembling": "Blends GRU and LSTM predictions with equal 0.5 weights; averages predictions across 4 folds and 3 repeats.",
+  "insights": [
+    "Weighting training samples by signal-to-noise ratio improves generalization compared to strict filtering.",
+    "GroupKFold by sequence similarity prevents data leakage between folds.",
+    "Auxiliary features like bpps_nb can cause distribution shifts and should be validated across train/test splits before use."
+  ],
+  "critical_findings": [
+    "Public and private test sets are strictly filtered (SN_filter == 1), requiring validation to match this constraint.",
+    "The bpps_nb feature exhibits significant distribution shifts between public and private test sets, making it unreliable for final predictions."
+  ],
+  "what_did_not_work": [
+    "The bpps_nb feature was removed after analysis revealed a large distribution shift between public and private test sets, indicating it would not generalize."
+  ],
+  "source_url": "https://www.kaggle.com/code/tuckerarrants/openvaccine-gru-lstm",
+  "votes": 694
+}

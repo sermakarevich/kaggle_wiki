@@ -1,0 +1,54 @@
+{
+  "summary": "The author developed a two-stage retrieval system combining transformer-based embeddings with gradient-boosted decision trees for content recommendation. Stage 1 generates 768-dimensional embeddings using four multilingual transformer models trained with ArcFace loss and a linearly increasing margin, followed by KNN to retrieve the top 50 candidates per topic. Stage 2 reranks these candidates using CatBoost and XGBoost, leveraging hand-crafted tree-based features like embedding distance, TF-IDF distance, and sibling correlation counts. The pipeline averages GBDT predictions, applies channel-specific thresholds, and includes post-processing fallbacks to ensure coverage.",
+  "extensive_summary": "## System Architecture\nThe solution employs a two-stage retrieval pipeline designed to overcome the limitations of pure transformer-based matching. Stage 1 acts as a broad retriever, while Stage 2 serves as a precise reranker.\n\n## Retriever (Stage 1)\nThe author constructed topic representations by recursively traversing the topic tree to the root, concatenating parent titles, and appending the topic description. Content representations were formed by concatenating titles and descriptions, deliberately discarding the raw `text` column. Four multilingual transformer models (`sentence-transformers/LaBSE`, `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, `facebook/xlm-v-base`, `xlm-roberta-base`) were fine-tuned to produce 768-dimensional embeddings. Training utilized ArcFace loss with a margin that linearly increased from 0.2 to 0.6 over 30-60 epochs. The naive ensemble of these four models' embeddings was used to find the top 50 nearest neighbors per topic via KNN.\n\n## Reranker (Stage 2)\nRecognizing that the stage 1 model lacked explicit topic-tree structure information, the author introduced a GBDT-based reranker using CatBoost and XGBoost. Instead of relying solely on embeddings, the reranker ingests hand-crafted pair features: embedding distance, TF-IDF distance, sibling correlation status, and channel-level correlation counts. GBDT models predict the probability of correlation for each topic-content pair.\n\n## Validation & Post-Processing\nA simple 5-fold random split with topic-id proved slightly superior to a channel GroupKFold for both CV and LB correlation. The final pipeline averages GBDT predictions, applies channel-specific threshold tuning, and implements fallback logic (selecting the highest-scoring content if no predictions exist, and expanding co-occurring pairs) to ensure robust coverage.",
+  "rank": 6,
+  "competition_flow": "Raw topic and content data is processed into concatenated text strings, passed through transformer models to generate embeddings, retrieved via KNN, reranked by CatBoost/XGBoost using tree features, and finally thresholded and post-processed for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Topics were constructed by recursively traversing to the root node and concatenating parent titles plus the topic description.",
+    "Content texts were formed by concatenating the title and description, while the original 'text' column was discarded."
+  ],
+  "features_engineering": [
+    "Embeddings distance",
+    "TF-IDF distance",
+    "Whether the topic's siblings correlated the target content",
+    "How many times the content was correlated in the channel"
+  ],
+  "models": [
+    "sentence-transformers/LaBSE",
+    "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+    "facebook/xlm-v-base",
+    "xlm-roberta-base",
+    "CatBoost",
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFace"
+  ],
+  "cv_strategy": "Simple 5-fold random split with topic-id. Stage 1 used all data including 'source'. Stage 2 used the same fold split, creating models with and without 'source' for diversity. A channel GroupKFold was also tested but yielded slightly worse CV/LB correlation than the random split.",
+  "ensembling": "Stage 1 uses a naive ensemble of four transformer models via embedding concatenation before KNN. Stage 2 averages GBDT predictions, applies channel-specific threshold tuning, and includes post-processing steps like fallback selection and co-occurrence expansion.",
+  "insights": [
+    "Transformer models paired with ArcFace and margin scheduling effectively generate discriminative embeddings for retrieval.",
+    "Incorporating tree-based structural features significantly boosts reranking performance over raw transformer embeddings.",
+    "Simple random kfold CV slightly outperformed channel GroupKFold for this task.",
+    "CV and LB scores were well correlated, indicating a reliable validation strategy."
+  ],
+  "critical_findings": [
+    "Relying solely on the stage 1 transformer model capped performance at 0.6 on the public LB due to a lack of topic-tree structure information.",
+    "Transformer-based rerankers proved highly susceptible to overfitting compared to tree-based models."
+  ],
+  "what_did_not_work": [
+    "Using the original 'text' column of contents, as no effective method was found to leverage it.",
+    "Transformer-based rerankers, which were very prone to overfitting."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference code for the final submission",
+      "url": "https://www.kaggle.com/code/iiyamaiiyama/llecr-ens8910-125128-149154-155157"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/394813"
+}

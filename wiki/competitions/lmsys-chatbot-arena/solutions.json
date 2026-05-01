@@ -1,0 +1,141 @@
+{
+  "overall_summary": "The LMSYS Chatbot Arena competition focuses on optimizing large language models for pairwise preference ranking under strict inference constraints. Winning approaches predominantly leveraged parameter-efficient fine-tuning (LoRA/QLoRA) on Gemma-2 and Llama architectures, combined with extensive data augmentation, pseudo-labeling, and knowledge distillation from larger foundation models. Successful strategies consistently emphasized inference optimization (quantization, dynamic batching, TTA) and strategic model ensembling to bridge the gap between training capabilities and competition scoring.",
+  "competition_flows": [
+    "Loading raw data, augmenting with external datasets, formatting with left-truncation, fine-tuning via LoRA/QLoRA, and generating predictions with TTA/optimized quantization",
+    "Merging external data, post-pretraining large models, distilling logits to Gemma-2-9B via LoRA, averaging 5-fold LoRA layers, and applying 8-bit GPTQ + TTA",
+    "Deduplicating/augmenting raw data, three-stage fine-tuning (initial, pseudo-labeling, final), and ensembling with tuned ratios/input swapping",
+    "Pre-training on reward data, fine-tuning on competition data, ensembling swapped-order models, and optimizing inference with dual-GPU splitting/quantization",
+    "Formatting data into custom templates, fine-tuning via QLoRA on reward backbones, and ensembling with length-sorted inference/response-flipping TTA",
+    "Filtering/formatting Kaggle & LMSYS data, fine-tuning via LoRA on Gemma2-9B-IT & Llama3-8B, and ensemble-predicting for submission"
+  ],
+  "data_reading": [
+    "JSON parsing of prompts and responses into turn-based text strings using `json.loads()`",
+    "Loaded as DataFrames (pandas implied) from Kaggle train files and LMSYS-Chat-1M dataset."
+  ],
+  "data_processing": [
+    "Left-truncation of long text sequences to preserve prompt context",
+    "Formatting raw JSON prompts/responses into turn-based strings with special tokens",
+    "Adding an external 33k deduplicated dataset",
+    "Applying test-time augmentation (TTA) with two different Gemma2 checkpoints",
+    "Merged external datasets with Kaggle training data",
+    "Split training data into 5 folds",
+    "Capped sequence length at 1024 during training and 2000 during TTA",
+    "Deduplication of 33k dataset to 21k and addition of external data",
+    "Input formatting using PAB/PAPB instructions",
+    "Full swap augmentation with gradient accumulation",
+    "Multi-format augmentation",
+    "Max sequence length capped at 4340",
+    "Window attention disabled for sm75 compatibility",
+    "Pre-training on public reward data with binary win/loss labels",
+    "Swapping response A/B order during training for diversity",
+    "Custom prompt formatting with XML-like tags without adding separators to vocabulary",
+    "Pseudo-label generation using vLLM with turn-based batching",
+    "Soft-labeling via baseline model ensemble",
+    "Filtering high train loss examples",
+    "Label smoothing for baseline models",
+    "Truncating conversations to first 2 and last 2 turns if exceeding 4 turns",
+    "Filtering external datasets for English and non-redacted rows",
+    "Extracting unique prompts and sampling pseudo-labeled pairs",
+    "Applied left-side truncation with max lengths for training and inference"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Gemma-2-9B-IT",
+    "Llama-3.1-405B",
+    "AutoModelForSequenceClassification",
+    "Llama-3-70B",
+    "Qwen2-72B",
+    "Gemma-2-27B-IT",
+    "ArmoRM-Llama3-8B",
+    "Pair-Preference-Model-LLaMA3-8B",
+    "FsfairX-Gemma2-RM-v0.1",
+    "Llama-3.1-8B-Instruct",
+    "LoRA"
+  ],
+  "frameworks_used": [
+    "HuggingFace Transformers",
+    "Axolotl",
+    "DeepSpeed",
+    "vLLM",
+    "flash-attn",
+    "Transformer Engine",
+    "xformers",
+    "Triton",
+    "H2O LLM Studio",
+    "bitsandbytes",
+    "PyTorch",
+    "ctranslate2"
+  ],
+  "loss_functions": [
+    "Distillation loss",
+    "Binary win/loss label"
+  ],
+  "cv_strategies": [
+    "5-fold cross-validation",
+    "StratifiedGroupKFold based on prompt with 20% validation split"
+  ],
+  "ensembling": [
+    "TTA with two Gemma2 checkpoints (no traditional ensembling)",
+    "Averaging LoRA layers across 5 folds + TTA",
+    "Average ensemble of Gemma-2-9B and ArmoRM-Llama3-8B (2:1 ratio) + AB-swapped TTA",
+    "Ensemble of two Gemma-2-9B models with swapped response orders for TTA",
+    "Length-sorted ensemble of two Gemma2-9B checkpoints + response-flipping TTA",
+    "Ensemble of Gemma2-9B-IT and Llama3-8B predictions"
+  ],
+  "insights": [
+    "Systematically tuning LoRA rank and alpha with a fixed learning rate yields predictable performance scaling, with rank>=16 being a critical threshold.",
+    "Left-truncating long text sequences preserves crucial prompt context and provides significant score improvements over right-truncation.",
+    "Increasing inference max tokens beyond training max tokens can boost performance without negatively impacting training stability.",
+    "Local validation metrics do not always correlate with leaderboard performance, as seen with synthetic data generation attempts.",
+    "Distillation from larger models is highly effective and promising, especially in competitions where inference constraints limit the use of massive models.",
+    "The cross-validation and leaderboard scores were highly consistent, indicating a robust and reliable validation strategy.",
+    "Full swap augmentation with gradient accumulation provides stable improvements over random swapping.",
+    "Multi-format input augmentation yields small but consistent validation gains.",
+    "Efficient attention implementations on sm75 may not support window attention, making it safer to disable.",
+    "Padding-free training via custom collators and cu_seqlens avoids wasted computation on pad tokens.",
+    "Pre-training on reward data significantly boosts fine-tuning performance, making pseudo-tagging and knowledge distillation unnecessary.",
+    "The amount of pre-training data is not crucial; using all available UltraFeedback data is sufficient.",
+    "Swapping response order during training and inference adds diversity and improves final scores.",
+    "Starting fine-tuning from a reward model rather than a chat model yields better results.",
+    "Batching pseudo-label generation by conversation turn count rather than token length significantly improves vLLM throughput.",
+    "Disabling softcapping in Gemma2 improves both CV and LB scores.",
+    "Pseudo-labeling is highly effective for score improvement but can alter validation behavior.",
+    "Training on response-swapped augmented data yields better generalization than relying solely on TTA at inference.",
+    "Merging LoRA weights with 8-bit quantization significantly accelerates inference without degrading model performance.",
+    "Dynamic batching based on token length is essential for fitting multiple models within strict notebook time limits."
+  ],
+  "critical_findings": [
+    "Using rank=1024 provided only a marginal +0.002 boost over rank=16, indicating diminishing returns for extremely high LoRA ranks in this setup.",
+    "Switching from QLoRA 4-bit training/inference to LoRA FP16 training with 8-bit inference yielded a 10% inference speedup without sacrificing accuracy.",
+    "Local validation showed promising logloss = 0.95 for synthetic data generated by Llama3.1-405B, but it failed to transfer to the public leaderboard.",
+    "Using XXXForSequenceClassification initialization causes high loss early on, requiring head re-initialization after model initialization.",
+    "Training 7B models on a single A100 80G is feasible with BF16 and Kahan summation, but 9B requires two A100s.",
+    "TTA was mistakenly omitted during pseudo-label generation, which the author explicitly notes as an error.",
+    "Models pre-trained on reward data outperform base and instruct versions when fine-tuned on competition data.",
+    "T4 GPUs in Kaggle kernels severely limit inference optimization, requiring specific quantization and batching strategies to run multiple models at scale.",
+    "Pseudo-labeling caused a break in the CV/LB correlation, lowering CV scores despite LB improvements.",
+    "Llama 3.1 performed worse than Llama 3.",
+    "Gemma2-27B could not be trained properly despite being a strong candidate.",
+    "Predicting the model as an auxiliary loss did not help.",
+    "Response swap TTA initially outperformed training on augmented data on the LB, but combining pseudo-label training with model ensembling ultimately improved the final score.",
+    "Using 8-bit quantization instead of 4-bit avoided the score drop typically associated with aggressive quantization while still providing a speedup."
+  ],
+  "what_did_not_work": [
+    "Using Llama3.1-405B as a judge to generate synthetic training data via few-shot prompting failed to improve the LB score despite strong local validation results.",
+    "Initial attempts to train gemma-2-27b failed until batch size was increased to 80 and gradient clipping was disabled.",
+    "TTA was not applied when generating pseudo labels, which the author explicitly calls out as a mistake.",
+    "Predicting the model as an auxiliary loss did not help.",
+    "Llama 3.1 underperformed compared to Llama 3.",
+    "Gemma2-27B could not be trained properly.",
+    "ctranslate2 provided lower throughput than vLLM.",
+    "Ultrafeedback dataset did not improve results over the ORPO DPO dataset."
+  ],
+  "notable_individual_insights": [
+    "rank 16 (16th Place - So Close to Gold Medal \ud83d\ude04): Left-truncating long text sequences preserves crucial prompt context and provides significant score improvements over right-truncation.",
+    "rank 1 (1st Place Solution \u27a1\ufe0f Distill is all you need\ud83d\udd25\ud83d\udd25\ud83d\udd25): Distillation from larger models is highly effective and promising, especially in competitions where inference constraints limit the use of massive models.",
+    "rank 5 (5th Place Solution: Team Danube): Pre-training on reward data significantly boosts fine-tuning performance, making pseudo-tagging and knowledge distillation unnecessary.",
+    "rank 3 (3rd Place Solution): Starting fine-tuning from a reward model rather than a chat model yields better results.",
+    "rank 2 (2nd place solution): Full swap augmentation with gradient accumulation provides stable improvements over random swapping.",
+    "rank 9 (9th Place Solution): Training on response-swapped augmented data yields better generalization than relying solely on TTA at inference."
+  ]
+}

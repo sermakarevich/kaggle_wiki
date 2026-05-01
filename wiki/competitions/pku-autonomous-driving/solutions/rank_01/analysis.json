@@ -1,0 +1,75 @@
+{
+  "summary": "The author secured 1st place by adapting a Keras Hourglass CenterNet architecture for 3D object detection, focusing on robust data augmentation and metric-driven post-processing. Key technical choices included a perspective transform to normalize object scales and cover outliers, regression of 6 degrees of freedom, and a coordinate reference layer to capture location-dependent features. Training utilized focal loss for heatmaps and Huber loss for regression, with a heavy emphasis on camera rotation augmentation to mitigate overfitting on a limited dataset. Inference combined test-time augmentation and weighted blending of six models, followed by extensive metric probing that revealed translation and rotation sensitivities, guiding final post-processing steps.",
+  "extensive_summary": "## Network Architecture & Core Design\nThe solution builds on a **keras hourglass centernet** backbone, modified to regress 6 DoF (yaw, cos(pitch), sin(pitch), rot_pi(roll), x, y, z, distance). A coordinate reference layer was introduced to ensure that identical features at different spatial locations yield distinct predictions, paired with random cropping during training.\n\n## Perspective Transform & Data Augmentation\nA custom perspective transform was applied to reduce the scale gap between distant (small) and near (large) cars while enclosing more outliers without expanding the image dimensions. Data augmentation heavily relied on h-flip, 3-axis rotation, color jitter, noise, and blur. The author emphasizes that **camera rotation** is the most critical augmentation, as the small training set (4001 images) makes the model highly prone to overfitting without it.\n\n## Training Strategy\nTraining employed **focal loss** for the heatmap branch and **Huber loss** for the regression branch, optimized with Adam. The learning rate was manually decayed from 10^-3.5 to 10^-5.5 over ~0.4M iterations. A multi-stage training schedule cycled through full network, partial network, and head-only phases, with dynamic input sizes and batch sizes per iteration. Six models were trained using two head types and three distinct perspective transforms.\n\n## Inference & Metric Probing\nInference utilized TTA via flips and multiple transformations, followed by a weighted average of the six model predictions after aligning them to a shared coordinate system. The author conducted extensive metric probing, discovering the metric is confidence-independent and highly sensitive to translation and rotation. This led to targeted post-processing: replacing instance roll with global roll, shifting X coordinates by 2 pixels, dropping cars near X=0, and removing duplicates.",
+  "rank": 1,
+  "competition_flow": "Raw images undergo perspective transformation and heavy rotation/color augmentation, are fed into a Keras Hourglass CenterNet trained with focal and Huber losses, then decoded with TTA and model blending, and finally refined via metric-probing-driven post-processing before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "h-flip",
+    "3-axis rotation",
+    "color jitter",
+    "noise",
+    "blur",
+    "perspective transform to normalize object scales and cover outliers",
+    "random crop during training",
+    "test-time augmentation via flips and multiple transformations"
+  ],
+  "features_engineering": [],
+  "models": [
+    "keras hourglass centernet",
+    "regression head for 6 DoF"
+  ],
+  "frameworks_used": [
+    "keras"
+  ],
+  "loss_functions": [
+    "focal loss",
+    "Huber loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Weighted average of six model predictions (2 head types \u00d7 3 transforms) after aligning them to a common coordinate system, combined with TTA via flips and multiple transformations.",
+  "insights": [
+    "Camera rotation augmentation is essential to prevent overfitting on small datasets.",
+    "The evaluation metric is confidence-independent and highly sensitive to translation and rotation, necessitating metric probing for effective post-processing.",
+    "Adding a coordinate reference layer allows the model to learn location-dependent features effectively."
+  ],
+  "critical_findings": [
+    "Shifting X coordinates by a few pixels significantly changes the LB score, revealing the metric's sensitivity to translation and leading to a hypothesis of normalized error with adaptive thresholds.",
+    "The metric treats angles \u03b8 and \u03b8+2\u03c0 differently, making global roll prediction crucial for score improvement.",
+    "XY bias and car type features were found to be detrimental and were ultimately discarded."
+  ],
+  "what_did_not_work": [
+    "XY bias results",
+    "Car types features"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/see--/keras-centernet",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CenterNet Baseline",
+      "url": "https://www.kaggle.com/hocop1/centernet-baseline"
+    },
+    {
+      "description": "Augmented Reality",
+      "url": "https://www.kaggle.com/ebouteillon/augmented-reality"
+    },
+    {
+      "description": "metrics evaluation script",
+      "url": "https://www.kaggle.com/its7171/metrics-evaluation-script"
+    },
+    {
+      "description": "rotation augmentation details",
+      "url": "https://www.kaggle.com/outrunner/rotation-augmentation"
+    },
+    {
+      "description": "inference details",
+      "url": "https://www.kaggle.com/outrunner/autonomous-driving-1st-place-solution-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pku-autonomous-driving/discussion/127037"
+}

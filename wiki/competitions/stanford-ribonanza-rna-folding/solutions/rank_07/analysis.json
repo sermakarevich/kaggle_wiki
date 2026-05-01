@@ -1,0 +1,62 @@
+{
+  "summary": "The team developed a transformer-based solution for RNA folding prediction by directly integrating base-pairing probability (bpp) data into the model architecture rather than treating it as a simple auxiliary output. They experimented with four architectural modifications: bpp injection into the attention matrix, bpp-based token mixing via matrix multiplication, learnable attention bias from a convolutional stream, and a dual-stream attention boosting mechanism. The dual-stream setup proved most effective, drastically accelerating convergence and improving validation scores. The pipeline relied on sequence-similarity-based data splitting, error-weighted loss functions, pseudo-labeling, and targeted fine-tuning on external RNA data.",
+  "extensive_summary": "## Architectural Innovations\nThe authors explored four distinct ways to integrate base-pairing probability (bpp) data into a transformer backbone. The first approach, **bpp injection**, adds bpp logits directly to the attention matrix, gradually attenuating the injection in later layers to allow the model to develop missed interactions. A critical modification was replacing the standard MLP with a masked 1D x5 convolution for neighboring token mixing. The second approach, **bpp mixing**, uses matrix multiplication modules to mix tokens based on bpp, structured as `bpp eterna -> conv -> transformer -> bpp rest mean -> conv -> transformer -> ss- as adj -> graph transformer`. The third, **matrix mixing**, applies a learnable attention bias from a convolutional stream with SE modules and ALIBI-like positional encoding, alternating 12 matrix mixing blocks with 12 regular transformer blocks. The fourth and most successful approach, **dual stream**, projects the attention state, applies a scaled tanh nonlinearity to stabilize training, and adds the result to the attention matrix for the next layer. All models used a transformer width of 384, head size of 64, and rotary positional encoding.\n\n## Training & Optimization\nTraining strategies varied slightly between sub-teams but shared core principles. The primary loss function was weighted by error: `w = 1/sqrt(1/6 + err.clip(100))`. They used AdamW with a learning rate of 5e-4, weight decay of 0.05, and cosine annealing with warmup. A key insight was using bpp computed for the correct nucleotide order during training and TTA, which provided a 10-15 bps CV boost. One sub-team incorporated a bin-based auxiliary loss and trained on samples filtered by SN criteria, masking the loss based on test SN. Another sub-team pre-trained the model via Masked Language Modeling (MLM) on 30M external RNA sequences before fine-tuning.\n\n## Data Strategy & Splitting\nThe team generated additional bpp sources (vienna_2, SS output, contrafold_2, rnaformerv1, rnafm) but found them nearly negligible compared to the organizer-provided bpp. They experimented with external EX data for fine-tuning, which improved CV and public LB by 5-10 bps but failed on the private LB and caused predictions near zero at sequence ends. To prevent data leakage, they split the data based on sequence similarity rather than randomly, excluding any train data overlapping with the test set. The validation set contained ~20k samples passing the SN criterion.\n\n## Final Submission\nThe final submission combined approximately 20 models generated through a multi-stage pipeline: initial 4-fold training, fine-tuning on external data with 10x oversampling, fine-tuning on noise-free samples, and pseudo-labeling corrections based on inverse error weighting. The dual-stream single model achieved 0.14292 private LB, while the ensemble reached 0.14189 private and 0.13604 public LB.",
+  "rank": 7,
+  "competition_flow": "Raw RNA sequences and organizer-provided bpp are fed into a modified transformer with bpp-integrated attention mechanisms, trained via a multi-stage pipeline involving sequence-similarity-based CV splits, error-weighted loss, pseudo-labeling, and external data fine-tuning, culminating in an ensemble of ~20 models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Generated additional bpp sources (vienna_2, SS output, contrafold_2, rnaformerv1, rnafm) but found negligible improvement over organizer bpp.",
+    "Split data based on sequence similarity to avoid leaks, excluding train-test overlaps.",
+    "Filtered validation set to ~20k samples passing SN criterion.",
+    "Applied flip augmentation for both training and TTA.",
+    "Computed bpp for the correct nucleotide order during training and TTA.",
+    "Fine-tuned on external EX data with 10x oversampling.",
+    "Filtered training samples by SN(DMS) == 1 or SN(2A3) == 1 and masked loss based on test SN.",
+    "Corrected train data weighting GT and PL based on inverse error."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Transformer",
+    "masked Conv1D",
+    "dual stream transformer",
+    "matrix mixing transformer",
+    "graph transformer",
+    "2D Ushape models"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "w = 1/sqrt(1/6 + err.clip(100))",
+    "bin based auxiliary loss",
+    "cross-entropy loss",
+    "loss *= torch.log(1.1 + snr) / 2"
+  ],
+  "cv_strategy": "Sequence similarity-based split excluding train-test overlaps, with a validation set of ~20k samples passing the SN criterion.",
+  "ensembling": "Final submission combines ~20 models via weighted averaging, incorporating pseudo-labels corrected by inverse error weighting and fine-tuned on external data and noise-free samples.",
+  "insights": [
+    "Integrating bpp directly into the attention matrix or as a separate stream drastically accelerates convergence compared to using it as an auxiliary output.",
+    "Replacing the standard MLP with a masked 1D convolution for token mixing is critical for performance.",
+    "Using bpp computed for the correct nucleotide order during training and TTA provides a significant 10-15 bps CV boost.",
+    "Sequence similarity-based data splitting prevents leakage and improves generalization over random splits."
+  ],
+  "critical_findings": [
+    "Fine-tuning on external EX data improved CV and public LB by 5-10 bps but provided no boost on the private LB and caused predictions to collapse near zero at sequence ends.",
+    "Additional bpp sources yielded nearly negligible improvement compared to the single bpp provided by the organizers.",
+    "Small batch size (16) performed better than larger batches, though the exact reason remained unidentified."
+  ],
+  "what_did_not_work": [
+    "EX data fine-tuning failed on private LB",
+    "Additional bpp sources gave negligible improvement",
+    "MLM on 30M external RNA sequences",
+    "EMA, AWP, Floyd-warshall distance matrices",
+    "2D Ushape models"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "External EX data discussion",
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/454397"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460190"
+}

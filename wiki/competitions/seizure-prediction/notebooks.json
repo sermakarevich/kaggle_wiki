@@ -1,0 +1,148 @@
+{
+  "overall_summary": "The community's top-voted notebooks for this EEG seizure prediction competition primarily establish baseline pipelines that convert raw `.mat` time-series signals into 2D spectrogram representations for standard CNN architectures. Alongside these deep learning baselines, several notebooks explore alternative feature extraction strategies, including wavelet-based entropy metrics and fractal dimension analysis, while others focus on GPU-accelerated signal processing and rigorous data validation. Collectively, they emphasize bridging physiological signal processing with computer vision techniques, highlighting the limitations of raw visual inspection and the necessity of careful normalization and holdout validation schemes.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "tutorial",
+    "feature_engineering"
+  ],
+  "competition_flows": [
+    "Loads `.mat` EEG files, validates data structure and electrode consistency, visualizes raw traces and statistical aggregates, and generates spectrograms to explore potential predictive features without training a final model.",
+    "Loads MATLAB EEG files for a single patient, converts 1-second segments into normalized spectrograms, trains a custom CNN on a fixed train/test split, and evaluates binary classification accuracy.",
+    "Loads `.mat` files containing EEG segments, extracts 1D time-series data, converts them into 2D spectrograms, shuffles and splits them into train/test sets, and trains a simple TensorFlow/Keras CNN for binary classification.",
+    "Loads raw EEG `.mat` files, converts them into spectrograms, trains a custom Conv2D-GRU model on a random train/validation split, and saves the resulting weights.",
+    "Loads MATLAB EEG segment files, converts 1-second time-series windows into normalized log-magnitude spectrograms, trains a custom CNN on a fixed train/test split, and evaluates binary classification accuracy.",
+    "Loads preictal EEG data from MATLAB .mat files, decomposes signals using wavelets, computes five distinct entropy metrics on the coefficients, and stacks them into a feature matrix.",
+    "Loads raw EEG .mat files for a single patient, computes 1-second STFT spectrograms, normalizes the features, trains a Keras CNN for 17 epochs, evaluates performance via AUC, and saves the trained model.",
+    "Loads raw EEG `.mat` files for a single patient, converts 1-second signal windows into normalized spectrograms, trains a custom CNN with a self-attention block on a fixed train/test split, and evaluates test accuracy.",
+    "Loads raw EEG .mat files, computes GPU-accelerated spectrograms, trains a custom CNN using TensorFlow and CuPy, and evaluates binary classification accuracy on a fixed holdout set.",
+    "Loads dog iEEG `.mat` files, computes STFT power spectra and sliding-window Higuchi fractal dimensions for preictal and interictal segments, and visualizes the results to compare signal characteristics."
+  ],
+  "data_reading": [
+    "Uses `scipy.io.loadmat` to load `.mat` files as dictionaries, filters keys containing `'_segment_'`, and extracts raw signal arrays, duration, sampling rate, and electrode names from nested dictionary/list structures.",
+    "Uses scipy.io.loadmat to read .mat files from the input directory.",
+    "Extracts raw EEG arrays by navigating nested MATLAB structure fields (e.g., data['interictal_segment_1'][0][0][0]).",
+    "Uses `scipy.io.loadmat` to read `.mat` files, then extracts raw EEG arrays by navigating nested dictionary/list structures (e.g., `data['interictal_segment_1'][0][0][0]`).",
+    "Uses `scipy.io.loadmat` to parse `.mat` files into dictionaries, extracting nested arrays containing EEG signal data, sampling frequency, and electrode names.",
+    "Loads .mat files using scipy.io.loadmat, extracting nested MATLAB array structures to access raw EEG time-series data.",
+    "Loads MATLAB .mat files using scipy.io.loadmat, then navigates the nested dictionary structure to extract the raw EEG signal array.",
+    "Loads .mat files using scipy.io.loadmat",
+    "Extracts nested numpy arrays containing EEG time-series data",
+    "Iterates through preictal and interictal segment files",
+    "Reads .mat files using scipy.io.loadmat, navigating nested dictionary structures to extract raw EEG arrays for specific patient segments.",
+    "Walks through `/kaggle/input` to collect file paths containing \"preictal\" and \"interictal\" with \"Dog\", then uses `scipy.io.loadmat` to parse `.mat` files and extracts EEG arrays by filtering dictionary keys for 'segment'."
+  ],
+  "data_processing": [
+    "Checks for data inconsistencies by verifying that total samples match duration multiplied by sampling rate.",
+    "Verifies consistent electrode counts and electrode names across all files within each subject directory.",
+    "Computes per-electrode maximum and minimum values aggregated across 10-second sub-segments for interictal and preictal data.",
+    "Generates spectrograms using `plt.specgram` with a fixed `NFFT=1024` and sampling rate extracted from the metadata.",
+    "Computes 1-second spectrograms using scipy.signal.spectrogram at 5000 Hz sampling rate.",
+    "Applies log1p transformation to magnitude spectra, followed by min-max normalization.",
+    "Shuffles the dataset, splits into 21,000 train and 600 test samples, reshapes inputs to (256, 22, 1), and one-hot encodes labels.",
+    "Converts 1D EEG signals to 2D spectrograms using `scipy.signal.spectrogram` (fs=5000, return_onesided=False), applies log scaling (`np.log1p`), normalizes by max value, reshapes to `(256, 22, 1)`, converts labels to one-hot encoding, and shuffles the dataset.",
+    "Epochs raw EEG segments into fixed-length windows (30 seconds), computes spectrograms using `plt.specgram`/`scipy.signal.spectrogram` with NFFT=1024 and 128 overlap, applies z-score normalization across frequency bins, and saves outputs as `.npy` files.",
+    "Splits raw EEG into 1-second windows, computes spectrograms, applies log1p scaling and max normalization, reshapes to (samples, 256, 22, 1), shuffles data, performs a fixed train/test split, and one-hot encodes labels.",
+    "Applies wavelet decomposition using pywt.wavedec with the db4 wavelet at level 4 to separate approximation and detail coefficients.",
+    "Rounds signal values to integers prior to entropy calculation to ensure discrete probability distributions.",
+    "Computes STFT on 1-second windows (5000 samples) with a Hamming window",
+    "Takes log1p of the magnitude",
+    "Normalizes all features by the maximum value of the training set",
+    "Shuffles the dataset",
+    "Performs a fixed train/test split (21000/600 samples)",
+    "Computes spectrograms every 1 second (5000 samples) using cusignal.spectrogram on GPU, applies log1p transformation, normalizes by maximum value, shuffles the dataset, splits into 21000 train and 600 test samples, reshapes to (256, 22, 1), converts labels to categorical format, and casts to float32.",
+    "Averages channels to compute a mean signal; computes STFT with fs=400 and nperseg=1000; calculates power spectral density; implements a sliding window for fractal dimension calculation; includes commented-out convolution-based low-pass filtering."
+  ],
+  "features_engineering": [
+    "Computes per-electrode maximum and minimum values aggregated across 10-second sub-segments for interictal and preictal data.",
+    "Generates spectrograms as an alternative feature representation to capture frequency-domain patterns.",
+    "Computes Shannon entropy, Sample entropy (r=0.2*std, m=2), Permutation entropy (order=3, delay=1), Renyi entropy (alpha=2), and Kraskov entropy (k=4 neighbors, KSG estimator) on each wavelet coefficient.",
+    "Stacks the resulting entropy values into a (n_samples, 5) feature matrix.",
+    "Higuchi Fractal Dimension computed over sliding windows; time-frequency power features extracted via STFT."
+  ],
+  "models": [
+    "Custom CNN (Sequential: Conv2D(32, 5x5, relu) -> Conv2D(32, 3x3, relu) -> MaxPooling2D(2x2) -> Dropout(0.25) -> Flatten -> Dense(32, relu) -> Dropout(0.5) -> Dense(2, sigmoid))",
+    "Custom 2D CNN (Conv2D, MaxPooling2D, Flatten, Dense)",
+    "Custom Conv2D-GRU hybrid network (Conv2d -> BatchNorm -> ReLU -> GRU -> Dropout -> Linear)",
+    "Custom Sequential CNN (Conv2D(32, 5x5) -> Conv2D(32, 3x3) -> MaxPooling2D(2x2) -> Dropout(0.25) -> Flatten -> Dense(32) -> Dropout(0.5) -> Dense(2))",
+    "Keras Sequential CNN (Conv2D + MaxPooling2D + Dropout + Dense)",
+    "Custom CNN with self-attention block"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "scipy",
+    "tensorflow",
+    "keras",
+    "torch",
+    "sklearn",
+    "scikit-learn",
+    "pywavelets",
+    "pyentrp",
+    "joblib",
+    "cupy",
+    "cusignal",
+    "hfda",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "binary_crossentropy",
+    "CrossEntropyLoss"
+  ],
+  "cv_strategies": [
+    "Fixed holdout split (21,000 train / 600 test) on shuffled data from a single patient.",
+    "Random 70/30 holdout split on a single patient's data without cross-validation.",
+    "Fixed holdout split (21000 train, 600 test samples)",
+    "holdout split (21000 train, 600 test)"
+  ],
+  "ensembling": [],
+  "insights": [
+    "Raw EEG traces and simple statistical aggregations do not reveal clear visual patterns distinguishing preictal from interictal states.",
+    "Electrode amplitude ranges vary significantly across subjects, making cross-subject comparison difficult.",
+    "Spectrograms were explored as a potential alternative representation for capturing frequency-domain seizure indicators.",
+    "Converting raw EEG time-series into spectrograms enables standard CNN architectures to effectively capture frequency-domain patterns for seizure prediction.",
+    "Log-transforming and min-max normalizing spectrogram magnitudes stabilizes the input distribution for neural network training.",
+    "A lightweight CNN with two convolutional layers and dropout provides a functional, reproducible baseline for binary EEG classification tasks.",
+    "Converting 1D EEG time-series into 2D spectrograms makes them suitable for standard 2D CNN architectures.",
+    "Raw `.mat` files require careful nested indexing to extract the actual signal arrays.",
+    "Simple CNNs can serve as effective baseline classifiers for seizure prediction tasks when paired with appropriate signal-to-image transformations.",
+    "Raw EEG `.mat` files store signal data, sampling rates, and electrode metadata in deeply nested dictionary structures that require careful indexing.",
+    "Converting raw time-series EEG segments into spectrograms provides a viable 2D representation for convolutional architectures.",
+    "A lightweight Conv2D-GRU model can serve as a functional baseline for seizure prediction when domain-specific EEG interpretation is limited.",
+    "Converting 1D EEG time-series into 2D spectrograms enables the use of standard CNN architectures for temporal frequency pattern recognition.",
+    "A shallow CNN with log-scaled spectrogram inputs can serve as a functional and interpretable baseline for binary seizure prediction tasks.",
+    "Using a fixed train/test split with a limited sample size demonstrates a quick validation workflow before implementing more complex cross-validation or patient-level splits.",
+    "Combining wavelet decomposition with multiple entropy measures can capture both frequency-specific and nonlinear temporal dynamics in EEG signals.",
+    "Entropy metrics like Kraskov and Permutation entropy are computationally efficient alternatives to traditional complexity measures for physiological data.",
+    "Stacking entropy values across wavelet coefficients creates a compact, model-ready feature representation that reduces raw signal dimensionality.",
+    "Converting raw EEG time-series to STFT spectrograms makes the data compatible with standard 2D CNN architectures.",
+    "Normalizing features using only training set statistics prevents data leakage during model evaluation.",
+    "A simple CNN with two convolutional layers and dropout can serve as an effective baseline for binary seizure prediction.",
+    "GPU-accelerated signal processing libraries like cusignal and CuPy can significantly speed up EEG spectrogram generation compared to CPU-based alternatives.",
+    "TensorFlow and CuPy require explicit type conversion (e.g., .get() to NumPy for to_categorical) to interoperate smoothly.",
+    "Converting raw EEG time-series into spectrogram images is a viable and straightforward approach for training CNNs on seizure prediction tasks.",
+    "Preictal EEG segments exhibit higher overall energy and distinct low-frequency spikes compared to interictal segments.",
+    "The Higuchi Fractal Dimension algorithm is highly sensitive to white noise, making raw unfiltered signals difficult to interpret for seizure detection.",
+    "Non-linear dynamical features like fractal dimension can reveal pre-seizure state changes that are not apparent in raw time-domain traces or standard spectral plots."
+  ],
+  "critical_findings": [
+    "Preictal measurements for human patients show electrode values clustering near zero, while dogs exhibit an alignment pattern that sharpens symmetry.",
+    "Data consistency checks confirmed sample counts match duration and sampling rate across all files.",
+    "Preictal data is significantly less abundant than interictal data, which prevents higher frequencies from averaging out and skews spectral comparisons.",
+    "Raw average fractal dimension across channels is excessively high due to noise sensitivity, necessitating filtering or channel averaging before reliable feature extraction."
+  ],
+  "what_did_not_work": [
+    "Visual inspection of raw traces and statistical aggregates did not yield clear predictive indications, prompting a pivot to sequence modeling.",
+    "Attempting to visually interpret EEG patterns or identify useful electrode differences failed due to the lack of montage information and limited neuroscience knowledge, prompting a shift to a direct deep learning approach.",
+    "Computing the Higuchi Fractal Dimension on raw, unfiltered EEG data yields excessively high values due to noise sensitivity, making direct seizure onset detection unreliable without prior smoothing or filtering."
+  ],
+  "notable_individual_insights": [
+    "votes 74 (American Epilepsy Society seizure; a playground): Raw EEG traces and simple statistical aggregations do not reveal clear visual patterns distinguishing preictal from interictal states.",
+    "votes 35 (American Epilepsy Society seizure prediction): Raw EEG `.mat` files store signal data, sampling rates, and electrode metadata in deeply nested dictionary structures that require careful indexing.",
+    "votes 24 (epilepsy-prediction-notebook): Combining wavelet decomposition with multiple entropy measures can capture both frequency-specific and nonlinear temporal dynamics in EEG signals.",
+    "votes 16 (Fractal Analysis on Dog iEEG data): Preictal EEG segments exhibit higher overall energy and distinct low-frequency spikes compared to interictal segments.",
+    "votes 9 (seizureCNN - timed - cupy cusignal): GPU-accelerated signal processing libraries like cusignal and CuPy can significantly speed up EEG spectrogram generation compared to CPU-based alternatives.",
+    "votes 9 (Fractal Analysis on Dog iEEG data): The Higuchi Fractal Dimension algorithm is highly sensitive to white noise, making raw unfiltered signals difficult to interpret for seizure detection."
+  ]
+}

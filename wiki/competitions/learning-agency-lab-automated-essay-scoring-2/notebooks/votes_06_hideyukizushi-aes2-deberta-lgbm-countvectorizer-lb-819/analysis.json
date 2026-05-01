@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a hybrid pipeline for automated essay scoring that combines deep learning embeddings with extensive hand-crafted linguistic and structural features. It loads raw essay text, extracts paragraph/sentence/word statistics, spelling error counts, and n-gram vectors, then augments them with meta-predictions from a DeBERTa-v3-large model. These features are fed into a LightGBM regressor trained with a custom quadratic weighted kappa objective. The workflow highlights how aligning the training loss with the evaluation metric and leveraging transformer outputs as meta-features can produce strong, reproducible baselines. Readers should take away the value of metric-aware training, strategic feature selection, and the effectiveness of stacking semantic and lexical signals for text scoring tasks.",
+  "purpose": "baseline",
+  "competition_flow": "Loads essay text data, extracts structural, lexical, and statistical features alongside DeBERTa meta-predictions, trains a LightGBM regressor with a custom quadratic weighted kappa objective using 15-fold cross-validation, and generates a final submission by averaging model predictions.",
+  "data_reading": [
+    "polars.read_csv for train/test CSVs; splits full_text into paragraphs using Polars string operations."
+  ],
+  "data_processing": [
+    "Lowercasing, HTML/URL/@word/number removal, whitespace collapsing, punctuation normalization; paragraph/sentence/word splitting and aggregation; TF-IDF and CountVectorizer vectorization; DeBERTa tokenization with padding and max length 1024."
+  ],
+  "features_engineering": [
+    "Paragraph/sentence/word length, count, and spelling error counts with threshold-based aggregations (max, min, mean, sum, quantiles, kurtosis); TF-IDF (3-6 grams) and CountVectorizer (2-3 grams) features; DeBERTa-v3-large OOF predictions as meta-features; pre-selected high-importance features loaded from pickle."
+  ],
+  "models": [
+    "DeBERTa-v3-large",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "lightgbm",
+    "scikit-learn",
+    "polars",
+    "spacy",
+    "nltk"
+  ],
+  "loss_functions": [
+    "custom quadratic weighted kappa objective (qwk_obj)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=15) for LightGBM; StratifiedKFold(n_splits=5) for DeBERTa-v3-large",
+  "ensembling": "Averages softmax probabilities from 5 DeBERTa-v3-large models to create meta-features, then averages predictions from 15 LightGBM models for the final submission.",
+  "insights": [
+    "Combining transformer meta-predictions with hand-crafted structural and lexical features can significantly enhance gradient boosting performance on text scoring tasks.",
+    "Using a custom differentiable approximation of the evaluation metric (quadratic weighted kappa) as the training objective aligns the model directly with the competition metric.",
+    "Careful feature selection and threshold-based aggregations help capture essay structure and writing quality without overfitting."
+  ],
+  "critical_findings": [
+    "The author notes that expanding contractions was tested but ultimately not used in the final pipeline.",
+    "High-importance features were pre-selected via pickle to reduce dimensionality and focus on the most impactful signals."
+  ],
+  "what_did_not_work": [
+    "The expandContractions function was implemented and tested but commented out/excluded from the final preprocessing pipeline."
+  ],
+  "source_url": "https://www.kaggle.com/code/hideyukizushi/aes2-deberta-lgbm-countvectorizer-lb-819",
+  "votes": 548
+}

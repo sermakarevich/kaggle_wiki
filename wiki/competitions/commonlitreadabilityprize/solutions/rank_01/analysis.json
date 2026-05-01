@@ -1,0 +1,90 @@
+{
+  "summary": "The author secured 1st place by leveraging a novel external data strategy combined with pseudo-labeling and sentence embeddings rather than relying on complex model architectures or extensive hyperparameter tuning. They compiled a large corpus of external texts, used Sentence-BERT to retrieve the most similar snippets for each training excerpt, and pseudo-labeled them using a RoBERTa-base model. After filtering the pseudo-labeled data based on standard error to match the training distribution, they fine-tuned multiple transformer models on both the pseudo-labeled and original data. The final submission was an ensemble of these models using ridge regression, with a single large ALBERT model trained on all data playing a crucial role.",
+  "extensive_summary": "## Background & Core Strategy\nAs a first-time Kaggle competitor, the author opted to compete by making smart use of external data instead of focusing on sophisticated model design or hyperparameter tuning. The approach was heavily inspired by recent NLP papers on data augmentation and self-training, particularly those from UKPLab and Facebook AI. The core idea was to augment the limited training set with relevant unlabeled external text, pseudo-label it, and use it to train stronger models.\n\n## External Data Selection & Pseudo-labeling\nThe author compiled a large corpus of external texts (SimpleWiki, Wikipedia, BookCorpus) and split them into snippets matching the length of the training excerpts. For each training excerpt, Sentence-BERT (specifically `paraphrase-MiniLM-L6-v2`) was used to generate embeddings and retrieve the five most similar external snippets via cosine similarity. A RoBERTa-base model was initially trained on the original training set to pseudo-label this external data. Later, pseudo-labeling was improved by using models from a community notebook. To ensure quality, the author filtered the pseudo-labeled samples by comparing their pseudo-label scores against the standard error of the original excerpts, keeping only samples that deviated within acceptable bounds to maintain the original distribution.\n\n## Model Training & Architecture\nThe training pipeline involved multiple stages. First, individual models were trained on the pseudo-labeled data for 1-4 epochs using low learning rates (7e-6 to 1e-5). Subsequently, these models were fine-tuned on the original training set using 6-fold cross-validation or bootstrapping. The final submission utilized an ensemble of ALBERT-xxlarge, DeBERTa-large, RoBERTa-large, and Electra-large. Notably, a single ALBERT-xxlarge model trained on the entire training set for 4 epochs without intermediate evaluation proved highly stable and contributed significantly to the winning score.\n\n## Ensembling & Alternative Approaches\nOut-of-fold (OOF) predictions were collected and used to train six Ridge regression models on new 6-fold splits of the OOF samples. The final submission combined two Ridge regression ensembles, a bootstrapped model, and the single ALBERT-xxlarge model using weighted averages, with weights determined by public leaderboard performance and intuition. Additionally, the author experimented with a purely sentence-embedding-based approach: generating pairs of original and pseudo-labeled excerpts, training a sentence embedding model on their score differences, and using cosine similarity to find the 20 most similar training samples for each test sample as features for a Ridge/BayesianRidge regressor. This alternative approach also yielded strong results.",
+  "rank": 1,
+  "competition_flow": "The pipeline compiles external text corpora, retrieves similar snippets via Sentence-BERT embeddings, pseudo-labels them using a RoBERTa-base model, filters by standard error, fine-tunes multiple transformer models on both pseudo-labeled and original data, and combines their out-of-fold predictions via Ridge regression ensembles for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "compiled external text corpus (SimpleWiki, Wikipedia, BookCorpus)",
+    "created text snippets matching training excerpt length",
+    "filtered pseudo-labeled data using standard error to match training distribution",
+    "applied backtranslation and word replacements (MASK token prediction) as noise/augmentation",
+    "applied dropout during student model training"
+  ],
+  "features_engineering": [
+    "cosine similarity between test and retrieved training samples",
+    "scores of the 20 most similar training samples used as features for Ridge/BayesianRidge"
+  ],
+  "models": [
+    "Sentence-BERT",
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "ALBERT-xxlarge",
+    "DeBERTa-large",
+    "Electra-large",
+    "paraphrase-MiniLM-L6-v2",
+    "Ridge regression",
+    "BayesianRidge"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "6-fold cross-validation, bootstrapping, new 6-fold splits on out-of-fold predictions for ensemble training",
+  "ensembling": "The final submission combined out-of-fold predictions from multiple transformer models and a single large ALBERT model using two Ridge regression ensembles and a bootstrapped model, aggregated via weighted averages determined by public leaderboard scores and intuition.",
+  "insights": [
+    "Leveraging external data and pseudo-labeling can effectively compensate for limited model tuning or hyperparameter optimization.",
+    "Frequent evaluation during pseudo-labeling rounds can lead to overfitting on validation folds, degrading leaderboard performance.",
+    "Training a single large model (ALBERT-xxlarge) on the entire dataset without intermediate evaluation can be highly stable and crucial for winning.",
+    "Ensemble weights can be effectively tuned using public leaderboard scores combined with intuition."
+  ],
+  "critical_findings": [
+    "Multiple rounds of teacher/student pseudo-labeling improved cross-validation scores but degraded the leaderboard score due to overfitting on validation folds.",
+    "A single ALBERT-xxlarge model trained on all training data without intermediate evaluation proved unexpectedly stable and was a key component of the winning submission."
+  ],
+  "what_did_not_work": [
+    "Multiple rounds of teacher/student pseudo-labeling improved CV but worsened LB scores due to overfitting on evaluation folds.",
+    "Introducing noise via backtranslation and word replacements (MASK token prediction) did not yield improvements."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/UKPLab/sentence-transformers",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/mathislucka/kaggle_clrp_1st_place_solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks",
+      "url": "https://arxiv.org/abs/1908.10084",
+      "arxiv_id": null
+    },
+    {
+      "title": "Augmented SBERT: Data Augmentation Method for Improving Bi-Encoders for Pairwise Sentence Scoring Tasks",
+      "url": "https://arxiv.org/abs/2010.08240",
+      "arxiv_id": null
+    },
+    {
+      "title": "Self-training Improves Pre-training for Natural Language Understanding",
+      "url": "https://arxiv.org/abs/2010.02194",
+      "arxiv_id": null
+    },
+    {
+      "title": "Self-training with Noisy Student improves ImageNet classification.",
+      "url": "https://arxiv.org/abs/1911.04252",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "readability-url-scrape",
+      "url": "https://www.kaggle.com/teeyee314/readability-url-scrape"
+    },
+    {
+      "description": "commonlit-two-models",
+      "url": "https://www.kaggle.com/andretugan/commonlit-two-models"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/discussion/257844"
+}

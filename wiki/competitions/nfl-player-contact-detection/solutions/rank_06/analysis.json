@@ -1,0 +1,42 @@
+{
+  "summary": "The authors developed a two-stage pipeline to detect player contact in NFL video data. Stage 1 processes cropped sequences of individual players from dual camera views using a 2.5D CNN and LSTM to predict individual contact and ground status. Stage 2 filters high-probability player pairs and trains a 2.5D CNN on cropped 9-frame sequences alongside a GBDT model on tracking features. The final submission combines this pipeline with a teammate's via a simple average ensemble.",
+  "extensive_summary": "## Pipeline Overview\nThe solution addresses the NFL Player Contact Detection competition by splitting the problem into two distinct stages, acknowledging that video and table data require different modeling approaches. Rather than forcing a unified architecture, the team optimized two independent pipelines and combined them via simple averaging.\n\n## Stage 1: Single Player Sequence Classification\nFor individual player analysis, the pipeline crops bounding boxes from all frames across two camera views (Endzone and Sideline). The helmet bounding boxes are expanded by a factor of 5 in height and width to capture surrounding context. Each input sequence consists of 5 frames per step, processed by a 2.5D CNN. The sequences are fed into an LSTM with a fixed sequence length of 128 steps, which truncates ~0.2% of positive samples that exceed this limit. Features from the two camera views are concatenated after the CNN backbone before entering the LSTM. This model outputs two probabilities: `prob_p` (probability of player-to-player contact) and `prob_g` (probability of player-on-ground contact). The ground contact predictions are used directly for the final submission, while `prob_p` serves as a filter for Stage 2.\n\n## Stage 2: Player Pairs Classification\nStage 2 focuses on identifying contact between pairs of players. Training samples are filtered using `prob_p > 0.145` and a spatial distance threshold of `1.6` between players. For each pair, the pipeline crops a 9-frame sequence centered on the two helmet bounding boxes, with the boxes explicitly drawn on the image to help the model localize the target pair. This cropped video data is fed into a 2.5D CNN. Additionally, a GBDT model is trained on hand-extracted features from `tracking.csv`. The pipeline achieved a CV score of `0.796`, which improved to `0.804` after ensembling with the other team's pipeline.",
+  "rank": 6,
+  "competition_flow": "Raw video frames and tracking CSV data are cropped into player and player-pair sequences, processed through a 2.5D CNN-LSTM and GBDT pipeline across two stages, and combined via simple averaging with a teammate's pipeline to produce the final contact detection submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Cropped helmet bounding boxes expanded 5x in height/width",
+    "Video sequences cropped to 5 frames per step (Stage 1) and 9 frames per step (Stage 2)",
+    "Concatenated dual-view features after CNN backbone",
+    "Drew bounding boxes on images to localize target pairs",
+    "Filtered Stage 2 training data using `prob_p > 0.145` and inter-player distance < `1.6`",
+    "Truncated sequences longer than 128 steps"
+  ],
+  "features_engineering": [
+    "Hand-extracted features from `tracking.csv` for the GBDT model"
+  ],
+  "models": [
+    "2.5D CNN",
+    "LSTM",
+    "GBDT"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "The author's pipeline was combined with a teammate's pipeline via a simple average ensemble to produce the final submission.",
+  "insights": [
+    "Different team approaches can be highly divergent, making individual pipeline optimization and simple averaging more effective than forcing a unified architecture.",
+    "Cropping and expanding bounding boxes around helmet detections significantly isolates relevant visual context for contact detection."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Teammate's solution writeup",
+      "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391620"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391723"
+}

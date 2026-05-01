@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved 3rd place in a Kaggle energy forecasting competition by implementing a LightGBM-based pipeline for both consumption and production targets. Key technical choices included training models with L1 loss, applying target transformations (absolute vs. relative normalization), and engineering temporal and weather-derived features with specific lag structures. The pipeline relied on a time-series validation scheme mimicking the test period, periodic online retraining, and LB-guided ensemble weight tuning to maximize final placement.",
+  "extensive_summary": "## Model Architecture & Training\nThe solution centers on LightGBM (LGBM) models trained with `l1 loss` for both consumption and production forecasting tasks. The author standardized hyperparameters across both tasks, utilizing 10,000 `num_estimators` during training. A core component of the pipeline was an online learning strategy, where models were retrained periodically (every 7 days for consumption, every 4 days for production) to adapt to incoming data. For the final inference phase, the author discarded pre-trained models and started fresh from February 1st.\n\n## Validation & Leaderboard Strategy\nRecognizing the test period spanned February to April 2024, the author mirrored this timeframe in validation using February to April 2023 data. The validation scheme employed a time-series expanding window approach: one month served as the validation set while all preceding data formed the training set. Features were retained only if they improved performance across all three validation months. Crucially, the author relied heavily on the public leaderboard score to guide ensemble selection, determine optimal `num_iterations`, and monitor submission latency, balancing performance gains against computational cost.\n\n## Feature Engineering & Target Transformations\nFeature sets were tailored separately for consumption (90 features) and production (77 features). The pipeline heavily leveraged `forecast weather` data, computing averages per county and datetime, and innovatively shifting these features by +/- 1 hour (`_-1hr`, `_+1hr`) to capture temporal dynamics. Time-related features like `hour`, `dayofweek`, `month`, and `week` were included, with a notable adjustment setting `dayofweek` to 7 during holidays to better reflect weekend behavior. Lag features comprised target values and daily percent changes spanning 2 to 14 days, alongside weekly averages like `target_mean` over the last 7 days. For the consumption model, lag production data divided by `installed_capacity` was added based on the hypothesis that production influences consumption asymmetrically.\n\n## Ensembling & Final Submission\nThe author employed distinct ensembling strategies per task. Consumption targets were modeled using both absolute and relative targets, with the relative target calculated as `(target - target_mean) / (target_mean + 1e-7)`. These were combined with weights of 0.4 (relative) and 0.6 (absolute). Production targets used two LightGBM models with different seeds, weighted equally at 0.5/0.5. Final submissions merged the consumption and production scores, with the author tracking the combined LB score to optimize placement in the final days.",
+  "rank": 3,
+  "competition_flow": "Raw time-series data was processed with temporal and shifted weather features, fed into LightGBM models trained with L1 loss and retrained periodically via online learning, then ensembled and calibrated against the public leaderboard to produce final consumption and production forecasts.",
+  "data_reading": [],
+  "data_processing": [
+    "Target normalization: absolute targets vs. relative targets calculated as `(target - target_mean) / (target_mean + 1e-7)`",
+    "Production target scaling: `target/installed_capacity`",
+    "Holiday adjustment: `dayofweek` feature set to 7 during holidays to match weekend behavior",
+    "Forecast weather shifting: aligning averages with preceding and next hour timestamps"
+  ],
+  "features_engineering": [
+    "Forecast weather averages per county and datetime",
+    "Shifted weather features (`_-1hr`, `_+1hr`)",
+    "Time-related features: hour, dayofweek, month, week",
+    "Lag features: target values and daily percent changes spanning 2 to 14 days",
+    "Weekly averages: `target_mean` of last 7 days",
+    "Lag production divided by `installed_capacity` for consumption model",
+    "`is_holiday` flag"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pvlib"
+  ],
+  "loss_functions": [
+    "l1 loss"
+  ],
+  "cv_strategy": "Time-series split using Feb-2023 to Apr-2023 as validation to match the Feb-2024 to Apr-2024 test period, employing an expanding window approach (one month as validation, all prior data as training) and relying on the public leaderboard score to guide feature retention and hyperparameter tuning.",
+  "ensembling": "Consumption forecasts were combined using a 0.6/0.4 weighted ensemble of absolute and relative LightGBM models, while production forecasts used a 0.5/0.5 weighted ensemble of two LightGBM models trained with different seeds; final submissions merged both scores based on LB performance.",
+  "insights": [
+    "Using relative targets normalized by weekly group averages significantly improved consumption forecasting compared to absolute targets.",
+    "Forecast weather features shifted by +/- 1 hour provided valuable signal over standard datetime averages.",
+    "Adjusting the dayofweek feature to 7 during holidays better captured weekend-like energy behavior patterns.",
+    "Relying on the public leaderboard score to tune ensemble weights and iteration counts was crucial for final placement."
+  ],
+  "critical_findings": [
+    "Lag production data divided by installed capacity positively influenced consumption predictions, suggesting an asymmetric causal relationship between production and consumption behavior.",
+    "Using exact individual forecast weather points for specific county/business/product_type pairs instead of averaged values provided useful ensemble variability, though time constraints limited its full exploitation.",
+    "Fitting power law functions to capture the relationship between target and surface_solar_radiation_downwards failed to yield benefits, highlighting the complexity of solar-energy interactions in this dataset."
+  ],
+  "what_did_not_work": [
+    "Sequential GRU models trained on daily data of 24 hours",
+    "Ensembling with XGBoost and CatBoost",
+    "Post-processing targets based on the absolute error of lag targets",
+    "Fitting power law functions for target and surface_solar_radiation_downwards relation",
+    "Developing separate models for each (county, is_business, product_type) pair instead of per county"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Competition discussion post revealing test period dates",
+      "url": "https://www.kaggle.com/competitions/predict-energy-behavior-of-prosumers/discussion/469293"
+    },
+    {
+      "description": "XGBoost starter notebook referenced by the author",
+      "url": "https://www.kaggle.com/code/rafiko1/enefit-xgboost-starter"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/predict-energy-behavior-of-prosumers/discussion/472754"
+}

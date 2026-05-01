@@ -1,0 +1,76 @@
+{
+  "summary": "The author achieved 8th place by combining multi-view segmentation with slice-level classification and a sequence model for study-level prediction. They leveraged bounding box annotations to create a balanced dataset and used pseudo-labeling to expand training data. A key technical choice was processing 2.5D slice triplets through an EfficientNet-B5, followed by a custom GRU-based sequence model with attention and 1D convolutions to aggregate slice features into final fracture predictions.",
+  "extensive_summary": "## Overview\nThe solution targets vertebral bone fracture detection by breaking the problem into segmentation, slice-level classification, and sequence modeling stages. The author emphasizes that bounding box annotations were overlooked by most competitors and used them to assign fracture labels across all slices of a patient, effectively balancing the dataset.\n\n## Sagittal & Axial Segmentation\nTwo Unet-B1 models were trained. The first performed binary segmentation on sagittal views to distinguish bone from background. Its weights were transferred to a second model trained on the same sagittal data with multi-class labels (C1-C7 and other bones). A separate Unet-B1 was trained on axial slices to predict bone ROIs and assign vertebrae labels per slice. These segmentation models were run on the entire dataset to generate bounding boxes for ROI cropping.\n\n## Data Preparation & Slice-Level Classification\nThe dataset was balanced by labeling all slices from patients with bounding box annotations as fractured=1, and all other slices as fractured=0. Non-fractured slices with labels 0 or 8 were removed, resulting in ~100,000 slices across 515 patients with ~7% positive labels. For classification, a 2.5D input was constructed by stacking `[slice-1, slice, slice+1]` as 3 channels. Images were cropped to the bone ROI and resized to preserve aspect ratio using `A.LongestMaxSize` and `A.PadIfNeeded`. An EfficientNet-B5 trained on 456x456 inputs achieved a slice-level AUC of .916, which was boosted to over .94 via pseudo-labeling on the remaining ~1500 patients.\n\n## Sequence Modeling\nSlice features were aggregated using a custom RNN pipeline. Inputs were padded to 64 slices per vertebrae group (BSx64x2048). Two bidirectional GRU layers fed into parallel Attention and Conv1D layers. Outputs were concatenated, reshaped to `(BS/7)x7x2048`, flattened, and passed through a linear layer to produce study-level predictions. This architecture ultimately yielded a .26 public and .26 private score.",
+  "rank": 8,
+  "competition_flow": "Raw slices are processed through sagittal and axial Unet-B1 segmentation models to assign vertebrae and extract bone ROIs, then fed into an EfficientNet-B5 for slice-level classification, followed by a GRU-based sequence model to aggregate features into study-level fracture predictions.",
+  "data_reading": [
+    "CSV files (`train_bounding_boxes.csv`, `train.csv`)",
+    "Slice images"
+  ],
+  "data_processing": [
+    "Balanced dataset by labeling all slices from patients with bounding box annotations as fractured=1 and others as fractured=0",
+    "Removed non-fractured slices with labels 0 or 8",
+    "Cropped bone ROIs using axial segmentation bounding boxes",
+    "Resized images to preserve aspect ratio using `A.LongestMaxSize` and `A.PadIfNeeded`",
+    "Constructed 2.5D inputs by stacking `[slice-1, slice, slice+1]` as 3 channels",
+    "Applied custom augmentations"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Unet-B1",
+    "EfficientNet-B5",
+    "Bidirectional GRU",
+    "Attention",
+    "Conv1D",
+    "Linear"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensembling was attempted but failed to improve public/private leaderboard scores; pseudo-labeling was used on the remaining ~1500 patients to boost slice-level AUC to over .94.",
+  "insights": [
+    "Leveraging bounding box annotations to assign fracture labels to all slices of a patient effectively balances the dataset.",
+    "Pseudo-labeling is valuable but should be restricted to slices with a high potential of being fractured to save resources.",
+    "RNNs are crucial for aggregating slice-level features into study-level predictions in this task."
+  ],
+  "critical_findings": [
+    "Most competitors overlooked using bounding box annotations to assign fracture labels to all slices of a patient, which was key to balancing the dataset.",
+    "Ensemble models did not translate CV improvements to leaderboard gains, likely due to difficulties in training RNNs.",
+    "Training the model directly at the study-level did not outperform slice-level training."
+  ],
+  "what_did_not_work": [
+    "Ensembling (CV improvements did not reflect on LB)",
+    "Auxiliary loss with bounding boxes (from last year's RSNA)",
+    "Direct study-level training (did not outperform slice-level training)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/harshitsheoran/rsna-2022-8th-place-1-sagittal",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/harshitsheoran/rsna-2022-8th-place-2-axial",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/harshitsheoran/rsna-2022-8th-place-3-fracture",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/harshitsheoran/rsna-2022-8th-place-4-study",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/harshitsheoran/8th-place-inference/",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread referenced for inference modifications",
+      "url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/193422"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/362669"
+}

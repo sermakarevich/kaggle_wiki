@@ -1,0 +1,106 @@
+{
+  "overall_summary": "The Outbrain Click Prediction competition focused on predicting ad click-through rates from massive, high-cardinality tabular and event data. Winning approaches heavily emphasized extensive feature engineering, temporal data leakage exploitation, and diverse model architectures, with top performers leveraging stacked ensembles, custom FFM implementations, and rigorous validation strategies to separate in-time and out-of-time distributions.",
+  "competition_flows": [
+    "Raw CSV files were merged and filtered in Python, then processed line-by-line in Scala to generate >5M features (CTR lags, user/item interactions, numerical transformations), which were fed into an FFM model trained with libffm using a custom MEAP early-stopping metric, with final predictions averaged over 5 runs.",
+    "Raw event and metadata logs were processed into high-cardinality hashed features and temporal flags, fed into a diverse set of L1 models (FFM, XGBoost, Keras, etc.), stacked into meta-predictions, and finally blended via geometric mean with bagged models for the submission.",
+    "Raw tabular data is processed to extract behavioral and confidence-based features, which are fed into a stacked ensemble of FFM and XGBoost models trained with pairwise ranking objectives, with leakage rows excluded during training and test data split temporally for independent optimization before final blending.",
+    "Raw data is processed using data.table in R, compressed via feature hashing, and fed into an FTRL online learner to produce predictions for submission.",
+    "Raw data is preprocessed using a custom pipeline inspired by an FTRL script to enable additional Vowpal Wabbit options, then trained with Vowpal Wabbit, with optional leak variables that can be toggled via script modification.",
+    "Raw interaction data was processed through GraphLab's recommendation engines and a custom metadata similarity pipeline, evaluated via cross-validation, with the best-performing popularity baseline submitted."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Filtered page_views.csv to relevant users to fit statistics in RAM",
+    "Numerical features handled via binning, log smoothing, or left as is",
+    "No hashing used; features seen >=10 times get unique IDs, unseen submission features dropped",
+    "Bucketed temporal leak features relative to display timestamps",
+    "Dropped documents with fewer than 80 occurrences",
+    "Computed log-transformed time differences between document creation and display",
+    "Created binary flags for past/future ad views and category/publisher matches",
+    "Temporal train/test split into present and future samples",
+    "Excluded data leakage rows during training and merged them later",
+    "Applied sample weights to upweight recent days in the future split",
+    "Applied feature hashing to compress high-cardinality categorical features",
+    "Used online learning to process large datasets in sequential chunks",
+    "Adapted preprocessing from an FTRL script to unlock additional Vowpal Wabbit options",
+    "Filtered training data to only positive interactions for item similarity experiments",
+    "Tested metadata similarity pipeline on a subset due to computational constraints"
+  ],
+  "features_engineering": [
+    ">5M features including CTR aggregations, time-based lags, user-item interaction counts, frequency counts, document/category/advertiser stats, and metadata encodings",
+    "Bucketed leak feature relative to display timestamp",
+    "Hashed competing ads per row",
+    "Hashed document/traffic_source click combinations per user",
+    "Hashed page view document sources",
+    "One-hour-after-clicks feature",
+    "ad_doc_category/doc_category interaction",
+    "Weekday/hour features",
+    "Log time differences between doc creation and display",
+    "Flags for past/future ad views",
+    "Same publisher/source/category/topic flags",
+    "Campaign overlap flags",
+    "Page view counts of each user and ad landing page",
+    "Impression counts for ad_id, landing document_id, campaign_id, and advertiser_id",
+    "Landing page and user confidence vectors",
+    "Inner dot products of document and user confidence vectors",
+    "XGB leaf for FFM feature",
+    "Immediate document viewed after click event",
+    "Feature hashing",
+    "Cosine similarity between web page and ad page metadata fields"
+  ],
+  "models": [
+    "FFM",
+    "LibFFM",
+    "light-ffm",
+    "Vowpal Wabbit",
+    "FTRL",
+    "Liblinear",
+    "XGBoost",
+    "Keras",
+    "Logistic Regression",
+    "SVC",
+    "Popularity Recommender",
+    "Item Similarity Recommender",
+    "Item Content Recommender",
+    "Factorization Recommender",
+    "Boosted Tree"
+  ],
+  "frameworks_used": [
+    "LibFFM",
+    "Scala",
+    "Python",
+    "Vowpal Wabbit",
+    "Liblinear",
+    "XGBoost",
+    "Keras",
+    "light-ffm",
+    "R",
+    "Rcpp",
+    "data.table",
+    "GraphLab"
+  ],
+  "loss_functions": [
+    "logloss",
+    "rank:pairwise"
+  ],
+  "cv_strategies": [
+    "Used a ~6M row validation subset sampled to match test distribution (2 future days, 50% common days / 50% future days rows) and a ~14M row training subset for fast iteration; no common/future days separation for L1 blend; no out-of-fold predictions used for L2 weight optimization."
+  ],
+  "ensembling": [
+    "Averaged predictions from the last 5 FFM model runs.",
+    "Final submission was a geometric mean blend of a meta-stack, bagged XGBoost, and bagged Keras model with weights chosen by leaderboard scores and intuition; the best single model was a 2x bagged custom FFM.",
+    "Stacked ensemble where FFM and XGBoost models form the first layer and feed into a second-layer XGBoost model, with leak information blended or merged back during prediction."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 4 (4th place solution): Integrating the competition metric (MEAP) directly into the training loop for early stopping is more effective than using standard logloss.",
+    "rank 4 (4th place solution): The model naturally learned data leaks, and explicitly removing them actually reduced precision.",
+    "rank 2 (2nd place solution | team brain-afk): Bucketing a temporal leak feature relative to the display timestamp significantly boosted performance.",
+    "rank 2 (2nd place solution | team brain-afk): Maintaining low correlation between separate meta-stacks provided valuable ensemble diversity.",
+    "rank 3 (3rd place solution): Splitting test data into present and future temporal groups and optimizing features and hyperparameters independently for each group significantly improved performance.",
+    "rank 3 (3rd place solution): Excluding data leakage rows during training and merging the leaked information later boosted single-model scores.",
+    "rank null (Takeaway for R users - 0.68 on laptop- FTRL, data.table and feature hashing): Feature hashing and FTRL together enable efficient model training on massive datasets without requiring high-end hardware."
+  ]
+}

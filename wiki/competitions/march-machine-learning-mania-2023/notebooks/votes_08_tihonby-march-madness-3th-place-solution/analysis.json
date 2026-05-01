@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook presents a 3rd place solution for the March Machine Learning Mania 2023 competition, demonstrating a complete pipeline for predicting men's and women's tournament game outcomes. It combines historical box score statistics, weighted multi-season aggregations, and logistic regression-derived team quality metrics as features for an XGBoost model. The author emphasizes the importance of feature stability across seasons and implements a custom Cauchy loss function during training. Post-processing involves spline calibration of raw score-difference predictions to win probabilities, followed by averaging across multiple random seeds. Readers should take away the value of time-aware feature engineering, the sensitivity of XGBoost results to version/hardware, and effective probability calibration techniques for tournament prediction.",
+  "purpose": "training",
+  "competition_flow": "Loads historical and tournament CSV data, engineers time-weighted team statistics and GLM-derived quality metrics, trains an XGBoost model with a custom Cauchy loss using time-based cross-validation, calibrates predictions with splines, and generates a merged submission file for men's and women's tournaments.",
+  "data_reading": [
+    "pd.read_csv on MNCAATourneyDetailedResults.csv, MNCAATourneySeeds.csv, and MRegularSeasonDetailedResults.csv (and corresponding women's datasets)."
+  ],
+  "data_processing": [
+    "Swaps home/away team columns to create symmetric T1/T2 features, encodes location as integers (-1, 0, 1), computes derived box score ratios (e.g., effective FG%, 3PT rate), aggregates stats by season/team using mean, normalizes features with Normalizer(norm='max'), and fills missing values with 0 or 0.2."
+  ],
+  "features_engineering": [
+    "Weighted 3-season rolling averages of team stats (current + 2 prior seasons with weights 3, 2, 1)",
+    "Logistic regression coefficients from regular season win/loss data normalized and exponentiated as team quality",
+    "Seed values and seed differences",
+    "Opponent-adjusted box score statistics"
+  ],
+  "models": [
+    "XGBoost (gbtree)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "xgboost",
+    "statsmodels",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "Custom Cauchy loss (gradient/hessian)",
+    "MAE (evaluation metric)"
+  ],
+  "cv_strategy": "Time-based split (train \u2264 2022, val = 2022) with 4 repeats of 5-fold KFold (shuffle=True), early stopping on MAE (25 rounds)",
+  "ensembling": "Averages predictions from 4 XGBoost models trained with different random seeds, applies UnivariateSpline calibration to map score differences to win probabilities, clips outputs to [0.025, 0.975], and merges men's/women's predictions based on submission ID format.",
+  "insights": [
+    "XGBoost results are highly sensitive to exact library versions and hardware, requiring specific versions for reproducibility.",
+    "Weighted historical aggregations stabilize team performance metrics across seasons.",
+    "Logistic regression on regular season data provides a robust baseline for team strength.",
+    "Spline calibration effectively converts raw model outputs into well-calibrated win probabilities."
+  ],
+  "critical_findings": [
+    "XGBoost predictions can differ by fractions of a percent depending on the exact version and device used, making exact replication on Kaggle's default environment challenging.",
+    "Unseen teams in the tournament require imputed quality values (default 0.2) to avoid NaNs during prediction."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/tihonby/march-madness-3th-place-solution",
+  "votes": 63
+}

@@ -1,0 +1,51 @@
+{
+  "summary": "The team developed an offline policy-based LLM agent for the LLM 20 Questions competition, focusing on a keyword guessing game. They constructed a curated keyword list, a question list, and a probability table mapping keywords to question-answer probabilities, all primarily generated using LLMs. During inference, the agent selects questions to minimize conditional entropy and guesses keywords via maximum likelihood, leveraging prior probabilities derived from LLM generation frequency. This approach balances recall and precision while managing computational constraints through model rotation and quantization.",
+  "extensive_summary": "## Overview & Core Strategy\nThe solution adopts an offline policy approach for the LLM 20 Questions competition. The authors recognized that while large language models (7\u20139B parameters) struggle with accurate guessing from 20 question-answer pairs, they perform reliably when answering single keyword-question pairs. To leverage this, they precomputed a keyword list, a question list, a probability table for all (keyword, question) pairs, and prior probabilities for keywords.\n\n## Answerer Component\nThe Answerer handles responses using a hybrid of rule-based logic and LLM majority voting. Rulebases capture specific patterns like letter start/end, containment, and dictionary order via regular expressions. For unanswerable questions, the system falls back to majority voting among three 4-bit quantized models: gemma-9B, llama3.1-8B, and mistral-7B. To stay within GPU memory limits, models are loaded and unloaded per inference, with an inference rotation strategy (ABC/CAB/BCA) reducing load/unload cycles from three to two per turn. The team initially tried token probability summation but found simple text-based majority voting more robust in noisy environments.\n\n## Guesser & Offline Policy\nThe Guesser drives the game strategy by selecting questions and making guesses. Question selection minimizes conditional entropy across possible answers, while keyword guessing uses maximum likelihood estimation. Both calculations incorporate prior probabilities for keywords. The team emphasized that the keyword list is critical; poor keywords hurt both question selection and final guesses. They evaluated list quality using a train/validation split of public keywords, testing WordNet descendants, WordNet neighbors, and ultimately LLM-generated lists (via ChatGPT and Gemini). LLM generation frequency strongly correlated with keyword precision, allowing them to set prior probabilities and filter keywords (threshold >= 2) to reach ~32,000 high-quality entries.\n\n## Data & Probability Table Construction\nThe question list (~1,000 entries) combined rule-based prompts, questions scraped from public replays, and LLM-generated questions. The probability table `p(question=\"yes\"|keyword)` was estimated by averaging outputs across four LLMs (gemma-9B, llama3.1-8B, mistral-7B, phi-3-small). Token probabilities for affirmative terms (\"yes\", \"right\", \"correct\") were summed to derive these values. vLLM was used to accelerate inference for most models, though gemma-9B faced OOM constraints.\n\n## Agent Alpha & Limitations\nBoth bots were equipped with an \"Agent Alpha\" capability using a combined vocabulary of ~173,000 words from WordNet and the Guesser's keyword list. The authors noted a regret regarding the Agent Alpha component: anticipating many competing bots with similar capabilities, they should have optimized the keyword list and prioritization logic more carefully to improve step efficiency in binary search matchups.",
+  "rank": 11,
+  "competition_flow": "The pipeline constructs a precomputed keyword list, question list, and keyword-question probability table using LLMs and WordNet, then runs an offline policy agent that iteratively selects entropy-minimizing questions and guesses keywords via maximum likelihood, while an Answerer component handles responses using regex rules and 4-bit quantized LLM majority voting.",
+  "data_reading": [],
+  "data_processing": [
+    "Keyword list filtered by LLM generation frequency threshold (>=2) and cleaned of non-object terms",
+    "Question list compiled from regex templates, public replays, and LLM generation",
+    "Probability table computed by averaging token probabilities across four LLMs",
+    "Model loading rotated to manage GPU memory constraints"
+  ],
+  "features_engineering": [],
+  "models": [
+    "gemma-9B",
+    "llama3.1-8B",
+    "mistral-7B",
+    "phi-3-small"
+  ],
+  "frameworks_used": [
+    "vLLM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The Answerer component uses majority voting across three 4-bit quantized LLMs (gemma-9B, llama3.1-8B, mistral-7B) to improve robustness in noisy environments.",
+  "insights": [
+    "LLMs with 7\u20139B parameters perform more reliably on single keyword-question pairs than on extended 20-turn histories.",
+    "LLM generation frequency strongly correlates with keyword precision, enabling effective prior probability estimation.",
+    "Text-based majority voting proved more robust than token probability summation in noisy environments.",
+    "Balancing keyword list recall and precision is critical, as poor keywords degrade both question selection and final guesses."
+  ],
+  "critical_findings": [
+    "LLM-generated keyword lists significantly outperformed WordNet-based approaches, suggesting the competition host likely used similar generation methods.",
+    "Win rates for pure LLM guessers were highly variable and heavily dependent on the specific paired answerer.",
+    "Prioritizing likely words based on prior probabilities and refining the Agent Alpha vocabulary would have significantly improved step efficiency in binary search matchups."
+  ],
+  "what_did_not_work": [
+    "Summing token probabilities for model outputs performed worse than simple text-based majority voting.",
+    "Starting with only ~1,000 questions limited performance, as the bot frequently resorted to coarse 'startswith' questions due to a lack of finer-grained options.",
+    "Insufficient optimization of the Agent Alpha vocabulary and prior probability prioritization hurt step efficiency in binary search matchups."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Statistics on pure LLM guesser win rates by @lohmaa",
+      "url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/529683"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/529931"
+}

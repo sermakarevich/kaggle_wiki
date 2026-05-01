@@ -1,0 +1,57 @@
+{
+  "summary": "The author achieved 5th place using a single-model strategy for a contrail segmentation competition. They trained five variants combining an EfficientNetV2L backbone with either a standard 2D UNet or customized 3D UNets, processing single or multiple satellite frames at varying resolutions. A critical technical insight involved correcting a spatial misalignment between input images and ground truth masks before applying geometric augmentations. The final pipeline leveraged multi-target learning with weighted BCE and Dice loss, optimized with Lion, and heavily relied on TTA8 and model ensembling to secure the final score.",
+  "extensive_summary": "## Solution Overview\nThe author focused on a single-model approach that ultimately placed 5th on the private leaderboard. The core architecture combined an EfficientNetV2L backbone with either a standard 2D UNet or customized 3D UNets. Five distinct model variants were trained, varying in input resolution (256x256, 480x480, 512x512, 768x768) and frame count (single frame vs. 5 or 8 frames). For the 3D UNet variants, the same encoder was applied per frame, with encoder outputs combined via Conv3D at each level before passing through a UNet decoder.\n\n## Data Handling & Augmentation\nThe pipeline processed multi-band satellite imagery, utilizing `human_pixel_masks.npy` and `human_individual_masks.npy` as targets. A critical preprocessing step involved correcting a spatial shift between the input images and ground truth masks. The author discovered that applying flips or rotations without alignment caused rapid overfitting and degraded performance. By applying a specific alignment offset (x=0.408, y=0.453), geometric augmentations like LR/UD flips and 90-degree rotations became effective. Additional augmentations included channel/pixel noise, random frame dropout (for multi-frame models), and random cropping.\n\n## Training Strategy & Loss\nTraining employed a multi-target approach: a 1-channel sigmoid target (75% weight) and a 5-channel softmax target (25% weight) representing labeler agreement levels. The optimization combined weighted binary cross-entropy and Dice loss, using the Lion optimizer. The author noted that while using all spectral bands provided a marginal gain, it increased complexity and inference time without justifying the trade-off. Similarly, integrating transformers into the UNet decoder improved context but underperformed compared to the pure UNet baseline, likely due to the lack of pretraining.\n\n## Inference & Ensembling\nFinal predictions heavily relied on Test-Time Augmentation (TTA8), which the author emphasized as crucial for score improvement (0.005\u20130.01 gain). The five trained models were ensembled with TTA8 to produce the final submission.",
+  "rank": 5,
+  "competition_flow": "Raw multi-frame satellite imagery and mask annotations are aligned and augmented, then fed into five EfficientNetV2L-based 2D/3D UNet models trained with a weighted BCE+Dice loss and Lion optimizer, followed by TTA8 and model ensembling to generate the final segmentation masks.",
+  "data_reading": [],
+  "data_processing": [
+    "Spatial alignment correction (x=0.408, y=0.453) to fix mask shift",
+    "LR/UD flips, 90-degree rotations, channel/pixel noise, random frame dropout, random cropping",
+    "Multi-target encoding: 1-channel sigmoid (75% weight) and 5-channel softmax (25% weight) for labeler agreement"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetV2L + UNet",
+    "EfficientNetV2L + customized 3D UNet 1",
+    "EfficientNetV2L + customized 3D UNet 2",
+    "EfficientNetV2L + customized 3D UNet 3"
+  ],
+  "frameworks_used": [
+    "keras"
+  ],
+  "loss_functions": [
+    "weighted binary cross entropy",
+    "dice loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The five trained models were ensembled with TTA8 (flip LR, flip UD, rotate 90) to produce the final submission, with TTA8 noted as critical for score improvement.",
+  "insights": [
+    "Aligning images and masks before applying geometric augmentations is critical to prevent overfitting and performance degradation.",
+    "TTA8 significantly boosts performance, improving the score by 0.005\u20130.01.",
+    "Multi-target learning with weighted sigmoid and softmax outputs effectively leverages both pixel-level and labeler-agreement annotations."
+  ],
+  "critical_findings": [
+    "The ground truth masks are shifted to the bottom right relative to the input images, requiring a specific alignment offset (x=0.408, y=0.453) to make flips and rotations valid.",
+    "Using all spectral bands yields only marginal gains while drastically increasing complexity and inference time.",
+    "Transformers in the decoder improve context but underperform compared to standard UNet decoders, likely due to the absence of pretraining."
+  ],
+  "what_did_not_work": [
+    "Random rotate",
+    "CoarseDropout",
+    "Dropout by channel"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/keras-team/keras",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion thread referenced for mask alignment issue",
+      "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/discussion/430479#2382723"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/discussion/430549"
+}

@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved a top 9 finish by combining a novel 2D CNN approach for CT scans with tabular models and a Bayesian Ridge Regression baseline. Instead of using 3D convolutions, they employed Concatenate Tile Pooling to aggregate features across selected CT slices, pretraining on lung-masked regions before finetuning on full images. They addressed the scarcity of data (~150 samples) by predicting percent fibrosis rather than absolute FVC, using a carefully initialized Laplace Log Likelihood loss for convergence. The final submission was an ensemble of these CT models, tabular neural networks, and Bayesian Ridge Regression, selected based on cross-validation performance.",
+  "extensive_summary": "## CT Model: Concatenate Tile Pooling\nGiven the limited dataset (~150 samples) and varying CT scan spacings, the author avoided 3D convolutions, noting they deteriorate performance when image dimensions are randomly stretched. Instead, they adapted their Concatenate Tile Pooling method to CT data. This technique assigns predictions to aggregated image tiles rather than individual layers, making it more robust to slice selection. To handle the small data size, the model was first trained on lungs masked using lungmask, then finetuned on original images to enable inference without external masking tools. The pipeline processed 64 layers of 256x256 images, clipping signal intensity to [-1024, 600], cropping non-square images, and correcting incorrect offsets. Standard augmentations (rotation, zoom, horizontal flip) and random layer selection (acting as 3D cutout) were applied.\n\n## Loss Function & Prediction Strategy\nThe author found that predicting the percent of affected volume was more reliable than absolute FVC given limited slides. They used Laplace Log Likelihood (LLL_loss) but introduced a custom initialization trick to ensure convergence: setting initial model outputs to closely approximate ground truth FVC using a derived formula involving full lung volume, week, and percent. This allowed the model to predict the slope and initial value of FVC decay linearly over time.\n\n## Tabular Models & Validation\nTabular models were trained with strict validation protocols to prevent data leakage, particularly regarding the percent feature. The author emphasized that percent should only be used if fixed to the first visit's value, with that visit excluded from training. Validation was constructed using the last 3 visits to mirror the competition metric. They also observed that the public leaderboard was skewed toward low FVC decay slopes, meaning techniques that artificially reduced slope artificially boosted public scores.\n\n## Final Submission\nThe final submission combined the CT models, tabular neural networks, and a Bayesian Ridge Regression baseline. The ensemble was selected by maximizing cross-validation performance, which surprisingly held up well despite a significant leaderboard shake-up, yielding a private/public LB score of 6.8385/6.8884.",
+  "rank": 9,
+  "competition_flow": "Raw CT scans and tabular visit data are preprocessed with lung masking, signal clipping, and cropping; a 2D CNN with Concatenate Tile Pooling predicts fibrosis metrics, which are combined with tabular neural networks and Bayesian Ridge Regression in a CV-optimized ensemble for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Lung masking with lungmask",
+    "Signal clipping at [-1024, 600]",
+    "Cropping non-square images",
+    "Correcting incorrect offsets",
+    "Resizing to 256x256",
+    "Selecting 64 layers",
+    "Pretraining on masked lungs then finetuning on original images",
+    "Standard augmentations (rotation, zoom, horizontal flip)",
+    "Random layer selection (tile cutout)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50",
+    "ResNet18",
+    "Tabular NN",
+    "Bayesian Ridge Regression"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "LLL_loss (Laplace Log Likelihood)",
+    "mloss"
+  ],
+  "cv_strategy": "Validation based on the last 3 visits (similar to competition metric), excluding the first visit when using the percent feature to prevent leaks.",
+  "ensembling": "Ensemble of CT models, tabular NN models, and Bayesian Ridge Regression, selected by maximizing cross-validation performance; the private LB submission was chosen despite a large leaderboard shake-up.",
+  "insights": [
+    "3D convolutions are poorly suited for CT scans with varying slice spacing.",
+    "Predicting percent fibrosis is more robust than absolute FVC with limited slices.",
+    "Initializing LLL loss outputs close to ground truth is critical for convergence.",
+    "Plotting raw data reveals critical preprocessing issues like incorrect offsets and non-square dimensions.",
+    "The percent feature must be carefully handled to avoid validation leaks."
+  ],
+  "critical_findings": [
+    "The public leaderboard was heavily skewed toward low FVC decay slopes, causing techniques that artificially reduced slope to inflate public scores.",
+    "Training on masked lungs then finetuning on full images enables fast inference without external masking tools at test time.",
+    "The final CV-selected ensemble surprisingly maintained its rank despite a massive leaderboard shake-up."
+  ],
+  "what_did_not_work": [
+    "The Concatenate Tile Pooling approach for CT models only achieved ~6.85/6.90 on the private/public LB, which the author explicitly states did not work well."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/JoHof/lungmask",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Concatenate Tile Pooling discussion",
+      "url": "https://www.kaggle.com/c/prostate-cancer-grade-assessment/discussion/169205"
+    },
+    {
+      "description": "OSIC Bayesian Ridge Regression kernel",
+      "url": "https://www.kaggle.com/jeabat/osic-bayesian-ridge-regression"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/osic-pulmonary-fibrosis-progression/discussion/189251"
+}

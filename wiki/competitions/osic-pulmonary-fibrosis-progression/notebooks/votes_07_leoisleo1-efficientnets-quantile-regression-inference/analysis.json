@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook demonstrates a hybrid inference pipeline that combines a vision model with a tabular quantile regression model to predict pulmonary fibrosis progression. It uses EfficientNetB5 to estimate a linear decay coefficient from DICOM chest scans alongside patient demographics, while a separate lightweight Dense network learns multiple quantiles from tabular features. The author shows how to handle DICOM data efficiently, implement a custom Keras Sequence for memory-safe inference, and apply quantile regression with a pinball loss. The notebook concludes by blending both model outputs to generate a final submission, highlighting practical GPU memory constraints during large-scale model blending.",
+  "purpose": "inference",
+  "competition_flow": "Loads DICOM images and tabular patient data, trains a tabular quantile regression model and runs inference with an EfficientNetB5 model to predict a linear decay coefficient, then blends both predictions to generate a final submission file.",
+  "data_reading": [
+    "pd.read_csv for train, test, and sample_submission CSV files",
+    "pydicom.dcmread for DICOM image files",
+    "os.listdir to iterate over patient-specific image directories"
+  ],
+  "data_processing": [
+    "DICOM pixel arrays divided by 2^11 and resized to 512x512, then converted to single-channel grayscale",
+    "Tabular features min-max normalized and Sex/SmokingStatus one-hot encoded",
+    "Custom Keras Sequence randomly samples images per patient during inference",
+    "Two specific patient IDs hardcoded as excluded/bad data",
+    "Competition metric sigma and delta clipped to 70 and 1000 respectively"
+  ],
+  "features_engineering": [
+    "Tabular: normalized Age, min_FVC, base_week, percent, week; one-hot encoded Sex and SmokingStatus",
+    "Image-derived: per-patient linear regression slope (decay coefficient) computed from training FVC vs Weeks, which the CNN predicts"
+  ],
+  "models": [
+    "EfficientNetB5 (with GlobalAveragePooling2D, GaussianNoise, Dropout, Dense(1) head)",
+    "2-layer Dense network (100, 100) with ReLU for quantile regression"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "efficientnet.tfkeras",
+    "sklearn",
+    "pydicom",
+    "cv2",
+    "pandas",
+    "numpy",
+    "tensorflow_addons"
+  ],
+  "loss_functions": [
+    "Pinball loss for quantiles (0.2, 0.5, 0.8) combined with competition metric (logC) via weighted lambda function"
+  ],
+  "cv_strategy": "KFold(n_splits=5) for the tabular model; 80/20 train/validation split for CNN validation",
+  "ensembling": "Averages predictions across 5 folds for the tabular model; applies a weighted blend of CNN and tabular outputs (0.25/0.75 for FVC, 0.26/0.74 for Confidence) to produce the final submission.",
+  "insights": [
+    "Predicting a single linear decay coefficient from images and tabular data simplifies time-series forecasting into a regression task.",
+    "Quantile regression with pinball loss effectively captures prediction uncertainty without requiring complex probabilistic architectures.",
+    "Blending vision and tabular models leverages complementary signals, improving robustness over either modality alone."
+  ],
+  "critical_findings": [
+    "Two specific patient IDs are hardcoded as excluded due to data quality issues.",
+    "Image inference is restricted to a narrow slice of available scans per patient (15% to 80% index) to stabilize predictions.",
+    "Sigma and delta in the competition metric are clipped to 70 and 1000 to prevent extreme penalties on outlier predictions."
+  ],
+  "what_did_not_work": [
+    "Attempting to blend EfficientNet B0 through B7 predictions in a single inference run failed due to out-of-memory errors."
+  ],
+  "source_url": "https://www.kaggle.com/code/leoisleo1/efficientnets-quantile-regression-inference",
+  "votes": 434
+}

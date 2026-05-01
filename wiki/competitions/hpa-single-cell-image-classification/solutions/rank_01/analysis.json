@@ -1,0 +1,49 @@
+{
+  "summary": "The author addresses weakly supervised cell labeling by developing the Fair Cell Activation Network (FCAN), an adaptation of Puzzle-CAM that mitigates CNNs' tendency to focus only on highly discriminative image regions, thereby improving cell-level recall. FCAN predictions are used to pseudo-label cells into five confidence levels, which train a Swin Transformer for fine-grained cell classification. The final solution ensembles both models, applies test-time augmentation, and implements a border-completeness post-processing step to suppress false positives on partially labeled edge cells. Key insights emphasize that vision transformers are highly effective for this task, but model size is less important than capturing relative pixel positions rather than relying on abstract ImageNet semantics.",
+  "extensive_summary": "The competition focuses on weakly supervised cell labeling in microscopy images, where a cell segmentation model is provided but standard weakly supervised detection methods are insufficient. Traditional CNN activations naturally concentrate on the most discriminative parts of an image, causing low recall for cell-level predictions. To solve this, the author introduces the Fair Cell Activation Network (FCAN), which modifies Puzzle-CAM by selecting cells instead of splitting the image into a grid, ensuring more uniform activation across instances.\n\nFCAN uses an EfficientNet-B0 backbone and optimizes a combined loss: `FocalLoss + SymmetricLovaszLoss + HardLogLoss` for classification, `ArcFaceLoss` for metric learning supervised by antibody-id, and `MSELoss` for regression. Training augmentations include flips, transposes, scales, rotations, and crops. A notable data augmentation strategy involves injecting high-confidence mitotic spindles into other images to generate synthetic positive samples, which directly boosted the score by 0.02.\n\nFor the second stage, cells are cropped using a segmentation model and resized to 128x128. The author relabels cells into five levels `[1.0, 0.75, 0.5, 0.25, 0]` using a rule that multiplies FCAN's image-level and cell-level probabilities. A Swin Transformer (`small_patch4_window7` with pretrained weights) is trained on these relabeled cells with `FocalLoss`. Inference applies TTA (default, flipud, fliplr, transpose) and multiplies FCAN image-level confidence with Swin cell-level confidence.\n\nThe final submission ensembles FCAN and Swin Transformer predictions via weighted average. Post-processing trains a lightweight EfficientNet-B0 model to predict cell completeness, reducing confidence for border cells to minimize false positives. The author notes that format differences (JPEG, PNG, 8/16-bit) have negligible impact, and while vision transformers excel here, larger models do not guarantee better results since relative pixel positioning matters more than abstract semantics for this specific task.",
+  "rank": 1,
+  "competition_flow": "Raw microscopy images are segmented to crop cells, then processed through a custom FCAN network to generate pseudo-labels that train a Swin Transformer for cell classification; final predictions are ensembled, augmented with TTA, post-processed for border completeness, and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Images resized to 512x512 for FCAN input.",
+    "Cells cropped using a provided segmentation model and resized to 128x128 for Swin Transformer.",
+    "Cells relabeled into 5 confidence levels [1.0, 0.75, 0.5, 0.25, 0] based on FCAN image/cell probability multiplication.",
+    "Training augmentations: flip, transpose, scale, rotate, crop.",
+    "Synthetic augmentation: adding high-confidence mitotic spindles to other images to generate positive samples.",
+    "Post-processing augmentation: randomly cutting out border areas to train a cell completeness model.",
+    "Test Time Augmentation (TTA): default, flipud, fliplr, transpose."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Fair Cell Activation Network (FCAN)",
+    "EfficientNet-B0",
+    "Swin Transformer (small_patch4_window7)",
+    "Border completeness model (EfficientNet-B0)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "FocalLoss",
+    "SymmetricLovaszLoss",
+    "HardLogLoss",
+    "ArcFaceLoss",
+    "MSELoss"
+  ],
+  "cv_strategy": "Held out 433 images from the public test set for validation. For Swin Transformer evaluation, mapped max cell confidence per image to image confidence and calculated MAP.",
+  "ensembling": "Weighted average of FCAN and Swin Transformer predictions, combined with TTA and a border-completeness confidence reduction step to suppress false positives on partially labeled edge cells.",
+  "insights": [
+    "FCAN effectively mitigates unfair CNN activation, significantly improving cell-level recall.",
+    "Vision transformers demonstrate strong capability for cell classification tasks.",
+    "Larger models do not guarantee better results here, as relative pixel positioning is more critical than abstract ImageNet semantics.",
+    "Image format differences (JPEG, PNG, 8-bit vs 16-bit) have negligible impact on performance."
+  ],
+  "critical_findings": [
+    "Adding high-confidence mitotic spindles to other images as synthetic positive samples boosted the score by 0.02.",
+    "Relabeling cells into 5 confidence levels based on FCAN outputs proved robust and insensitive to exact threshold choices.",
+    "Border cells often lack complete labeling from the host, so predicting cell completeness and down-weighting border confidence reduces false positives."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hpa-single-cell-image-classification/discussion/239001"
+}

@@ -1,0 +1,60 @@
+{
+  "summary": "This notebook demonstrates a production-ready ensemble pipeline for the ASL Signs competition, focusing on converting multiple TensorFlow models into a single optimized TFLite model for submission. It combines pre-trained dense networks, GRU-based architectures, and LSTM models, applying custom TensorFlow preprocessing layers to handle variable-length video frames and missing landmark coordinates. The author emphasizes robust validation strategies to prevent participant leakage and uses KerasTuner for hyperparameter optimization. Readers should learn how to structure a multi-model ensemble, handle NaNs in TF graphs, and deploy a complex inference pipeline efficiently on edge devices.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads raw CSV/parquet landmark data, applies custom TensorFlow preprocessing layers, feeds inputs into multiple pre-trained models, combines their predictions via weighted averaging, and exports the entire pipeline as a TFLite model for competition submission.",
+  "data_reading": [
+    "pd.read_csv for train.csv metadata",
+    "pd.read_parquet for landmark coordinate data",
+    "json.load for sign-to-prediction index mappings"
+  ],
+  "data_processing": [
+    "NaN-aware mean and standard deviation computation using custom TF operations",
+    "Symmetric padding to handle variable frame lengths",
+    "Resizing to fixed 15 frames",
+    "Optional Z-coordinate dropping",
+    "Row masking for empty landmark entries",
+    "Global standardization using distribution mean and std"
+  ],
+  "features_engineering": [
+    "Extraction of specific landmark subsets (lips, left/right hands, face, pose)",
+    "Per-segment and global mean/std statistics computation",
+    "Coordinate flattening and concatenation into fixed-length feature vectors"
+  ],
+  "models": [
+    "Dense networks with BatchNorm/Dropout/GELU",
+    "GRUModel (stacked GRU layers)",
+    "MSD (Multi-Scale Dense/Residual blocks)",
+    "LSTM (loaded from h5)",
+    "External pre-trained models loaded from Kaggle datasets"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "keras-tuner",
+    "lion-tf",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "tflite-runtime",
+    "mediapipe"
+  ],
+  "loss_functions": [
+    "sparse_categorical_crossentropy"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5) initially, then StratifiedGroupKFold(n_splits=7) grouped by participant_id to prevent signer leakage.",
+  "ensembling": "Combines predictions from five distinct model groups using weighted averaging (e.g., 0.25, 0.45, 0.3, 0.7, 0.3, 0.95, 0.05 multipliers), then converts the entire weighted inference graph into a single TFLite model for submission.",
+  "insights": [
+    "StratifiedGroupKFold by participant_id is essential to prevent data leakage from the same signer across train/validation splits.",
+    "Standard TensorFlow operations fail on NaN landmark coordinates, requiring custom masking and reduction functions.",
+    "Weighted ensembling of diverse architectures (FC, GRU, LSTM) significantly outperforms individual models.",
+    "KerasTuner's BayesianOptimization efficiently navigates dense network hyperparameters like layer size, dropout, and activation functions."
+  ],
+  "critical_findings": [
+    "Participant ID leakage is a critical pitfall; validation folds must be constructed to ensure no signer appears in both train and validation sets.",
+    "Left-handed and right-handed signers have distinct landmark usage patterns, requiring careful handling during feature extraction and fold construction.",
+    "TF's built-in resize and statistical functions cannot handle NaNs, necessitating tf.where masking before any tensor operations."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/aikhmelnytskyy/gislr-tf-on-the-shoulders-ensamble-v2-0-69",
+  "votes": 352
+}

@@ -1,0 +1,50 @@
+{
+  "summary": "The author achieved a 44th place ranking by prioritizing public leaderboard alignment over local cross-validation, given the small training set and distribution shift. They removed the signal trend, split the 800k-length signal into 250 segments, and extracted per-segment statistical features (mean, std, percentiles, range). Two LSTM-based architectures with attention mechanisms were trained across three data phases, with final predictions combined via weighted averaging.",
+  "extensive_summary": "The author notes that the training set is small and distributionally divergent from the private leaderboard, making local cross-validation unreliable. The core strategy is to fit the public leaderboard while strictly avoiding overfitting.\n\n## Feature Extraction & Processing\nThe raw signal (length 800,000) has its trend removed using a rolling mean over 20,000 points. The detrended signal is split into 250 segments. Instead of using 25th/75th percentiles, the author extracts mean, standard deviation, 0/1/50/99/100th percentiles, max range, and relative percentiles per segment. These are concatenated to form the feature vector. The author explicitly notes that the trend is useless for power line fault detection and that certain quantiles are redundant.\n\n## Model Architecture\nTwo LSTM variants are implemented in PyTorch. The first (`LSTM_softmax`) uses a bidirectional LSTM (2 layers, 80 units) followed by a custom attention layer and sequence max-pooling. The outputs are concatenated, passed through a linear layer (64 units), ReLU, dropout (0.1), and a final linear layer with sigmoid. The second (`LSTM_selfAttention_softmax`) inserts a self-attention layer after the LSTM before the sequence attention. Both use Adam optimizer and a LambdaLR scheduler decaying as 1/sqrt(epoch+1).\n\n## Training & Ensembling\nSix models are trained across three data phases (two models per phase). The final submission is a weighted average of the model predictions. The author emphasizes that fitting the public LB without overfitting is the competition's key, rather than chasing local CV scores.",
+  "rank": 44,
+  "competition_flow": "Raw power line signals are detrended via rolling mean, split into 250 segments, and summarized with statistical features before being fed into bidirectional LSTM models with attention mechanisms, whose predictions are weighted-averaged for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Detrending via rolling mean (window=20000)",
+    "Splitting 800k-length signal into 250 segments",
+    "Computing per-segment statistics (mean, std, 0/1/50/99/100 percentiles, max range, relative percentiles)",
+    "Concatenating features",
+    "Explicitly excluding 25th/75th percentiles and raw trend"
+  ],
+  "features_engineering": [
+    "Per-segment statistical aggregations: mean, standard deviation, 0/1/50/99/100th percentiles, max range, relative percentiles, and upper/lower std bounds (mean \u00b1 std)"
+  ],
+  "models": [
+    "LSTM_softmax",
+    "LSTM_selfAttention_softmax"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "BCELoss (reduction=\"sum\")"
+  ],
+  "cv_strategy": "Not explicitly stated; author notes local CV is unreliable due to distribution shift and focuses on fitting the public leaderboard.",
+  "ensembling": "Final predictions are combined via a weighted average of the two models per phase (six models total across three phases).",
+  "insights": [
+    "Local cross-validation is unreliable when the training distribution differs significantly from the private leaderboard; fitting the public LB without overfitting is the primary goal."
+  ],
+  "critical_findings": [
+    "The training set distribution is highly divergent from the private leaderboard, making standard local validation metrics misleading."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/qq563902455/VSB_Power_Line_Fault_Detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Mentioned as a reference for feature extraction methodology",
+      "url": "https://www.kaggle.com/braquino/5-fold-lstm-attention-fully-commented-0-694/data"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vsb-power-line-fault-detection/discussion/85163"
+}

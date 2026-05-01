@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook provides a step-by-step tutorial for implementing a custom Proximal Policy Optimization (PPO) agent in the Kaggle GFootball environment using TensorFlow/Keras. It demonstrates how to parse raw environment observations into structured entity and scalar tensors, then process them through a hand-coded multi-head self-attention transformer block. The author implements the complete PPO training loop from scratch, including generalized advantage estimation, parallel episode collection, and a custom surrogate loss with entropy regularization. Readers should take away how to adapt transformer architectures for RL state representations, structure a modular RL pipeline, and handle environment-specific observation parsing. The notebook also highlights practical challenges in RL training within constrained Kaggle compute environments.",
+  "purpose": "tutorial",
+  "competition_flow": "Parses GFootball environment observations into structured tensors, processes them through a custom transformer-based encoder, trains a PPO agent with parallel episode collection, and packages the trained model weights into a submission tar.gz file.",
+  "data_reading": [
+    "Uses kaggle_environments.make to instantiate the football environment, then accesses raw observation dictionaries (e.g., obs['players_raw'], obs['ball'], obs['score']) directly from the Gym-compatible environment step."
+  ],
+  "data_processing": [
+    "Custom OBSParser extracts left/right team player coordinates, directions, tired factors, yellow cards, active status, and roles into a (22, 8) units tensor.",
+    "Game state features (ball position/direction/rotation, owned team/player, scores, steps left, game mode, sticky actions) are flattened into a (31,) scalars tensor.",
+    "Both tensors are cast to float32 and normalized via LayerNormalization in the model."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Custom TransformerBlock with MultiHeadSelfAttention",
+    "UnitsEncoder",
+    "Shared encoder (Dense + LayerNorm + MaxPooling1D)",
+    "Actor network (softmax output for 19 actions)",
+    "Critic network (Dense(1) for value estimation)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy",
+    "pandas",
+    "gym",
+    "kaggle_environments",
+    "scipy",
+    "dill",
+    "seaborn",
+    "IPython"
+  ],
+  "loss_functions": [
+    "Custom PPO surrogate loss with clipping (LOSS_CLIPPING=2)",
+    "Entropy bonus (ENTROPY_LOSS=5e-3)",
+    "MSE loss for the critic"
+  ],
+  "cv_strategy": "Validation every 10 training steps using 2 collected episodes, tracking mean reward and saving the best validation policy.",
+  "ensembling": "",
+  "insights": [
+    "Transformer-based self-attention can effectively embed spatial/player relationships in RL state representations.",
+    "Separating entity features from global state improves model modularity.",
+    "GAE with normalized advantages stabilizes PPO training in discrete action spaces.",
+    "Parallel episode collection via threading improves data throughput during training."
+  ],
+  "critical_findings": [
+    "Parallel episode collection via threading fails due to locking issues in the Kaggle environment.",
+    "Loading TensorFlow and model weights causes timeout issues during inference/submission.",
+    "Training from scratch is extremely difficult and likely requires imitation learning or pre-training."
+  ],
+  "what_did_not_work": [
+    "ParallelEpisodeCollector gets locked due to environment constraints.",
+    "Training the agent from scratch without pre-training or imitation learning is noted as a very hard task that likely won't converge."
+  ],
+  "source_url": "https://www.kaggle.com/code/tchaye59/gfootball-ppo-agent",
+  "votes": 186
+}

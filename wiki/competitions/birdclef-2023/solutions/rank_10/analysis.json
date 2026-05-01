@@ -1,0 +1,73 @@
+{
+  "summary": "The author achieved 10th place in the BirdClef 2023 competition by training an ensemble of audio classification models using mel-spectrograms as input. A key innovation was a progressive pretraining strategy where models trained on one set of mel-spectrogram parameters were used as initializers for training on a different parameter set, significantly boosting performance. The pipeline leveraged multiple small and large backbones from the timm library, applied soft labels and aggressive augmentations like CutMix and MixUp, and utilized CPU acceleration via ONNX quantization and ThreadPoolExecutor for efficient inference.",
+  "extensive_summary": "## Data & Input Representation\nThe solution processes audio data into mel-spectrograms, carefully tuning the `n_fft`, `hop_length`, and `n_mels` parameters to control the input image dimensions. The author emphasizes that finding the right mel-spectrogram parameters is critical, as they directly dictate the input size and model performance.\n\n## Model Architecture & Training Strategy\nThe pipeline employs an ensemble of models built on various backbones from the `timm` library, including large architectures like `efficientnetv2_m`, `eca_nfnet_l0`, and `seresnext50`, alongside smaller ones like `efficientnet_v0`, `mnasnet_100`, `spnasnet_100`, `mobilenetv2_100`, and `resnet34`. Models are trained on 5-second clips. To handle multi-label targets, the author applies a soft labeling scheme where the primary label is set to 1.0 and the secondary label to 0.3. Training heavily relies on data augmentations such as Gaussian noise, background noise, pink noise, gain adjustment, CutMix, and MixUp.\n\n## Progressive Pretraining & Loss\nA core technical insight is the progressive pretraining approach. Instead of training directly on a target parameter set, the author trains models on multiple different parameter configurations, then loads the weights (excluding the first and last layers) as pre-trained initializers for the target configuration. This transfer of learned features across different mel-spectrogram settings proved highly effective. The models are optimized using a combination of `BCEWithLogits` and `BCEFocal2WayLoss`.\n\n## Inference & Optimization\nFor inference, the author converts models to ONNX format and applies model quantization to accelerate CPU execution. `ThreadPoolExecutor` is also utilized to parallelize inference tasks. The final ensemble combines 6 to 7 models across different backbones, using 1 or 2 folds per model to manage computational constraints. The author notes that model parameter count and architecture significantly impact CPU inference speed, independent of the base architecture type.",
+  "rank": 10,
+  "competition_flow": "Raw audio is converted into mel-spectrograms with tuned parameters, fed into an ensemble of timm backbones trained with soft labels and progressive pretraining, then optimized via ONNX quantization and ThreadPoolExecutor for CPU-accelerated inference and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "mel-spectrogram extraction with tuned n_fft, hop_length, and n_mels",
+    "5-second audio clips",
+    "soft labeling (primary label 1.0, secondary label 0.3)",
+    "Gaussian noise, background noise, pink noise, gain adjustment",
+    "CutMix and MixUp"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SED",
+    "efficientnetv2_m",
+    "eca_nfnet_l0",
+    "seresnext50",
+    "efficientnet_v0",
+    "mnasnet_100",
+    "spnasnet_100",
+    "mobilenetv2_100",
+    "resnet34"
+  ],
+  "frameworks_used": [
+    "timm",
+    "onnx"
+  ],
+  "loss_functions": [
+    "BCEWithLogits",
+    "BCEFocal2WayLoss"
+  ],
+  "cv_strategy": "5-fold stratified cross-validation, selecting the best 1 or 2 folds per model",
+  "ensembling": "The final prediction is an ensemble of 6 to 7 models across different backbones, with each model contributing 1 or 2 folds to manage computational constraints.",
+  "insights": [
+    "The choice of random seed for data splitting can drastically impact both CV and LB scores, making fold selection critical.",
+    "Model parameter count and architecture type heavily influence CPU inference speed, even within the same base architecture family.",
+    "Progressive pretraining across different mel-spectrogram parameters significantly improves performance over direct training."
+  ],
+  "critical_findings": [
+    "Loading weights from a model trained on one mel-spectrogram parameter set (excluding first/last layers) as a pre-trained initializer for a different parameter set yields much better performance than direct training.",
+    "CPU inference speed varies significantly between models of the same architecture type and parameter count, depending on the specific backbone implementation."
+  ],
+  "what_did_not_work": [
+    "seresnext50 and resnet34 performed poorly based on CV and were dropped from the final ensemble."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference to SED architecture implementation",
+      "url": "https://www.kaggle.com/code/kaerunantoka/birdclef2022-use-2nd-label-f0"
+    },
+    {
+      "description": "Author's inference notebook",
+      "url": "https://www.kaggle.com/code/leonshangguan/fork-of-fork-of-onnx-final-combine-bs4-b9daf6?scriptVersionId=130783179"
+    },
+    {
+      "description": "Discussion on CPU acceleration",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/401587"
+    },
+    {
+      "description": "Discussion on submission timing",
+      "url": "https://www.kaggle.com/competitions/uw-madison-gi-tract-image-segmentation/discussion/337343"
+    },
+    {
+      "description": "Discussion on model params vs CPU speed",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/409331"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412713"
+}

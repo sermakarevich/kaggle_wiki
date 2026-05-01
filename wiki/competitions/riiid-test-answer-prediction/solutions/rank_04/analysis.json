@@ -1,0 +1,60 @@
+{
+  "summary": "The author developed a single transformer model for the Riid challenge, drawing inspiration from SAINT and SAKT architectures. The pipeline processes sequential interaction data with custom continuous embeddings and a novel time-aware weighted attention mechanism to improve convergence and predictive performance. Key architectural choices include concatenating input embeddings over summing them, extending sequence lengths, and scaling model dimensions up to a plateau point. The solution was trained on TPUs using TensorFlow with a custom CV strategy and secured 4th place without relying on ensembling.",
+  "extensive_summary": "## Model Architecture\nThe solution centers on a single transformer model inspired by SAINT and SAKT. The architecture processes sequential user interactions, incorporating all available data from training and metadata tables. A key innovation is the `ContinuousEmbedding` layer, which computes embeddings for continuous features (time lag, question elapsed time, question difficulty, question popularity) by taking a weighted sum of consecutive vectors from an embedding weight matrix. This produces smooth embeddings where similar input values yield similar representations. Input embeddings are concatenated (found to be superior to summing) and passed through a linear transform before entering the transformer.\n\n## Transformer & Attention Mechanism\nThe encoder and decoder follow the structure of the original \"Attention is all you need\" paper but incorporate causal masking to prevent future information leakage. A custom time-aware weighted attention mechanism was introduced to boost performance and convergence speed. This modifies the scaled dot-product attention logits by decaying them based on the timestamp difference ($dt$) between attended positions: $dt^{-w}$, where $w$ is a trainable, non-negative parameter per attention head. The decay factor is computed in log scale and subtracted from the attention logits.\n\n## Training & Configuration\nTraining utilized a custom CV strategy and was implemented in TensorFlow on TPUs via Colab Pro. Sequences were randomly cut and padded to a fixed length, with all parts retained for training. The final model used 128-dimensional embeddings, a model size of 512, and 4 encoder/decoder layers. It was trained for ~36,000 steps (4,000 warmup steps followed by cosine decay) with a batch size of 64 and a sequence length of 1024. Inference was constrained to a sequence length of 512 due to resource limits.\n\n## Key Insights & Observations\nThe author highlights several empirical findings: concatenating input embeddings outperforms summing them, longer sequences during both training and inference consistently improve performance, and increasing model size generally helps up to a point (512 dimensions and 4 layers), beyond which gains plateau. Despite considering ensembling, the author opted to focus on refining the single model due to time constraints, ultimately securing 4th place with a public LB score of 0.815 and private LB score of 0.817.",
+  "rank": 4,
+  "competition_flow": "Raw interaction and metadata tables are processed into sequential features with custom continuous embeddings and time-lag calculations, fed into a single transformer model with time-aware weighted attention, trained via TensorFlow on TPUs with a custom CV strategy, and submitted as a single model prediction.",
+  "data_reading": [],
+  "data_processing": [
+    "Sequences are randomly cut and padded to a fixed length, with all parts retained for training.",
+    "Continuous features are computed from the entire training dataset.",
+    "Questions within the same container share timestamps for time lag calculation."
+  ],
+  "features_engineering": [
+    "time lag (delta time from previous interaction)",
+    "question difficulty (correct response rate)",
+    "question popularity (number of appearances)",
+    "question elapsed time"
+  ],
+  "models": [
+    "Transformer model",
+    "ContinuousEmbedding layer",
+    "time-aware weighted attention"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Custom CV strategy referenced from @its7171's Kaggle kernel.",
+  "ensembling": "The author explicitly chose not to ensemble, opting to focus computational time on refining a single transformer model instead.",
+  "insights": [
+    "Concatenating input embeddings yields better results than summing them.",
+    "Using longer sequence lengths during both training and inference consistently improves model performance.",
+    "Increasing model capacity generally helps, but scaling beyond 512 dimensions and 4 layers provides diminishing returns."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/dkletran/riiid-challenge-4th-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Attention is all you need",
+      "url": "https://arxiv.org/abs/1706.03762",
+      "arxiv_id": "1706.03762"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "CV strategy reference",
+      "url": "https://www.kaggle.com/its7171/cv-strategy"
+    },
+    {
+      "description": "Public submission kernel",
+      "url": "https://www.kaggle.com/letranduckinh/riiid-model-submission-4th-place-public-version"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/riiid-test-answer-prediction/discussion/210171"
+}

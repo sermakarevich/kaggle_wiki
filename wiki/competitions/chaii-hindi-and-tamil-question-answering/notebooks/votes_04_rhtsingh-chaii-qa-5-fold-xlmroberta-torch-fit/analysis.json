@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a manual PyTorch implementation for fine-tuning XLM-RoBERTa on a multilingual question-answering task, explicitly avoiding the HuggingFace Trainer API. It integrates external datasets (MLQA and XQUAD) with competition data, implements a custom training loop with gradient accumulation, and applies grouped layerwise learning rate decay across transformer blocks. The author highlights practical training constraints, such as sequential fold training to prevent OOM errors and the counterintuitive finding that gradient clipping degrades performance. Readers should take away a robust, low-level recipe for transformer QA fine-tuning with advanced optimization strategies.",
+  "purpose": "training",
+  "competition_flow": "Loads competition and external CSV data, preprocesses it into tokenized QA features, trains a 5-fold XLM-RoBERTa model using a custom PyTorch loop with mixed precision and layerwise learning rates, and saves checkpoints for each fold.",
+  "data_reading": [
+    "pd.read_csv for train, test, and external MLQA/XQUAD datasets; external data concatenated and assigned sequential IDs."
+  ],
+  "data_processing": [
+    "Custom tokenization using AutoTokenizer with truncation='only_second', max_seq_length=384, doc_stride=128, and return_overflowing_tokens=True; manual handling of None values in sequence IDs; conversion of answer spans to start/end token indices; padding to max length."
+  ],
+  "features_engineering": [],
+  "models": [
+    "xlm_roberta (specifically deepset/xlm-roberta-large-squad2) with a custom linear QA head (nn.Linear(hidden_size, 2))"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "apex",
+    "pandas",
+    "numpy",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "nn.CrossEntropyLoss(ignore_index=-1) averaged for start and end logits"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=2021) stratified by the language column",
+  "ensembling": "",
+  "insights": [
+    "Grouped layerwise learning rate decay allows different transformer blocks to learn at different rates, improving convergence.",
+    "Gradient accumulation enables larger effective batch sizes without exceeding GPU memory.",
+    "Sequential fold training is necessary to avoid OOM errors on Kaggle and Colab.",
+    "Simple pooling strategies outperform more complex alternatives for this task."
+  ],
+  "critical_findings": [
+    "Gradient clipping explicitly reduces model performance in this setup.",
+    "Training all 5 folds simultaneously causes out-of-memory errors on Kaggle and Colab.",
+    "Mixed precision (FP16) initially fails to start training, requiring careful handling."
+  ],
+  "what_did_not_work": [
+    "Gradient clipping reduces model performance.",
+    "FP16 mixed precision fails to initialize training.",
+    "Several alternative pooling layers were tested but underperformed compared to the simple approach."
+  ],
+  "source_url": "https://www.kaggle.com/code/rhtsingh/chaii-qa-5-fold-xlmroberta-torch-fit",
+  "votes": 412
+}

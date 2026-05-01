@@ -1,0 +1,61 @@
+{
+  "summary": "The author addresses a 12-class audio classification challenge where the training set lacks representative \"silence\" and \"unknown\" background samples compared to the leaderboard test set. They generate synthetic background training data by pseudo-labeling high-confidence LB test samples and adding them to the training set, leveraging the model's tolerance for label noise. Using logmelspectra as input, they train simple CNN architectures, ensemble approximately 10 models with power-law probability aggregation, and apply test-time augmentations like flips, cropping, and amplitude stretching. They also explore knowledge distillation to compress the ensemble into a single efficient model that matches the ensemble's performance.",
+  "extensive_summary": "## Data Distribution & Background Class Generation\nThe challenge is framed as a 12-class problem (10 classes plus \"silence\" and \"unknown\" backgrounds), but the training set lacks representative \"silence\" samples and has a mismatched \"unknown\" distribution compared to the LB. The author probes the LB distribution by pseudo-labeling test data, sampling high-confidence predictions (>0.95), and listening to the audio to identify characteristics. These pseudo-labeled samples are added to the training set, leveraging the fact that deep learning can tolerate 10-20% label noise with sufficient data size.\n\n## Input Representation & Model Architecture\nThe author experiments with raw waveforms (1D), MFCCs (2D), and logmelspectra (2D), ultimately finding logmelspectra to be the most effective. Simple vgg-like and resnet-like networks converge rapidly, achieving validation accuracies of 0.95-0.97 and losses of 0.13-0.18. A baseline using `cnn_trad_pool2_net` with MFCCs yields an LB of ~0.82-0.83, while the logmelspectrum approach pushes single models to 0.85-0.87.\n\n## Validation & Ensembling Strategy\nValidation splits are handled via the standard tensorflow hash method. The author notes that sub-sampling the unknown class to match training ratios yields nearly identical validation metrics to using the full validation set, confirming good generalization. For inference, ~10 models are ensembled using a power-law probability aggregation (`SUM { model_prob^0.5 }`), with exponents like 0.4 or 0.3 also tested. Test-time augmentations include left-right/up-down flips, cropping, and amplitude stretching.\n\n## Advanced Techniques & Compression\nThe author explores unsupervised pseudo-labeling by creating two views per sample (e.g., original vs. reflected, or wave vs. MFCC) and training on one while pseudo-labeling the other. They also train wave and reflected wave models separately. To address the Raspberry Pi special prize, they apply knowledge distillation (teacher-student), successfully compressing the ensemble into a single model that matches the ensemble's LB score of 0.88.",
+  "rank": null,
+  "competition_flow": "Pseudo-label high-confidence LB test samples to generate missing background training data, compute logmelspectra, train multiple CNNs, ensemble predictions using power-law probability aggregation with TTA, and optionally apply knowledge distillation for model compression.",
+  "data_reading": [],
+  "data_processing": [
+    "Pseudo-labeling LB test data (>0.95 confidence) to generate \"silence\" and \"unknown\" background train samples",
+    "Adding pseudo-labeled samples to the training set",
+    "Test-time augmentations: left-right flip, up-down flip, cropping, and amplitude stretching",
+    "Creating dual views for pseudo-labeling (original vs. reflected, or wave vs. MFCC)"
+  ],
+  "features_engineering": [
+    "logmelspectrum (2D)",
+    "MFCC (2D)",
+    "raw waveform (1D)"
+  ],
+  "models": [
+    "cnn_trad_pool2_net",
+    "vgg-like networks",
+    "resnet-like networks",
+    "teacher-student models (knowledge distillation)"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Standard validation split from the tensorflow hash method; tested sub-sampling equal ratio of train unknown samples versus using all validation samples.",
+  "ensembling": "Ensemble ~10 models using power-law probability aggregation (`SUM { model_prob^0.5 }`), with alternative exponents (0.4, 0.3) or majority voting, combined with TTA (flips, cropping, amplitude stretching) during inference.",
+  "insights": [
+    "Generating background class samples that match the LB distribution is critical for high scores.",
+    "Deep learning can tolerate 10-20% label noise if the dataset is large enough.",
+    "Logmelspectra outperform MFCCs and raw waveforms for this task.",
+    "Simple CNN architectures converge quickly and generalize well, as shown by consistent validation metrics across different unknown class sampling strategies."
+  ],
+  "critical_findings": [
+    "The LB \"silence\" and \"unknown\" distributions differ significantly from training, requiring pseudo-labeling and auditory inspection to correctly synthesize training data.",
+    "Sub-sampling the unknown class in validation yields nearly identical validation metrics to the full set, indicating robust generalization despite class imbalance."
+  ],
+  "what_did_not_work": [
+    "Raw waveform (1D) input did not yield good results yet."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/edouardoyallon/pyscatwave",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/facebookresearch/wav2letter",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "knowledge distillation",
+      "url": ""
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-speech-recognition-challenge/discussion/46945"
+}

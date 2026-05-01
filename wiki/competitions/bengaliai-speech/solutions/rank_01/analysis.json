@@ -1,0 +1,56 @@
+{
+  "summary": "The author developed a two-stage pipeline for Bengali speech recognition and punctuation, leveraging OpenAI's Whisper-medium for transcription and a token classification model for punctuation restoration. A core insight was that Whisper is highly sensitive to annotation noise, so rigorous text normalization, digit filtering, and iterative pseudo-labeling of external datasets were critical to performance. The pipeline evolved through custom tokenizer training, audio merging, and ensemble punctuation modeling, ultimately achieving a private leaderboard score of 0.372.",
+  "extensive_summary": "## STT Model Development\nThe core transcription model was built on OpenAI's Whisper-medium, trained via the Huggingface Trainer on 8x 48GB RTX A6000 GPUs with a batch size of 8 and learning rate of 1e-5 for 50k steps. To combat annotation noise\u2014a critical issue for Whisper\u2014the author implemented rigorous data cleaning: normalizing texts, removing all punctuation, and filtering out texts containing Bengali digits. Training data combined OpenSLR 37, OpenSLR 53, MadASR, Shrutilipi, Macro, Kathbath, GoogleTTS-generated audios, and pseudo-labeled YouTube videos. Augmentations included spectrogram dithering, time/frequency masking, resampling (16khz->8khz->16khz), and Libsonic-based speed/pitch adjustments.\n\n## Iterative Pseudo-Labeling & Data Expansion\nSince the competition lacked a validation set, the initial Whisper-medium model was trained on OpenSLR and GoogleTTS data. Inference was then run on MadASR, Shrutilipi, Macro, and Kathbath, retaining only audios with a WER below 15% for subsequent training rounds. After three rounds, the model reached an 8% WER on Macro validation and ~0.380 on the public leaderboard. To address the prevalence of short audios, the author merged clips to create ~70k longer audios, dropping the score to ~0.370.\n\n## Tokenizer Optimization & Punctuation Modeling\nOriginal Whisper tokenization proved slow for Bengali, so a custom Whisper tokenizer with a 12k vocabulary was trained on Bengali texts. This enabled faster inference with num_beams=8 and chunk_length_s=20.1 in under 7 hours. For punctuation, an ensemble of four google/muril-base-cased models (using 6, 8, 11, and 12 layers) was trained via Huggingface Trainer on normalized IndicCorp v2 Bangla data. The punctuation model used a batch size of 64, learning rate of 2e-4, and max sequence length of 512, predicting period, comma, and question mark labels. Final pseudo-labeling of additional YouTube videos pushed the public score to 0.312 (private LB 0.372).",
+  "rank": 1,
+  "competition_flow": "Raw Bengali audio is transcribed using a custom-trained Whisper-medium model with iterative pseudo-labeling and data merging, followed by punctuation restoration via an ensemble of token classification models, culminating in a final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Text normalization",
+    "Filtering Bengali digits",
+    "Removing punctuation",
+    "Resampling 16khz->8khz->16khz",
+    "Spectrogram dithering",
+    "Spectrogram time and frequency masking",
+    "Libsonic based speed/pitch augmentation",
+    "Merging short audios to create longer ones",
+    "Pseudo-labeling external datasets (MadASR, Shrutilipi, Macro, Kathbath, YouTube videos)",
+    "Training custom Whisper tokenizer with 12k vocabulary on Bengali texts"
+  ],
+  "features_engineering": [],
+  "models": [
+    "OpenAI whisper-medium",
+    "google/muril-base-cased"
+  ],
+  "frameworks_used": [
+    "Huggingface trainer",
+    "Libsonic",
+    "Datasets"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "An ensemble of four punctuation models (using 6, 8, 11, and 12 layers of google/muril-base-cased) was combined to restore punctuation, with inference parameters set to max_length=260, num_beams=4, and chunk_length_s=20.1s for the STT model.",
+  "insights": [
+    "OpenAI Whisper performs well on out-of-distribution audio but is highly sensitive to annotation noise, making noise correction the most crucial step.",
+    "Training a custom Whisper tokenizer with a 12k vocabulary on Bengali texts significantly improves inference speed and beam search capability.",
+    "Merging short audio clips into longer sequences effectively boosts model performance.",
+    "Pseudo-labeling external YouTube videos provides substantial score improvements when iteratively integrated into training."
+  ],
+  "critical_findings": [
+    "The competition dataset lacked a validation set, necessitating reliance on external datasets and iterative pseudo-labeling for progress tracking.",
+    "Original Whisper tokenization was inefficient for Bengali, requiring a custom 12k vocabulary tokenizer to enable practical beam search and chunked inference."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Model weight and inference notebook",
+      "url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/447970"
+    },
+    {
+      "description": "Cleaned/long/pseudo data",
+      "url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/448110"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/447961"
+}

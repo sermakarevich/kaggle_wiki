@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a LightGBM-based forecasting pipeline for the M5 competition, trained independently for each store. It loads precomputed feature grids (calendar, price, mean encodings, and lags) via pickle, dynamically constructs rolling lags for the 28-day test horizon, and trains a single model per store using a Tweedie objective. The author emphasizes memory management techniques like binary dataset saving and multiprocessing, while explicitly warning that this approach heavily overfits the public leaderboard. Readers should take away the practical trade-offs of feature engineering, regularization, and the limitations of this specific modeling strategy for final submissions.",
+  "purpose": "training",
+  "competition_flow": "Loads precomputed store-specific feature grids and lags, trains a separate LightGBM model per store using a Tweedie objective on a holdout validation set, dynamically computes rolling lags for the 28-day test horizon, generates predictions, and exports a CSV submission.",
+  "data_reading": [
+    "Reads precomputed feature grids and lags from pickle files using pd.read_pickle, concatenates them by store ID, filters to relevant stores, and drops unused columns to manage memory constraints."
+  ],
+  "data_processing": [
+    "Filters data by store and training start day, creates dynamic rolling mean lags for the test set using groupby shifts, saves LightGBM datasets to binary format to prevent memory spikes during dtype conversions, and fills NaN predictions with 0 for submission."
+  ],
+  "features_engineering": [
+    "Precomputed mean encodings (category/item/department mean/std), static lags (e.g., sales_lag_28), dynamic rolling mean lags (shifted by 1, 7, 14 days over windows of 7, 14, 30, 60 days), calendar and price features, and PCA-reduced features."
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pandas",
+    "numpy",
+    "multiprocessing"
+  ],
+  "loss_functions": [
+    "tweedie (objective)",
+    "rmse (metric)"
+  ],
+  "cv_strategy": "Temporal holdout validation set consisting of the last 28 days of the training period for each store.",
+  "ensembling": "None. The notebook trains and predicts with a single LightGBM model per store without any post-processing or model combination.",
+  "insights": [
+    "Tweedie objective with tweedie_variance_power=1.1 effectively handles the zero-inflated nature of sales data.",
+    "Large num_leaves and min_data_in_leaf values are necessary to mitigate recursive error propagation but require max_bin=100 to control overfitting.",
+    "subsample=0.5 and feature_fraction=0.5 are critical regularization techniques for this high-dimensional feature space."
+  ],
+  "critical_findings": [
+    "The strategy heavily overfits the public leaderboard and is considered a 'dead end' for final submissions.",
+    "boost_from_average=True can cause issues when using custom loss functions.",
+    "The internal validation set is artificial, making internal RMSE scores unreliable for final performance estimation."
+  ],
+  "what_did_not_work": [
+    "goss boosting leads to underfitting.",
+    "dart boosting is too slow and performance is highly unstable due to randomness.",
+    "boost_from_average=True breaks training when using custom loss functions."
+  ],
+  "source_url": "https://www.kaggle.com/code/kyakovlev/m5-three-shades-of-dark-darker-magic",
+  "votes": 1616
+}

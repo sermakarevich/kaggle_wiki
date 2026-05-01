@@ -1,0 +1,66 @@
+{
+  "summary": "The author entered the Optiver trading competition late and focused exclusively on gradient boosting tree models due to limited neural network experience. They engineered 157 hand-crafted features through arithmetic transformations, median scaling, time-window aggregations, and domain-specific indicators like MACD and market urgency. To manage inference constraints, they implemented a strict group-by-group feature selection process validated against local cross-validation. A key post-processing step enforced the competition's zero-weighted-sum target constraint, and online retraining on recent data helped maintain model relevance.",
+  "extensive_summary": "## Model Selection & Training Strategy\nThe author prioritized gradient boosting tree models over neural networks, noting that XGBoost and LightGBM produced nearly identical leaderboard scores. They opted for GPU-accelerated XGBoost due to its faster training speed compared to GPU LightGBM. The model was trained with an MAE objective, and sample weights were adjusted to prioritize recent data, specifically assigning a 1.5x weight to the latest 45 days. To adapt to distribution shifts, the author performed online training, retraining the model only twice: once at the start of the private leaderboard and again 30 days later.\n\n## Feature Engineering & Selection\nFeature creation was highly manual and domain-driven. The pipeline began with basic arithmetic on raw features and median-scaled size features (`imbalance_size`, `matched_size`, `bid_size`, `ask_size`) grouped by `stock_id`. Further engineering included `imb1` and `imb2` features, `market_urgency` features adapted from a public notebook, difference and shift features across multiple time windows, and rolling mean/std statistics. Additional innovations included calculating a target using history WAP for 6 seconds prior with a rolling mean, global `date_id`+`seconds` weighted features, MACD features, and a target rolling mean over `stock_id` + `seconds_in_bucket`. Due to strict inference time and memory limits, features were added group-by-group and validated against local CV, ultimately retaining only 157 highly effective features.\n\n## Post-Processing & Validation\nA critical insight was leveraging the competition's target definition, which dictates that the weighted sum of targets across all stocks must equal zero. The author applied a post-processing step to subtract the weighted sum of predictions per `date_id` and `seconds_in_bucket` from individual predictions, aligning them with this mathematical constraint. The author also emphasized the unusually stable correlation between local cross-validation and the leaderboard, which allowed for reliable feature selection without extensive public leaderboard probing.",
+  "rank": 9,
+  "competition_flow": "Raw tick data is processed into 157 engineered features using polars, filtered via group-by-group CV validation, fed into GPU-accelerated XGBoost/LightGBM models, and corrected via a weighted-sum post-processing step before submission.",
+  "data_reading": [
+    "polars for data loading and memory reduction"
+  ],
+  "data_processing": [
+    "Median scaling of size features per stock_id",
+    "Memory reduction via reduce_mem_usage function",
+    "Online retraining on the latest 45 days of data"
+  ],
+  "features_engineering": [
+    "Basic arithmetic on raw features",
+    "Median-scaled size features",
+    "imb1 and imb2 features",
+    "market_urgency features",
+    "Difference and shift features across multiple time windows",
+    "Rolling mean and standard deviation across time windows",
+    "History WAP-based target calculation for 6 seconds prior with rolling mean",
+    "Global date_id+seconds weighted features",
+    "MACD features",
+    "Target rolling mean over stock_id + seconds_in_bucket"
+  ],
+  "models": [
+    "XGBoost",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "lightgbm",
+    "polars"
+  ],
+  "loss_functions": [
+    "MAE (xgb mae objective)"
+  ],
+  "cv_strategy": "Group-by-group feature selection validated against local cross-validation; leveraged the stable correlation between local CV and LB for reliable selection.",
+  "ensembling": "Three XGBoost models trained with different seeds; no explicit averaging or stacking method is described.",
+  "insights": [
+    "A stable correlation between local CV and LB is critical for reliable feature selection.",
+    "Strict feature selection is necessary to meet inference time and memory constraints.",
+    "Online retraining on recent data helps maintain model performance.",
+    "GPU XGBoost trains faster than GPU LightGBM."
+  ],
+  "critical_findings": [
+    "The target's definition implies a zero weighted-sum constraint, enabling effective post-processing subtraction.",
+    "XGBoost and LightGBM yield nearly identical LB scores despite training speed differences.",
+    "Assigning a 1.5x sample weight to the latest 45 days of data improves model relevance."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/ChunhanLi/9th-kaggle-optiver-trading-close",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel for 9th place submission",
+      "url": "https://www.kaggle.com/code/hookman/9th-submission"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486868"
+}

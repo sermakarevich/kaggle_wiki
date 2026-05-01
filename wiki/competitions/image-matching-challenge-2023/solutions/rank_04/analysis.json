@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved 4th place in the IMC 2023 Image Matching Challenge by optimizing a feature matching and 3D reconstruction pipeline. Key innovations included a match-count-based screening process to bypass unsuitable image pairs, rotating images during screening to handle unsorted orientations, and splitting input images into four quadrants to drastically increase keypoint matches without resizing. The final solution combined SuperGlue and DKM v3 for complementary matching, leveraged parallel execution to separate GPU-bound matching from CPU-bound reconstruction, and slightly improved results by aggregating poses from multiple reconstruction runs.",
+  "extensive_summary": "## Overview & Pipeline\nThe solution targets the IMC 2023 Image Matching Challenge, focusing on robust feature matching and 3D reconstruction. The pipeline integrates SuperPoint/SuperGlue for keypoint detection and matching, combined with DKM v3, and uses Colmap for mapping/reconstruction.\n\n## Key Technical Choices\n**Screening & Rotation:** The author implemented a screening step based on the number of matches produced by SuperGlue. Pairs yielding fewer than 30 matches were bypassed, which drastically cut processing time and improved the local benchmark score by +0.08. Additionally, rotating images during screening helped procure meaningful matches for pairs with unsorted orientations (e.g., Cyprus dataset), adding +0.04.\n\n**Image Splitting:** Instead of simply increasing input resolution, each image was split into four sections. Keypoints were extracted from each section, and matching was run across all 16 quadrant combinations with a batched SuperGlue process (longside = 1400). This approach tripled the number of matches compared to processing the full image at once and proved more time-efficient than traditional TTA.\n\n**Model Selection & Ensembling:** After testing multiple matchers, the author found that combining SuperGlue and DKM v3 was highly effective. SuperGlue excelled at architectural features like arches and pillars, while DKM successfully matched challenging regions like stairs, making them complementary. The final submission aggregated poses from multiple reconstruction runs rather than relying solely on the best_idx, which slightly boosted the score.\n\n**Parallel Execution:** Matching (GPU + single CPU) and reconstruction (CPU-only) were parallelized using Python's `queue` library, improving time efficiency by 20-30%. The author also noted setting `mapper_options.num_threads = 1` to prevent OOM errors during reconstruction.",
+  "rank": 4,
+  "competition_flow": "Raw image pairs are screened via match count and rotation, split into quadrants for SuperPoint/SuperGlue and DKM v3 matching, then parallelized with CPU-bound Colmap reconstruction to generate pose estimates for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Images split into four quadrants for matching",
+    "Rotation applied during screening to handle unsorted orientations",
+    "Longside resized to 1200/1400 for SuperGlue",
+    "Low-match pairs (<30 matches) bypassed during screening",
+    "Parallel execution of matching and reconstruction via queue library",
+    "CLAHE and various TTA (resolution, flip, rotation, crop) tested but discarded"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SuperPoint",
+    "SuperGlue",
+    "DKM v3",
+    "Colmap",
+    "LoFTR",
+    "SE2-LoFTR",
+    "disk",
+    "QuadTreeAttention",
+    "OpenGlue",
+    "SILK"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combined SuperGlue and DKM v3 matches for complementary coverage, and aggregated R/T poses from multiple Colmap reconstruction runs rather than relying on a single best_idx.",
+  "insights": [
+    "Match count is a reliable proxy for stereo suitability, allowing efficient pair filtering.",
+    "Splitting images into quadrants increases keypoint density more effectively than simply increasing input resolution.",
+    "SuperGlue and DKM are highly complementary matchers, making their combination more robust than either alone.",
+    "Parallelizing GPU-bound matching and CPU-bound reconstruction significantly reduces total pipeline runtime."
+  ],
+  "critical_findings": [
+    "Simply increasing input image size does not increase matches, whereas splitting the image into sections does.",
+    "CLAHE introduces instability and often degrades accuracy across diverse scenes.",
+    "Traditional TTA yields minimal score gains compared to the benefit of testing more image pairs."
+  ],
+  "what_did_not_work": [
+    "LoFTR, SE2-LoFTR, disk, QuadTreeAttention, OpenGlue, and SILK consistently underperformed compared to the SP/SG + DKM combination.",
+    "USAC_MAGSAC prior to reconstruction offered negligible speed benefits and no score improvement.",
+    "Determining R and T for unregistered images using the IMC2022 methodology failed to improve the score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Parskatt/RoMa",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "loftr-superglue-dkm-with-inspiration",
+      "url": "https://www.kaggle.com/code/chankhavu/loftr-superglue-dkm-with-inspiration"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/416918"
+}

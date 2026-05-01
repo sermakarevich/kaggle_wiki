@@ -1,0 +1,81 @@
+{
+  "summary": "The authors achieved first place by prioritizing dimensionality reduction and distribution alignment over deep learning. They processed high-dimensional 3D fMRI data using sklearn's Incremental PCA and Dictionary Learning on combined train-test splits, then computed basic statistical features. A key innovation was applying Kolmogorov-Smirnov-based offsets to align test feature distributions with training data, significantly boosting linear model performance. The final solution relied on a large, multi-level stacking ensemble blending linear models, RGF, and kernel methods, alongside a pseudo-labeled ElasticNet classifier to handle domain shifts.",
+  "extensive_summary": "## Feature Generation from 3D fMRI Data\nThe team initially experimented with 3D CNNs (ResNet10 without pretraining, AdamW, L1 regularization, ARD layers, snapshots, CutOut3D) and 3D autoencoders (simple/UNet-like) but abandoned them due to slow training times and lower scores. Recognizing that high dimensionality was the core bottleneck, they shifted to sklearn's mini-batch dimensionality reduction algorithms. They split channels into groups of 10, flattened them (6 groups total), and applied Incremental PCA (n_components=200, batch_size=200) and Dictionary Learning (n_components=100, batch_size=100, n_iters=10) on the combined train+test data without additional preprocessing. They also computed mean, std, and quantiles for each feature of the 3D scans and the FNC matrix, yielding 1200 PCA features that improved the model by 2.3e-3.\n\n## Train-Test Distribution Matching\nTo address domain shifts, the authors applied column-wise biases to the test set to minimize the Kolmogorov-Smirnov statistic between training and test distributions. This offset technique was applied to site2 data (both known points and classifier outputs) and separately to other test features. The same KS-statistic logic was later applied as post-processing to the submission predictions. For the site2 classifier, they used raw loading, FNC, and PCA features, applied StandardScaler to train+test data, and trained an ElasticNet regression model. They generated pseudo-labels (hard labels for site2 with a 0.3 threshold) and retrained the model, achieving 0.973 ROC-AUC and 0.76 F1-score.\n\n## Diverse Ensemble and Stacking\nThe final pipeline avoided tree-based models like Random Forests and GBM, which performed poorly on raw features and stacking. Instead, they constructed scores via blending Ridge/OMP and RGF (Regularized Greedy Forest) to add diversity. A large (4-5 level) stacking architecture was built, where different models were trained on different feature subsets for each target. The final ensemble for complex labels blended basic linear models with NuSVM, KernelRidge, and Gaussian Process. Domain1_var2 was predicted via median ensemble, while other targets used the multi-level stacking approach.",
+  "rank": 1,
+  "competition_flow": "Raw 3D fMRI and FNC data were dimensionality-reduced using sklearn's Incremental PCA and Dictionary Learning on combined train-test splits, followed by KS-statistic-based distribution matching on test features; these engineered features fed into a multi-level stacking ensemble of linear models, RGF, and kernel methods to produce final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Applied StandardScaler to train+test data for the site2 classifier",
+    "Computed Kolmogorov-Smirnov statistic to calculate column-wise biases for test features",
+    "Applied calculated biases to test features to align distributions with training data",
+    "Applied identical KS-statistic shift logic as post-processing to submission predictions"
+  ],
+  "features_engineering": [
+    "Split 3D scan channels into groups of 10 and flattened them (6 groups total)",
+    "Applied Incremental PCA (n_components=200, batch_size=200) on train+test data",
+    "Applied Dictionary Learning (n_components=100, batch_size=100, n_iters=10) on train+test data",
+    "Computed mean, std, and quantiles for each feature of 3D scans and FNC matrix",
+    "Generated pseudo-labels for site2 classification using a 0.3 threshold",
+    "Constructed stacking scores by blending Ridge/OMP and RGF models"
+  ],
+  "models": [
+    "ResNet10 (3D CNN)",
+    "3D autoencoders (simple/UNet-like)",
+    "Incremental PCA",
+    "Dictionary Learning",
+    "ElasticNet",
+    "RGF (Regularized Greedy Forest)",
+    "Ridge",
+    "OMP",
+    "NuSVM",
+    "KernelRidge",
+    "Gaussian Process",
+    "Random Forests",
+    "GBM"
+  ],
+  "frameworks_used": [
+    "sklearn"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Final predictions were generated via a large (4-5 level) stacking ensemble blending basic linear models, RGF, NuSVM, KernelRidge, and Gaussian Process across different feature subsets, with domain1_var2 predicted via median ensemble and post-processing applied via KS-based distribution shifts.",
+  "insights": [
+    "High dimensionality in 3D fMRI data is best addressed via sklearn's mini-batch dimensionality reduction rather than direct deep learning.",
+    "Aligning test feature distributions with training data using KS-statistic offsets significantly boosts performance for linear models.",
+    "Tree-based models like RGF provide valuable diversity in stacking ensembles when standard RF/GBM underperform.",
+    "Fitting dimensionality reduction models on combined train+test data without extra preprocessing yields better results than strict train-only fitting."
+  ],
+  "critical_findings": [
+    "Applying distribution offsets before training the site2 classifier caused its ROC-AUC to drop from 0.973 to 0.67, severely degrading domain separation.",
+    "Random Forests and GBM performed poorly on raw features and stacking tasks compared to linear and kernel methods.",
+    "3D CNNs and autoencoders were too slow to train and yielded lower scores than the PCA-based pipeline, contradicting initial assumptions about deep learning efficacy."
+  ],
+  "what_did_not_work": [
+    "3D CNN models (ResNet10, ARD layers, CutOut3D) and 3D autoencoders were abandoned due to slow training and lower scores.",
+    "Random Forests and GBM performed poorly in constructing scores and stacking tasks.",
+    "Applying distribution offsets before training the site2 classifier severely degraded its classification performance."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/miykael/nipype-beginner-s-guide",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/HolyBayes/pytorch_ard",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/DESimakov/TReNDS/",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "RGF",
+      "url": "https://arxiv.org/abs/1109.0887",
+      "arxiv_id": "1109.0887"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/trends-assessment-prediction/discussion/163017"
+}

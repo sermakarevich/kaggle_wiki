@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook demonstrates a pipeline to extract cervical vertebrae (C1-C7) presence labels for a spine fracture detection competition by leveraging auxiliary NIfTI segmentation masks. For images with masks, it parses unique non-zero values per slice to generate ground truth targets. For the remaining images lacking masks, it trains a metadata-only Random Forest classifier to predict vertebrae presence, achieving an 88% average accuracy. The author extrapolates these predictions to the full training set while preserving original ground truth where available, and analyzes the resulting label distributions. Readers should learn how to convert auxiliary segmentation data into pseudo-labels, engineer DICOM-derived features, and establish a fast baseline without processing raw image data.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads DICOM metadata and NIfTI segmentation masks, extracts C1-C7 presence labels from the masks, trains a metadata-based Random Forest to predict these labels for mask-less images, and outputs a complete training dataframe with extracted vertebrae targets.",
+  "data_reading": [
+    "pd.read_csv for train.csv, train_bounding_boxes.csv, test.csv, sample_submission.csv, and pre-extracted metadata CSVs.",
+    "nibabel.nib.load and .get_fdata() to read NIfTI segmentation masks and convert them to numpy arrays."
+  ],
+  "data_processing": [
+    "NIfTI data orientation alignment via axis flipping and transposition ([:, ::-1, ::-1].transpose(2, 1, 0)).",
+    "Extraction of unique non-zero mask values per slice to identify vertebrae labels (1-7) while filtering out thoracic spine slices.",
+    "Calculation of SliceRatio (current slice index divided by maximum slice index per study) to improve generalization.",
+    "Merging extracted labels with pre-extracted DICOM metadata and overwriting model predictions with ground truth for images that originally had segmentations."
+  ],
+  "features_engineering": [
+    "SliceRatio",
+    "SliceThickness",
+    "ImagePositionPatient_x",
+    "ImagePositionPatient_y",
+    "ImagePositionPatient_z"
+  ],
+  "models": [
+    "RandomForestClassifier"
+  ],
+  "frameworks_used": [
+    "scikit-learn",
+    "nibabel",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "GroupKFold(n_splits=5) used to generate a single patient-grouped train/validation split.",
+  "ensembling": "",
+  "insights": [
+    "Vertebrae presence across slices follows a monotonic progression and can naturally overlap between adjacent vertebrae.",
+    "Predicting slice boundaries (start/end) rather than per-slice presence might simplify the modeling task.",
+    "A metadata-only baseline can achieve high accuracy (88%) quickly without processing computationally expensive image data.",
+    "Preserving original ground truth labels is crucial when extrapolating predictions to the full dataset to avoid degrading known labels."
+  ],
+  "critical_findings": [
+    "Segmentation masks use integer labels 1-7 for vertebrae and 0 for background, with some thoracic spine slices present that must be explicitly filtered out.",
+    "Not all training images have corresponding segmentation masks, necessitating a predictive approach to generate targets for the remainder."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/samuelcortinhas/extracting-vertebrae-c1-c7",
+  "votes": 218
+}

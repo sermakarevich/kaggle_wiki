@@ -1,0 +1,45 @@
+{
+  "summary": "The author achieved 6th place by combining object detection for disease localization with a binary classifier to filter false positives and handle \"no finding\" cases. They tripled the dataset by treating each image-annotation pair as an independent sample and used a custom lung localizer to optimize GPU memory usage. Detection was handled by EfficientDet-D5, while a blend of EfficientNet-B7 and ResNet200D served as the binary classifier. The final predictions were fused using a custom confidence scaling formula and offset addition, significantly boosting validation and leaderboard scores.",
+  "extensive_summary": "## Preprocessing & Data Handling\nThe author annotated a portion of the NIH dataset to train a lung localizer, which was used to crop images and efficiently utilize GPU memory. A key methodological choice was treating each image-annotation pair as an independent sample, effectively tripling both the training and validation datasets. Input resolutions were set to 1152x1152 for the detection model and 640x640 for the classifier.\n\n## Modeling & Architecture\nThe pipeline separates disease localization from classification. For detection, EfficientDet-D5 was trained exclusively on positive images and validated on the full validation set (including healthy images). For classification, a multi-label head was added to a blend of EfficientNet-B7 and ResNet200D to predict \"no finding\" and remove false positives on healthy scans.\n\n## Prediction Fusion & Ensembling\nDetection and classification outputs were fused by multiplying every bounding box confidence score by `Prob(unhealthy)^0.2` and adding the offset `[14, Prob(healthy), 0, 0, 1, 1]` to all predictions. This fusion step, combined with Weighted Boxes Fusion (WBF) for the detection models and model blending for the classifiers, improved the CV score from 0.36 to 0.47 and lifted the private LB to 0.297.\n\n## Failed Attempts\nYOLOv5 with default parameters underperformed compared to EfficientDet, and various pseudo-labeling strategies on external data yielded no improvements.",
+  "rank": 6,
+  "competition_flow": "Raw chest X-rays were processed through a custom lung localizer and tripled by treating image-annotation pairs as independent samples, then fed into an EfficientDet-D5 detector and an EfficientNet-B7/ResNet200D classifier blend, with outputs fused via a custom confidence scaling formula before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Annotated NIH data to train a lung localizer for cropping and GPU memory optimization",
+    "Treated each image-annotation pair as an independent sample to triple the dataset size",
+    "Resized inputs to 1152x1152 for detection and 640x640 for classification"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientDet-D5",
+    "EfficientNet-B7",
+    "ResNet200D",
+    "YOLOv5"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "Used Weighted Boxes Fusion (WBF) for detection models, blended EfficientNet-B7 and ResNet200D for classification, and fused detection/classification outputs by scaling bbox confidence with Prob(unhealthy)^0.2 and adding a fixed offset [14, Prob(healthy), 0, 0, 1, 1].",
+  "insights": [
+    "Treating each image-annotation pair as an independent sample effectively tripled the dataset size and improved performance.",
+    "Using a lung localizer for cropping significantly reduced GPU memory requirements, though it risks missing extra-pulmonary diseases.",
+    "Fusing detection confidence with classification probability via a custom power scaling and offset formula yielded substantial score gains."
+  ],
+  "critical_findings": [
+    "Diseases located outside the lung area are guaranteed to be missed when using the lung localizer cropping strategy.",
+    "YOLOv5 with default parameters performed significantly worse than EfficientDet, highlighting the importance of architecture choice over default configurations in this domain."
+  ],
+  "what_did_not_work": [
+    "YOLOv5 with default parameters performed much worse than EfficientDet.",
+    "Different kinds of pseudo-labeling on most of the external data yielded no improvements."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/discussion/229770"
+}

@@ -1,0 +1,67 @@
+{
+  "summary": "The author achieved 9th place by constructing a 3D reconstruction pipeline that standardizes image orientation using a rotation model, retrieves matching pairs via a NetVlad-based descriptor with test-time augmentation, and feeds them into a deterministic COLMAP workflow. Key technical choices include self-ensembling for orientation prediction, horizontal flip descriptor summation to handle scene symmetry, and a binary search strategy over a complete graph to determine the optimal number of matches per image while ensuring connectivity. The solution emphasizes deterministic COLMAP execution and explicit EXIF orientation handling to align with ground truth collection methods, ultimately balancing retrieval accuracy with computational efficiency.",
+  "extensive_summary": "## Orientation Standardization\nThe pipeline begins by addressing rotation invariance using a rotation model adapted from @iglovikov's work. The author implemented self-ensembling by iteratively rotating the query image and its variants, then applying the model twice to correct predictions falling within a problematic 0.8\u20130.87 probability threshold range. This ensures consistent orientation before downstream processing.\n\n## Image Retrieval & Descriptor Augmentation\nFor matching pair retrieval, NetVlad was selected over OpenIBL and CosPlace due to superior performance. The author enhanced descriptors by passing the original image and its horizontally flipped version through the model, summing the outputs to improve symmetry handling. A re-ranking step follows, where the top match is re-queried, and similarities are raised to a power \"m\" and summed to prioritize consistent matches. Test Time Augmentation (TTA) on image size is applied twice to finalize the retrieval.\n\n## Match Selection Strategy\nDetermining the number of matches per image is critical for large scenes. The author modeled image similarities as a complete graph and used a binary search to find the optimal edge count per node, ensuring the resulting graph remains connected. The lower bound was set to half the total images, with exhaustive matching applied for scenes under 40 images.\n\n## Feature Extraction & Refinement\nSuperPoint and SuperGlue with MagSac filtering were used as the primary feature matcher. A commercially viable alternative, a modified GlueStick architecture integrated with SuperPoint, was also tested. While Pixel-Perfect-SFM combined with sd2net improved validation scores, it did not translate to leaderboard gains. The final pipeline relies on a deterministic COLMAP execution (single CPU thread) to eliminate reconstruction randomness and explicitly handles EXIF orientation flags in OpenCV/PIL to match ground truth collection protocols.",
+  "rank": 9,
+  "competition_flow": "Raw images are orientation-corrected via a rotation model, matched pairs are retrieved using a NetVlad-based descriptor with TTA and re-ranking, feature extraction/matching is performed with SuperPoint/SuperGlue, and the resulting matches are fed into a deterministic COLMAP pipeline for incremental 3D reconstruction and submission.",
+  "data_reading": [
+    "Images loaded via OpenCV and PIL with explicit flags to prevent automatic EXIF orientation rotation."
+  ],
+  "data_processing": [
+    "Orientation standardization via rotation model with self-ensembling",
+    "Horizontal flip descriptor summation for symmetry",
+    "TTA on image size for retrieval",
+    "Binary search for optimal match count per image",
+    "Deterministic COLMAP execution",
+    "Explicit EXIF flag handling"
+  ],
+  "features_engineering": [],
+  "models": [
+    "NetVlad",
+    "SuperPoint",
+    "SuperGlue",
+    "GlueStick",
+    "Pixel-Perfect-SFM",
+    "sd2net"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Used self-ensembling for the orientation model by iteratively rotating the image and averaging predictions, and applied Test Time Augmentation (TTA) on image size for the NetVlad retrieval model, repeating the process twice.",
+  "insights": [
+    "Standardizing image orientation via a rotation model with self-ensembling significantly improves downstream 3D reconstruction reliability.",
+    "Summing descriptors from original and horizontally flipped images enhances retrieval performance for symmetric scenes.",
+    "Using a binary search on a complete graph of image similarities effectively determines the optimal number of matches per image while ensuring graph connectivity.",
+    "Running COLMAP deterministically on a single CPU thread is crucial for reproducible validation and avoiding randomness-induced score fluctuations.",
+    "Handling EXIF orientation metadata explicitly in OpenCV/PIL is necessary to align with ground truth collection methods."
+  ],
+  "critical_findings": [
+    "Thresholds between 0.8 and 0.87 for orientation prediction frequently yield incorrect results, necessitating self-ensembling to correct them.",
+    "Validation scores did not correlate with leaderboard performance, indicating scene-specific failure modes that drastically impact mAA scores.",
+    "Pixel-Perfect-SFM with sd2net improved validation results but failed to translate to leaderboard gains, highlighting a gap between local validation and competition metrics."
+  ],
+  "what_did_not_work": [
+    "Pixel-Perfect-SFM",
+    "Semantic Segmentation masks",
+    "Illumination enhancement",
+    "PnP localization for unregistered Images",
+    "LoFTR / SILK / DAC / Wireframe",
+    "CosPlace / OpenIBL",
+    "Large Image splitting into Parts",
+    "Grid-based Point Sampling",
+    "Rotation self-ensemble averaging",
+    "Filtering the extracted pairs using a threshold from a binary search function or a fixed threshold"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/colmap/pycolmap",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ternaus/check_orientation",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/416842"
+}

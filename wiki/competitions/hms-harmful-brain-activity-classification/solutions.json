@@ -1,0 +1,107 @@
+{
+  "overall_summary": "This competition focused on classifying harmful brain activity from EEG signals, where top solutions prioritized rigorous signal preprocessing and the strategic combination of raw waveforms with spectral representations. Winning approaches consistently leveraged diverse architectures\u2014including 1D/2D/3D CNNs and Transformers\u2014paired with robust validation schemes and advanced ensembling techniques to mitigate distribution shifts and noisy annotator labels.",
+  "competition_flows": [
+    "Raw EEG loaded into RAM, filtered with MNE, and dynamically converted to spectrograms/waveforms in the dataloader for a pseudo-labeled mega model ensemble.",
+    "GPU-accelerated on-the-fly Mel spectrogram generation and bandpass filtering fed into a 2D/1D ensemble blended via a learned neural network with class-specific biases.",
+    "Montaged and filtered raw EEG split into STFT spectra and reshaped tensors for X3D/2D CNNs, combined via a fixed-weight ensemble.",
+    "EEG sequences normalized by summing labels per eeg_id, cropped to the middle 10,000 frames, and aggregated via a vote >= 10 threshold.",
+    "Filtered and transformed EEG fed into diverse 1D/2D models, combined via a learned linear layer ensemble with minority class upsampling."
+  ],
+  "data_reading": [
+    "Raw EEG parquet files loaded into CPU RAM with dynamic spectrogram generation inside the dataloader.",
+    "Raw EEG data processed on-the-fly using torchaudio's GPU implementation for Mel spectrogram generation without disk preprocessing."
+  ],
+  "data_processing": [
+    "MNE/Scipy bandpass filtering (0.5-40Hz variants)",
+    "60Hz notch filtering",
+    "Differential subtraction",
+    "Double-banana montage (16-channel stacking)",
+    "Clipping to [-1024, 1024] or [-500, 500]",
+    "NaN replacement",
+    "GPU on-the-fly Mel spectrogram/STFT generation",
+    "Reshaping tensors to image-like formats",
+    "Random center cropping",
+    "Downsampling to 1920 samples",
+    "Vote-based filtering (>9 or >=10 votes)",
+    "Chronological splitting within eeg_id",
+    "Random EEG label offset averaging",
+    "Waveform augmentations (left/right flipping, temporal shifting, crop-rescale, invert, frequency dropout, zero-overwrite)"
+  ],
+  "features_engineering": [
+    "Channel Quality Factor (CQF)",
+    "LL/RL/LP/RP feature extraction (4x4x10000)",
+    "L/R symmetric modeling"
+  ],
+  "models": [
+    "TinyViT-21M",
+    "EegNet-1D",
+    "MixNet (L/XL)",
+    "1D-CNN",
+    "Squeezeformer",
+    "X3D-L",
+    "EfficientNet-B5",
+    "HGNet-B5",
+    "Swin Transformer V2 Large",
+    "CaFormer-S18",
+    "ConvNeXt-Large",
+    "1D MobileNetV2"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "MNE",
+    "Torchaudio",
+    "Timm",
+    "Hugging Face",
+    "Albumentations",
+    "SciPy"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Cross-validation on data filtered for vote>=10, sampling exactly one row per unique eeg_id per epoch.",
+    "4-fold validation split by patient ID with a strict >9 vote filter.",
+    "10-fold cross-validation with a dynamic validation set (shifting 1000 samples to training) and vote_num>=6 threshold.",
+    "Group K-fold with a 5-fold split.",
+    "Validation on first sample per eeg_id with chronological splitting within eeg_id and vote>=10/num_votes>8 filtering."
+  ],
+  "ensembling": [
+    "Ensemble of a pseudo-labeled mega model with other models.",
+    "Blending of 23 base models via a learned neural network with class-specific bias terms.",
+    "Fixed-weight ensemble of six models combining different architectures and filter types.",
+    "Aggregation via a voting mechanism with a vote >= 10 threshold.",
+    "Ensembling of eight models using a learned linear layer overfit on training data with minority class upsampling."
+  ],
+  "insights": [
+    "Training exclusively on expert annotator opinions is critical due to a massive distribution shift in seizure prediction rates.",
+    "Concatenating embeddings from multiple modality-specific models into a single mega model can achieve Gold medal performance without large ensembles.",
+    "Reverse-engineering the data generation process to filter out augmented/redundant samples significantly improved cross-validation reliability.",
+    "Processing Mel spectrograms directly on the GPU via torchaudio eliminated disk I/O bottlenecks and allowed greater experimental flexibility.",
+    "Using low-vote (noisy) data in the 1D models actually helped performance when paired with a decaying loss weight schedule, contrary to typical expectations of discarding noisy labels.",
+    "Raw EEG data is more important than spectral features for this task."
+  ],
+  "critical_findings": [
+    "The average seizure prediction rate differs drastically between overall annotators (18.8%) and expert annotators (1.5%), making label filtering essential.",
+    "Validating strictly on the expert subset yields a perfect correlation between cross-validation scores and leaderboard scores.",
+    "The training dataset contained massive redundancy due to shift-like augmentations applied during data creation, making raw filtering essential for clean validation.",
+    "Pseudo-labeling provided no benefit and was explicitly abandoned after extensive experimentation.",
+    "Feeding bsx4xHxW inputs directly to 2D-CNNs produced worse results than the one-image method due to channel dimension limitations.",
+    "Expanding the ensemble to six models only marginally improved the private LB score, suggesting diminishing returns on ensemble size.",
+    "Overfitting the linear ensemble layer up to ~3000 epochs significantly improved LB, suggesting metric learning could be even more effective.",
+    "Distribution shift between clean training data and test set required explicit class upsampling to improve LB."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling was tried extensively but provided no benefit.",
+    "Using 10-minute spectrograms did not yield major improvements for the 2D models.",
+    "Increasing the hidden dimension or adding more layers to the 1D model did not help.",
+    "Combining six models did not yield significant score improvement (0.28->0.27 private LB).",
+    "Feeding bsx4xHxW input to a 2D-CNN produced worse results than the one-image method.",
+    "Nelder-Mead weight optimization for ensembling was outperformed by the learned linear layer approach."
+  ],
+  "notable_individual_insights": [
+    "rank 8 (8th Place Gold - One Mega Model): Training exclusively on expert annotator opinions is critical due to a massive distribution shift in seizure prediction rates.",
+    "rank 8 (8th Place Gold - One Mega Model): Concatenating embeddings from multiple modality-specific models into a single mega model can achieve Gold medal performance without large ensembles.",
+    "rank 3 (3rd place solution): Reverse-engineering the data generation process to filter out augmented/redundant samples significantly improved cross-validation reliability.",
+    "rank 3 (3rd place solution): Processing Mel spectrograms directly on the GPU via torchaudio eliminated disk I/O bottlenecks and allowed greater experimental flexibility.",
+    "rank 3 (3rd place solution): Using low-vote (noisy) data in the 1D models actually helped performance when paired with a decaying loss weight schedule, contrary to typical expectations of discarding noisy labels.",
+    "rank 4 (4th place solution): Overfitting the linear ensemble layer up to ~3000 epochs significantly improved LB, suggesting metric learning could be even more effective."
+  ]
+}

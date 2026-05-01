@@ -1,0 +1,47 @@
+{
+  "summary": "The notebook demonstrates an ensemble inference pipeline for the Stable Diffusion Image-to-Prompts competition, fusing three distinct model families to generate prompt embeddings. It leverages an OFA transformer for image captioning, a CLIP Interrogator (BLIP + CLIP) for prompt generation, and a direct ViT-B-16 image embedding model. Each output is projected into a 384-dimensional space using a sentence transformer or the ViT itself, then linearly combined with fixed weights to produce the final submission. The approach highlights how combining generative captioning with discriminative visual encoding can effectively capture diverse prompt semantics for retrieval tasks.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads test images, generates captions/prompts via OFA and CLIP Interrogator, extracts embeddings via a sentence transformer and a ViT-B-16 model, linearly combines the 384-dim vectors with fixed weights, and saves the flattened embeddings as a CSV submission.",
+  "data_reading": [
+    "Reads images from `/kaggle/input/stable-diffusion-image-to-prompts/images/` using `PIL.Image.open` and `os.listdir`.",
+    "Loads the sample submission CSV with `pd.read_csv` to align output indices."
+  ],
+  "data_processing": [
+    "OFA: Resizes to 480x480, converts to RGB, normalizes with mean/std [0.5, 0.5, 0.5].",
+    "CLIP Interrogator: Uses OpenCLIP image preprocessing pipeline.",
+    "ViT-B-16: Resizes to 224x224, applies ImageNet normalization, and L2 normalizes outputs.",
+    "ViT inference includes 2-pass TTA and a random horizontal flip in the transform pipeline."
+  ],
+  "features_engineering": [],
+  "models": [
+    "OFA-large-caption",
+    "CLIP Interrogator (BLIP + ViT-H-14/laion2b_s32b_b79k)",
+    "ViT-B-16 (vit_base_patch16_224)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "transformers",
+    "open_clip",
+    "sentence-transformers",
+    "timm",
+    "pandas",
+    "numpy",
+    "PIL",
+    "matplotlib"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Linearly combines embeddings from OFA (weight 0.04), CLIP Interrogator (weight 0.2112), and ViT-B-16 (weight 0.7488) into a single 384-dim vector per image, then flattens and saves to CSV.",
+  "insights": [
+    "Combining generative captioning models with direct discriminative embedding improves prompt retrieval performance.",
+    "Using cosine similarity instead of matrix multiplication for CLIP label matching speeds up inference without sacrificing accuracy.",
+    "TTA (2 passes) on the ViT model helps stabilize embeddings for the final submission."
+  ],
+  "critical_findings": [
+    "Removing 'artists.txt' and 'sites' lists from the CLIP Interrogator pipeline significantly improves output scores.",
+    "Using cosine similarity for CLIP label matching is much faster than the original matrix multiplication approach with nearly identical results."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/motono0223/clipinterrogator-ofa-vit",
+  "votes": 432
+}

@@ -1,0 +1,65 @@
+{
+  "overall_summary": "The March Madness 2024 competition centered on predicting tournament outcomes under a new Brier scoring metric that heavily rewarded strategic bracket manipulation and champion prediction. Winning approaches diverged between leveraging pre-existing external ratings with Monte Carlo simulations and building custom statistical or machine learning pipelines, with a common thread of exploiting scoring rules through manual probability overrides for dominant teams. Ultimately, success hinged less on pure model complexity and more on metagame strategy, simulation scale, and adaptive feature engineering.",
+  "competition_flows": [
+    "Team ratings are generated via ridge and mixed-effects regressions, fed into XGBoost models to predict team efficiencies and game score differences, converted to win probabilities via GLM, and aggregated through 100,000 tournament simulations with manual champion overrides.",
+    "Load external team ratings, compute win probabilities via a scaled normal CDF formula with home-court adjustments, simulate the tournament 5,000 times, and submit the averaged bracket.",
+    "Raw box score data is manually cleaned and formatted, then fed into an iterative mathematical rating algorithm that converges to team strengths, which are converted to win probabilities using tuned hyperparameters and submitted directly.",
+    "Historical game data is converted into text descriptions containing team metadata and normalized stat ratios, which are fed into BERT text classifiers via txtai to predict win probabilities, followed by 100K bracket simulations and strategic 100% probability submission tweaks.",
+    "Raw data is processed through public notebooks to generate Elo ratings and features, which feed into a weighted XGBoost and Logistic Regression ensemble; predictions are then combined with a 100,000-run Monte Carlo bracket simulation and manual overrides for top seeds to produce the final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Models are retrained daily throughout the season; no explicit data cleaning, normalization, or augmentation steps are described.",
+    "Manual entry of missing box scores and delayed data alignment.",
+    "Treats all games within the current season with equal importance, ignoring previous seasons.",
+    "Enforces a global average rating of 75.0 at the end of each iteration to prevent rating drift.",
+    "Text generation from historical games including seeds, records, coaches, and conferences.",
+    "Calculation of stat ratios as (Team 1 Value) / (Team 1 Value + Team 2 Value) for 15+ metrics.",
+    "Separate model training for men's and women's competitions."
+  ],
+  "features_engineering": [
+    "Team ratings derived from ridge and mixed-effects regressions controlling for opponent, home court, and matchup adjustments.",
+    "Offensive/defensive efficiency and pace metrics.",
+    "Matchup adjustment mixed-effects model to capture whether a team plays up or down to the competition.",
+    "Hand-crafted text tokens combining matchup metadata with calculated stat ratios derived from box scores and simple ratings to normalize team strengths and highlight winning patterns.",
+    "Implemented Elo Ratings in R as a substitute for 538's ratings.",
+    "Used public notebooks to generate feature CSVs for men's and women's data."
+  ],
+  "models": [
+    "ridge regression (glmnet)",
+    "mixed-effects regression (lme4)",
+    "XGBoost",
+    "GLM",
+    "BERT",
+    "Logistic Regression"
+  ],
+  "frameworks_used": [
+    "R",
+    "glmnet",
+    "lme4",
+    "XGBoost",
+    "txtai"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Retrospective calculation on past seasons instead of formal cross-validation."
+  ],
+  "ensembling": [
+    "No model ensembling is used; the submission relies on 100,000 tournament simulations of single-model predictions, followed by manual probability overrides to force a 100% champion prediction.",
+    "The submission averages the outcomes of 5,000 tournament simulations to approximate expected win probabilities, with no additional threshold tuning or calibration applied.",
+    "Two submissions were made: one using hyperparameters trained on regular-season data and another using hyperparameters trained on tournament data, with no additional post-processing or threshold tuning applied.",
+    "An ensemble of binary text classifiers predicts win probabilities, which are then used to simulate 100K brackets per competition and apply strategic submission tweaks that force 100% probability on specific first-round games to boost the final score.",
+    "Weighted ensemble of XGBoost (0.8) and Logistic Regression (0.2), with predictions fed into a Monte Carlo bracket simulation and manual overrides setting win probability to 100% for specific top-seeded teams."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 2 (2nd Place Solution): The new Brier scoring metric fundamentally shifts the game theory toward predicting a single champion with 100% probability rather than optimizing independent game probabilities.",
+    "Rank 1 (1st Place Solution): Artificially guaranteeing wins for historically dominant teams acts as a high-variance gamble that can yield top placements but may not be optimal for consistent top-8 finishes.",
+    "Rank 17 (17th place finish - description of my methodology): Tournament-trained hyperparameters outperformed late-regular-season ones despite the latter containing more data.",
+    "Rank 45 (45th place finish with BERT Text Classifiers): Forcing 100% probability on specific first-round games in the submission file can significantly boost the final score, but the actual outcome of those games dictates the magnitude of the gain.",
+    "Rank 8 (8th Place Solution): The Logistic Regression model actually outperformed XGBoost in this year's specific metric format.",
+    "Rank 17 (17th place finish - description of my methodology): An Interval value of 14 worked for calculating game scores but failed for making predictions, highlighting that the optimal scaling factor differs between rating calculation and probability conversion."
+  ]
+}

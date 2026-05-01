@@ -1,0 +1,93 @@
+{
+  "summary": "The author trained a deep reinforcement learning agent using Proximal Policy Optimization (PPO) to maximize a hand-crafted dense reward function, augmented with a KL-divergence penalty to distill knowledge from previous model checkpoints. The agent processes a 32x32x|features| observation grid and outputs a 32x32x|actions| action map using a lightweight, fully convolutional ResNet with approximately 300,000 parameters. Training relied on Prioritized Fictitious Self-Play (PFSP) to sample diverse opponents from past checkpoints, while strict action masking and feature normalization were critical for stability and performance. The approach prioritized computational efficiency and on-policy learning despite the slow game engine, ultimately achieving strong results through careful reward design and architectural compromises.",
+  "extensive_summary": "## Core Approach & Training Protocol\nThe solution centers on training a reinforcement learning agent using Proximal Policy Optimization (PPO) to maximize a hand-crafted dense reward function. To stabilize training and prevent catastrophic forgetting, a KL-divergence penalty is added to the PPO loss to distill knowledge from previous model checkpoints. Opponents are sampled using Prioritized Fictitious Self-Play (PFSP), where checkpoints are weighted by the learning rate to prioritize harder matches. The entire RL implementation was written from scratch without external RL libraries, relying on `SubProcVecEnv` for multi-process environment stepping.\n\n## Observations & Feature Engineering\nThe observation space consists of 37 features mapped to a 32x32 grid, including general game state, map resources, unit states, and citytile states. Feature normalization and clipping were emphasized as critical for performance, ensuring training distributions match leaderboard conditions. Boolean action masks (e.g., `is_cargo_full`, `is_case_buildable`) were added to help the network distinguish edge cases like cargo capacity. The value model additionally ingests initial map resources, initial units, and timestep deltas to provide temporal context.\n\n## Actions & Masking Strategy\nThe agent controls all units via a single 32x32x|actions| action map. To manage the combinatorial explosion, the action space was simplified to 6 base movement/build actions, plus a single hard-coded transfer action that prioritizes high-fuel resources and citytile units. Invalid actions are masked by setting their log-probability to `-infinity`. The implementation carefully records forbidden actions during environment interactions to preserve on-policy validity, and sums log-probabilities across all unit-actions per step to avoid over-weighting high-unit steps. A separate behavior-cloned model handles citytile actions (research/build workers) to avoid expanding the main action space.\n\n## Reward Function Design\nThe team transitioned from a sparse win/loss reward to a dense reward function to solve the credit assignment problem. The reward is the first time derivative of a composite score: `score(s_t) = a * farming_score + b * control_score + c * citytiles_score + d * win_loss_score`. The farming score tracks normalized resource collection. The control score uses a modified Voronoi algorithm to estimate map control, weighting resources by distance. The citytile score estimates survival duration based on fuel, and a fixed win/loss bonus/penalty is added.\n\n## Model Architecture & Optimization\nThe policy and value networks are separate (sharing layers caused gradient destruction) and built as a fully convolutional ResNet with 17 blocks of 32 convolutions (3x3 kernels), totaling ~300k parameters. BatchNormalization was removed as it harms on-policy algorithms, and GELU activations provided a slight boost. The architecture was chosen via behavior cloning on citytile data, balancing computational speed against representational capacity. Training used the AdamW optimizer with a linear learning rate schedule from 3e-3 to 3e-5.\n\n## Environment & Matchmaking\nThe game engine proved extremely slow, consuming 80% of training time despite optimization attempts. The team used OpenAI's `SubProcVecEnv` and achieved ~300 steps/sec. Matchmaking evolved from fixed opponents to pure self-play, finally settling on PFSP with deterministic opponent evaluation. The writeup notes that off-policy algorithms or GPU-vectorized environments would have been preferable given the sample inefficiency of on-policy PPO in this setting.",
+  "rank": null,
+  "competition_flow": "The pipeline involves generating game states via a slow Kaggle engine, extracting 37 normalized features into a 32x32 grid, feeding them into a lightweight ResNet policy/value network trained with PPO and PFSP matchmaking, applying strict action masking and KL-divergence distillation, and outputting deterministic action maps for submission.",
+  "data_reading": [
+    "Pre-computed initial maps and game engine step calls via SubProcVecEnv"
+  ],
+  "data_processing": [
+    "Feature normalization and clipping to [0, 1] or [-1, 1] ranges",
+    "Boolean action masks added for cargo capacity and buildability",
+    "Value model incorporates initial map resources, initial units, and timestep deltas",
+    "Behavior cloning data augmented with 8 spatial symmetries and +/- 1% resource randomization",
+    "Test-time augmentation averages logits from 8 spatially flipped/rotated observation maps"
+  ],
+  "features_engineering": [
+    "37 hand-crafted features including turn progression, day/night cycle, research points, resource availability, map edges, buildability",
+    "Unit ownership, cooldown, cargo, fuel, survival status, and units-on-case metrics",
+    "Citytile ownership, cooldown, survival duration, and excess fuel capacity metrics",
+    "Boolean masks for cargo capacity and buildability to resolve edge-case confusion",
+    "Temporal features: initial map resources, initial unit positions, and timestep deltas for value model"
+  ],
+  "models": [
+    "Fully convolutional ResNet (17 blocks of 32 convolutions, ~300k parameters)",
+    "Unet",
+    "Res-Unet",
+    "Attention Unet"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "OpenAI Baselines (SubProcVecEnv)"
+  ],
+  "loss_functions": [
+    "PPO loss with KL-divergence penalty for policy distillation",
+    "Value loss",
+    "Categorical cross-entropy (via PyTorch CategoricalDistribution)"
+  ],
+  "cv_strategy": "null",
+  "ensembling": "During test-time augmentation, the model predicts logits for 8 spatially augmented versions of the observation map and averages them before taking the argmax.",
+  "insights": [
+    "Feature normalization and clipping are essential to prevent training-test distribution shifts.",
+    "A dense reward function combined with KL-divergence distillation effectively mitigates credit assignment issues in sparse-reward environments.",
+    "Strict action masking requires careful on-policy bookkeeping to avoid gradient corruption.",
+    "Separating policy and value networks prevents gradient destruction, though shared layers are theoretically beneficial.",
+    "On-policy algorithms suffer severely from slow environment step times; off-policy methods or GPU-vectorized engines are strongly preferred."
+  ],
+  "critical_findings": [
+    "The network struggled to distinguish cargo levels of 99 vs 100 when only a summed cargo feature was provided, necessitating explicit boolean capacity masks.",
+    "Despite theoretical benefits, sharing early layers between policy and value networks completely destroyed gradients in practice.",
+    "Pure self-play caused training instabilities and repetitive strategies, while fixed opponents led to opponent overfitting.",
+    "Summing log-probabilities across all unit-actions per step converged faster than computing them individually, likely by preventing over-weighting of high-unit steps."
+  ],
+  "what_did_not_work": [
+    "Training from random play with a sparse win/loss reward plateaued at a low Elo (~1200) due to credit assignment problems.",
+    "Sharing early layers between the policy and value networks caused gradient destruction.",
+    "Implementing a pure Python environment yielded only marginal speedups despite extensive optimization.",
+    "Integrating citytile actions directly into the main model was abandoned due to time and compute constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/openai/baselines",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Phasic Policy Gradient",
+      "url": "null"
+    },
+    {
+      "title": "Czarnecki et al., 2019",
+      "url": "null"
+    },
+    {
+      "title": "Furlanello et al., 2018",
+      "url": "null"
+    },
+    {
+      "title": "Schmitt et al., 2018",
+      "url": "null"
+    },
+    {
+      "title": "Dota 2 paper from OpenAI",
+      "url": "null"
+    },
+    {
+      "title": "StarCraft paper from DeepMind",
+      "url": "null"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-2021/discussion/300844"
+}

@@ -1,0 +1,78 @@
+{
+  "summary": "The team secured 1st place in the Lyft Motion Prediction competition by developing an ensemble of four EfficientNet models trained on different rasterization parameters. A major breakthrough was optimizing the L5Kit rasterizer to eliminate CPU bottlenecks, enabling efficient multi-GPU training with PyTorch DDP. They discovered that pretraining on lower-resolution images was crucial, and that stacking model embeddings into a single linear head with dropout outperformed traditional blending or manual post-processing. Bootstrap validation on a chopped dataset proved highly correlated with the leaderboard, guiding their final model selection.",
+  "extensive_summary": "## Introduction & Core Approach\nThe solution achieved 1st place by ensembling four EfficientNet models (B3, B5, B6, B6) trained with varying rasterization parameters on the `train_full.zarr` dataset. The pipeline relied heavily on a custom, optimized version of the Lyft L5Kit library to handle the massive dataset efficiently. Training was conducted on 8xV100 nodes using PyTorch's Distributed Data Parallel (DDP), which was critical for scaling experiments.\n\n## L5Kit Optimization\nThe original L5Kit rasterizer was a severe CPU bottleneck. The team profiled and optimized it using pure Python, achieving a 4x speedup. Key changes included batched vectorized transformations, replacing large numpy arrays with Python lists of small arrays for faster concatenation, moving concatenation operations to the GPU, and integrating fixes from upstream PRs. They also introduced a new `py_sem_sat` rasterizer combining satellite and semantic views, added flags for drawing AgentID, AgentLabelProba, and velocity, and implemented filtering options (`th_extent_ratio`, `th_area`, `th_distance_av`) to control dataset hardness.\n\n## Training Strategy & Model Architecture\nThe best single model was an EfficientNetB3 with a linear head and 0.3 dropout, trained on an extended dataset (`min_frame_history=1`, `min_frame_future=5.0`, `th_distance_av=80`, `th_extent_ratio=1.6`, `th_area=0.45`). Raster parameters were set to `history_num_frames: 30.0`, `raster_size: [448, 224]`, and `pixel_size: [0.1875, 0.1875]`. Pretraining on lower-resolution images (starting at 112x112 with 0.75 pixel size) was found to be extremely important, dropping performance by ~1.00 without it. Training used a linear decay learning rate scheduler with a custom schedule transitioning from cosine annealing to stepwise decay. Larger backbones (B7/B8) caused overconfidence and leaderboard instability.\n\n## Ensembling & Validation\nTraditional ensembling and manual blending failed due to the metric. Instead, the team stacked raw embeddings from each model into a single linear layer with dropout, introducing diversity via different image sizes and pixel sizes. Bootstrap validation on the chopped validation set showed a tight correlation with the public/private LB (spread of \u00b10.1 for ensembles vs \u00b10.3 for single models), confirming its reliability for model selection and eliminating the need for leaderboard subbing.",
+  "rank": 1,
+  "competition_flow": "Raw trajectory and map data are rasterized using a highly optimized custom L5Kit pipeline into multi-view satellite/semantic images, fed into EfficientNet backbones with linear heads for multi-mode prediction, with model embeddings stacked into a final ensemble head for submission.",
+  "data_reading": [
+    "Data is loaded from `train_full.zarr` and `validation.zarr` using a custom `AgentDataset` class, rasterized into `[448, 224]` pixel images at `0.1875` pixel size with `30.0` history frames using a custom `py_sem_sat` rasterizer combining satellite and semantic views."
+  ],
+  "data_processing": [
+    "Agent filtering via `th_extent_ratio`, `th_area`, and `th_distance_av` thresholds controlled dataset hardness; pretraining on progressively lower-resolution images was used; no train-time augmentations or TTA were applied; validation was performed on a chopped dataset to simulate the leaderboard."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB3",
+    "EfficientNetB5",
+    "EfficientNetB6",
+    "EfficientNetB7",
+    "EfficientNetB8",
+    "Linear Layer Head"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "l5kit",
+    "neptune.ai"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Chopped validation set with bootstrap evaluation to estimate score distribution and standard deviation.",
+  "ensembling": "The final submission used an ensemble of four EfficientNet models trained on different raster sizes, where raw embeddings from each model were stacked and passed through a single linear layer with dropout to produce the final predictions.",
+  "insights": [
+    "Pretraining on lower-resolution images is critically important for final performance.",
+    "Larger backbones like EfficientNetB7/B8 tend to become overconfident, leading to leaderboard instability.",
+    "Bootstrap validation on a chopped dataset provides a highly reliable proxy for leaderboard scores.",
+    "Stacking model embeddings into a single linear head with dropout outperforms traditional manual blending or clustering-based ensembling."
+  ],
+  "critical_findings": [
+    "Using Python lists of small numpy arrays instead of large concatenated arrays significantly speeds up rasterization.",
+    "Pretraining on lower-resolution images is essential; accidentally skipping it caused a ~1.00 performance drop.",
+    "Larger backbones (B7/B8) exhibited higher bootstrap standard deviation, explaining their poor leaderboard performance despite good validation scores.",
+    "Subsampling the training set provided massive speedups but consistently yielded lower accuracy."
+  ],
+  "what_did_not_work": [
+    "Using AgentID, AgentLabelProba, or velocity as drawing flags",
+    "Kalman filtering the output",
+    "Non-NN prediction methods or predicting only differences to a constant velocity model",
+    "Using additional information from model heads or shallower backbone layers",
+    "Heavier heads, 3D CNNs, or RNN-based approaches",
+    "Ensembling with kmeans or analytic clustering",
+    "Subsampling the training set",
+    "TTA with modified yaw angles",
+    "Unfreezing the backbone after ensembling for a second epoch"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/nosound2/lyft_mp_ensemble",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lyft/l5kit",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Multi-mode prediction baseline",
+      "url": "https://www.kaggle.com/corochann/lyft-training-with-multi-mode-confidence"
+    },
+    {
+      "description": "Chopped validation discussion",
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/188695"
+    },
+    {
+      "description": "Stacking embeddings ensemble idea",
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/193908#1077899"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/discussion/201493"
+}

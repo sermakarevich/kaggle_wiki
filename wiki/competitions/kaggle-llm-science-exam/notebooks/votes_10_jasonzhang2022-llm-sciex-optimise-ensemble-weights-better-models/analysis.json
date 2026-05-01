@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook demonstrates how to optimize ensemble weights for multiple LLM-based models in the Kaggle LLM Science Exam competition. It retrieves relevant Wikipedia context using FAISS semantic search and sentence-transformers, then runs inference on five distinct DeBERTaV3-Large models. The core contribution is using scipy.optimize.minimize to find blending weights that minimize cross-entropy loss on a held-out validation set, rather than relying on voting or fixed weights. Readers should learn that probability-based ensembling, correlation-aware weight optimization, and strict train/validation separation are critical for reliable competition performance.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads test and validation data, retrieves Wikipedia context via FAISS, runs inference on five DeBERTaV3-Large models, optimizes blending weights using scipy on validation probabilities, and generates a top-3 submission.",
+  "data_reading": [
+    "Loads test and validation CSVs via pd.read_csv",
+    "Loads Wikipedia articles via pd.read_parquet"
+  ],
+  "data_processing": [
+    "Splits documents into sentences using blingfire",
+    "Computes embeddings with sentence-transformers (all-MiniLM-L6-v2)",
+    "Retrieves top-k relevant sentences via faiss vector search",
+    "Concatenates retrieved context with the prompt",
+    "Tokenizes multiple-choice inputs using AutoTokenizer",
+    "Applies softmax to model logits to obtain probabilities"
+  ],
+  "features_engineering": [
+    "Constructs RAG-style context by retrieving and concatenating the top-k semantically similar Wikipedia sentences for each question using FAISS"
+  ],
+  "models": [
+    "DeBERTaV3-Large (AutoModelForMultipleChoice)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "transformers",
+    "scipy",
+    "faiss",
+    "sentence-transformers",
+    "blingfire",
+    "pandas",
+    "numpy",
+    "datasets",
+    "numba"
+  ],
+  "loss_functions": [
+    "log_loss_numpy (cross-entropy) used for weight optimization",
+    "calc_mtr (MAP@3) used as an evaluation proxy"
+  ],
+  "cv_strategy": "Held-out validation set (MMLU valid dataset)",
+  "ensembling": "Blends probabilities from five models using optimized weights found via scipy's SLSQP optimizer to minimize log loss, then selects the top-3 predicted options per question for submission.",
+  "insights": [
+    "Probability-based ensembling outperforms simple voting ensembles in NLP competitions.",
+    "Model correlation should be considered alongside individual validation scores when determining ensemble weights.",
+    "Minimizing cross-entropy loss is a practical and effective proxy for optimizing ranking metrics like MAP@3.",
+    "Strict separation between training and validation data is essential to prevent leakage during weight optimization."
+  ],
+  "critical_findings": [
+    "The validation loss (~1.5) is close to ln(5) (~1.61), indicating the models are performing near-randomly on the held-out dataset.",
+    "Unnaturally high optimized weights may signal data leakage between training and validation sets.",
+    "The MMLU dataset contains non-STEM questions, making it a potentially imperfect proxy for the competition's evaluation metric."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/jasonzhang2022/llm-sciex-optimise-ensemble-weights-better-models",
+  "votes": 535
+}

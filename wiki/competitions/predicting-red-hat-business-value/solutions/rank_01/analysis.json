@@ -1,0 +1,53 @@
+{
+  "summary": "The author won the competition by prioritizing a robust cross-validation strategy to mitigate AUC bias and data leakage. They reduced the problem into smaller sub-problems, engineered TF-IDF-style aggregated features alongside simple group statistics, and trained multiple XGBoost models. Upon discovering that top competitors were exploiting public leaderboard leakage via manual overrides, they implemented rule-based corrections and finalized their submission with a simple average of their best public and private validation models.",
+  "extensive_summary": "## Cross-Validation and Data Handling\nThe author emphasized that a proper cross-validation set was critical to the solution. To ensure representativeness, they removed observations for `group_1=17304` (accounting for 30% of the training data, which contained only `outcome=0`) from both train and test sets. They also applied a distinct operator to `group_1` entries with over 3000 rows to eliminate potential AUC bias across CV folds. Finally, they constructed a random unstratified 5-fold CV set based on the people file.\n\n## Modeling Concept and Feature Engineering\nThe core modeling approach reduced the original problem into several smaller ones, combined in a second-level model. For each `group_1` timeline, the author selected the first or last activity and collected other activities sharing the same outcome label. Features were aggregated using a TF-IDF principle: `#of people with same attribute in a group / #of people with same attribute in population`. Additional simple features included `group_1` ID, number of activities per group, number of people per group, and min/max dates. No feature interactions or likelihood features were used. Only XGBoost was employed, achieving ~0.84 AUC without leakage.\n\n## Second-Level Modeling and Leakage Mitigation\nA custom aggregated CV split scheme was required because the base split was based on `people_id`. This necessitated building ~15 XGBoost models to feed the second-level model. The author implemented a leakage solution in a cross-validated manner, allowing predictions of outcomes within groups to be learned via ML rather than simple rules. The second-level model predicted probabilities for both leakage-affected and unaffected observations, incorporating smart features to capture time trends within groups and the population.\n\n## Public Leaderboard Exploitation and Final Submission\nMid-competition, the author noticed top competitors improving their scores by manually exploiting public LB leakage. They discovered the public/private split was random, enabling the use of hand-crafted submissions to test groups unaffected by leakage and infer probable outcomes. This led to the implementation of rule-based overrides to correct ML model shortcomings. The final submission was a simple average of the best performing LB model and the best performing CV model, which provided a significant score uplift.",
+  "rank": 1,
+  "competition_flow": "Raw data was processed through group-based timeline filtering and TF-IDF style aggregation, fed into ~15 XGBoost models for a two-level architecture, corrected with rule-based overrides for public LB leakage, and finalized via a simple average of the best public and private validation models.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed group_1=17304 from train and test sets",
+    "Applied distinct operator for group_1 with 3000+ rows",
+    "Created random unstratified 5-fold CV based on people file",
+    "Aggregated features using TF-IDF principle",
+    "Added simple features (group_1 id, #activities, #people, min/max dates)"
+  ],
+  "features_engineering": [
+    "TF-IDF style aggregation: #of people with same attribute in a group / #of people with same attribute in population",
+    "group_1 id value",
+    "#activities in a group",
+    "#people in a group",
+    "min/max dates",
+    "Smart features to capture time trends within group/population"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Random unstratified 5-fold CV based on people file, with a custom aggregated CV split scheme for the 2nd level model to handle group-based leakage.",
+  "ensembling": "Simple average of the best performing LB model and the best performing model on CV.",
+  "insights": [
+    "Proper cross-validation is essential to prevent AUC bias and data leakage.",
+    "Reducing a complex problem into smaller sub-problems and combining them in a 2nd level model is highly effective.",
+    "Public leaderboard leakage can be systematically exploited via manual overrides, making rule-based corrections necessary."
+  ],
+  "critical_findings": [
+    "Removing group_1=17304 (which had all outcome=0) was critical to avoid bias.",
+    "The public/private split was random, allowing competitors to test unaffected groups via hand-crafted submissions to infer outcomes.",
+    "Manual overrides based on LB testing provided a significant score uplift over pure ML predictions."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/Cardal/Kaggle_WestNileVirus",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/diefimov/west_nile_virus_2015",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/predicting-red-hat-business-value/discussion/23786"
+}

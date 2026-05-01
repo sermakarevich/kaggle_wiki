@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 4th place in a document structure recognition competition by fine-tuning several DeBERTa and BigBird models for token-level NER. Key technical choices included fixing document encoding issues, using offset_mapping instead of word_ids to preserve line breaks, implementing a custom beam-search decoder for BIO tags, and applying an entity-level post-ensembling strategy. These adjustments collectively improved validation alignment with the leaderboard metric and boosted final scores.",
+  "extensive_summary": "## Data Cleaning & Tokenization\nThe author first addressed encoding errors in the raw documents by converting cp1252 to utf8. Because this cleaning altered character counts, discourse_start and discourse_end offsets were corrected using difflib.SequenceMatcher. A critical insight emerged during tokenization: using word_ids with is_split_into_words=True prunes line-break characters (\\n), which severely hurts performance on structure-aware NER tasks. Switching to offset_mapping with return_offsets_mapping=True preserved these breaks and yielded a significant score jump. Similarly, the slow DeBERTa-v2 tokenizer was found to strip \\n characters, requiring a custom patch to restore them before training.\n\n## Model Training & Decoding\nThe pipeline fine-tuned bigbird-roberta-base, deberta-large, deberta-xlarge, deberta-v3-large, and deberta-v2-xlarge for subword NER tagging. Training used a batch size of 8, 5k/7k steps, 500/700 warmup steps, linear LR decay from 3e-5, AdamW optimizer, gradient clipping (1.0), and gradient checkpointing. Validation used the exact overlap-based F1 score to prevent metric mismatch. Because greedy decoding fails on complex BIO rules (e.g., dropping valid entities due to tag ordering), the author implemented a GPU-accelerated beam-search decoder (beam_size=4) to find valid tag sequences.\n\n## Ensembling & Final Selection\nInstead of averaging token probabilities, the author developed an entity-level post-ensemble algorithm. Entities with >50% overlap across different models or folds were grouped, and their start/end ranges were averaged. This approach outperformed character-level ensembling and longest/shortest/union/intersection range methods. The final submission combined predictions from deberta-v3-large (10 folds), deberta-xlarge (3/5 folds), and deberta-v2-xlarge (4/5 folds), achieving a private LB score of 0.735.",
+  "rank": 4,
+  "competition_flow": "Raw documents are cleaned for encoding errors, tokenized with offset mappings to preserve line breaks, fine-tuned on DeBERTa/BigBird models for token-level NER, decoded via beam search, post-processed with entity-level range averaging across folds, and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Converted cp1252 encoding to utf8",
+    "Adjusted discourse_start and discourse_end offsets using difflib.SequenceMatcher",
+    "Preserved line-break characters during tokenization",
+    "Patched DeBERTa-v2 tokenizer to retain \\n characters"
+  ],
+  "features_engineering": [],
+  "models": [
+    "bigbird-roberta-base",
+    "deberta-large",
+    "deberta-xlarge",
+    "deberta-v3-large",
+    "deberta-v2-xlarge",
+    "deberta-v2-xxlarge"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold and 10-fold cross-validation using the exact overlap-based F1 score for validation to match the leaderboard metric.",
+  "ensembling": "Entity-level post-ensemble that groups predictions with >50% overlap across models/folds and averages their start/end ranges, combined with multi-model/fold averaging.",
+  "insights": [
+    "Preserving line-break characters is essential for document structure recognition in NER tasks.",
+    "Entity-level post-ensembling (averaging ranges of overlapping entities) significantly improves scores over token-level averaging.",
+    "Using offset_mapping is superior to word_ids for subword NER tagging because it retains structural information.",
+    "Validation metrics must exactly match the leaderboard metric to avoid score mismatch."
+  ],
+  "critical_findings": [
+    "word_ids with is_split_into_words=True prunes line breaks, causing a significant performance drop on structure-aware tasks.",
+    "The slow DeBERTa-v2 tokenizer silently removes line-break characters, breaking model performance until manually patched.",
+    "Pseudo-labeling on a 150k Wikipedia talk corpus did not improve results, suggesting insufficient data quality or quantity for this task."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling on Wikipedia talk corpus (150k).",
+    "Using larger models like deberta-v2-xxlarge (performed worse than xlarge).",
+    "Character-level probability ensembling.",
+    "Using word_ids for subword NER tagging."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/affjljoo3581/Feedback-Prize-Competition",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/huggingface/transformers",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "lightgbm postprocessing discussion",
+      "url": "https://www.kaggle.com/c/feedback-prize-2021/discussion/313177"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313330"
+}

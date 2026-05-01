@@ -1,0 +1,101 @@
+{
+  "summary": "The author secured 1st place in the LEAP atmospheric physics competition by training a modified SqueezeFormer model on high-resolution climate data. Key technical decisions included using MAE loss, a confidence head to predict per-target uncertainty, multiple data normalization representations, and a two-stage soft-clipping strategy to handle extreme values. The pipeline involved downloading data from Hugging Face, encoding it to TFRecords, training on TPUs via TensorFlow, and ensembling 13 models with public leaderboard validation to mitigate overfitting.",
+  "extensive_summary": "## Architecture & Model Design\nThe core model is a modified SqueezeFormer architecture, adapted from a Ribonanza competition solution. The author replaced the first LayerNorm in the 1Dconv block and added an ECA layer. The model uses 12 blocks with dimensions of 256/384/512, preceded by a linear dense layer and LayerNorm encoder. The prediction head consists of a swish dense layer followed by a GLUMlp block (swiGLU + linear dense) with head dimensions of 1024/2048. Dropout was initially used but removed when scaling to ~40M-80M samples, as it proved unnecessary during ensembling and slowed training.\n\n## Loss Function & Training Strategy\nMAE was chosen as the primary loss function over MSE due to faster convergence, better stability, and superior final scores. An auxiliary MAE loss was applied to normalized latitude/longitude and sin/cos day/year cycles, though the author later proved it was unnecessary for winning. A confidence head was added to predict the loss for each target, which surprisingly improved scores. The optimizer was AdamW with half-cosine decay, max LR 1e-3, and weight decay = 4*LR. Targets zeroed in the submission or covered by the ptend trick were masked out during loss calculation.\n\n## Data Preparation & Processing\nThe author blended high-resolution and low-resolution data at a 2:1 ratio, using larger batch sizes (1024/2048) for high-res to maintain stability. Features were split into column-spread (`X_col`) and constant (`X_col_not`) groups. `X_col_not` used simple normalization, while `X_col` utilized three representations: per-level normalization, global normalization, and a custom log-transformed normalization to handle distribution shifts without breaking inference pipelines. Wind features were derived as `sqrt(state_u^2 + state_v^2)` with custom mean/std. Two-stage soft clipping was applied to features and targets to handle extreme values from high-res data. Precision was carefully managed: TFRecords stored FP64, data was downcast to FP32 for training, and predictions were upcast to FP64 for de-normalization.\n\n## Validation & Ensembling\nLocal validation used four sets (two 100K random low-res, one 100K high-res, one 100K low-res training samples). However, correlation with the public LB dropped when using full data due to temporal/spatial leakage. Consequently, final model selection and ensembling were validated directly against the public LB. The winning submission blended 13 models with equal weights. Post-processing included discarding low-confidence samples and zeroing out predictions for targets with negative R\u00b2 scores.",
+  "rank": 1,
+  "competition_flow": "Raw climate data downloaded from Hugging Face is encoded to TFRecords, processed with multi-representation normalization and soft clipping, fed into a SqueezeFormer model trained on TPUs via TensorFlow, and finally ensembled with public LB validation to produce the submission.",
+  "data_reading": [
+    "Downloaded from Hugging Face and encoded to TFRecords with original values stored in FP64."
+  ],
+  "data_processing": [
+    "Blended high-res and low-res data (2:1 ratio) with larger batch sizes for high-res.",
+    "Applied three normalization representations for column features (per-level, global, log-transformed) and simple normalization for constant features.",
+    "Applied two-stage soft clipping to features and targets to handle extreme values.",
+    "Downcast to FP32 for training, upcast to FP64 for inference and de-normalization.",
+    "Masked zeroed targets and ptend trick range during loss calculation."
+  ],
+  "features_engineering": [
+    "Wind feature calculated as sqrt(state_u^2 + state_v^2) with custom mean/std normalization.",
+    "Multiple normalization representations for column features to capture different statistical perspectives."
+  ],
+  "models": [
+    "SqueezeFormer (modified blocks)",
+    "GLUMlp prediction head",
+    "Linear dense layer + LayerNorm encoder",
+    "Swish dense layer"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "colab",
+    "kaggle"
+  ],
+  "loss_functions": [
+    "MAE",
+    "Auxiliary MAE (latitude/longitude, sin/cos day/year cycles)",
+    "Confidence head MAE",
+    "Masked loss"
+  ],
+  "cv_strategy": "Four local validation sets (two 100K random low-res, one 100K high-res, one 100K low-res training samples); final validation and ensembling performed directly against the public leaderboard to mitigate overfitting from temporal/spatial leakage in local splits.",
+  "ensembling": "Equal-weight blending of 13 models validated against the public LB, with post-processing including confidence-based sample filtering and zeroing out predictions for targets with negative R\u00b2 scores.",
+  "insights": [
+    "MAE loss consistently outperforms MSE in convergence speed, stability, and final score.",
+    "Adding a confidence head to predict per-target loss surprisingly improves model performance.",
+    "Using multiple data representations captures different normalization perspectives and boosts robustness.",
+    "High-resolution data improves scores but requires larger batch sizes and careful soft-clipping to handle extreme values.",
+    "Local validation correlation degrades when scaling to full data due to temporal/spatial leakage in the training set."
+  ],
+  "critical_findings": [
+    "Dropout becomes unnecessary and slows training when scaling to ~40M-80M samples and ensembling.",
+    "Auxiliary spacetime loss is not required to win, despite being a common practice for missing test-time coordinates.",
+    "The 'ptend trick' and masking zeroed targets are critical for valid evaluation and score calculation.",
+    "High-resolution data introduces extreme values that necessitate a two-stage soft-clipping strategy to prevent training instability."
+  ],
+  "what_did_not_work": [
+    "Pure transformers, other 1Dconv/transformer combinations, and Unet architectures.",
+    "Dropout layers when training on large datasets.",
+    "Log-normalization (log(x)) and MSE or MSE/MAE combinations.",
+    "Weighted loss functions, levels/features masking, and predicting the year as an auxiliary loss.",
+    "Smaller or larger model dimensions compared to the optimal 256/384/512 and 1024/2048 configurations."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/shlomoron/LEAP-solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/hoyso48/Stanford---Ribonanza-RNA-Folding-2nd-place-solution",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "ASLFR 1st solution (multiple data representation method)",
+      "url": "https://www.kaggle.com/competitions/asl-fingerspelling/discussion/434485"
+    },
+    {
+      "description": "Ribonanza 3rd place solution (confidence head method)",
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460403"
+    },
+    {
+      "description": "Host confirmation on auxiliary loss legitimacy",
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/519772#2919233"
+    },
+    {
+      "description": "Ptend trick explanation",
+      "url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/502484"
+    },
+    {
+      "description": "Ptend trick original discussion",
+      "url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/499896#2791290"
+    },
+    {
+      "description": "Dropout unnecessary discussion",
+      "url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/514020#2884414"
+    },
+    {
+      "description": "Dropout unnecessary discussion continuation",
+      "url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/514020#2885043"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/523063"
+}

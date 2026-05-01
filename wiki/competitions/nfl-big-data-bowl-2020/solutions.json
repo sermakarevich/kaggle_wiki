@@ -1,0 +1,139 @@
+{
+  "overall_summary": "This competition focused on predicting NFL rushing play outcomes using player tracking data, with top solutions leveraging a mix of geometric tensor-based CNNs, custom Transformers, and multi-branch neural networks. Winning approaches universally emphasized rigorous handling of distribution shifts between 2017 and 2018 seasons, extensive spatial/kinematic feature engineering, and robust validation strategies that closely mirrored the public leaderboard. Final submissions consistently relied on advanced ensembling techniques like snapshot ensembling, bagging, and test-time augmentation to maximize generalization and stabilize training.",
+  "competition_flows": [
+    "Raw play data adjusted to left-to-right orientation, relative location/speed vectors computed and reshaped into a defense-versus-offense tensor, passed through a 2D CNN with weighted pooling and dense layers, optimized via CRPS, and ensembled with Y-flip TTA.",
+    "Raw data cleaned by rotating 2017 frames and deriving 'S' from 'Dis', then 36 spatial/kinematic features engineered before training a 2-encoder/2-decoder Transformer with snapshot ensembling and week-grouped cross-validation.",
+    "Raw play data preprocessed and normalized, fed through a custom three-block transformer architecture modeling player interactions and global play context, masked for inaccessible yards, and ensembled across multiple architectures and epochs.",
+    "Raw player tracking data processed into 17 hand-crafted features per player, fed into a PyTorch model combining pointwise convolutions and transformer encoders, validated via GroupKFold and time-split strategies, and finalized through snapshot ensembling and TTA.",
+    "Raw data augmented and split into directional axes, enriched with extensive dynamic and rank-based features, fed into a multi-branch neural network with stadium embeddings, trained with strict regularization, and post-processed with boundary masking and TTA."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Adjusted/rotated/flipped data to ensure left-to-right play direction",
+    "Clipped training targets to -30 and 50",
+    "Replaced speed (S) with Dis * 10 / derived S as 10 * Dis via linear regression on 2018 data",
+    "Scaled acceleration (A) by (Dis / S) / 0.1 to correct a 2017 leak and subsequently dropped it",
+    "Applied no standardization since the model relies on relative features",
+    "90 degree rotation for 2017 orientation",
+    "Replaced missing 'A' with mean",
+    "Scaled ordinal features with StandardScaler",
+    "Left distance features in interaction block unscaled",
+    "Applied data cleaning to 2017 games",
+    "Applied 5% swap dropout to certain features after epoch 4",
+    "Applied Gaussian noise and Y-shift augmentation on player vectors during training",
+    "Applied TTA with 20x augmentations and Gaussian noise on Y and Dir features",
+    "Downsampled 40% of 2017 data per epoch",
+    "Used CV and adversarial validation to remove irrelevant/suspicious features",
+    "Flipped play along Y axis for train/test augmentation",
+    "Overweighted 2018 data to handle 2017 A/S distribution shift",
+    "Masked infeasible yards beyond field boundaries",
+    "Predicted 129-dimensional vector instead of 199"
+  ],
+  "features_engineering": [
+    "Computed relative location and speed vectors between the rusher, defenders, and offensive players using X, Y, S, and Dir columns",
+    "Reshaped play data into a defense-versus-offense tensor with these vectors as channels",
+    "IsRusher, IsRusherTeam, X, Y, Dir_X, Dir_Y, Orientation_X, Orientation_Y, S, DistanceToBall, BallDistanceX, BallDistanceY, BallAngleX, BallAngleY, related_horizontal_v, related_vertical_v, related_horizontal_A, related_vertical_A, TeamDistance, EnermyTeamDistance, TeamXstd, EnermyXstd, EnermyYstd, TeamYstd, DistanceToBallRank, DistanceToBallRank_AttTeam, DistanceToBallRank_DefTeam, YardLine, NextX, NextY, NextDistanceToBall, BallNextAngleX, BallNextAngleY, BallNextDistanceX, BallNextDistanceY, A",
+    "YardLine, Distance, X, Y, S, A, Dis, PlayerWeight, IsBallCarrier, IsOffence, sin(Dir), cos(Dir), dX, dY, atan(dY, dX) from Rusher, angle, angle variation from Rusher's direction",
+    "Split speed and distance features into X and Y axes based on direction",
+    "Meet time with rusher and distance rusher could travel",
+    "Relative distance after 0.5s, 1s, 2s based on current direction",
+    "Potential rusher positions after 1s with distance and travel time for each player",
+    "1st, 3rd, and 6th smallest distance and meet time values for offense and defense teams",
+    "Differences between 1st, 3rd, 6th teammate and defender",
+    "Wind direction converted to N/W 2D vectors multiplied by wind speed",
+    "Wind features adjusted for stadium angle and indoor/outdoor status"
+  ],
+  "models": [
+    "2D CNN",
+    "Dense layers",
+    "Transformer (2 layers encoder + 2 layers decoder)",
+    "Mini-Transformer",
+    "Linear layers",
+    "PointNet-like pointwise convolution layers",
+    "Transformer encoders"
+  ],
+  "frameworks_used": [
+    "PyTorch"
+  ],
+  "loss_functions": [
+    "CRPS",
+    "MSE loss",
+    "MAE"
+  ],
+  "cv_strategies": [
+    "5-fold GroupKFold on GameId (validation restricted to 2018, training on 2017+2018)",
+    "3 group folds by week for 2018 data (training on 2017+2018, evaluating only on 2018)",
+    "Time-based 5-fold splits with separate MSE monitoring for long vs. short runs",
+    "GroupKFold and time-split validation (selecting top model from each strategy)",
+    "Bagging with random seeds per fold"
+  ],
+  "ensembling": [
+    "Bagging multiple models per submission",
+    "Snapshot ensembling at specific epochs",
+    "Ensembling 3-4 different architectures retaining top 2 epochs per model",
+    "Test-time augmentation (Y-flip blending, 20x Gaussian noise copies, averaging flipped predictions)",
+    "Post-processing with boundary masking and training prior fallback"
+  ],
+  "insights": [
+    "Focusing on relative geometric features between the rusher and defenders is sufficient for high performance without needing explicit player ordering or complex dependencies.",
+    "A validation scheme using only 2018 data for validation while training on 2017+2018 data strongly correlates with the public leaderboard.",
+    "Disabling framework multithreading and manually multiprocessing at the bag level significantly improves runtime on Kaggle kernels.",
+    "Y-coordinate mirroring augmentation and TTA effectively doubles the effective dataset size and improves generalization.",
+    "A large number of attention heads is key for the Transformer architecture.",
+    "Snapshot ensembling is highly effective for CPU-limited training windows as it provides significant gains without increasing training time.",
+    "Aligning CV strategy with the competition's public leaderboard (grouping by week and excluding 2017 from evaluation) is crucial for reliable score estimation.",
+    "Leaving distance features unscaled in the player-player interaction block is critical.",
+    "Splitting player interactions by team role (offense, defense, rusher) improves performance.",
+    "Masking inaccessible yards before the sigmoid activation stabilizes training and boosts the score.",
+    "Geometrical/spatial features dominate predictive power, causing other engineered features to fade out.",
+    "Validation loss variance across folds is driven by the differing proportion of long runs rather than model instability.",
+    "Adding complex features like last-play history or aggregated rusher stats provides no advantage over raw geometrical data.",
+    "Polar coordinates relative to the rusher's direction provided a significant performance boost.",
+    "Using both GroupKFold and time-split validation was necessary because their scores diverged significantly.",
+    "Fixing the epoch length to 12,000 samples helped stabilize training time estimation.",
+    "Splitting directional features like wind and speed into orthogonal axes captures more useful information than raw directions.",
+    "Batch normalization must be placed after dense layers but before activation functions to effectively enable larger learning rates and batch sizes.",
+    "Overweighting 2018 data is crucial due to significant distribution shifts in acceleration and speed metrics between 2017 and 2018.",
+    "High dropout rates (0.3 to 0.6) are necessary to prevent overfitting when training complex neural networks on limited data."
+  ],
+  "critical_findings": [
+    "Acceleration (A) data contains a leak in 2017 and contributes almost no signal after adjustment, making it safe to drop.",
+    "Complex number-based neural networks and explicit offense-offense/defense-defense dependencies performed worse than the simpler relative geometric approach.",
+    "Standard CV tricks like Squeeze-and-Excitation, residual networks, and going deeper/wider did not improve results.",
+    "Replacing missing 'A' values with the mean surprisingly improved the private LB by 0.0002.",
+    "Deriving 'S' as 10 * Dis via linear regression on 2018 data also yielded a 0.0002 improvement, highlighting the importance of cross-year data analysis for feature standardization.",
+    "Multi-headed attention did not work for this task, prompting a switch to single-head attention.",
+    "The score difference between GroupKFold and time-split validation was large enough to require selecting the top model from each strategy rather than relying on a single scheme.",
+    "2017 acceleration and speed data has a fundamentally different distribution than 2018 data, making direct alignment attempts fail and necessitating data overweighting.",
+    "Wind direction is stadium-specific relative to earth angle, requiring indoor/outdoor stadium type adjustments to be useful.",
+    "Predicting a reduced 129-dimensional vector instead of 199 improves performance by ignoring infeasible yard outcomes beyond field boundaries."
+  ],
+  "what_did_not_work": [
+    "Transformers and multihead attention",
+    "LSTM instead of CNN",
+    "Adding explicit offense-offense and defence-defence dependencies",
+    "Complex numbers based NNs",
+    "Going deeper and wider",
+    "CNN adjustments like Squeeze-and-Excitation layers or residual networks",
+    "Voronoi features",
+    "Weighing 2018 data higher than 2017 data",
+    "Multi-task learning and label smoothing",
+    "Other optimizers, schedulers, lookahead",
+    "Incorporating last-play features",
+    "Using aggregated rusher information",
+    "Adding other meaningful-looking features",
+    "Experimenting with weighted loss functions for long vs. short runs",
+    "Multi-headed attention",
+    "Rank-based mapping to align 2017 A/S data per player type failed due to measurement errors",
+    "Including 2019 data and season-specific info caused training failure and reverted to training priors"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution The Zoo): Focusing on relative geometric features between the rusher and defenders is sufficient for high performance without needing explicit player ordering or complex dependencies.",
+    "rank 2 (2nd Private LB/ 3rd Public LB Solution - Transformer): Snapshot ensembling is highly effective for CPU-limited training windows as it provides significant gains without increasing training time.",
+    "rank 5 (Public 5th place solution overview): Masking inaccessible yards before the sigmoid activation stabilizes training and boosts the score.",
+    "rank 14 (Public 14th Solution - Transformer): Polar coordinates relative to the rusher's direction provided a significant performance boost.",
+    "rank 19 (how a newbie got to public 19th place): Overweighting 2018 data is crucial due to significant distribution shifts in acceleration and speed metrics between 2017 and 2018.",
+    "rank 1 (1st place solution The Zoo): Acceleration (A) data contains a leak in 2017 and contributes almost no signal after adjustment, making it safe to drop.",
+    "rank 19 (how a newbie got to public 19th place): Wind direction is stadium-specific relative to earth angle, requiring indoor/outdoor stadium type adjustments to be useful."
+  ]
+}

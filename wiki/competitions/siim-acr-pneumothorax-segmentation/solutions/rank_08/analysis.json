@@ -1,0 +1,53 @@
+{
+  "summary": "The author developed a pneumothorax segmentation solution using DeepLabV3+ with ResNet/ResNeXt backbones and group normalization. Training utilized weighted BCE or soft Dice losses with a cosine annealing schedule over 100 epochs. The final submission relied on a complex ensemble of 12 snapshot models that combined pixel-level segmentation scores with a classification score derived from maximum pixel values. Key technical choices included using SGD over Adam, applying Hflip TTA, and filtering out small masks during post-processing.",
+  "extensive_summary": "## Architecture & Training Setup\nThe solution centers on **DeepLabV3+** with **ResNet50/101** and **ResNeXt50/101** backbones, utilizing **group normalization**. Models were trained at **1024 x 1024** resolution (batch size 4) or **1280 x 1280** (batch size 1) for pure segmentation tasks. The training schedule employed **cosine annealing** over 100 epochs with 5 snapshots, starting at an initial LR of 0.01 and decaying to 0.0001. **Vanilla SGD** with momentum 0.9 was used as the optimizer.\n\n## Loss Functions & Strategy\nTwo loss configurations were explored: **weighted BCE** (trained on all images) and **soft Dice** (trained on positives only). The author found weighted BCE to be the most stable, while Lovasz loss proved unstable or failed to converge. The validation strategy split the data into a 10% holdout for ensemble construction and a 10-fold CV on the remaining 90%, stratified by pneumothorax size.\n\n## Ensembling & Post-Processing\nThe final submission combined **12 models** (3 snapshots per model). Four models trained on positives only with soft Dice were paired with four models trained on all images with weighted BCE, which served as \"classifiers\" via their maximum pixel values. Pixel-level scores from the positive-only models were multiplied by this classification score and averaged with scores from the remaining models. The pipeline concluded with **Hflip TTA** and a post-processing step removing images with total mask sizes below 2048 or 4096 pixels depending on the stage.",
+  "rank": 8,
+  "competition_flow": "Raw medical images were resized to 1024x1024 or 1280x1280, fed into DeepLabV3+ models trained with weighted BCE or soft Dice losses, and combined via a snapshot ensemble with classifier-guided pixel scoring, Hflip TTA, and mask size filtering before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized to 1024x1024 or 1280x1280",
+    "Hflip TTA",
+    "Post-processing mask size filtering (<2048 or <4096 pixels)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeepLabV3+",
+    "ResNet50",
+    "ResNet101",
+    "ResNeXt50",
+    "ResNeXt101"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "weighted BCE",
+    "soft Dice"
+  ],
+  "cv_strategy": "10% holdout for ensemble, 10-fold CV on remaining 90%, stratified by pneumothorax size",
+  "ensembling": "Ensemble of 12 models (3 snapshots each) combining pixel-level segmentation scores with a classification score derived from max pixel values, followed by Hflip TTA and mask size filtering.",
+  "insights": [
+    "Weighted BCE loss provided the most stable training.",
+    "SGD outperformed Adam and Adabound optimizers.",
+    "Hflip TTA combined with small mask removal significantly improved results.",
+    "Whole-image classifiers underperformed compared to direct segmentation approaches."
+  ],
+  "critical_findings": [
+    "DeepLabV3+ at 1024x1024 resolution outperformed lower resolutions and alternative architectures like Unet, LinkNet, PSPNet, EncNet, and HRNet.",
+    "Attempting to ensemble with a collaborator's Unet/EfficientNetB4 models failed due to incompatibility, necessitating a solo ensemble strategy."
+  ],
+  "what_did_not_work": [
+    "Lower resolutions and architectures like Unet, LinkNet, PSPNet, EncNet, and HRNet.",
+    "Whole-image classifiers.",
+    "Adam and Adabound optimizers.",
+    "Lovasz loss, which was unstable or failed to converge.",
+    "Ensembling with a collaborator's models."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/i-pan/kaggle-siim-ptx",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/siim-acr-pneumothorax-segmentation/discussion/107522"
+}

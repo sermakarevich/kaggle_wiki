@@ -1,0 +1,129 @@
+{
+  "overall_summary": "The community's top-voted notebooks are overwhelmingly focused on exploratory data analysis and spatial-temporal visualization rather than predictive modeling or architecture design. They demonstrate how to merge play-by-play metadata with Next Gen Stats tracking data to reconstruct player movements, calculate velocities, and identify high-risk collision patterns. The analyses primarily aim to quantify concussion risks and propose data-driven rule modifications to improve player safety.",
+  "common_purposes": [
+    "eda",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads NFL play descriptions and Next Gen Stats tracking data, classifies punt outcomes and concussion scenarios, analyzes spatial/temporal patterns with t-SNE, and outputs policy recommendations for rule changes.",
+    "Loads video review and Next Gen Stats tracking data, filters for specific games and plays, merges them to reconstruct player positions, and visualizes trajectories to analyze concussion events.",
+    "Loads NFL tracking and role CSVs, filters to a specific play, pivots spatial coordinates over time, and outputs an interactive Bokeh plot with a slider for frame-by-frame player visualization.",
+    "Loads NFL punt play metadata, video review logs, and NGS tracking data \u2192 performs statistical analysis and spatial visualization of player movements and impacts \u2192 proposes rule changes based on injury patterns and game dynamics.",
+    "Loads NFL rule text and external image masks, standardizes the text formatting, and generates two custom-shaped word clouds that are saved as PNG files.",
+    "Summarizes an end-to-end workflow that ingests NFL punt play data and external tracking datasets, analyzes collision risks and punt outcomes through visualization and statistical aggregation, and derives actionable rule modification proposals to reduce player concussions.",
+    "Loads player metadata and video injury datasets, merges and cleans them to resolve multiple jersey numbers per player, and outputs a formatted HTML table with clickable video links for manual review.",
+    "Loads and merges multiple NFL CSV datasets (game info, player roles, punt data, NGS tracking), filters for punt plays, and generates interactive spatial heatmaps and seasonal distribution plots to analyze punt execution and reception patterns across 2016-2017 seasons.",
+    "Loads preprocessed NFL spatial-temporal and video review data, visualizes player trajectories and concussion events to explore spatial patterns, and identifies the need for multi-week data aggregation to address class imbalance."
+  ],
+  "data_reading": [
+    "Reads CSV files (play descriptions, scrimmage stats, concussion counts) and Parquet files (plays, NGS tracking) using pandas, selecting specific columns via usecols.",
+    "Uses pd.read_csv to load video_review.csv, play_information.csv, and NGS tracking CSV files, applying low_memory=False to the large NGS dataset.",
+    "Reads three CSV files (NGS-2016-pre.csv, play_player_role_data.csv, video_review.csv) using pd.read_csv() and lowercases all column names.",
+    "Loads six CSV files (player_punt_data.csv, game_data.csv, play_player_role_data.csv, video_review.csv, video_footage-injury.csv, play_information.csv) via pd.read_csv. Optionally loads NGS tracking data from a pre-processed parquet file or loops through multiple NGS CSVs using pd.read_csv.",
+    "Reads rules_nlp.txt from ../input/externalnfl/ and joins all lines into a single string. Loads egg.png and punter.png masks from the same directory using PIL.",
+    "Data files are copied from Kaggle's input directory via shell commands, and external play-by-play datasets (2009-2017) are integrated alongside provided Next Gen Stats tracking data.",
+    "pd.read_csv('../input/player_punt_data.csv'), pd.read_csv('../input/video_review.csv', na_values='Unclear', dtype={'Primary_Partner_GSISID': np.float64}), pd.read_csv('../input/video_footage-injury.csv')",
+    "Uses pd.read_csv with memory_map=True and chunksize=1000000 to stream large NGS tracking files. Filters input files by substring matching ('pre', 'reg16', 'reg17', 'post') to separate season types. Explicitly casts coordinate and ID columns to np.float16, np.int16, np.int32, and np.float32 to reduce memory footprint. Merges datasets using pd.merge on shared keys like GameKey, PlayID, GSISID, and Season_Year.",
+    "Reads main game data from a preprocessed Feather file using pd.read_feather. Loads video_review.csv using pd.read_csv with explicit type casting for merge compatibility."
+  ],
+  "data_processing": [
+    "Applies regex matching and masking logic to classify punt outcomes from text descriptions, resolves label conflicts, calculates player speed from coordinate deltas, aggregates tracking data at player and play levels, fills missing values with zeros, and scales features using StandardScaler.",
+    "Filters datasets by GameKey and PlayID, merges NGS tracking data with play information on GameKey, PlayID, and Season_Year, and extracts specific player trajectories for visualization.",
+    "Filters data to a specific season, game, and play ID; merges tracking and role data; drops irrelevant columns; pivots the DataFrame to index by time with columns for player roles and values for x/y coordinates; maps player roles to colors based on video review metadata.",
+    "Standardizes all column names to lowercase. Parses playdescription strings using regex and string methods to extract penalties, outcomes, return yards, and punt distance. Manually corrects malformed yardage strings and converts to numeric types. Merges multiple datasets on season_year, gamekey, playid, and gsisid. Trims NGS tracking data to the interval between ball snap and play end.",
+    "Applies .title() to the combined text string to standardize capitalization. Converts PIL images to numpy arrays to serve as masks for the word cloud generator.",
+    "Punt types are classified by iteratively refining rules on play descriptions, noisy free-text fields are cleaned, and aggregated statistics are used for sanity checks.",
+    "Groups player data by GSISID and aggregates jersey numbers and positions. Removes non-numeric characters from jersey numbers using regex. Merges multiple datasets on play and game identifiers. Drops irrelevant columns for manual viewing. Converts video URLs to HTML anchor tags",
+    "Filters player coordinates to valid field boundaries (X: -10 to 110, Y: 0 to 53). Shifts X coordinates by subtracting 10 to align with the visualization pitch layout. Drops duplicate spatial coordinates and replaces NaN event labels with 'General Play'. Calculates derived metrics like score difference and possession status (Winning/Losing/Draw Game) based on home/visiting scores. Groups and aggregates data by season type and year to compute punt counts and percentages.",
+    "Drops NaN values in GSISID. Casts column types for efficient merging. Constructs a composite dictionary key mapping (Season_Year, GameKey, PlayID, GSISID) to concussion labels."
+  ],
+  "features_engineering": [
+    "Derives a categorical outcome column, extracts yardage from text, computes play-level aggregations (mean/max/min/var) of x/y coordinates and speed, calculates score differential, and creates aggregated position-type indicators.",
+    "Maps raw role codes to generalized positions (e.g., Gunner, Punter_Protector) and team affiliations. Derives binary flags for penalties and play outcomes from playdescription strings. Bins return yardage into categorical ranges. Filters NGS tracking data to active play duration and extracts player direction/velocity vectors for impact analysis.",
+    "Speed, acceleration, and collision metrics are calculated from Next Gen Stats player tracking data, and punt events are categorized into specific types (e.g., returns, fair catches, muffs) based on play descriptions.",
+    "Parses PlayDescription and YardLine strings to extract kicked_from and kicked_to yardlines. Derives home_score, visit_score, home_team, and visiting_team from formatted score strings. Creates possession status flags (Winning, Losing, Draw Game) by comparing team scores and possession. Computes aggregated punt counts and percentages grouped by Play_Type, Season_Year, and Season_Type.",
+    "Computes velocity components (u, v) from raw distance and orientation data for vector visualization. Creates a composite key dictionary for concussion label mapping."
+  ],
+  "models": [
+    "t-SNE"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scipy",
+    "hvplot",
+    "holoviews",
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    "plotly",
+    "bokeh",
+    "wordcloud",
+    "PIL",
+    "cufflinks",
+    "IPython.display",
+    "feather"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [],
+  "ensembling": [],
+  "insights": [
+    "Returned punts drive the highest concussion rates compared to other punt outcomes.",
+    "Offensive linemen and gunners collectively sustain more concussions than punt returners due to downfield blocking.",
+    "Most punt returns gain 10 yards or less, suggesting a rule change incentivizing fair catches could reduce risk without eliminating long returns.",
+    "Blindside blocks below the neck are a significant, currently legal contributor to concussions that should be penalized.",
+    "Concussion incidents are distributed across various play strategy clusters rather than being confined to specific spatial patterns.",
+    "Merging play metadata with NGS tracking data enables precise reconstruction of player movements on a standardized football field layout.",
+    "Filtering video review data by Primary_Impact_Type and Player_Activity_Derived quickly identifies high-risk collision patterns.",
+    "Tracking data can be effectively visualized using Plotly to compare player trajectories during specific plays.",
+    "Starter kernels can effectively guide competitors toward relevant data sources and visualization techniques without requiring complex modeling.",
+    "Interactive frame-by-frame visualization is highly effective for understanding spatial-temporal dynamics in sports tracking data.",
+    "Merging tracking coordinates with role and event metadata enables targeted highlighting of key players.",
+    "CustomJS callbacks in Bokeh can efficiently bridge Python data updates with frontend slider interactions without full server round-trips.",
+    "Punting team linemen are the most frequently injured players in punt plays, contrary to the assumption that returners or gunners are the primary focus.",
+    "Helmet-to-body contact is as common as helmet-to-helmet contact in concussion plays.",
+    "The median punt return distance is 7 yards, with most returns falling between 0-10 yards, suggesting many returns are low-risk but still occur.",
+    "Longer punts are slightly more common in concussion plays, though the sample size is small.",
+    "Image masks can be used to constrain word cloud shapes for thematic data visualization.",
+    "Standard Python libraries like WordCloud and PIL provide a lightweight pipeline for text-to-image generation without requiring ML models.",
+    "Punt returns are 9 times more dangerous than fair catches, making them the primary target for safety interventions.",
+    "The low sample size of concussions (37) relative to total plays (6600+) requires careful statistical validation to avoid overfitting or spurious patterns.",
+    "Rewarding fair catches with a 5-yard gain or establishing a 'fair zone' inside the 20-yard line could significantly reduce punt returns and concussions with negligible impact on overall game scoring.",
+    "Grouping player metadata by GSISID is necessary because the raw dataset contains multiple jersey numbers and positions per player.",
+    "Cleaning jersey numbers by stripping non-numeric characters prevents parsing errors during manual video inspection.",
+    "Formatting output as an HTML table with clickable links significantly streamlines the workflow for human reviewers.",
+    "Punt execution locations remain highly consistent between 2016 and 2017 across pre-season, regular season, and postseason.",
+    "Punts are strategically deployed to force opposing teams deep into their own territory, effectively relieving offensive pressure.",
+    "Postseason games show significantly less reliance on punts compared to the regular season, likely due to tighter offensive and defensive strategies in high-pressure tournament play.",
+    "Concussions are evenly distributed across helmet-to-helmet, helmet-to-body, and helmet-to-ground impacts, contradicting the assumption that helmet-to-helmet collisions are the primary cause.",
+    "Visualizing player trajectories and velocity vectors effectively reveals spatial-temporal dynamics in NFL plays.",
+    "Concussion events are extremely rare in single-week datasets, making it difficult to distinguish them from normal plays without broader data aggregation."
+  ],
+  "critical_findings": [
+    "Punt plays carry a 1.2 to 1.4 times higher concussion risk than pass/run plays and up to 4x higher risk than kickoffs.",
+    "Over half of recorded concussions occur near the punt returner, with offensive linemen and gunners collectively sustaining more injuries than any other group.",
+    "Approximately 200 of 6,681 plays had complex descriptions requiring manual logic to classify, and outcome totals matched Next Gen Stats within 3%.",
+    "Players involved in tackling activities account for the majority of recorded concussions in the video review dataset.",
+    "Helmet-to-helmet and helmet-to-body impacts are explicitly identified as the primary causes of concussions in the provided data.",
+    "Only one play involved a penalty for unnecessary roughness, despite the high injury rate.",
+    "Offensive holding and illegal blocking above the waist are the most common penalties during concussion plays, but they are also common in non-injury plays.",
+    "Friendly fire incidents (teammates injuring each other) occur on the punting team.",
+    "The apparent danger of left gunners suffering more concussions was statistically insignificant and likely due to symmetric collision distributions rather than a true bias.",
+    "Many injuries were unfortunate accidents or 'friendly fire' with diverse impact types and player roles, indicating no single rule or scenario fits all concussion incidents.",
+    "The raw player dataset contains 637 players with multiple jersey numbers or positions, requiring aggregation to avoid data duplication.",
+    "Approximately 57% of players anticipated the blow before a concussion, suggesting suboptimal tackling mechanics rather than pure surprise.",
+    "The scarcity of concussion examples in a single week severely limits exploratory analysis, highlighting a critical class imbalance that requires multi-week data collection."
+  ],
+  "what_did_not_work": [
+    "Analysis of play strategies using NGS data and t-SNE did not yield distinct dangerous strategy clusters or actionable rule changes, as concussion risk appeared tied more to play outcomes than specific formations or speeds."
+  ],
+  "notable_individual_insights": [
+    "268 (\ud83c\udfc8 NFL Punt Analytics): Returned punts drive the highest concussion rates compared to other punt outcomes.",
+    "268 (\ud83c\udfc8 NFL Punt Analytics): Blindside blocks below the neck are a significant, currently legal contributor to concussions that should be penalized.",
+    "88 (NFL Punt Data - Interactive Plots using Bokeh): Interactive frame-by-frame visualization is highly effective for understanding spatial-temporal dynamics in sports tracking data.",
+    "77 (Evolving the Punt Play - NFL Data Formal Report): Punting team linemen are the most frequently injured players in punt plays, contrary to the assumption that returners or gunners are the primary focus.",
+    "51 (Summary - Budapest Pythons): Rewarding fair catches with a 5-yard gain or establishing a 'fair zone' inside the 20-yard line could significantly reduce punt returns and concussions with negligible impact on overall game scoring.",
+    "38 (NFL: Punt Rule Changes (Interactive Plots)): Concussions are evenly distributed across helmet-to-helmet, helmet-to-body, and helmet-to-ground impacts, contradicting the assumption that helmet-to-helmet collisions are the primary cause.",
+    "37 (Previewing the Games): The scarcity of concussion examples in a single week severely limits exploratory analysis, highlighting a critical class imbalance that requires multi-week data collection."
+  ]
+}

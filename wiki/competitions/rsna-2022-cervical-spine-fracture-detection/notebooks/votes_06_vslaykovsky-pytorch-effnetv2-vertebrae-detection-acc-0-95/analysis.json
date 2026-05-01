@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook demonstrates a multi-label classification pipeline to detect the presence of cervical vertebrae (C1-C7) in cervical spine CT slices using PyTorch and EfficientNet-V2. It extracts targets from precomputed segmentation metadata, loads DICOM images with custom normalization, and trains a lightweight model with a linear head. The author emphasizes the importance of grouping folds by StudyInstanceUID to prevent data leakage from highly correlated slices. The approach achieves 0.95 cross-validation accuracy, outperforming a RandomForest baseline, and outputs predictions usable for downstream fracture detection or direct competition submission.",
+  "purpose": "training",
+  "competition_flow": "Loads DICOM slices and segmentation metadata, trains five EfficientNet-V2 models using GroupKFold validation, averages their predictions, and saves the resulting vertebrae detection labels for downstream use.",
+  "data_reading": [
+    "DICOM files are read via pydicom, converted to RGB, normalized to [0, 255], and transposed to (C, H, W) format.",
+    "Vertebrae targets and study metadata are loaded from meta_segmentation.csv and meta_train_clean.csv using pandas."
+  ],
+  "data_processing": [
+    "Pixel values are min-max normalized and scaled to uint8.",
+    "Images are preprocessed using EfficientNet-V2 default transforms (resize, crop, normalize).",
+    "A custom collate function filters out None samples caused by missing or corrupted files.",
+    "No explicit data augmentations are applied."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "EfficientNet-V2-S with a single Linear(1280, 7) classification head"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "pydicom",
+    "pylibjpeg",
+    "opencv",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "wandb"
+  ],
+  "loss_functions": [
+    "binary_cross_entropy_with_logits"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by StudyInstanceUID",
+  "ensembling": "Predictions from 5 trained models are averaged during inference, and a 0.5 threshold is applied to convert logits to binary existence labels.",
+  "insights": [
+    "Grouping cross-validation by StudyInstanceUID is essential to avoid data leakage from highly correlated slices within the same study.",
+    "A simple multi-label classification head on EfficientNet-V2 significantly outperforms traditional feature-based baselines like RandomForest for this detection task.",
+    "OneCycleLR and mixed precision training provide efficient convergence and faster GPU utilization for small datasets."
+  ],
+  "critical_findings": [
+    "Standard KFold validation produces unrealistic results because slices from the same StudyInstanceUID are highly correlated and must be kept together during splitting.",
+    "Directly predicting vertebrae existence via classification is more practical and accurate than running full pixel segmentation for this competition stage."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/vslaykovsky/pytorch-effnetv2-vertebrae-detection-acc-0-95",
+  "votes": 385
+}

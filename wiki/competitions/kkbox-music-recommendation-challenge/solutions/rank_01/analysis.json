@@ -1,0 +1,57 @@
+{
+  "summary": "The author secured 1st place in the WSDM Cup Music Recommendation competition by reframing the task as a CVR prediction problem rather than a traditional recommendation task. They combined a 0.6-weight bagging ensemble of LightGBM models with a 0.4-weight bagging ensemble of neural networks, leveraging the complementary strengths of GBDTs for head-flow patterns and NNs for tail-flow patterns. Key technical decisions included a strict time-based validation strategy to prevent data leakage, field-aware NN architectures with trainable embeddings, and engineered conditional probability and SVD features.",
+  "extensive_summary": "## Problem Framing & Validation\nThe author reframes the music recommendation task as a Click-Through Rate (CTR) / Conversion Rate (CVR) prediction problem, treating first listens as clicks and re-listens as purchases. This perspective highlights two critical data properties: missing-not-at-random (MNAR) user-song observations and strong temporal evolution. To address the latter, a strict time-based validation strategy is employed: the last 20% of chronologically ordered data serves as the validation set, and features for validation are generated exclusively from `train.csv` to prevent future data leakage during feature selection.\n\n## Model Architecture & Ensembling\nThe final submission combines a 0.6-weight bagging ensemble of LightGBM models and a 0.4-weight bagging ensemble of neural networks. The author notes that GBDTs excel at capturing head-flow patterns (high-frequency user-song pairs) through greedy tree splitting, while NNs better fit tail-flow patterns by exploring broad feature combinations. The two model families are highly complementary (correlation ~0.92), yielding a significant score boost when combined.\n\n## Neural Network Design\nThe NN architecture is field-aware, splitting inputs into user, song, and context fields before extracting high-level features and concatenating them. Categorical features use trainable embeddings with L2 regularization instead of one-hot encoding to reduce parameters and improve generalization. A key architectural trick involves an offset layer (`msno_embeddings`) that allows user representations to dynamically rely more on target-based predictions or metadata depending on data sufficiency. The model uses RMSProp for optimization, dot layers for user-song pair embeddings to accelerate convergence, and averages at least 5 NNs per ensemble for stability.\n\n## LightGBM & Feature Engineering\nThe LightGBM pipeline uses ~400 features. Critical engineered features include conditional probabilities (e.g., `P(source_type|msno)`, `P(artist_name|msno)`) using raw MLE probabilities, chronological timestamp indices, and SVD-derived embeddings from user-song and user-artist matrices. The author also leverages count features, last/next song features, and explicitly drops duplicated user-song pairs between train and test sets. Feature importance analysis revealed that removing certain high-importance features actually improved validation scores, prompting an ensemble of models with/without them.\n\n## Failed Attempts & Observations\nSeveral methods were explicitly tested and discarded: pseudo-labeling (lost diversity), LightGBM's DART mode (slow, low correlation), FFM/libffm (slow, inferior), upweighting recent records (minimal gain), and Deep&Wide models (worse than Deep-only). The author also notes a surprising version dependency in LightGBM (v0.1 outperformed v2.0.1 by ~0.01 AUC) and questions whether AUC is the optimal metric compared to user-level metrics like GAUC.",
+  "rank": 1,
+  "competition_flow": "Chronologically ordered interaction data is split temporally for validation, processed with conditional probability features and SVD embeddings, fed into complementary bagging ensembles of LightGBM and field-aware neural networks, and combined with a 0.6/0.4 weighting for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Dropped duplicated user-song pairs between train.csv and test.csv",
+    "Used chronological index as timestamp",
+    "No external data or explicit normalization/augmentation mentioned"
+  ],
+  "features_engineering": [
+    "Conditional probability features (MLE) for user-song-context pairs (e.g., P(source_type|msno), P(artist_name|msno))",
+    "SVD-derived embeddings from user-song and user-artist matrices",
+    "Chronological timestamp index",
+    "Count features",
+    "Last/next song features"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Networks"
+  ],
+  "frameworks_used": [
+    "LightGBM",
+    "libffm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Time-based split using the last 20% of chronologically ordered data as validation; features for validation generated exclusively from train.csv to prevent future data leakage.",
+  "ensembling": "Final submission combines a 0.6-weight bagging ensemble of LightGBM models and a 0.4-weight bagging ensemble of neural networks, with each family trained on slightly different feature subsets and averaged for stability.",
+  "insights": [
+    "Framing recommendation as CVR prediction is more effective than traditional collaborative filtering for this task.",
+    "GBDTs and NNs capture complementary patterns: GBDTs excel at head-flow (high-frequency) data, while NNs better fit tail-flow (sparse) data.",
+    "Field-aware architectures with trainable embeddings and L2 regularization improve generalization and reduce parameters for high-cardinality categorical features.",
+    "Strict temporal feature generation is critical to prevent data leakage when the dataset spans a long time range."
+  ],
+  "critical_findings": [
+    "LightGBM version 0.1 significantly outperformed version 2.0.1 by ~0.01 AUC despite identical code, highlighting unexpected version-dependent behavior.",
+    "Dropping duplicated user-song pairs between train and test sets provided a solid, consistent score improvement.",
+    "Removing certain high-importance features (identified via feature_importance()) actually improved validation scores, indicating the model was overfitting to specific data subsets."
+  ],
+  "what_did_not_work": [
+    "Pseudo labeling (lost diversity)",
+    "LightGBM DART mode (slow, low correlation)",
+    "FFM/libffm (slow, inferior results)",
+    "Upweighting recent records (minimal gain)",
+    "Deep&Wide models (worse than Deep-only)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/lystdo/Codes-for-WSDM-CUP-Music-Rec-1st-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/kkbox-music-recommendation-challenge/discussion/45942"
+}

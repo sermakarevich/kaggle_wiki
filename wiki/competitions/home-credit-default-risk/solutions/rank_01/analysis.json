@@ -1,0 +1,72 @@
+{
+  "summary": "The winning team prioritized extensive feature engineering and algorithmic diversity over hyperparameter tuning to solve a complex credit underwriting problem. They constructed hundreds of cross-table aggregations, time-windowed lags, and financial ratios, then applied Ridge-based forward feature selection to distill the dataset down to a highly predictive subset. Base models included multiple boosted tree variants, FFM, and denoising autoencoder-embedded neural networks. The final submission relied on a multi-level stacking pipeline that blended dozens of base predictions through intermediate stackers and an equal-weighted final blend, demonstrating that careful feature construction and model diversity are paramount for tabular credit risk tasks.",
+  "extensive_summary": "## Data and Feature Engineering\nThe team treated feature engineering as the primary driver of performance. They aggregated data across multiple tables (`previous_application.csv`, `installment_payments.csv`, `POS_CASH_balance.csv`, `credit_card_balance.csv`, `bureau`) joined to `application_train.csv`. Key techniques included computing aggregates over specific time windows (e.g., last 3, 5, 10 applications/payments; past 60, 90, 180, 365 days), applying weighted means using time periods as weights, and engineering financial ratios like `debt_credit_ratio`, `credit_annuity_ratio`, and `annuity_to_max_installment_ratio`. They also introduced `neighbors_target_mean_500` based on external sources and credit ratios. To manage the resulting thousands of features, they used frequency-encoded categoricals combined with Ridge regression for forward feature selection, successfully reducing the set from ~1600 to ~287, later expanding to ~1800-2000 features as the team grew.\n\n## Base Models and Training\nBase models were trained on StratifiedKFold with 5 folds. The team experimented with LightGBM, XGBoost, CatBoost, FFM, and FastRGF. Neural networks were also explored, specifically a Denoising Autoencoder (DAE) for unsupervised representation learning followed by a supervised NN. The DAE used a swapnoise of 0.2 and a 10000-10000-10000 topology, while the supervised NN used a 1000-1000 topology with ReLU activations, SGD optimizer, and logloss optimization. Despite the neural network efforts, boosted trees consistently outperformed them, with the best LightGBM achieving a CV of 0.8039.\n\n## Ensembling and Final Pipeline\nEnsembling utilized a 3-level stacking architecture with centralized CSV generation for meta-predictions. Level 1 stackers included NN, XGBoost, LightGBM, and a Hill Climber linear model applied to 90+ base predictions. Level 2 stackers consisted of an NN, an ExtraTrees model (shallow, highly regularized), and another Hill Climber. The final submission was an equal-weighted blend of the three Level 2 predictions. The team noted that neural networks, despite lower individual AUC, helped stabilize the correlation between CV and LB scores.",
+  "rank": 1,
+  "competition_flow": "Raw CSV data was loaded and heavily engineered with cross-table aggregations, time-windowed lags, and financial ratios, reduced via Ridge-based forward selection, fed into diverse base models (boosted trees and DAE+NNs), and combined via a multi-level stacking pipeline with hill climbing and equal-weight blending.",
+  "data_reading": [],
+  "data_processing": [
+    "Missing values replaced by 0",
+    "Raw data normalized via rankGauss",
+    "Categorical variables label encoded",
+    "Aggregations computed over specific time windows (last 3, 5, 10 applications/payments; past 60, 90, 180, 365 days)",
+    "Weighted means applied using time periods as weights",
+    "Past-due conditions defined by DAYS_ENTRY_PAYMENT vs DAYS_INSTALMENT"
+  ],
+  "features_engineering": [
+    "Aggregations over SK_ID_PREV & SK_ID_BUREAU for each SK_ID_CURR",
+    "Division/subtraction features (notably by EXT_SOURCE_3)",
+    "Lag features up to last 5 applications",
+    "neighbors_target_mean_500 based on external sources and credit ratios",
+    "Financial ratios (debt_credit_ratio, credit_annuity_ratio, credit_goods_price_ratio, annuity_to_max_installment_ratio, installment_payment_ratio_1000_mean_mean)",
+    "KPIs constructed from income, payment, and time",
+    "Ridge-based forward feature selection reducing ~1600 features to ~2000"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "CatBoost",
+    "FFM",
+    "FastRGF",
+    "Denoising Autoencoder (DAE) + Supervised NN",
+    "ExtraTrees",
+    "Hill Climber linear model",
+    "Ridge Regression"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "logloss"
+  ],
+  "cv_strategy": "StratifiedKFold with 5 folds",
+  "ensembling": "The team used a 3-level stacking pipeline generating CSV meta-files, with L1 stackers (NN, XGBoost, LightGBM, Hill Climber linear model) on 90+ base predictions, L2 stackers (NN, ExtraTrees, Hill Climber), and an equal-weighted blend of the three L2 outputs as the final submission.",
+  "insights": [
+    "Feature engineering and selection are more critical than hyperparameter tuning for this type of tabular credit risk problem.",
+    "Neural networks can help stabilize the CV/LB correlation even if they underperform boosted trees individually.",
+    "A simple average of the top three base models would have been sufficient for first place."
+  ],
+  "critical_findings": [
+    "Predicting train/test with over 0.98 AUC is possible due to data leakage, though the team did not exploit it.",
+    "Imputing EXT_* features yields high AUC but provides no lift because those features are already highly consistent between train and test sets."
+  ],
+  "what_did_not_work": [
+    "FFM and FastRGF yielded CV results below expectations (~0.76 AUC).",
+    "CatBoost models took too long to train and were not very good.",
+    "Local hyperparameter optimization scripts were discouraging, so the team pivoted to relying on model diversity instead."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Olivier's discussion thread",
+      "url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64541"
+    },
+    {
+      "description": "Ryan's discussion thread",
+      "url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64490"
+    },
+    {
+      "description": "Author's discussion thread",
+      "url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64480"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/home-credit-default-risk/discussion/64821"
+}

@@ -1,0 +1,53 @@
+{
+  "summary": "The author secured 9th place by training a MaxVit-tiny encoder within a custom UNet-style architecture (SenUNetStem) for medical image segmentation. Recognizing the instability between cross-validation and the public/private leaderboard splits, they prioritized heavy regularization over model scaling. Training combined EMA, AdamW with weight decay, CutMix/MixUp for the first 25 epochs, DiceLoss, and extensive geometric/noise augmentations. Inference leveraged three anatomical axes (xy, xz, yz) with sliding window crops, followed by a simple probability threshold that proved more stable than percentile-based methods.",
+  "extensive_summary": "## Model Architecture\nThe solution centers on a `SenUNetStem` architecture, which wraps a `maxvit_tiny_tf_512.in1k` encoder with a custom convolutional stem and a `UnetDecoder`. The segmentation head outputs a single channel with no activation, relying on external sigmoid/thresholding. The encoder is initialized with ImageNet-1k weights.\n\n## Training Strategy & Regularization\nDue to the host's indication of an unstable public/private leaderboard split, the author heavily emphasized regularization. The training pipeline utilized `AdamW` with a weight decay of `1e-2`, exponential moving average (EMA), and `DiceLoss` with a smooth factor of `0.1`. Data augmentation was aggressive, combining horizontal/vertical flips, brightness adjustments, noise/blur filters, grid/optical distortions, shift/scale/rotation, and coarse dropout. CutMix and MixUp were applied exclusively during the first 25 epochs. The model was trained for 50 epochs with inputs cropped to `512x512`.\n\n## Inference & Post-Processing\nInference was conducted across three anatomical orientations (xy, xz, yz) using `512x512` crops with a stride of `256`. Instead of the percentile-based thresholding common in past segmentation competitions, the author applied a fixed probability threshold directly to the sigmoid outputs, noting that percentile methods were locally unstable.",
+  "rank": 9,
+  "competition_flow": "Raw medical volume data from the kidney1 and kidney3 datasets is loaded, heavily augmented, and trained for 50 epochs with aggressive regularization and DiceLoss, followed by sliding-window inference across three anatomical axes and thresholded for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Heavy augmentation (flips, brightness, noise, blur, distortions, shift/scale/rotate, coarse dropout)",
+    "EMA",
+    "CutMix and MixUp (first 25 epochs)",
+    "DiceLoss (smooth_factor=0.1)",
+    "Crop to 512x512"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MaxVit-tiny",
+    "SenUNetStem"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "DiceLoss (smooth_factor=0.1)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Inference was performed across three anatomical axes (xy, xz, yz) with 512x512 crops and stride 256, combined via a simple probability threshold applied to the sigmoid outputs.",
+  "insights": [
+    "Heavy regularization is essential when cross-validation and public/private leaderboard splits are unstable.",
+    "Simple probability thresholding outperforms percentile-based methods for post-processing in this competition.",
+    "512x512 crop size is sufficient; increasing inference resolution yields no benefit."
+  ],
+  "critical_findings": [
+    "The public/private leaderboard correlation is highly unstable, necessitating aggressive regularization over model scaling.",
+    "Percentile thresholding, widely used in previous segmentation competitions, proved locally unstable and should be avoided."
+  ],
+  "what_did_not_work": [
+    "Larger models (MaxVit base/small)",
+    "1024x1024 inference resolution",
+    "Rotate90 augmentation",
+    "Pretrained weights from other kidney volumes (kidney_2/kidney_1_volumes)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle notebook referenced by the author",
+      "url": "https://www.kaggle.com/code/tereka/simpleunet-xy-xz-yz-v2-nbp-b749ff/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/475080"
+}

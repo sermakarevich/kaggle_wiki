@@ -1,0 +1,57 @@
+{
+  "summary": "The author secured 2nd place in the RSNA 2024 Lumbar Spine Degenerative Classification competition using a modular ensemble of small models split by axial and sagittal views. The pipeline relies on YOLOX to estimate regions of interest, followed by cropping and alignment, before feeding the data into ConvNeXt Small and MIL classifiers. A key technical insight was discovering label noise in the training set and removing high-loss samples via an ensemble OOF, which improved the score by 1%. Final predictions were combined via weighted averaging and refined with a simple post-processing step on spinal severity scores.",
+  "extensive_summary": "## Axial Processing Pipeline\nThe axial branch begins by classifying which slices are suitable for predicting each spinal level. YOLOX is then trained to estimate the regions within each image that should be used for severity prediction. After cropping to these regions, classification models are trained using ConvNeXt Small. For spinal predictions, the model directly uses the YOLOX-estimated regions, while for non-spinal predictions, only the left or right half of the image is used to treat left and right labels equally.\n\n## Sagittal Processing Pipeline\nThe sagittal branch first classifies slices suitable for predicting spinal and subarticular targets using 2.5D images and a simple Timm model. YOLOX is again employed to estimate regions for each level, followed by horizontal alignment and cropping. Classification is performed using a MIL model that accepts 5 images, with a ConvNeXt Small backbone. Some models process T1 and T2 sequences in separate channels, while others use only one.\n\n## Noise Reduction & Label Cleaning\nA critical discovery was the presence of label noise in the training dataset. The team used an ensemble OOF (CV score 0.3687) to identify and remove noisy samples, filtering out instances where the absolute difference between the label and predicted value was 0.8 or greater. Due to class imbalance, coefficients were applied to the moderate and severe categories during this filtering process, which improved the score by 1% on both leaderboards.\n\n## Ensemble & Post-Processing\nIndividual model predictions were combined using a simple weighted average. Post-processing was applied exclusively to spinal predictions, where the highest predicted spinal-severe value across the 5 levels for each study was multiplied by 1.25 to calibrate the final output.",
+  "rank": 2,
+  "competition_flow": "Raw medical images are processed through separate axial and sagittal branches using YOLOX for region estimation and cropping, fed into ConvNeXt/Timm/MIL classifiers, filtered for label noise via ensemble OOF, and combined via weighted averaging with a scaling post-processing step on spinal severity scores.",
+  "data_reading": [],
+  "data_processing": [
+    "YOLOX region estimation",
+    "cropping and horizontal alignment per level",
+    "treating left/right and different levels as the same",
+    "handling T1/T2 in separate or single channels",
+    "high-loss sample removal (|label - pred| >= 0.8) with class coefficients"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOX",
+    "ConvNeXt Small",
+    "Timm",
+    "MIL model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Ensemble OOF used for noise filtering (CV score 0.3687); specific fold scheme not detailed.",
+  "ensembling": "Weighted average of individual model predictions, followed by post-processing that multiplies the highest predicted spinal-severe value across 5 levels by 1.25.",
+  "insights": [
+    "Using YOLOX to estimate regions of interest significantly improved prediction accuracy.",
+    "Treating left/right and different spinal levels as the same in some models simplified the pipeline without hurting performance.",
+    "Filtering high-loss samples via ensemble OOF effectively removed label noise and boosted the score by 1%."
+  ],
+  "critical_findings": [
+    "Label noise was present in the training dataset, discovered by a teammate and addressed by removing samples with high prediction-label discrepancies.",
+    "Data imbalance required applying specific coefficients to moderate and severe categories during noise filtering."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/mahmoodlab/CLAM",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/brendanartley/RSNA-2024-Competition",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/yujiariyasu/rsna_2024_lumbar_spine_degenerative_classification",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference code link",
+      "url": "https://www.kaggle.com/code/yujiariyasu/rsna-lumbar-spine-2nd-place-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/539452"
+}

@@ -1,0 +1,64 @@
+{
+  "summary": "The author developed a single \"mega model\" that combines three separate neural networks processing different EEG representations (2D spectrograms, 2D waveform plots, and 1D raw waveforms) to predict annotator opinions for brain activity classification. A key insight was filtering training data to only include expert annotator opinions (vote_count >= 10), as their seizure prediction rate (1.5%) differed drastically from the overall annotator average (18.8%). The author pseudo-labeled non-expert data using a weighted average of the three models, concatenated the embeddings, and trained the unified architecture on a weighted mix of expert and pseudo-labeled data. This approach achieved a Gold medal ranking with a single model architecture, later ensembled for an 8th place finish.",
+  "extensive_summary": "## Understanding the Task and Data Distribution\nThe competition requires predicting annotator opinions on EEG data for seizure classification. The author discovered a critical distribution shift by analyzing the host's paper: overall annotators predicted seizures at a 18.8% rate, while expert annotators (defined as those with `vote_count >= 10`) predicted them at only 1.5%. This insight drove the decision to exclusively train on expert opinions initially.\n\n## Model Architecture and Training Strategy\nThree separate models were first trained on the expert subset (`vote_count >= 10`). The first model processed 2D spectrograms using `tiny_vit_21m_512`, the second processed 2D matplotlib waveform plots using `tiny_vit_21m_224`, and the third processed 1D raw waveforms using `EegNet-1D`. Each model was trained to classify into 6 targets. After training, the classification heads were removed, and the final embeddings from all three models were concatenated into a single new head, forming a \"mega model\".\n\n## Pseudo-Labeling and Unified Training\nThe three pretrained models were used to generate pseudo-labels for the non-expert training data (`vote_count < 10`). The new labels were calculated as `new_label = 0.1 * old_label + 0.3 * model1 + 0.3 * model2 + 0.3 * model3`. The mega model was then trained on a dataset composed of 2x copies of the expert data and 1x copy of the pseudo-labeled data. The author noted that perfect correlation between cross-validation and leaderboard scores was achieved by validating strictly on the expert subset.\n\n## Preprocessing and Augmentation Details\nRaw waveforms were preprocessed using the MNE library, applying differential channel subtraction, a 60Hz notch filter, a 0.5-40Hz bandpass filter, clipping to [-500, 500], and NaN replacement. Spectrograms were generated dynamically in the dataloader using `torchaudio.transforms.MelSpectrogram` with specific parameters for 10-second and 50-second windows. Data augmentations (e.g., \"brain-right-left flip\", \"waveform-crop-rescale\", \"frequency-dropout\") were applied to the raw waveforms before spectrogram generation. The training loop sampled exactly one row per unique `eeg_id` per epoch to prevent data leakage.",
+  "rank": 8,
+  "competition_flow": "Raw EEG parquet files are loaded into RAM, preprocessed with MNE filters, and dynamically converted into 2D spectrograms and waveform plots within a PyTorch dataloader. Three separate models are trained on expert-labeled data, used to pseudo-label non-expert data, and then combined by concatenating their embeddings into a single mega model trained on a weighted mix of expert and pseudo-labeled samples. The final submission is an ensemble of this mega model with other models.",
+  "data_reading": [
+    "Read all eeg parquets into CPU RAM and create spectrograms inside dataloader with torchaudio.transforms.MelSpectrogram and crop with eeg_label_offset_seconds."
+  ],
+  "data_processing": [
+    "Preprocess all raw waveform with MNE library (differential subtraction, 60Hz notch filter, 0.5-40Hz bandpass filter, clipping to [-500, 500], NaN replacement). Apply data augmentations to raw waveform inside dataloader before creating spectrogram: brain-right-left flip, brain-temporal-parasagittal-flip, waveform-crop-rescale, waveform-invert, frequency-dropout. Sample 1 row per unique eeg_id per epoch."
+  ],
+  "features_engineering": [],
+  "models": [
+    "tiny_vit_21m_512",
+    "tiny_vit_21m_224",
+    "EegNet-1D"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "mne",
+    "torchaudio"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Cross-validation on train data filtered for vote>=10, sampling exactly one row per unique eeg_id per epoch to prevent leakage.",
+  "ensembling": "Final submission is an ensemble of the single mega model with other models to achieve 8th place.",
+  "insights": [
+    "Training exclusively on expert annotator opinions is critical due to a massive distribution shift in seizure prediction rates.",
+    "Concatenating embeddings from multiple modality-specific models into a single mega model can achieve Gold medal performance without large ensembles.",
+    "Applying data augmentations to raw waveforms before spectrogram generation yields better results than augmenting the images directly."
+  ],
+  "critical_findings": [
+    "The average seizure prediction rate differs drastically between overall annotators (18.8%) and expert annotators (1.5%), making label filtering essential.",
+    "Validating strictly on the expert subset yields a perfect correlation between cross-validation scores and leaderboard scores."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/bdsp-core/IIIC-SPaRCNet",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "IIIC Classification-Supplemental.pdf",
+      "url": "https://github.com/bdsp-core/IIIC-SPaRCNet/blob/main/IIIC_Classification-Supplemental.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link for EegNet-1D reference",
+      "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/471666"
+    },
+    {
+      "description": "Discussion link for LR tuning schedule",
+      "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/488083"
+    },
+    {
+      "description": "Single model inference notebook",
+      "url": "https://www.kaggle.com/code/cdeotte/single-model-gold-solution-cv-0-24-lb-0-24"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492482"
+}

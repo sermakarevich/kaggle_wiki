@@ -1,0 +1,61 @@
+{
+  "summary": "The author achieved 5th place by treating the patent retrieval task as a query optimization problem rather than a machine learning ranking task. They generated candidate queries using global word/n-gram counters and pairwise common-word intersections from the top 50 neighbors. These candidates were then optimally selected via an integer linear programming solver to maximize true positives while minimizing false positives under a strict token limit. A key technical contribution was a custom token-count reduction trick that compresses AND and phrase queries into single tokens without altering their parsed semantics.",
+  "extensive_summary": "## Overview & Metric Analysis\nThe competition focuses on patent retrieval, where the evaluation metric heavily penalizes false positives (FPs) that rank too high while rewarding true positives (TPs) that rank highly. The author confirms that the theoretical and actual leaderboard scores align closely, validating a strategy of maximizing TPs while keeping FPs near zero.\n\n## Candidate Generation\nTwo primary methods were used to generate query candidates from the top 50 nearest neighbors:\n1. **Global Counter Candidates**: Precomputed global frequencies for unigrams, bigrams, and trigrams across title (`ti`), abstract (`ab`), claims (`clm`), description (`detd`), and CPC fields. By checking how many of the 50 neighbors contain a term and comparing it to the global count, the author estimates the resulting TP and FP counts for each candidate.\n2. **50c2 Candidates**: For all 1,225 pairs of the 50 neighbors, common words are extracted to form AND queries. False positives are estimated using the sum of Inverse Document Frequency (IDF) values. If the IDF sum exceeds a validation-tuned threshold of 80, the FP count is estimated as zero.\n\n## Token Count Optimization\nThe search engine imposes a token limit. The author discovered a parsing trick to reduce token counts to exactly one for complex queries. For example, `ti:\"dog\"ti:\"cat\"` parses as a single AND token, and `ti:\"word1@word2@word3\"` parses as a single phrase token. This allows packing more logical conditions into the query without hitting the token cap.\n\n## Query Selection via ILP\nThe candidate selection problem is formulated as a set cover problem. Instead of using a greedy approach, the author solves it as an integer linear programming (ILP) problem using a Python solver. The objective function maximizes `10 * TP - FP` subject to a maximum of 50 tokens and selecting up to 25 candidates concatenated with OR. This ILP approach yielded a +0.01 improvement over greedy methods.\n\n## Validation & Submission\nA published validation index was used to tune the IDF threshold and verify score correlation. The final submission consists of optimized queries generated via this pipeline, with code shared in two variants (with and without the token reduction trick).",
+  "rank": 5,
+  "competition_flow": "Raw patent text is indexed and preprocessed to compute global n-gram counters and IDF values; candidate queries are generated from neighbor overlaps, optimized via an ILP solver under token constraints, and submitted as concatenated OR queries.",
+  "data_reading": [
+    "Uses a published validation index; patent text fields (ti, ab, clm, detd, cpc) are parsed for n-grams and IDF calculations."
+  ],
+  "data_processing": [
+    "Precomputed global word/n-gram counters across patent fields; IDF calculation for FP estimation; custom token-count reduction formatting for query strings; validation threshold tuning (IDF > 80)."
+  ],
+  "features_engineering": [
+    "Global counters for unigrams/bigrams/trigrams across title, abstract, claims, description, and CPC fields; IDF sums for pairwise candidate filtering."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "whoosh"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Uses a single published validation index; no cross-validation folds or holdout splits mentioned.",
+  "ensembling": "Selects up to 25 query candidates via an ILP solver and concatenates them with OR operators to form the final submission query.",
+  "insights": [
+    "The evaluation metric heavily penalizes high-ranking false positives, making FP suppression as critical as TP recall.",
+    "IDF sums can effectively estimate false positive counts for AND queries.",
+    "Token count reduction tricks can compress complex logical queries into single tokens without changing their parsed structure.",
+    "ILP solvers outperform greedy algorithms for set-cover-style query selection in this context."
+  ],
+  "critical_findings": [
+    "The theoretical leaderboard score closely matches the actual score, validating the metric's predictability.",
+    "The token reduction trick works for AND and phrase queries but cannot be extended to OR queries."
+  ],
+  "what_did_not_work": [
+    "Could not extend the single-token query reduction trick to OR queries."
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/iiyamaiiyama/uspto-5th-place-submission-with-magic?scriptVersionId=190687232",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/iiyamaiiyama/uspto-5th-place-submission-without-magic?scriptVersionId=190688084",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/sega1031/uspto-global-title-word-counter",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/sega1031/uspto-global-counters-limit30",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link referenced for metric assumptions",
+      "url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/499981#2791642"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522201"
+}

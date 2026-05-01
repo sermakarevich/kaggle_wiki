@@ -1,0 +1,40 @@
+{
+  "summary": "This notebook implements a candidate generation and reranking baseline for the OTTO recommender system competition. It constructs three GPU-accelerated co-visitation matrices using RAPIDS cuDF to capture item-to-item relationships across clicks, carts, and orders. These matrices, combined with user session history and test-set popularity, feed into deterministic handcrafted scoring rules that prioritize recent visits, repeated items, and type-specific weights. The approach demonstrates how memory-efficient chunking, time/type weighting, and rule-based reranking can produce a competitive leaderboard score without training a neural or tree-based model. Readers should take away practical techniques for large-scale graph/matrix construction on constrained GPUs and effective deterministic recommendation strategies.",
+  "purpose": "baseline",
+  "competition_flow": "Loads chunked parquet session data, computes three weighted co-visitation matrices on GPU, merges them with user history and test popularity, applies deterministic handcrafted scoring rules to select top-20 candidates per session, and outputs a formatted submission CSV.",
+  "data_reading": [
+    "Reads chunked parquet files from the competition input directory using pd.read_parquet and cudf.DataFrame, converts timestamps to integer seconds, and maps interaction types to numeric labels (0=clicks, 1=carts, 2=orders)."
+  ],
+  "data_processing": [
+    "Filters session history to the last 30 interactions, creates pairwise item co-visitation matrices by self-joining on session ID, applies time-based decay windows (1 day for clicks/carts, 14 days for buy2buy), applies type and time weighting schemes, and processes data in memory-managed chunks to avoid GPU OOM errors."
+  ],
+  "features_engineering": [
+    "Handcrafted co-visitation matrices (click-to-cart/order, cart/order-to-cart/order, and click-to-click), type-specific weighting multipliers, log-spaced temporal weights for user history, duplicate prediction removal, and top-N candidate filtering per item."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "cudf",
+    "tqdm",
+    "itertools",
+    "collections"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "GPU-accelerated co-visitation matrix construction with RAPIDS cuDF drastically reduces computation time compared to CPU pandas.",
+    "Applying type-specific and time-decay weights to item co-visitation significantly improves candidate relevance.",
+    "Limiting session history to the most recent 30 interactions and capping candidate lists prevents memory overflow while preserving predictive signal.",
+    "Deterministic handcrafted reranking rules can effectively replace trained models for generating top-20 recommendations in this competition."
+  ],
+  "critical_findings": [
+    "In this competition, a session actually represents a unique user rather than a browsing session.",
+    "Kaggle GPU memory limits require splitting co-visitation matrix computation into multiple disk pieces, whereas offline setups can use fewer pieces for speed.",
+    "The notebook acknowledges using test data leakage in related work but focuses this version on a strictly train-time candidate generation approach."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/utm529fg/otto-tuning-candidate-rerank-model-lb-0-577",
+  "votes": 675
+}

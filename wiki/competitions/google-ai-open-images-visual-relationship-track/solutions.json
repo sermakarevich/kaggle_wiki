@@ -1,0 +1,129 @@
+{
+  "overall_summary": "This competition focused on visual relationship detection, requiring models to identify object pairs, their attributes, and spatial relationships. Winning approaches consistently decomposed the task into object detection and relationship classification stages, leveraging pre-trained detectors (e.g., Faster R-CNN, YOLO, RetinaNet) alongside specialized CNNs and gradient boosting models. Successful pipelines heavily relied on spatial feature engineering, careful handling of class imbalance and unchecked ground-truth labels, and strategic post-processing or probability fusion to maximize leaderboard performance.",
+  "competition_flows": [
+    "Raw images are passed through a pre-trained Faster R-CNN to generate bounding boxes, which are then cropped and fed into a DenseNet121 for attributes and per-relationship XGBoost models for triplets, with probabilities combined multiplicatively to produce the final submission.",
+    "Raw bounding box and relational CSV files are mapped into paired feature sets, processed through a modified YOLO detector, an InceptionResNetV2 relationship model, and a LightGBM scorer to generate final predictions.",
+    "Raw Open Images V4 data and CSV labels are split into \"is\" and \"non-is\" relation sets, processed through two separate RetinaNet detectors, combined with a LightGBM relationship coefficient model, and concatenated for the final submission.",
+    "Raw images are processed through a pre-trained Open Images RetinaNet model to detect 62 item classes and attributes, followed by a second RetinaNet model trained to detect pairwise relationship bounding boxes, with predictions fused via a custom IoU-weighted heuristic and optimized weights before applying a modified pair-wise NMS.",
+    "Raw object detections from YOLOv3 are used to extract and resize 128x128 crops, which are fed into two separate InceptionV4-based models (one for \"is\" relationships, one for others) alongside coordinate features and embeddings, with final predictions scaled by relationship frequency and initial detection scores.",
+    "Raw images are processed through a pretrained Faster R-CNN to extract bounding boxes, which are reformatted into a custom `train.pkl` structure and fed into a VGG16-based VRD network trained with subject-object priors to generate final relationship predictions."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Cropped detected objects to 224x224 for DenseNet input",
+    "Predicted on flipped images and combined results",
+    "Omitted thresholding on object detection confidence scores to preserve low-confidence recall",
+    "Mapped ground-truth bounding boxes to relational CSV data",
+    "Constructed training samples by combining cropped images with bounding box coordinates, sizes, aspect ratios, and coordinate differences",
+    "Handled class imbalance by removing duplicate images and applying class weights",
+    "Applied class masking for unchecked and child classes during YOLO training",
+    "Mixed positive \"is\" triplets with negative images for separate relation models",
+    "Used positive bbox labels for the second model",
+    "Extracted 128x128 crops from object detections, scaling or masking based on relationship type",
+    "Pre-resized and stored crops in MongoDB prior to training",
+    "Applied off-the-shelf Faster R-CNN inference for bounding box extraction",
+    "Used numeric dictionary encoding for classes and relationships",
+    "Constructed a custom subject-object prior from boxable and visual attribute classes",
+    "Filtered training samples based on prior compatibility"
+  ],
+  "features_engineering": [
+    "Percentage of box 1 inside box 2",
+    "Percentage of box 2 inside box 1",
+    "IoU (intersection over union between the boxes)",
+    "Horizontal/vertical offset of the box centres",
+    "Euclidean distance between the two box centres",
+    "Euclidean distance normalised by the size of the boxes (zoom invariance)",
+    "Cropped images with bounding box lines",
+    "Label names",
+    "Center coordinates (X/Y)",
+    "Sizes",
+    "Aspect ratios",
+    "Coordinate differences",
+    "Center differences",
+    "IoU for bounding box pairs",
+    "Box labels",
+    "Relation label",
+    "Relative distance (distance divided by sum of total box area)",
+    "Relative x-y position of box1 to box2",
+    "Coordinate-derived features including IOU, relative distance, and relative size",
+    "Embeddings for relationship types and object labels",
+    "Subject-object prior encoding conditional probabilities",
+    "Numeric dictionary encoding for class and relationship indices"
+  ],
+  "models": [
+    "Faster R-CNN",
+    "DenseNet121",
+    "XGBoost",
+    "YOLO",
+    "InceptionResNetV2",
+    "LightGBM",
+    "SSD ResNet50 (RetinaNet)",
+    "RetinaNet",
+    "GBDT",
+    "InceptionV4",
+    "YOLOv3",
+    "VGG16 CNN",
+    "VRD network (Visual Relationship Detection with Deep Structural Ranking)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "lightgbm",
+    "Keras",
+    "Keras-RetinaNet",
+    "scipy",
+    "fastai",
+    "pytorch",
+    "TensorFlow"
+  ],
+  "loss_functions": [
+    "YOLO objective function with confidence term removed"
+  ],
+  "cv_strategies": [],
+  "ensembling": [
+    "Combined predictions from flipped images for object detection and multiplied probabilities across detection, attribute, and relationship models.",
+    "Concatenation of outputs from separate \"is\" and \"non-is\" relation models.",
+    "Fused predictions from multiple RetinaNet models and a pre-trained detector using a custom IoU-weighted confidence heuristic with optimized weights, followed by modified pair-wise NMS.",
+    "Post-processed predictions by scaling according to relationship frequency and multiplying by initial detection scores."
+  ],
+  "insights": [
+    "Not thresholding low-confidence object detection predictions improves recall without penalizing average precision.",
+    "Training separate models per relationship captures distinct feature importances and yields high AUC.",
+    "Final performance scales linearly with the quality of the underlying bounding box detector.",
+    "Masking unchecked classes in the loss function prevents false penalties when the model detects objects that were not verified in the ground truth.",
+    "Removing the confidence term from YOLO's loss allows class probabilities to double as confidence scores, enabling effective class masking.",
+    "Decomposing visual relationship detection into separate \"is\" and \"non-is\" models simplifies the problem and allows leveraging established object detection architectures.",
+    "Carefully tuning post-processing heuristics and weight optimization can outperform complex secondary models like LightGBM.",
+    "Validation metrics in this task are highly optimistic compared to the private leaderboard, so monitoring LB trends is crucial.",
+    "Bounding box coordinates contain substantial predictive information.",
+    "The formulation of the prediction task significantly impacts model performance.",
+    "Leveraging pretrained object detectors for spatial features drastically reduces compute requirements while maintaining a strong baseline.",
+    "Constructing a custom subject-object prior from boxable classes effectively boosts relationship prediction without retraining the detector."
+  ],
+  "critical_findings": [
+    "The Open Images v2 label hierarchy was a superset of the competition labels, simplifying label mapping.",
+    "Visual relationship triplets contain roughly 5x more distinct relationships than single-object attributes, giving them disproportionate weight on the leaderboard metric.",
+    "The dataset contains many unchecked classes per image, which would normally cause false penalties if detected by the model.",
+    "Bounding boxes for different classes rarely occupy the exact same spatial area, but child classes can overlap with parent classes, necessitating selective masking.",
+    "Class imbalance across 500 classes was addressed by removing duplicate images and introducing class weights.",
+    "A LightGBM model that outperformed the heuristic on validation actually scored worse on the private leaderboard, likely due to validation set size or code bugs.",
+    "The \"under\" relationship class is critically underrepresented in the training set with only 34 samples, making it a major bottleneck.",
+    "Validation scores were consistently almost two times higher than private LB scores, indicating a severe distribution shift or evaluation mismatch.",
+    "The original VRD dataset's subject-object prior had insufficient class overlap with Open Images, necessitating a custom prior built from boxable classes.",
+    "Training the VRD network on a single consumer GPU completed in ~4 hours, demonstrating the viability of lightweight relationship models for large-scale challenges."
+  ],
+  "what_did_not_work": [
+    "Using linear models for rare relationships with few hundred samples did not improve performance over simple priors.",
+    "The LightGBM model with an AUC metric to validate predicted rectangles based on coordinates and areas underperformed on the LB despite validation gains, and the second RetinaNet model focused solely on material attributes did not increase the final score.",
+    "Attempting to use the original VRD dataset's `so_prior` failed due to too few overlapping classes with Open Images.",
+    "Word2Vec semantic embeddings for words did not work within the available timeframe.",
+    "Retraining the pretrained Faster R-CNN on the V4 dataset was abandoned as a 'stupid attempt'."
+  ],
+  "notable_individual_insights": [
+    "rank 7 (7th Place Solution Summary - anokas): Not thresholding low-confidence object detection predictions improves recall without penalizing average precision.",
+    "rank 2 (brief summary of 2nd place): Masking unchecked classes in the loss function prevents false penalties when the model detects objects that were not verified in the ground truth.",
+    "rank 4 (4th place solution): Decomposing visual relationship detection into separate \"is\" and \"non-is\" models simplifies the problem and allows leveraging established object detection architectures.",
+    "rank 8 (8th place solution [0.17 Private LB]): Validation metrics in this task are highly optimistic compared to the private leaderboard, so monitoring LB trends is crucial.",
+    "rank 5 (5th place solution overview): Bounding box coordinates contain substantial predictive information.",
+    "rank 45 (45th place solution (an economical one)): Leveraging pretrained object detectors for spatial features drastically reduces compute requirements while maintaining a strong baseline."
+  ]
+}

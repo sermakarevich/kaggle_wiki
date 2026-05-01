@@ -1,0 +1,100 @@
+{
+  "overall_summary": "The competition focused on matching patent phrase pairs and scoring text similarity, demanding precise alignment between cross-validation and private leaderboard metrics. Winning approaches predominantly leveraged pre-trained transformer backbones enhanced with frozen embeddings, auxiliary target grouping, and specialized heads like Bi-LSTMs or prompt-based classifiers. Success hinged on advanced training regularization, OOF-driven feature engineering, and mathematically optimized ensembling strategies rather than raw model scaling.",
+  "competition_flows": [
+    "Raw patent phrase pairs processed into sequences with auxiliary grouped targets, fed into frozen-embedding transformers with Bi-LSTM heads, trained with Pearson loss/AWP, and weighted-averaged across folds",
+    "Raw data split via StratifiedGroupKFold; stage 1 generates OOF scores quantized as context features for stage 2 models trained with FGM/EMA/distillation, then ensembled via linear regression",
+    "Raw text preprocessed and grouped by anchor/context into correlated sequences, fed into transformers with custom binning losses, and combined via OOF-optimized ensembling",
+    "Raw text pairs processed via EDA into PET-based prompt learning with BCE loss on \"YES\" logits alongside LightGBM feature construction",
+    "Raw text pairs formatted into token/text classification inputs, trained with BCELoss/target shuffling/AWP, inferred with TTA, and ensembled via constrained least squares"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Group targets by anchor/context to create auxiliary inputs",
+    "Exclude current targets from grouped targets to prevent leakage",
+    "Shuffle targets during training",
+    "Min-max scale model outputs",
+    "Multiply OOF scores by 100 to treat as tokens",
+    "Concatenate train and test sets during inference",
+    "Lowercase text",
+    "Remove punctuation",
+    "Dynamic padding",
+    "Format inputs as anchor + [SEP] + target + [SEP] + teammate_info",
+    "Group and sort target-related features by anchor",
+    "Target shuffle augmentation",
+    "Test Time Augmentation (TTA) with target position shuffling",
+    "Hyperparameter tuning (small batch size, medium learning rate)"
+  ],
+  "features_engineering": [
+    "Grouped targets from same anchor/context added to context",
+    "Quantized OOF scores (multiplied by 100) added as tokens",
+    "Correlated target sequence per anchor/context",
+    "Text embeddings combined with SVR",
+    "teammate_info feature (joining unique targets per anchor)",
+    "Grouping and sorting target-related features for LightGBM",
+    "Custom `[TAR]` special token for multi-target semantic relativity"
+  ],
+  "models": [
+    "microsoft/deberta-v3-large",
+    "anferico/bert-for-patents",
+    "ahotrod/electra-large-discriminator-squad2",
+    "Yanhao/simcse-bert-for-patent",
+    "funnel-transformer/large",
+    "Bi-LSTM",
+    "linear attention pooling",
+    "DeBERTa-large",
+    "PET",
+    "LightGBM",
+    "Token Classification Model",
+    "Text Classification Model",
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "DeBERTa-base",
+    "DeBERTa-large",
+    "BERT",
+    "XLM-RoBERTa",
+    "Ridge",
+    "Random Forest",
+    "XGBoost",
+    "Luke-base"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Pearson loss",
+    "BCE loss",
+    "BCE with binning",
+    "Softmax with binning",
+    "MSE loss",
+    "Corr"
+  ],
+  "cv_strategies": [
+    "Groupby anchor and stratify by score (ensuring shared words stay in same fold)",
+    "5-fold StratifiedGroupKFold grouped by anchor",
+    "Groupkfold based on \"anchor + context\" combinations (upgraded to 10-fold)",
+    "StratifiedGroupKFold(n_folds=4) stratified by score and grouped by anchor"
+  ],
+  "ensembling": [
+    "Weighted ensemble of 5-fold and full-training models with min-max scaling and manual weight tuning",
+    "Linear regression on OOF predictions for weights and scores with knowledge distillation",
+    "Hybrid hill climb and Nelder-Mead optimization on OOF predictions with manual adjustment and score filtering",
+    "Constrained least squares (NNLS) for non-negative weights combined with TTA",
+    "Multi-dataset ensemble of RoBERTa and DeBERTa variants"
+  ],
+  "insights": [
+    "rank 1 (1st place solution): Freezing the transformer embedding layer reduces fine-tuning needs for short-word similarity tasks.",
+    "rank 1 (1st place solution): Appending a Bi-LSTM head to frozen transformers is critical for boosting private leaderboard performance.",
+    "rank 2 (2nd Place Solution): Quantizing OOF scores by multiplying by 100 enables them to function as effective context tokens.",
+    "rank 10 (10th place Solution : Single model public lb 0.8562, private lb 0.8717 ): Upgrading from 5-fold to 10-fold cross-validation yields measurable validation and leaderboard improvements.",
+    "rank 5 (5th solution: prompt is all you need): Reformulating the task as a cloze prompt with BCE loss on specific label words directly predicts label confidence.",
+    "rank 8 (8th place solution: Predicting Targets at Once Led Us to Gold): Introducing a `[TAR]` token to predict multiple targets simultaneously captures semantic relativity and accelerates inference."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Freezing the transformer embedding layer reduces fine-tuning needs for short-word similarity tasks.",
+    "rank 1 (1st place solution): Appending a Bi-LSTM head to frozen transformers is critical for boosting private leaderboard performance.",
+    "rank 2 (2nd Place Solution): Quantizing OOF scores by multiplying by 100 enables them to function as effective context tokens.",
+    "rank 10 (10th place Solution : Single model public lb 0.8562, private lb 0.8717 ): Upgrading from 5-fold to 10-fold cross-validation yields measurable validation and leaderboard improvements.",
+    "rank 5 (5th solution: prompt is all you need): Reformulating the task as a cloze prompt with BCE loss on specific label words directly predicts label confidence.",
+    "rank 8 (8th place solution: Predicting Targets at Once Led Us to Gold): Introducing a `[TAR]` token to predict multiple targets simultaneously captures semantic relativity and accelerates inference."
+  ]
+}

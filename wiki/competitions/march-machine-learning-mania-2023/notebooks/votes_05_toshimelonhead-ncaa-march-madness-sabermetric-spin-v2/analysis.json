@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook provides a comprehensive baseline for NCAA March Madness prediction by combining traditional sabermetrics, Elo ratings, and team trend corrections. It demonstrates how to construct a symmetrical team-vs-team dataset, engineer domain-specific features from raw game logs, and validate using a season-based time split to prevent temporal leakage. The pipeline includes hyperparameter tuning with Optuna, feature selection via mutual information, and a stacked classifier pipeline with probability calibration. Readers should take away the importance of temporal validation in sports forecasting, the predictive power of possession-based stats over raw scores, and practical techniques for handling asymmetric matchup data.",
+  "purpose": "baseline",
+  "competition_flow": "Loads historical NCAA season and tournament data, engineers sabermetric and Elo-based team features, constructs a symmetrical matchup dataset, tunes and trains a stacked LightGBM/LinearSVC pipeline with season-based validation, and generates probability predictions for the test set.",
+  "data_reading": [
+    "Reads multiple CSV files from the competition input directory using pd.read_csv with engine='python', handles UnicodeDecodeError exceptions, and concatenates men's (M*) and women's (W*) datasets into unified DataFrames."
+  ],
+  "data_processing": [
+    "Concatenates men's and women's data, drops NumOT and WLoc columns, converts IDs and seasons to strings, fills missing values with 0, scales features with MinMaxScaler, creates a symmetrical dataset by flipping team roles and negating features, and filters features using mutual information scores."
+  ],
+  "features_engineering": [
+    "Wins/Losses, WinPct, AvgScoringMargin, PointsScored/Allowed, Pythagorean Win% (exponent 8), Tennessee Correction (75-25 season split trend), Sabermetrics (Possessions, PtsPerPoss, Opponent PtsPerPoss, Effective FG%, Assist Rate, Rebound %, Steal/Block/Foul ratio, TO Rate, 3PT Rate, FTRate, FTPct), Elo Ratings, Opponent Elo Ratings, SeedDiff, and their pairwise differences."
+  ],
+  "models": [
+    "LightGBM",
+    "LinearSVC",
+    "LogisticRegression",
+    "StackingClassifier",
+    "CalibratedClassifierCV"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "sklearn",
+    "optuna",
+    "xgboost",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "Brier score (via neg_brier_score in Optuna)",
+    "Mean Squared Error (for validation scoring)"
+  ],
+  "cv_strategy": "Season-based time split (leave-one-season-out style) where training uses earlier seasons and validation uses a held-out season to prevent temporal leakage.",
+  "ensembling": "Averages predictions across season-based folds and uses a StackingClassifier with LinearSVC and LightGBM as base estimators and LogisticRegression as the meta-learner, wrapped in CalibratedClassifierCV for probability calibration.",
+  "insights": [
+    "Temporal validation via season splits is essential to prevent data leakage in sports forecasting.",
+    "Sabermetric stats like PtsPerPoss and Effective FG% provide stronger predictive signal than raw scoring margins.",
+    "Symmetrizing the dataset by flipping team roles doubles training data and enforces consistent feature orientation.",
+    "Calibrating classifier outputs improves probability reliability for tournament bracket predictions."
+  ],
+  "critical_findings": [
+    "A 75-25 season split for the 'Tennessee Correction' effectively captures late-season team form changes and injury impacts.",
+    "Restricting training data to 2003-2016 when validating on 2017-2022 is necessary to avoid look-ahead bias.",
+    "The Pythagorean Win% exponent of 8 is arbitrary but chosen to produce a more useful bell-shaped distribution than standard values."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/toshimelonhead/ncaa-march-madness-sabermetric-spin-v2",
+  "votes": 143
+}

@@ -1,0 +1,55 @@
+{
+  "summary": "The author secured 1st place in a 3D object detection competition by adapting a SECOND-based architecture (PointPillars and FHD) and introducing a robust test-time augmentation (TTA) pipeline. The core innovation lies in a custom 3D bounding box fusion method that resolves yaw angle ambiguity by averaging 2 * yaw, combined with strategic model ensembling using diverse voxel sizes and feature extractors. The approach deliberately avoids external data and direction classifiers, prioritizing inference efficiency and post-processing accuracy to maximize the public leaderboard score.",
+  "extensive_summary": "## Background & Architecture\nThe author, leveraging a 3D computer graphics background and prior experience from a CVPR 2019 lidar detection competition, built a solution entirely on internal data. The core detection framework is based on SECOND (via `second.pytorch`), implementing both PointPillars and FHD variants. PointRCNN was attempted but yielded no competitive results.\n\n## Model Configuration & Training\nTo maximize ensemble diversity, multiple models were trained with intentionally varied hyperparameters. Voxel sizes were set to 0.1, 0.125, 0.2, and 0.25 for PointPillars, and 0.1 and 0.125 for FHD. Different Voxel Feature Extractors were swapped across models, including `PillarFeatureNet`, `PillarFeatureNetRadius`, and `PillarFeatureNetRadiusHeight`. The Region Proposal Network (RPN) was modified to output final feature maps of 200x200 or 250x250. Training augmentations included x/y flips, random rotation, scaling, and translation. A direction classifier was intentionally omitted as it provided no score benefit and lacked reliability.\n\n## Test Time Augmentation & Inference\nDuring inference, the input point cloud is transformed into multiple copies (original, flip x, flip y, flip x and y). Each copy is passed through the network, and predicted boxes are inverse-transformed back to the original coordinate space. While more complex augmentations (rotation, scaling, translation) were tested, the four-copy setup was chosen for the optimal speed-accuracy tradeoff.\n\n## 3D Box Fusion & Ensembling\nPredicted boxes across TTA copies and an ensemble of 7 models are fused using a custom method. Boxes sharing the same label and an IoU > 0.6 are merged. Center coordinates and dimensions are directly weighted averaged. The critical innovation lies in handling yaw angle ambiguity: instead of averaging raw yaw angles (which causes 90-degree errors when predictions differ by ~180 degrees), the author averages `2 * yaw` to effectively remove the 180-degree ambiguity via sine/cosine interpolation logic. Post-competition testing showed Weighted Boxes Fusion (WBF) could push the score to 0.222, but the custom fusion was used during the competition. Final predictions undergo score thresholding (0.1) and NMS before submission.",
+  "rank": 1,
+  "competition_flow": "Raw point cloud data is augmented and voxelized into PointPillars/FHD representations, processed through modified SECOND architectures, and inferred with TTA; predicted 3D boxes are then fused using a custom IoU-based method with a 2*yaw averaging trick, thresholded, and passed through NMS for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Data augmentation: flip x/y, random rotation, random scaling, random translation",
+    "Voxelization sizes: 0.1, 0.125, 0.2, 0.25 (PointPillars); 0.1, 0.125 (FHD)",
+    "Detection range: [-100,-100,-5,100,100,3]",
+    "TTA: transform point cloud copies, predict, inverse-transform boxes",
+    "Score thresholding (0.1) and NMS",
+    "Custom 3D box fusion (IoU > 0.6, weighted average center/size, 2*yaw averaging)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SECOND (VoxelNet)",
+    "PointPillars",
+    "FHD",
+    "PointRCNN"
+  ],
+  "frameworks_used": [
+    "second.pytorch",
+    "SparseConvNet"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensemble of 7 best models fused via TTA, using a custom IoU > 0.6 box merging strategy with weighted average center/size and 2*yaw averaging to resolve orientation ambiguity, followed by score thresholding (0.1) and NMS.",
+  "insights": [
+    "Ensembling models with high architectural or hyperparameter diversity yields better detection results than similar models.",
+    "Averaging 2 * yaw angles effectively resolves 180-degree orientation ambiguity during 3D box fusion.",
+    "Omitting the direction classifier improves inference speed without sacrificing detection accuracy."
+  ],
+  "critical_findings": [
+    "PointRCNN failed to produce competitive results compared to SECOND-based approaches.",
+    "Raw yaw angle averaging causes severe 90-degree fusion errors when predictions differ by ~180 degrees, necessitating the 2*yaw trick.",
+    "Using more complex TTA copies (rotation/scaling/translation) marginally improves scores but significantly increases inference time."
+  ],
+  "what_did_not_work": [
+    "PointRCNN architecture"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/traveller59/second.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/facebookresearch/SparseConvNet",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/3d-object-detection-for-autonomous-vehicles/discussion/122820"
+}

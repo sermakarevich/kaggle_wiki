@@ -1,0 +1,84 @@
+{
+  "summary": "The authors merged their individual approaches into a unified pipeline centered on a sparse multilayer feedforward neural network (MLP). They generated three distinct preprocessing datasets to maximize ensemble diversity, training four MLP variants per dataset for a total of twelve models. Key innovations included a dynamic learning schedule (doubling batch size per epoch), Huber loss, a classification variant with soft targets, and binarizing sparse inputs. Final predictions were blended using Lasso regression on a small validation split, achieving first place under strict memory and compute constraints.",
+  "extensive_summary": "## Initial Approaches & Merger\nInitially, the authors worked separately. Pawel used category-level Ridge models followed by residual MLP and LGBM models, while Konstantin trained a sparse MLP and a conv1d CNN. They realized that splitting data by category underestimated the capacity of neural networks to learn cross-category interactions, prompting a merger into a single unified solution.\n\n## Preprocessing & Feature Engineering\nThe team engineered three distinct preprocessing schemes to create necessary variance. Text processing included character n-grams on item names, PorterStemmer, and concatenating text fields (name, item_description, category, brand) to reduce dimensionality. A custom numerical vectorizer extracted quantities from bundle descriptions (e.g., \"10 data 5 scientists\"). For two of the four model variants per dataset, they binarized all non-zero sparse values to 1, effectively creating a free binary CountVectorizer dataset.\n\n## Model Architecture & Training Strategy\nThe core model was a sparse multilayer feedforward neural network. To maximize efficiency under kernel constraints, they trained 12 models (hidden size 256, ~200k features) using both TensorFlow and MXNet. A critical training insight was doubling the batch size after each epoch while lowering the learning rate, optimizing for the best validation score at epoch 2 before overfitting at epoch 3. They also experimented with Huber loss and a classification variant (64 price buckets with soft targets via L2 distance and softmax). L2 regularization was applied only to the first layer, and PRELU activations outperformed ReLU.\n\n## Implementation & Blending\nMemory management was crucial. They restricted TensorFlow to single-core execution per model but enabled threading, and switched to multiprocessing for MXNet due to executor thread-safety issues. After generating 12 predictions, they initially averaged them but found that tuning blending weights via Lasso regression on 1% of the validation data significantly improved the ensemble. Lasso naturally zeroed out redundant models, streamlining the final submission.",
+  "rank": 1,
+  "competition_flow": "Raw tabular and text data is processed through three distinct preprocessing pipelines to generate diverse sparse feature sets, which are fed into twelve sparse MLP models trained with TensorFlow and MXNet using dynamic batch sizing and specialized losses, then blended via Lasso regression on a validation split to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Three distinct preprocessing schemes to create variance",
+    "Character n-grams on item names",
+    "PorterStemmer for text normalization",
+    "Numerical vectorization for bundle items",
+    "Text concatenation (name, item_description, category, brand) to reduce dimensionality",
+    "Binarization of non-zero sparse values to 1 for half the models"
+  ],
+  "features_engineering": [
+    "Numerical vectorization for bundle items (extracting quantities from descriptions)",
+    "Text concatenation to reduce dimensionality",
+    "Attempted extraction of \"for [Name]\" features using nltk and AhoCorasick (noted as unsuccessful)"
+  ],
+  "models": [
+    "Sparse MLP (multilayer feedforward neural network with sparse inputs)",
+    "CNN with conv1d",
+    "Ridge models",
+    "LGBM",
+    "MoE (mixture of experts)",
+    "FM+MLP blend"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "mxnet",
+    "nltk",
+    "eli5"
+  ],
+  "loss_functions": [
+    "Huber loss",
+    "L2 distance + softmax (classification variant)"
+  ],
+  "cv_strategy": "1% holdout validation split (5% locally) used for tuning blending weights.",
+  "ensembling": "Averaged 12 model predictions, then tuned blending weights using a Lasso model on 1% of the validation dataset, which automatically discarded redundant models via L1 regularization.",
+  "insights": [
+    "Neural networks can learn complex cross-feature interactions without category-level splitting.",
+    "Training the same model architecture on different preprocessing datasets yields more valuable ensemble diversity than using different architectures on the same data.",
+    "Doubling the batch size per epoch accelerates training and improves final performance.",
+    "Binarizing sparse inputs acts as a highly effective, free data augmentation technique.",
+    "Lasso blending naturally identifies and removes redundant models, making it highly efficient for weight tuning."
+  ],
+  "critical_findings": [
+    "Category-level modeling fundamentally underestimates neural network capacity.",
+    "Text concatenation drove a major score jump to the 0.37xx range.",
+    "Models only improved when adding more data/features to the ensemble, not by increasing model complexity due to strict constraints.",
+    "Lasso blending naturally identifies and removes redundant models, making it highly efficient for weight tuning."
+  ],
+  "what_did_not_work": [
+    "Extraction of \"for [Name]\" features using nltk and AhoCorasick.",
+    "Spell checking.",
+    "MoE (mixture of experts) due to TensorFlow sparse support limitations.",
+    "Exotic blends like FM+MLP or skip layers with linear regression.",
+    "Binarization using non-zero thresholds.",
+    "MXNet threading (caused segfaults/memory issues)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pjankiewicz/mercari-solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/tensorflow/tensor2tensor",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/pgyrya/CustomNeuralNetworks",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel reference",
+      "url": "https://www.kaggle.com/lopuhin/mercari-golf-0-3875-cv-in-75-loc-1900-s"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/mercari-price-suggestion-challenge/discussion/50256"
+}

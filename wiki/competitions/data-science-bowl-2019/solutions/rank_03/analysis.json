@@ -1,0 +1,65 @@
+{
+  "summary": "The author developed a 3rd place solution for the Data Science Bowl 2019 using a single Transformer model without position embeddings. Instead of heavy feature engineering, they aggregated raw log data by game_session and constructed custom embedding layers for categorical and continuous features. A key innovation was reformulating the target variable using the relationship 3 * num_correct - num_incorrect, allowing the model to predict raw counts and apply a modified MSE loss. The pipeline also incorporated targeted data augmentation and a pre-training/fine-tuning strategy on synthetically generated labels.",
+  "extensive_summary": "## Core Philosophy\nThe solution prioritizes neural network architecture over manual feature engineering, focusing on preserving input information through careful aggregation. The author explicitly states a preference for deep neural networks and a strategy of feeding the model as much raw information as possible.\n\n## Data Aggregation & Input Construction\nRaw log data is grouped by `game_session` using `pd.crosstab` to create sequence-like inputs for the Transformer. Categorical columns (e.g., `event_code`, `event_id`, `title`, `world`) are individually embedded, concatenated, and passed through a linear projection with LayerNorm. Continuous columns are normalized with `np.log1p` and embedded via a separate linear layer.\n\n## Model Architecture\nA single Transformer model is used, deliberately omitting position embeddings. The author notes that models relying on position embeddings (BERT, ALBERT, GPT2) perform poorly on this tabular/sequence data, so a vanilla Transformer with 2 layers, hidden size 500, and embedding size 100 is selected. Optimizer is AdamW with WarmupLinearSchedule and a learning rate of 1e-04.\n\n## Loss Function & Target Reformulation\nThe `accuracy_group` target (0-3) has a non-linear relationship with `num_correct` and `num_incorrect`. To address this, the author modifies the loss function by predicting `num_correct` and `num_incorrect` directly and training with MSE loss. The final prediction combines the model's direct `accuracy_group` prediction with the reconstructed value from the counts: `final_accuracy_group = (accuracy_group_pred + new_accuracy_group) / 2`.\n\n## Training Strategy & Augmentation\nAdditional labels are generated from event data (`correct: true/false`) to create 41,194 extra samples, used for pre-training (epochs 1-3) before fine-tuning on original labels. Data augmentation randomly drops up to 50% of game_sessions during training and up to 60% during inference for installation IDs with more than 30 sessions.",
+  "rank": 3,
+  "competition_flow": "Raw event logs are aggregated by game_session, processed through custom categorical/continuous embedding layers, fed into a single Transformer model trained with a modified MSE loss on predicted counts, and post-processed to output accuracy groups.",
+  "data_reading": [
+    "pandas DataFrame (train_df)"
+  ],
+  "data_processing": [
+    "Aggregation by game_session using pd.crosstab for event_code and event_id",
+    "np.log1p normalization for continuous columns",
+    "Train-time augmentation: randomly removing up to 50% of game_sessions for installation_ids with >30 sessions",
+    "Test-time augmentation: randomly removing up to 60% of game_sessions"
+  ],
+  "features_engineering": [
+    "pd.crosstab aggregations of event_code and event_id by game_session",
+    "game_accuracy and max_round aggregations",
+    "np.log1p normalization of continuous features",
+    "Custom embedding projections for categorical and continuous inputs"
+  ],
+  "models": [
+    "Transformer (without position embedding)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "mse_loss on predicted [num_correct_pred, num_incorrect_pred]"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Single model prediction; final accuracy group is computed as the average of the model's direct accuracy_group prediction and the reconstructed value from predicted counts.",
+  "insights": [
+    "Focusing on model architecture and preserving input information yields better results than extensive feature engineering.",
+    "Position embeddings harm performance on this tabular/sequence data.",
+    "Predicting raw counts and applying MSE loss better captures the non-linear accuracy_group distribution.",
+    "Generating additional labels from event data improves pre-training stability."
+  ],
+  "critical_findings": [
+    "Position embeddings decrease local CV score, causing BERT, ALBERT, and GPT2 to perform poorly.",
+    "The accuracy_group classes 0 and 3 are very close, and the asymmetric scoring (3 points for correct vs 1 point for incorrect) makes direct count prediction more effective than direct classification."
+  ],
+  "what_did_not_work": [
+    "BERT, ALBERT, and GPT2 models performed poorly due to their reliance on position embeddings."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/lime-robot/dsb2019",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link referenced for loss function formulation",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2019/discussion/124836"
+    },
+    {
+      "description": "Link to author's kernel",
+      "url": "https://www.kaggle.com/limerobot/dsb2019-v77-tr-dt-aug0-5-3tta?scriptVersionId=27448615"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2019/discussion/127891"
+}

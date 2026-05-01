@@ -1,0 +1,52 @@
+{
+  "summary": "The author identified a significant scoring divide between old Persuade corpus essays and new unseen essays, discovering divergent rater criteria. To address this, they implemented a two-stage pre-train and fine-tune pipeline using Deberta ensembles to align with the new scoring patterns. They applied two rounds of pseudo-labeling to transfer these criteria to the old data and optimized custom thresholds to convert float regression outputs to integer scores, directly addressing label imbalance and optimizing QWK. Ultimately, they trusted the cross-validation score over the public leaderboard to select a simple-averaged ensemble, which secured 1st place.",
+  "extensive_summary": "## Data Analysis & CV-LB Correlation\nThe author analyzed the competition dataset and found a clear divide between ~13k \"old\" essays from the Persuade corpus and ~4.5k \"new\" unseen essays. Despite being written around the same era, the score distributions and rater criteria differed substantially. To bridge this gap, a two-stage pre-train -> fine-tune pipeline was adopted: pre-training on the old data and fine-tuning on the new data, which improved public LB correlation and boosted scores by ~0.015.\n\n## Training Strategy\nDeberta (base and large) was used for regression. Key hyperparameters included a context length of 1024, batch size of 8, cosine learning rate decay, and specific learning rates for the torso (1e-5/5e-6) and head (2e-5/1e-5). The author emphasized creating model diversity by varying pooling methods (CLS, Gem), losses (MSE, BinaryCrossEntropy with scaled targets), and context lengths. To stabilize performance across scarce fine-tuning data, all models were 3-seed-averaged.\n\n## Pseudo-Labeling & Thresholding\nTwo rounds of pseudo-labeling transferred the new scoring criteria to the old data. The first round averaged ensemble predictions with true labels, while the second used predictions exclusively after retraining. For converting float predictions to integer scores, the author implemented threshold optimization using `scikit.optimize`'s `minimize` with the Powell method to maximize QWK. This addressed label imbalance and optimized the quadratic weighted Cohen's kappa metric, with thresholds varying per prompt and seed.\n\n## Ensembling & Final Selection\nEnsembles were created via simple averaging, Nelder-Mead, and hill-climbing. To prevent overfitting on the small fine-tuning set, thresholds were pre-calculated per model and applied uniformly across the ensemble. Despite the second pseudo-labeling round improving CV scores, it degraded the public LB. The author ultimately trusted the CV score over the public LB, selecting a simple average ensemble of 4 large Deberta models trained with two rounds of pseudo-labeling, which secured 1st place with a private LB score of 0.841.",
+  "rank": 1,
+  "competition_flow": "Analyzed score distribution discrepancies between old and new essay datasets, trained a two-stage Deberta regression pipeline with pseudo-labeling to transfer scoring criteria, optimized float-to-int thresholds via Powell optimization to maximize QWK, and selected a simple-averaged ensemble based on cross-validation scores to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Added tokens: \"\\n\", \"  \"",
+    "Targets scaled to [0, 1] for BinaryCrossEntropy",
+    "Stratified 5-fold split using prompt_id+score as labels",
+    "3-seed-averaging for stability",
+    "Threshold optimization via scikit.optimize minimize with Powell method"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Deberta large",
+    "Deberta base"
+  ],
+  "frameworks_used": [
+    "scikit.optimize"
+  ],
+  "loss_functions": [
+    "MSE",
+    "BinaryCrossEntropy"
+  ],
+  "cv_strategy": "Stratified 5-fold split using prompt_id+score as labels.",
+  "ensembling": "Ensembles were constructed via simple averaging, Nelder-Mead, and hill-climbing, with thresholds pre-calculated per model to prevent overfitting, and final submissions relied on simple averaging to prioritize generalization over marginal LB gains.",
+  "insights": [
+    "Pre-training on old data and fine-tuning on new data significantly improved CV-LB correlation and boosted scores.",
+    "Trusting the cross-validation score over the public leaderboard was crucial for selecting the final winning ensemble.",
+    "Optimizing thresholds via Powell minimization to maximize QWK effectively addressed label imbalance and improved the target metric.",
+    "3-seed-averaging models drastically reduced variance and improved prediction reliability on scarce fine-tuning data.",
+    "Simple averaging ensembles often outperformed complex weight-fitting methods by preventing overfitting on small validation sets."
+  ],
+  "critical_findings": [
+    "The second round of pseudo-labeling improved CV scores but degraded the public LB, highlighting a potential public LB leak or distribution shift that made CV a more reliable metric.",
+    "Rounding thresholds at non-standard values (e.g., 1.7 instead of 1.5) simultaneously over-fit targets, corrected regression bias toward majority classes, and optimized QWK.",
+    "Shorter context lengths only improved performance when assigned negative ensemble weights, indicating they captured conflicting signal."
+  ],
+  "what_did_not_work": [
+    "GBDT as a standalone model and in the second stage.",
+    "Adding prompt_id to the input text.",
+    "Backtranslation.",
+    "Classification formulation with Deberta.",
+    "Attention pooling.",
+    "Rushing an efficiency-focused ONNX solution in the final 48 hours."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/516791"
+}

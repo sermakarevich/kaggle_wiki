@@ -1,0 +1,42 @@
+{
+  "summary": "The author engineered target-mean encoded features from medical keywords and product information, then trained seven ordinal XGBoost classifiers to predict threshold probabilities for the response variable. Instead of using a regressor, the predicted probabilities were summed to create a continuous prediction, which was then calibrated using a novel stepwise boundary optimization algorithm designed to maximize Cohen's Kappa. A nested cross-validation strategy was employed to navigate a quirk in the public/private leaderboard split, ultimately leading to a median-ensembled submission that secured 1st place.",
+  "extensive_summary": "## Feature Engineering\nThe author focused on transforming the tabular inputs by creating dummy variables for `Product_Info_2` and calculating the sum of all `Medical_Keyword` columns. For each binary keyword-value pair, they computed the mean of the target variable, then aggregated these values per observation using the mean and minimum.\n\n## Modeling\nRather than training a direct regressor, the author built seven `XGBClassifier` models, each predicting the probability that the observation's `Response` value exceeds a specific threshold (i=1 to 7). The overall prediction was derived by summing these seven probabilities, which the author noted yielded significantly better correlation with the target variable than a standard XGB regressor.\n\n## Calibration & Boundary Optimization\nTo maximize the competition's Kappa metric, the author implemented a stepwise boundary calibration algorithm. Boundaries were initialized according to the training dataset's original `Response` distribution. In each step, the algorithm examined a small range around each current boundary, independently setting it to the value that maximized Kappa improvement. This process repeated until convergence. The author found this naive independent optimization surprisingly effective.\n\n## Variable Split Calibration\nThe calibration process was further refined by splitting cross-validated predictions into two subsets based on binary variables like `Medical_History_23`, `Medical_History_4`, and `InsuredInfo6`. Calibration was performed separately on each subset while optimizing the global Kappa objective. Attempts to split into more than two subsets did not yield improvements.\n\n## Validation & Leaderboard Strategy\nThe author used K-fold cross-validation with an inner cross-validation (k=3) to simulate the public/private test split. This revealed a critical quirk: calibrations with roughly equal average CV performance but slightly worse public leaderboard scores often outperformed on the private leaderboard. Consequently, they selected solutions ranked #2 and #5 on the public leaderboard that showed strong average CV performance. The final submission was a median ensemble of a few solutions, achieving a private score of 0.68002 and securing 1st place.",
+  "rank": 1,
+  "competition_flow": "Raw tabular data was processed with target-mean encoded medical keywords and dummy variables, fed into seven ordinal XGBoost classifiers whose predicted probabilities were summed, then calibrated via a stepwise Kappa-maximizing boundary optimizer with variable splits, evaluated via nested cross-validation to navigate public/private leaderboard quirks, and finally median-ensembled for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Created dummy variables for Product_Info_2",
+    "Summed Medical_Keyword columns",
+    "Computed target-mean encodings for binary keyword-value pairs",
+    "Aggregated encoded features via mean and minimum per observation"
+  ],
+  "features_engineering": [
+    "Dummy variables for Product_Info_2",
+    "Sum of all Medical_Keyword columns",
+    "Target-mean encodings for binary keyword-value pairs aggregated via mean and minimum per observation"
+  ],
+  "models": [
+    "XGBClassifier"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "K-fold cross-validation with an inner cross-validation (k=3) to simulate the public/private test set split.",
+  "ensembling": "Median predictions of a small number of other solutions.",
+  "insights": [
+    "Using seven ordinal XGBClassifiers and summing their predicted probabilities yields better target correlation than a direct XGB regressor.",
+    "A naive stepwise boundary optimization independently adjusting each threshold works surprisingly well for Kappa calibration.",
+    "Calibrations with equal average CV performance but slightly worse public leaderboard scores often outperform on the private leaderboard due to a quirk of the Kappa metric."
+  ],
+  "critical_findings": [
+    "The stepwise boundary calibration works effectively even though boundaries are optimized independently of each other.",
+    "Solutions with relatively weak average performance in cross-validation can unexpectedly dominate the private leaderboard.",
+    "Randomly selecting two out of 11 high-quality submissions yields a ~72.7% probability of 1st place."
+  ],
+  "what_did_not_work": [
+    "Splitting predictions into more than two subsets for calibration yielded little to no success."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/prudential-life-insurance-assessment/discussion/19010"
+}

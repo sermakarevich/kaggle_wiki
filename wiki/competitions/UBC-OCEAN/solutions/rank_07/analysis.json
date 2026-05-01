@@ -1,0 +1,115 @@
+{
+  "summary": "The author achieved 7th place by implementing a Multiple Instance Learning (MIL) pipeline for ovarian cancer subtype classification and outlier detection. The pipeline preprocesses whole slide images (WSI) and tissue microarrays (TMA) using pyvips, downsamples them, extracts 256x256 patches, and filters out low-tissue patches. Final models combine CTransPath and LunitDINO backbones with DSMIL and Perceiver MIL classifiers, using sigmoid thresholding or probability entropy to identify outlier cases.",
+  "extensive_summary": "## Preprocessing and Tiling\nThe pipeline begins by loading PNG files via `pyvips` for fast sequential access. WSI and TMA slides are downsampled from x20/x40 to x10 magnification. For WSI, identical tissue areas are deduplicated to save memory. The tissue region is then tiled into 256x256 patches using a non-overlapping sliding window (overlapping for TMA). Patches are filtered by a tissue ratio threshold (>0.25) to discard background-heavy tiles, and augmentations are applied during training.\n\n## Subtype Classification\nCancer subtype classification relies on Multiple Instance Learning (MIL). The author evaluated combinations of `CTransPath` and `LunitDINO` as patch-level backbones, paired with `DSMIL` and `Perceiver` as MIL classifiers. Local cross-validation showed that `CTransPath + Perceiver` and `LunitDINO + Perceiver` yielded the highest mean scores. The final submission ensembles CTransPath and LunitDINO backbones with both DSMIL and Perceiver MIL heads. Training utilizes `nn.CrossEntropyLoss` for DSMIL and `nn.BCEWithLogitsLoss` for Perceiver, augmented with mixup and label smoothing to mitigate overfitting.\n\n## Outlier Detection and Lessons\nOutlier cases are handled at the case level using sigmoid thresholding on maximum prediction probability (<0.4) or by calculating probability entropy. The author notes that high local CV scores often correlated with low public leaderboard scores, making extensive MIL hyperparameter tuning counterproductive. Additionally, attempts to use external datasets, end-to-end finetuning with attention/mask-based cancer area selection, patch-level outlier detection, or KNN-based outlier detection all failed to improve results.",
+  "rank": 7,
+  "competition_flow": "Raw WSI/TMA PNGs are loaded via pyvips, downsampled, tiled into 256x256 patches with tissue filtering, processed through CTransPath/LunitDINO backbones with DSMIL/Perceiver MIL classifiers, and finally classified with sigmoid thresholding or entropy-based outlier detection to produce the submission.",
+  "data_reading": [
+    "PNG files loaded via pyvips.Image.new_from_file and converted to numpy arrays."
+  ],
+  "data_processing": [
+    "Downsampled WSI/TMA from x20/x40 to x10",
+    "Deduplicated identical tissue areas for WSI",
+    "Tiled tissue into 256x256 patches (non-overlapping for WSI, overlapping for TMA)",
+    "Filtered patches by tissue ratio (>0.25)",
+    "Applied augmentations via Albumentations",
+    "Used mixup and label smoothing during training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CTransPath",
+    "LunitDINO",
+    "DSMIL",
+    "Perceiver"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pyvips",
+    "yangdl"
+  ],
+  "loss_functions": [
+    "nn.CrossEntropyLoss",
+    "nn.BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Ensemble of CTransPath and LunitDINO backbones combined with DSMIL and Perceiver MIL classifiers; post-processing applies sigmoid thresholding on maximum prediction probability or probability entropy to identify outlier cases.",
+  "insights": [
+    "High local CV scores often correlated with low public leaderboard scores, making MIL hyperparameter tuning counterproductive.",
+    "Case-level outlier detection via sigmoid thresholding or probability entropy effectively identifies 'Other' cases without requiring mask annotations or external datasets."
+  ],
+  "critical_findings": [
+    "High local CV scores tended to correspond to low public leaderboard scores, rendering extensive hyperparameter adjustment ineffective.",
+    "Patch-level outlier detection methods (probability entropy or KNN) failed, whereas case-level probability thresholding or entropy succeeded."
+  ],
+  "what_did_not_work": [
+    "Using extra datasets (ATEC, PTRC-HGSOC, CPTAC-OV, TCGA-OV, Bevacizumab)",
+    "End-to-end finetuning the backbone and MIL together by selecting cancer areas through attention or mask",
+    "Selecting only patches in cancer areas for MIL",
+    "Detecting outliers based on patch prediction probability entropy",
+    "Detecting outliers based on KNN classifier"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/m1dsolo/UBC-OCEAN-7th",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/Xiyue-Wang/TransPath",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/lunit-io/benchmark-ssl-pathology",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/binli123/dsmil-wsi",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/cgtuebingen/DualQueryMIL",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/m1dsolo/yangdl",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "CTransPath, MIA2022",
+      "url": "https://github.com/Xiyue-Wang/TransPath",
+      "arxiv_id": null
+    },
+    {
+      "title": "LunitDINO, CVPR2023",
+      "url": "https://github.com/lunit-io/benchmark-ssl-pathology",
+      "arxiv_id": null
+    },
+    {
+      "title": "DSMIL, CVPR2021",
+      "url": "https://github.com/binli123/dsmil-wsi",
+      "arxiv_id": null
+    },
+    {
+      "title": "Perceiver, BMVA2023",
+      "url": "https://github.com/cgtuebingen/DualQueryMIL",
+      "arxiv_id": null
+    },
+    {
+      "title": "MIA2023",
+      "url": "https://www.sciencedirect.com/science/article/pii/S1361841522002833",
+      "arxiv_id": null
+    },
+    {
+      "title": "Arxiv2023",
+      "url": "https://arxiv.org/abs/2309.05528",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "pyvips installation and getting started notebook",
+      "url": "https://www.kaggle.com/code/gunesevitan/libvips-pyvips-installation-and-getting-started"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/UBC-OCEAN/discussion/465697"
+}

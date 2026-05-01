@@ -1,0 +1,49 @@
+{
+  "summary": "The author secured 1st place in the Otto Recommender System competition by implementing a two-stage recommendation pipeline consisting of candidate generation and a LightGBM-based reranker. Candidate generation combined visited aids, multiple versions of a covisitation matrix, and neural sequence models (MLP or transformer) that use shared embeddings and condition session representations on the target aid type. The reranker ingests roughly 200 hand-crafted session and aid features, pruned to ~100 per target via LightGBM gain importance, and is finalized by averaging scores across an ensemble of nine LGBMRanker models. Ablation studies confirmed that covisitation and NN candidates drive performance, while session-level statistics contribute minimally.",
+  "extensive_summary": "## Candidate Generation\nThe pipeline begins by generating approximately 1200 candidate aids per session. This stage combines three complementary approaches: tracking visited aids in the current session, applying a covisitation matrix with multiple weighting schemes and aggregation periods, and training neural networks to predict subsequent aids. The author notes that choosing between an MLP or transformer architecture yielded no significant performance difference. Key design choices for the neural models include using shared embeddings for `x_aid` and `y_aid`, treating multiple future aids as positive targets, and adjusting the session embedding based on the prediction target's aid type. To prevent information leakage with covisitation-based candidates, some neural variants were trained exclusively on non-visited aids.\n\n## Reranker & Feature Engineering\nThe reranker relies on LGBMRanker models. The author engineered roughly 200 features spanning session-aid interactions, standalone aid properties, and session-level statistics. Session-aid features include covisitation rank and NN cosine similarity, alongside aid metadata like appearance timing and type. Aid features focus on popularity calculated across multiple time windows and type ratios. Session features capture length, aid duplication rate, and temporal gaps between the last two interactions. To manage memory constraints, approximately 100 features per target are selected using LightGBM gain importance. Negative sampling rates were tuned per event type (clicks: 5%, carts: 25%, orders: 40%) to fit the ~35GB training data per event onto the author's machine.\n\n## Validation & Ensembling\nValidation followed a referenced Kaggle discussion setup, achieving near-perfect correlation between local validation and the leaderboard. For rapid experimentation, the author trained on 5% of the data and evaluated on 10%. The final submission uses an ensemble of nine LGBMRankers with varied hyperparameters, combining predictions by simple score averaging. Ablation studies confirmed that covisitation and NN candidates contributed the most to performance, while session-level features had negligible impact.",
+  "rank": 1,
+  "competition_flow": "Raw session interaction data is processed into candidate aids via covisitation matrices and neural sequence models, then scored and ranked by an ensemble of LightGBM rankers using hand-crafted session and aid features to produce the final recommendation list.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "session * aid rank by covisitation matrix",
+    "cosine similarity by NN at candidate generation",
+    "aid info in the session (appearance timing, type)",
+    "aid popularity calculated across multiple time windows",
+    "ratio of aid types",
+    "session length",
+    "aid duplication rate",
+    "time between last and second last aid",
+    "feature selection via LGBM gain importance (~100 features per target)"
+  ],
+  "models": [
+    "MLP",
+    "transformer",
+    "LGBMRanker"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Followed a referenced Kaggle discussion setup for validation; used 5% training and 10% evaluation splits for quick iteration; achieved near-perfect local-to-leaderboard correlation.",
+  "ensembling": "Averaged predicted scores across an ensemble of nine LGBMRanker models with different hyperparameters.",
+  "insights": [
+    "Using multiple versions of the covisitation matrix with different weighing and aggregation periods significantly boosts candidate quality.",
+    "Conditioning session embeddings on the prediction target's aid type improves relevance and model performance.",
+    "Negative sampling rates must be carefully tuned per event type to balance memory constraints and training signal.",
+    "Focusing training on samples that are not predicted well helps the model learn harder cases."
+  ],
+  "critical_findings": [
+    "Session-level features (length, duplication rate, temporal gaps) had negligible impact on the final score despite being engineered.",
+    "Training NN models exclusively on non-visited aids prevents information leakage with covisitation-based candidates.",
+    "Aid popularity works best when explicitly ranked rather than used as raw counts."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Referenced validation setup",
+      "url": "https://www.kaggle.com/competitions/otto-recommender-system/discussion/364991"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/otto-recommender-system/discussion/384022"
+}

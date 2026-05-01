@@ -1,0 +1,52 @@
+{
+  "summary": "The author secured 1st place in the Hubmap vasculature instance segmentation competition by prioritizing bounding box accuracy over mask prediction precision. They leveraged RTMDet-x as the primary architecture, stabilized training with Exponential Moving Average (EMA) and a fixed learning rate, and improved bbox performance by incorporating mask supervision either through rotation-based bbox recalculation or a direct mask head. The final submission combined bbox predictions via Weighted Box Fusion (WBF) across three RTMDet models, a YOLOX-x, and a Mask R-CNN, while mask predictions were sourced from the Mask R-CNN's head at a larger input size.",
+  "extensive_summary": "## Overall Strategy & Model Selection\nThe author observed that for instance segmentation tasks, Average Precision (AP) is heavily dependent on bounding box (bbox) accuracy, while mask prediction precision plays a secondary role. Consequently, the primary focus was placed on optimizing bbox predictions. After testing several architectures, RTMDet was selected as the baseline due to its exceptional performance and fast training speed. The final baseline used RTMDet-x with an input size of 768, trained on all three classes.\n\n## Training Dynamics & EMA\nA critical technique highlighted was the use of Exponential Moving Average (EMA) models. The author noted that EMA models consistently demonstrated higher accuracy on both validation and training sets. By combining EMA with a fixed learning rate, a stable training foundation was established. The author also recommended keeping multiple EMA models with different momentums during a single training run and using `torch._foreach_lerp_` for efficient calculation.\n\n## Data Handling & Augmentations\nThe final models were trained on a combination of dataset1 and dataset2, with dataset1 split into train and validation sets based on the 'i' location. This split proved more challenging than random splitting, yielding lower validation scores (~0.43 bbox_mAP vs ~0.47 for random). To handle the data, strong geometric augmentations were applied, specifically `RandomRotateScaleCrop` with a 180-degree rotation range, scale range of 0.1 to 2.0, and 90-degree rotation probability of 1.0. Batch composition was set to 8, mixing 3 images from dataset1 and 5 from dataset2.\n\n## Mask Supervision & Ensemble\nThe author explored two methods to leverage mask annotations: indirect use via recalculating bboxes after random rotation, and direct use by adding a mask head to the model. Both approaches improved bbox mAP, with the direct mask head approach also yielding competitive segmentation metrics. The final submission was an ensemble where bbox predictions were combined using Weighted Box Fusion (WBF) across three RTMDet models, a YOLOX-x (with mask supervision), and a Mask R-CNN. Each model utilized two different weights from a 5-fold setup. Mask predictions were generated exclusively from the Mask R-CNN's mask head at an input size of 1440. Test-Time Augmentation (TTA) was not used.\n\n## Validation Strategy & Final Adjustments\nThe author relied on a holdout strategy based on 'i' location for validation, trusting the wsi1dataset1 and wsi2dataset2 splits over others. A late-stage discovery involved adding wsi3dataset2 to the training set, which improved mAP on the holdout sets, though the author noted this was largely a stroke of luck and would have preferred a final submission without it.",
+  "rank": 1,
+  "competition_flow": "Images from dataset1 and dataset2 were split by 'i' location, augmented with strong geometric transforms, and fed into an ensemble of RTMDet, YOLOX-x, and Mask R-CNN models trained with EMA and mask supervision to generate bbox and mask predictions via WBF and a dedicated mask head.",
+  "data_reading": [],
+  "data_processing": [
+    "Strong geometric augmentations via `RandomRotateScaleCrop` (180\u00b0 rotation, 0.1-2.0 scale, 90\u00b0 rotation prob 1.0, 50% horizontal flip)",
+    "Batch mixing of 3 images from dataset1 and 5 from dataset2",
+    "Input resizing to 768 for bbox prediction and 1440 for mask head inference",
+    "Validation split by 'i' location"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RTMDet-x",
+    "YOLOX-x",
+    "Mask R-CNN",
+    "Faster R-CNN"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Holdout split based on 'i' location for dataset1, with dataset2 used for training; 5-fold setup for model weights.",
+  "ensembling": "Bbox predictions were combined using Weighted Box Fusion (WBF) across three RTMDet models, a YOLOX-x, and a Mask R-CNN (each with two different weights from a 5-fold setup), while mask predictions were generated solely from the Mask R-CNN's mask head at 1440x1440 input size without TTA.",
+  "insights": [
+    "For instance segmentation, optimizing bounding box accuracy is more critical than mask prediction precision.",
+    "Exponential Moving Average (EMA) models consistently yield higher accuracy on both training and validation sets and should be kept with multiple momentums during training.",
+    "Mask annotations can effectively boost bbox performance either indirectly through rotation-based bbox recalculation or directly by adding a mask head to the network.",
+    "Using `torch._foreach_lerp_` for EMA calculations and a fast COCOeval implementation significantly reduces training and evaluation overhead."
+  ],
+  "critical_findings": [
+    "Splitting the validation set based on 'i' location is significantly harder than random splitting, dropping bbox_mAP from ~0.47 to ~0.43.",
+    "Adding a naive mask head to RTMDet not only improves bbox mAP but also produces surprisingly good mask predictions that slightly outperform Mask R-CNN on segm_mAP60.",
+    "Trusting the wsi1dataset1 and wsi2dataset2 splits over others proved crucial, though adding wsi3dataset2 to training was a late-stage lucky discovery that improved holdout mAP."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/tascj/kaggle-hubmap-hacking-the-human-vasculature",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Notebook and dataset shared by @nghiahoangtrung that helped the author make submissions quickly.",
+      "url": "https://www.kaggle.com/code/nghiahoangtrung/hubmap-mmdet3-1-single-fold-inference/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/429060"
+}

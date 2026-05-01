@@ -1,0 +1,50 @@
+{
+  "summary": "The author tackled a large-scale time-series competition by training one model per product ID to manage memory constraints on a 16GB machine. They engineered lag features and group-by aggregations across agency and route, initially using a 4-week lookback window before switching to a 2-week window. To recover lost cross-product interactions, they grouped poorly performing products into a smaller dataset to train a single XGBoost model. The approach achieved 7th place at one point and finished 18th on the final leaderboard, with the one-week-ahead model surprisingly matching the two-week-ahead model on the private LB.",
+  "extensive_summary": "## Motivation & Architecture\nFaced with a dataset too large for a 16GB MacBook Pro, the author adopted a decomposition strategy: building one model per product ID. This memory-efficient approach trades off cross-product interactions for feasibility, though the author notes it could scale efficiently on a cluster since each model trains independently.\n\n## Feature Engineering & Iteration\nFeatures were constructed using time-based lag windows and group-by aggregations. For example, sales and returns were averaged by `agencia` and `route`, alongside non-zero counts and standard deviations. The author initially used a rolling 4-week window (e.g., weeks 3-5 for week 6) and treated missing lags as NaN. Later, they shifted to a 2-week lag prediction setup, omitting one week to test robustness. To compensate for the loss of cross-product interactions, they introduced features based on cross-product groupings and, in a final pass, grouped products with poor local CV scores into a reduced dataset (~2.5M entries) to train a single XGBoost model.\n\n## Results & Trade-offs\nThe time-based cross-validation (weeks 6-8 train, week 9 validate) correlated well with the public LB, showing a nearly constant offset. The pipeline required 24-60 hours locally due to ~1500 models, highlighting a classic time vs. memory tradeoff. The author skipped ensembling due to time constraints. A key surprise was that the one-week-ahead model performed on par with the two-week-ahead model on the private LB, likely because the final grouping pass was highly effective for shorter horizons.",
+  "rank": 18,
+  "competition_flow": "Raw data was split by product ID and time windows, lag and group-by features were engineered across agency/route groupings, ~1500 individual models were trained initially, poorly performing products were grouped to train a single XGBoost on a reduced dataset, and predictions were submitted without ensembling.",
+  "data_reading": [],
+  "data_processing": [
+    "Time-based splitting by competition weeks.",
+    "Group-by aggregations across `agencia` and `route` for sales and returns.",
+    "Computation of non-zero counts and standard deviation on grouped data.",
+    "Windowed lag construction with missing values treated as NaN.",
+    "Grouping poorly performing products into a reduced dataset (~2.5M entries) for final XGBoost training."
+  ],
+  "features_engineering": [
+    "Lag features over specific week windows.",
+    "Group-by averages, non-zero counts, and standard deviations.",
+    "Cross-product grouping features to approximate lost interactions.",
+    "Product grouping based on local CV performance for dataset reduction."
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "python",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "xgboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Time-based validation: training on weeks 6-8 and validating on week 9, with a nearly constant offset to the public leaderboard.",
+  "ensembling": "The author explicitly did not use ensembling due to time constraints.",
+  "insights": [
+    "Training one model per product ID effectively manages memory constraints on low-RAM hardware.",
+    "Time-based cross-validation correlates strongly with public leaderboard scores.",
+    "Decomposition sacrifices cross-product interactions, which can be partially recovered through cross-product groupings.",
+    "The per-product approach scales efficiently on a cluster despite local compute limits."
+  ],
+  "critical_findings": [
+    "Grouping poorly performing products into a smaller dataset significantly boosted performance for one-week-ahead predictions.",
+    "The one-week-ahead model ultimately matched the two-week-ahead model on the private leaderboard, contrary to expectations."
+  ],
+  "what_did_not_work": [
+    "The grouped XGBoost approach on the reduced dataset failed to perform well for two-week-ahead predictions due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/grupo-bimbo-inventory-demand/discussion/23202"
+}

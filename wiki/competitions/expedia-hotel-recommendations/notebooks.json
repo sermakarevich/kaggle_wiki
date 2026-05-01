@@ -1,0 +1,120 @@
+{
+  "overall_summary": "The top-voted notebooks primarily focus on establishing fast, interpretable baselines for hotel recommendation tasks using frequency-based aggregation and weighted booking metrics, alongside practical tutorials on data preprocessing and evaluation metrics. Contributors emphasize memory-efficient data ingestion, strategic feature engineering from timestamps and geographic distances, and robust fallback strategies for unseen contexts. While no complex architectures or loss functions are explored, the community heavily leverages pandas, numpy, and visualization libraries to derive strong heuristic solutions and decode anonymized location data.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Reads training and test CSVs in chunks, aggregates booking/click statistics per destination-hotel pair to compute a relevance score, and generates a CSV submission of the top-5 predicted hotel clusters for each test query.",
+    "Reads training data to build weighted frequency dictionaries mapping search context features to hotel clusters, then iterates through test data to predict the top 5 most frequent clusters per query, outputting a CSV submission.",
+    "Loads a sampled subset of the Expedia Hotel dataset, performs missing value analysis, datetime parsing, feature extraction, and statistical imputation to produce a cleaned, numerical-ready training dataframe.",
+    "The notebook demonstrates the calculation of AP@K and MAP@K metrics using synthetic ranked lists to illustrate how prediction order affects scores.",
+    "Loads a subset of the training CSV, parses date columns, and generates a series of distribution and cross-tabulation plots to understand feature distributions and basic relationships before modeling.",
+    "Manually parses raw train and test CSVs to compute time-decayed booking aggregates across multiple user-context keys, then generates a submission CSV by filling top-5 hotel clusters per user via a priority-based dictionary lookup and global popularity fallback.",
+    "Loads Expedia search and test data, performs EDA, aggregates historical booking and click counts per destination, computes a weighted relevance score to rank hotel clusters, and generates a CSV submission of the top 5 predicted clusters per search.",
+    "Loads training and test CSVs, performs EDA and date-based feature engineering, then generates a submission by aggregating booking and click counts per destination in chunks and mapping the top 5 most relevant hotel clusters to each test search.",
+    "Reads location and distance columns from the training CSV, groups trips by anonymized codes, calculates distance statistics, and matches them to known real-world geographic distances to deanonymize countries and cities."
+  ],
+  "data_reading": [
+    "Loads train.csv and test.csv using pd.read_csv with chunksize=1000000 for training, specifying usecols and explicit dtype mappings (e.g., np.int32, bool) to reduce memory usage.",
+    "Parses train.csv and test.csv line-by-line using Python's built-in open() and readline(), skips headers, and extracts columns by fixed integer indices after splitting each line by comma.",
+    "pd.read_csv() with nrows=10000 to sample 100k rows from train, test, and destinations CSVs.",
+    "pd.read_csv('../input/train.csv', parse_dates=['srch_ci', 'srch_co'], nrows=10000)",
+    "Manual line-by-line parsing of train.csv and test.csv using Python's built-in open() and readline(), splitting rows by commas and extracting specific column indices.",
+    "Uses pd.read_csv to load training data (initially with nrows=10000 for EDA, later with specific usecols), and similarly loads test data, then subsets relevant columns.",
+    "Uses pd.read_csv with nrows for initial inspection, and later with chunksize=1000000, usecols, and explicit dtype specifications for memory-efficient loading.",
+    "Loads a subset of rows and specific columns using `pd.read_csv` with `nrows` and `usecols`, then removes rows with undefined distances."
+  ],
+  "data_processing": [
+    "Aggregates raw rows into booking counts and click counts per destination-hotel cluster, then fills null predictions for unseen test destinations with globally most popular hotel clusters.",
+    "None explicitly shown beyond basic string splitting and integer conversion for year and booking flags.",
+    "Checks missing value percentages, converts date strings to datetime objects, imputes NaNs using mode for derived features and mean for distances, and drops original datetime and ID columns.",
+    "Converts timedelta differences to float days for stay duration",
+    "Filters integer columns for plotting",
+    "Handles potential NA issues during date arithmetic",
+    "Filters out invalid booking dates (month 1-12, year 2012-2015), skips rows with missing critical fields, and applies a custom logarithmic time-decay transformation weighted by booking status.",
+    "Drops high-cardinality and redundant columns (date_time, location IDs, search counts, cnt); extracts Year, Month, and Week from srch_ci; fills missing cluster predictions with the most frequent global clusters.",
+    "Filters for confirmed bookings, drops irrelevant columns, imputes missing values using mode for date features and mean for distances, and converts date strings to datetime objects.",
+    "Filters rows by specific location codes, groups by user/hotel codes, aggregates distance metrics (min, mean, max, count), sorts by distance or frequency, and drops NaN values."
+  ],
+  "features_engineering": [
+    "Computes a derived relevance metric as a weighted sum of bookings and clicks (with a click weight of 0.05), then ranks hotel clusters by this score per destination to extract the top-5 most popular clusters.",
+    "Constructs multiple grouping keys: (user_location_city, orig_destination_distance), (srch_destination_id, hotel_country, hotel_market), srch_destination_id, and hotel_country.",
+    "Applies booking-weighted counts (3 + 17*is_booking for destination groups, 1 + 5*is_booking for country groups) to amplify signal from confirmed bookings.",
+    "Falls back to global hotel_cluster popularity for unseen contexts.",
+    "Extracts stay_dur, no_of_days_bet_booking, Cin_day, Cin_month, and Cin_year from parsed date columns.",
+    "Creates 'hotel_nights' by calculating the difference between check-out and check-in dates",
+    "Creates 'src_total_cnt' by summing adult and child guest counts",
+    "Composite aggregation keys: (user_id, user_location_city, srch_destination_id, hotel_country, hotel_market), (user_id, srch_destination_id, hotel_country, hotel_market), (user_location_city, orig_destination_distance), (srch_destination_id, hotel_country, hotel_market, is_package), and (hotel_market). Computes time-decayed booking counts and global hotel popularity scores.",
+    "Aggregates historical booking counts and click counts per destination and hotel cluster; computes a relevance score as sum_bookings + (clicks * 0.1); ranks clusters by relevance to select the top 5 per destination.",
+    "Derives stay duration, booking lead time, and check-in date components; computes aggregated booking and click counts per destination-hotel cluster; calculates a relevance score using a weighted sum of bookings and clicks."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "scipy",
+    "ml_metrics",
+    "scikit-learn",
+    "xgboost"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [],
+  "ensembling": [
+    "Combines recommendations from multiple precomputed context dictionaries in a fixed priority order, filling up to 5 clusters per user, and pads remaining slots with the top 5 globally popular hotel clusters."
+  ],
+  "insights": [
+    "Chunking large CSVs and specifying dtypes significantly reduces memory overhead during ingestion.",
+    "Replacing pandas nlargest() with np.argsort on extracted arrays yields substantial speed improvements for ranking operations.",
+    "Simple frequency-based aggregation with a small click penalty often serves as a highly competitive baseline for recommendation tasks.",
+    "Context-aware frequency counting provides a strong, interpretable baseline for hotel recommendation tasks.",
+    "Weighting training counts by booking status significantly amplifies predictive signal from confirmed purchases.",
+    "Global popularity fallbacks are essential for handling unseen search contexts in production-like scenarios.",
+    "Booking frequency exhibits clear seasonal and weekly patterns that can inform feature selection.",
+    "Timestamp parsing enables the derivation of stay duration and booking lead time, which are strong behavioral proxies.",
+    "Simple statistical imputation effectively prepares messy tabular data for downstream modeling.",
+    "Placing the correct item earlier in a ranked list significantly increases the AP@K score.",
+    "MAP@K is computed by averaging the AP@K scores across all queries or items in a dataset.",
+    "The metric inherently rewards models that rank relevant items higher in their predictions.",
+    "Most bookings originate from continent 3, indicating a strong geographic bias in the training data.",
+    "Deriving stay duration and party size from raw booking dates and guest counts provides immediate contextual features for modeling.",
+    "Systematically plotting all integer columns helps quickly identify high-cardinality or sparse features that may need special handling.",
+    "Rule-based dictionary lookups can serve as a fast, interpretable baseline for recommendation tasks without training ML models.",
+    "Time-decay transformations can effectively weight recent bookings more heavily than older historical data.",
+    "Fallback to global popularity ensures complete recommendations even for sparse or unseen user-context combinations.",
+    "Aggregating historical booking and click counts per destination provides a strong, interpretable baseline for recommendation tasks.",
+    "Weighting clicks lower than bookings effectively captures user intent without overfitting to non-converting searches.",
+    "High-cardinality geographic and categorical columns should be dropped or aggregated early to reduce noise and memory usage in EDA.",
+    "A simple popularity-based recommendation system leveraging chunked aggregations can serve as an effective and fast baseline for hotel recommendation tasks.",
+    "Date-derived features like stay duration and booking lead time provide useful signals for understanding user behavior.",
+    "Handling missing values strategically preserves data integrity without requiring complex imputation techniques.",
+    "Location codes can be deanonymized by correlating trip distances with known real-world geographic distances.",
+    "High-frequency trips with short distances typically indicate domestic travel within the same country or city.",
+    "Distance patterns from a known reference point can be used to triangulate and identify other cities and countries."
+  ],
+  "critical_findings": [
+    "The test set contains approximately 14,000 unseen destination IDs that require a global fallback strategy to avoid null predictions.",
+    "The solution explicitly exploits training-to-test leakage by directly mapping search context to historically frequent hotel clusters.",
+    "Confirmed bookings carry substantially more predictive weight than browsing activity, as demonstrated by the 17x vs 3x weighting multiplier.",
+    "The orig_destination_distance column contains numerous NaN values that require careful handling.",
+    "The dataset mixes click and booking events, so filtering by is_booking is necessary to analyze actual purchase behavior.",
+    "Hotel countries and user location countries use different encoding schemes, so identical numeric codes do not represent the same country.",
+    "The minimum distance matching criterion breaks down beyond approximately 45 miles, making it unreliable for distinguishing neighboring countries."
+  ],
+  "what_did_not_work": [
+    "Using pandas nlargest() on a Series was too slow and was replaced by np.argsort for better performance.",
+    "Using minimum distance as a location matching criterion stops working reliably when distances exceed roughly 45 miles, as it can no longer distinguish between same-country trips and neighboring-country trips."
+  ],
+  "notable_individual_insights": [
+    "votes 411 (Predict hotel type with pandas): Chunking large CSVs and specifying dtypes significantly reduces memory overhead during ingestion.",
+    "votes 302 (Leakage solution): Confirmed bookings carry substantially more predictive weight than browsing activity, as demonstrated by the 17x vs 3x weighting multiplier.",
+    "votes 161 (Practical Guide on Data Preprocessing in Python): Timestamp parsing enables the derivation of stay duration and booking lead time, which are strong behavioral proxies.",
+    "votes 138 (MAP@K demo): MAP@K is computed by averaging the AP@K scores across all queries or items in a dataset, inherently rewarding models that rank relevant items higher.",
+    "votes 132 (explore_data): Most bookings originate from continent 3, indicating a strong geographic bias in the training data.",
+    "votes 87 (EHR_1): Time-decay transformations can effectively weight recent bookings more heavily than older historical data.",
+    "votes 50 (The locations puzzle): Location codes can be deanonymized by correlating trip distances with known real-world geographic distances."
+  ]
+}

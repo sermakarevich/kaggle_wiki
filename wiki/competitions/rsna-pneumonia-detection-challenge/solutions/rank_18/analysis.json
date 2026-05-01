@@ -1,0 +1,73 @@
+{
+  "summary": "The author approached the RSNA pneumonia detection challenge using a semantic segmentation pipeline rather than object detection, leveraging the fact that opacity regions are well-separated and easier to segment. They trained three DeepLabV3+ models with SENet and SE-ResNext101 backbones, utilizing both resized and cropped input strategies across three training cycles with progressively stronger augmentations and class-balanced cross-entropy loss. Post-processing involved thresholding model outputs to generate masks and bounding boxes, with careful threshold tuning based on public/private label distribution shifts. The final submission averaged 90 predictions from a 5-fold CV setup with TTA, achieving 18th place on the private leaderboard.",
+  "extensive_summary": "## Approach & Model Selection\nThe author chose a semantic segmentation approach over object detection, reasoning that the opacity objects are well-separated, their shapes are ambiguous (making bounding boxes less natural), and segmentation models are easier to train and ensemble. They implemented DeepLabV3+ using a modified head, swapping the default Xception head for SENet or SE-ResNext101 due to training instability with Xception. Three model variants were trained: two using SE-ResNext101-DeepLabV3+ (one with resized 448x448 inputs, one with cropped 448x448 inputs) and one with SENet-DeepLabV3+ (resized inputs).\n\n## Training Strategy & Augmentations\nTraining followed a 5-fold cross-validation scheme with an Adam optimizer and a batch size of 8. The learning rate was scheduled from 1e-3 to 1e-6 using cosine annealing with 3 cycles of 16 epochs each. Each cycle progressively introduced more data and augmentations: Cycle 1 trained only on opacity images; Cycle 2 mixed opacity and no-opacity images at a 1:1 ratio; Cycle 3 maintained the 1:1 ratio but added extensive augmentations (shifting, scaling, rotation, CLAHE, contrast, brightness, gamma, Gaussian noise, CutOut). Cross-entropy loss with class weights (background:opacity = 1:2) was used, as focal loss and lovasz loss degraded performance due to the rough mask shapes.\n\n## Post-processing & Threshold Tuning\nPredicted masks were thresholded to generate bounding boxes, with the peak model output serving as a confidence score. Low-confidence boxes were filtered out. The author noted a critical distribution shift between training labels (verified by one doctor) and test labels (verified by three doctors including radiologists), necessitating different mask and confidence thresholds for train vs. test data. Final thresholds were set to 0.50 for masks and 0.60 for confidence based on public LB performance.\n\n## Ensembling & Results\nThe final submission averaged 90 predictions derived from 3 models, 5 folds, horizontal flip TTA, and 3 weight configurations (Cycle 2 weights, Cycle 3 weights, and Cycle 3 weights with CLAHE input). This pipeline secured 18th place on the private leaderboard with a score of 0.218.",
+  "rank": 18,
+  "competition_flow": "Raw chest X-ray images are loaded and preprocessed into elliptical masks, fed into a 5-fold CV semantic segmentation pipeline with progressive training cycles and augmentations, thresholded to extract bounding boxes and confidence scores, and finally averaged across 90 TTA predictions for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Input images resized to 448x448 or cropped to 448x448 for training (original size used in inference).",
+    "True masks converted to ellipses inscribed in bounding boxes.",
+    "Extensive augmentations applied across training cycles including random cropping, value shifting, horizontal flip, scaling, rotation, CLAHE, contrast, brightness, gamma, Gaussian noise, and CutOut."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeepLabV3+",
+    "SENet",
+    "SE-ResNext101",
+    "Xception",
+    "SE-ResNeXt"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "cross-entropy loss with class weights",
+    "focal loss",
+    "lovasz loss"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "The final submission averages 90 predictions generated from 3 model variants across 5 folds, combined with horizontal flip TTA and three weight configurations (Cycle 2, Cycle 3, and Cycle 3 with CLAHE input), followed by mask thresholding and confidence-based bounding box filtering.",
+  "insights": [
+    "Semantic segmentation is more suitable for ensembling than object detection for this task.",
+    "Using ellipses inscribed in bounding boxes as masks improves compatibility with rotation augmentations and produces more natural shapes.",
+    "Training and test label verification criteria differ significantly, necessitating separate threshold tuning for public and private leaderboards.",
+    "The peak confidence score from the segmentation model is already highly discriminative, making additional classification models unnecessary."
+  ],
+  "critical_findings": [
+    "Edge-aware losses like focal and lovasz degrade performance because the rough mask shapes make boundary precision less relevant than region coverage.",
+    "Mean teacher semi-supervised learning fails in this setting because low initial prediction quality prevents effective self-teaching.",
+    "The optimal confidence threshold for filtering bounding boxes shifts dramatically between local cross-validation and the public leaderboard due to differing label verification standards."
+  ],
+  "what_did_not_work": [
+    "Focal loss and lovasz loss degraded performance due to rough mask shapes.",
+    "Using external classification models (SE-ResNeXt with mean teacher or multi-task learning) to improve segmentation predictions decreased the score.",
+    "Applying mean teacher semi-supervised learning to the segmentation model made performance worse due to low initial prediction quality."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jfzhang95/pytorch-deeplab-xception",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/Cadene/pretrained-models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on label verification differences between train and test sets",
+      "url": "https://www.kaggle.com/c/rsna-pneumonia-detection-challenge/discussion/64723"
+    },
+    {
+      "description": "DSB 2018 1st solution reference for bounding box hit classification",
+      "url": "https://www.kaggle.com/c/data-science-bowl-2018/discussion/54741"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-pneumonia-detection-challenge/discussion/70505"
+}

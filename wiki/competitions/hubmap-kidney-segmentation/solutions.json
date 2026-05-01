@@ -1,0 +1,91 @@
+{
+  "overall_summary": "This competition centered on kidney and glomerulus segmentation, where top performers demonstrated that meticulous data curation, strategic pseudo-labeling, and pragmatic inference handling often outweigh complex architectural experimentation. Winning approaches ranged from leveraging indirect ensemble effects through pseudo-labels and center-cropping tiles to reframing the task as a classification problem and strategically excluding problematic validation images. Ultimately, success hinged on robust data preparation, targeted augmentation, and careful inference tricks rather than novel model designs.",
+  "competition_flows": [
+    "The pipeline generates overlapping 1024x1024 tiles, applies balanced bin-based sampling, trains a single U-Net with SeResNext101 encoder using BCE+Lovasz loss with deep supervision, generates pseudo-labels for external/train/test data, and performs center-crop inference to mitigate edge effects before final submission.",
+    "Raw medical images were combined with curated external datasets, hand-annotated for healthy and unhealthy glomeruli classes, and fed into standard segmentation models; predictions were validated without the problematic d488c759a image and ensembled for the final submission.",
+    "Raw image tiles are resized to 1024x1024, augmented with Cutout and Albumentations, trained across 5 folds using ResNeXt50/101, and then ensembled with expansion tile inference and a 0.5 threshold to produce the final segmentation masks."
+  ],
+  "data_reading": [
+    "Custom tile generation creating 1024x1024 tiles with (512,512) shifts"
+  ],
+  "data_processing": [
+    "Balanced sampling based on masked area bins",
+    "Resizing tiles from 1024x1024 to 320x320 for model input",
+    "Generating pseudo-labels for train, public test, and external datasets",
+    "Center-cropping 512x512 from 1024x1024 tiles during inference to mitigate edge effects",
+    "Hand-annotated external datasets (Mendeley, Zenodo, HuBMAP portal) to explicitly label healthy and unhealthy glomeruli",
+    "Combined human and AI-guided methods to fill missing training annotations",
+    "Generated pseudo-labels for two unlabeled HuBMAP images",
+    "Excluded d488c759a from LB evaluation to align CV and LB scores",
+    "Resize to sz=1024",
+    "Cutout (alpha=0.5)",
+    "Albumentations: HorizontalFlip, VerticalFlip, RandomRotate90, ShiftScaleRotate, ElasticTransform, GaussianBlur, GaussNoise, OpticalDistortion, GridDistortion, IAAPiecewiseAffine, HueSaturationValue, CLAHE, RandomBrightnessContrast"
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net",
+    "SeResNext101_32x4d",
+    "CBAM",
+    "Hypercolumns",
+    "Deep Supervision",
+    "EfficientNet",
+    "BoT middle layer",
+    "Swin transformer backbone",
+    "FPN skip connections",
+    "ResNeXt50",
+    "ResNeXt101"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pandas",
+    "pretrainedmodels",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCE Loss",
+    "Lovasz-Hinge Loss"
+  ],
+  "cv_strategies": [
+    "4-fold validation strictly grouped by patient number to prevent data leakage.",
+    "Excluded the d488c759a image from LB evaluation to stabilize validation and eliminate the gap between CV and LB scores.",
+    "5-fold cross-validation"
+  ],
+  "ensembling": [
+    "The author relies on a single model but leverages pseudo-labels across train, public test, and external datasets to create an indirect ensemble effect, with no explicit model averaging or threshold tuning.",
+    "Final submission consisted of an ensemble of two models, achieving a CV score of 0.9439 and a private LB of 0.950.",
+    "Ensembled two sets of 5-fold models (ResNeXt50 and ResNeXt101) and applied a fixed 0.5 threshold for final predictions."
+  ],
+  "insights": [
+    "Using a larger model consistently improved both cross-validation and leaderboard scores.",
+    "Avoiding edge effects during inference by center-cropping tiles reliably boosts performance.",
+    "Leveraging pseudo-labels across multiple datasets creates a beneficial indirect ensemble effect even with a single model.",
+    "Focusing on data preparation and inference tricks can be more impactful than extensive architectural experimentation.",
+    "The competition was fundamentally a classification problem rather than a pure segmentation task, making the uncertainty of mask inclusion a major performance bottleneck.",
+    "Properly distinguishing healthy from unhealthy glomeruli and training on a 2-class formulation significantly improved generalization over traditional mask-based approaches.",
+    "External data must be carefully curated to match the competition's annotation scope, as mismatched labels can degrade cross-validation performance.",
+    "Focusing on simplicity and heavy augmentation leads to better generalization.",
+    "Expansion tiles effectively eliminate edge effects during inference.",
+    "Using a fixed 0.5 threshold avoids bias from training data distributions."
+  ],
+  "critical_findings": [
+    "Predicting only the center 512x512 region of 1024x1024 tiles significantly improves scores despite quadrupling inference time.",
+    "The performance gain from pseudo-labeling external data stems from an indirect ensemble effect rather than direct label quality.",
+    "A smaller prediction crop yields better metrics but requires a practical trade-off due to computational cost.",
+    "The d488c759a image contained FC annotations that destabilized the LB and created a large gap between CV and LB scores, necessitating its exclusion from evaluation.",
+    "Using external data with mixed healthy/unhealthy annotations improved LB scores but degraded CV, revealing a distribution shift between the external data and the competition's train set.",
+    "Effnets consistently failed for the author across competitions.",
+    "Edge artifacts during inference can be completely mitigated by expanding tile boundaries and only using the center crop for predictions."
+  ],
+  "what_did_not_work": [
+    "Advanced architectural modifications like BoT middle layers, Swin transformer backbones, and FPN skip connections provided no noticeable benefit.",
+    "Effnets"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Predicting only the center 512x512 region of 1024x1024 tiles significantly improves scores despite quadrupling inference time.",
+    "rank 1 (1st place solution): The performance gain from pseudo-labeling external data stems from an indirect ensemble effect rather than direct label quality.",
+    "rank 4 (4th place solution): The competition was fundamentally a classification problem rather than a pure segmentation task, making the uncertainty of mask inclusion a major performance bottleneck.",
+    "rank 4 (4th place solution): The d488c759a image contained FC annotations that destabilized the LB and created a large gap between CV and LB scores, necessitating its exclusion from evaluation.",
+    "rank 3 (3rd place solution, the simplest way is the best way (full training/inference code)): Edge artifacts during inference can be completely mitigated by expanding tile boundaries and only using the center crop for predictions.",
+    "rank 3 (3rd place solution, the simplest way is the best way (full training/inference code)): Using a fixed 0.5 threshold avoids bias from training data distributions."
+  ]
+}

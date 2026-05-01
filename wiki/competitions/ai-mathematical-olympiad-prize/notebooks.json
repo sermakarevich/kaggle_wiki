@@ -1,0 +1,133 @@
+{
+  "overall_summary": "The top-voted notebooks primarily focus on zero-shot and fine-tuned inference pipelines for mathematical reasoning, leveraging large language models like DeepSeekMath-7B, Gemma 2B, and Mixtral. A dominant theme is combining self-consistency decoding with dynamic code execution and majority voting to mitigate arithmetic hallucinations. Contributors also share practical guides on adapting the Kaggle streaming evaluation API, applying parameter-efficient fine-tuning, and optimizing inference latency under strict time constraints.",
+  "common_purposes": [
+    "inference",
+    "tutorial",
+    "baseline"
+  ],
+  "competition_flows": [
+    "Streams test problems via the Kaggle aimo environment, generates multiple reasoning paths and code executions using a DeepSeekMath-7B model, aggregates answers via self-consistency voting, and submits predictions to the competition API.",
+    "Loads a curated math dataset, filters for non-negative integer answers, constructs instruction-following prompts, fine-tunes a Gemma 2B model with LoRA for one epoch, generates predictions via greedy decoding, extracts the final answer using regex, applies a modulo 1000 constraint, and exports a CSV submission.",
+    "Loads test/train CSV data, iterates through problems using a DeepSeekMath-7B model with dynamic prompt selection and code execution, aggregates multiple sampled outputs via majority voting, and saves the final predictions to a submission CSV.",
+    "Loads math problems from the competition API, generates multiple reasoning/code samples using a quantized DeepSeekMath-7B model, executes generated code to verify calculations, aggregates answers via self-consistency voting, and submits the final numerical predictions.",
+    "Loads test problems via pandas, prompts a quantized DeepSeekMath-7B model with a custom instruction for code reasoning and modulo 1000 answers, generates multiple samples per problem, executes generated code and parses outputs, aggregates results via majority voting, and saves the final predictions to a CSV submission file.",
+    "Loads test problems from CSV, feeds them into a quantized Mixtral-8x7b-Instruct model via a structured prompt, extracts numerical answers using a custom parser, applies modulo 1000, and saves the predictions to a submission CSV.",
+    "Loads competition or validation math problems, prompts a quantized 7B LLM via vLLM to generate iterative code-and-reasoning traces, executes the code, prunes invalid traces, and selects the final answer via majority voting over 48 candidates.",
+    "Loads math problems from the competition dataset, generates solutions using a DeepSeekMath-7B model with self-consistency and code execution, extracts numerical answers via regex and majority voting, and submits them using the aimo API.",
+    "Loads test problems via pandas, generates multiple diverse reasoning traces and code snippets using a quantized DeepSeekMath-7B model, executes generated code or parses LaTeX answers, aggregates results via self-consistency, and saves a CSV submission.",
+    "Initializes the AIMO evaluation environment, iterates through test problems sequentially, passes each problem through a placeholder model, and submits predictions via the API."
+  ],
+  "data_reading": [
+    "Uses aimo.make_env() and env.iter_test() to stream test problems; reads test['problem'].values[0] per iteration.",
+    "Reads train.csv and test.csv from /kaggle/input/math-qsa-dataset/ using pd.read_csv, concatenates them, and slices the first 1000 rows.",
+    "Reads CSV files using pandas (pd.read_csv) from Kaggle dataset paths for test and train splits.",
+    "Reads problem statements directly from the aimo competition environment's iter_test() iterator; no explicit CSV loading is used during inference.",
+    "Reads test (or train) data from a Kaggle CSV input using pandas, extracting 'id' and 'problem' columns.",
+    "Reads tabular data from Kaggle CSV inputs (test.csv or train.csv) using pandas.read_csv, dynamically switching to the training set if the test set contains fewer than 5 rows.",
+    "Uses aimo.make_env().iter_test() for live submission, or datasets.load_dataset() for local validation. Answers are converted to strings and reduced modulo 1000.",
+    "pd.read_csv('/kaggle/input/ai-mathematical-olympiad-prize/test.csv') (falls back to train.csv if private test is unavailable)",
+    "Sequential streaming via env.iter_test(); no explicit file loading or parsing is shown."
+  ],
+  "data_processing": [
+    "Raw problem text is formatted into two prompt templates (code-based and chain-of-thought); generated Python code is sandboxed and executed via subprocess with a 7-second timeout and error handling.",
+    "Filters dataset rows where the answer column is a non-negative integer using a custom is_integer function.",
+    "Constructs a fixed prompt template with Role, Instruction, Problem, and Solution sections.",
+    "Converts processed prompts to a list and passes them through the KerasNLP preprocessor for tokenization and padding with a sequence length of 512.",
+    "Extracts final answers from model outputs using regex for \\boxed{} tags and a fallback naive_parse function; rounds extracted values to floats and applies modulo 1000; dynamically parses and executes Python code blocks via subprocess with a 7-second timeout.",
+    "Applies a chat template via the tokenizer and appends a tool instruction specifying modulo 1000 output formatting and code integration requirements.",
+    "Constructs a fixed instruction prompt with a chain-of-thought trigger, strips the original prompt and special tokens from the raw model output, and isolates the final line for parsing.",
+    "Applies a chat template for prompting.",
+    "Extracts Python code blocks via regex, executes them in a sandboxed subprocess with a 5-second timeout, and parses stdout/stderr.",
+    "Extracts \\boxed{} answers, normalizes LaTeX/math formatting, filters for numeric values, and applies modulo 1000."
+  ],
+  "features_engineering": [],
+  "models": [
+    "MMOS-DeepSeekMath-7B",
+    "DeepSeekMath-7B",
+    "GemmaCausalLM (preset: gemma_1.1_instruct_2b_en) with LoRA adapter (rank=4)",
+    "Mixtral-8x7b-Instruct-v0.1",
+    "AI-MO/NuminaMath-7B-TIR-GPTQ",
+    "Placeholder dummy model (returns 0)"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "torch",
+    "numpy",
+    "pandas",
+    "aimo",
+    "subprocess",
+    "re",
+    "collections",
+    "tqdm",
+    "keras",
+    "keras_nlp",
+    "jax",
+    "plotly",
+    "bitsandbytes",
+    "vllm",
+    "datasets"
+  ],
+  "loss_functions": [
+    "SparseCategoricalCrossentropy(from_logits=True)"
+  ],
+  "cv_strategies": [
+    "[]"
+  ],
+  "ensembling": [
+    "Uses self-consistency by generating multiple text and code answers per problem, then selects the most frequent answer via Counter.most_common(); implements early stopping when a consensus threshold is met.",
+    "Implements self-consistency by generating multiple responses per problem and aggregating results via majority voting.",
+    "Implements self-consistency by generating multiple samples per problem and aggregating them via majority voting using Counter.most_common(), with dynamic early stopping when a consensus threshold is met.",
+    "Implements self-consistency by generating multiple diverse samples per problem via sampling, then aggregates predictions using majority voting via Counter.most_common(), with a fallback to the second most frequent answer if the top prediction is invalid.",
+    "Applies a modulo 1000 operation to all parsed numerical answers as a final post-processing step before submission.",
+    "Combines 48 self-consistency decoding candidates (width 48, depth 4) via majority voting after pruning invalid traces and normalizing extracted answers.",
+    "Implements self-consistency by generating multiple responses per problem, executing code snippets, extracting numerical answers, and selecting the most frequent answer via majority voting (Counter.most_common()).",
+    "Uses self-consistency by generating multiple diverse outputs per problem via sampling, then aggregates them via majority voting (Counter.most_common(2)), prioritizing code execution results over text predictions when available."
+  ],
+  "insights": [
+    "Self-consistency decoding combined with program execution significantly reduces arithmetic hallucinations in LLMs.",
+    "Dynamically balancing text and code reasoning prompts based on generation counts improves answer diversity.",
+    "Early stopping based on answer consensus saves inference time without sacrificing accuracy.",
+    "Sequential device mapping and KV caching are necessary to fit large models and speed up autoregressive generation on limited GPU memory.",
+    "LoRA significantly reduces trainable parameters (~2.5B to ~1.3M) while preserving model capacity for task-specific adaptation.",
+    "Structured prompt templates with explicit roles and step-by-step instructions improve LLM compliance and output formatting.",
+    "Small instruction-tuned models can be efficiently fine-tuned on limited data but may still struggle with complex mathematical reasoning.",
+    "Combining LLM generation with external code execution significantly reduces arithmetic hallucinations in mathematical reasoning.",
+    "Dynamic prompt switching between text and code reasoning improves answer diversity and reliability.",
+    "Self-consistency with majority voting effectively filters noise in zero-shot inference pipelines.",
+    "Self-consistency decoding significantly improves answer reliability for mathematical reasoning tasks.",
+    "Integrating external code execution mitigates arithmetic hallucinations common in LLMs.",
+    "Dynamically balancing text and code generation prompts adapts to problem difficulty and improves success rates.",
+    "Majority voting with early stopping optimizes inference latency without sacrificing accuracy.",
+    "Self-consistency combined with code execution significantly reduces arithmetic hallucinations in LLMs for math problems.",
+    "Prompting models to generate and execute code alongside natural language reasoning improves answer reliability.",
+    "Majority voting over diverse sampled outputs is an effective zero-shot aggregation strategy.",
+    "Chain-of-thought prompting effectively guides the model to produce structured mathematical reasoning.",
+    "4-bit NF4 quantization combined with gradient checkpointing enables running a large MoE model on limited GPU memory.",
+    "Tool-integrated reasoning with iterative code execution and trace pruning effectively guides LLMs toward correct mathematical solutions.",
+    "Self-consistency decoding with a moderate number of samples (48) and steps (4) balances accuracy and inference latency.",
+    "8-bit quantization via AutoGPTQ maintains performance while significantly reducing memory footprint.",
+    "Integrating executable code with LLM reasoning significantly reduces arithmetic hallucinations in mathematical problem-solving.",
+    "Self-consistency through repeated sampling and majority voting improves answer reliability.",
+    "Strict prompt formatting with explicit sympy instructions and \\boxed{} delimiters enables robust automated answer parsing.",
+    "Managing generation time and implementing early stopping is critical for meeting Kaggle API submission limits.",
+    "Self-consistency with diverse sampling significantly reduces arithmetic hallucinations in mathematical reasoning tasks.",
+    "Executing generated Python code provides a more reliable numerical answer than relying solely on the model's text output.",
+    "Fallback parsing strategies are necessary to handle incomplete or malformed model outputs."
+  ],
+  "critical_findings": [
+    "The original notebook timed out with 22 repetitions, so the author reduced it to 19 for private testing and 4 for public testing.",
+    "The new Kaggle evaluation API forbids repeated calls on the same problem, requiring the author to invert the iteration loop order.",
+    "The source dataset contains diverse answer types (floats, fractions, matrices), requiring strict filtering to match the competition's non-negative integer constraint.",
+    "The competition submission format requires answers to be modulo 1000 (0-999 range), which is enforced during answer extraction.",
+    "Pre-fine-tuning inference yields inaccurate responses, demonstrating the necessity of task-specific adaptation even for instruction-tuned models."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 1173 (Updated Code Interpretation): Self-consistency decoding combined with program execution significantly reduces arithmetic hallucinations in LLMs.",
+    "votes 1101 (AIMO: KerasNLP Starter): LoRA significantly reduces trainable parameters (~2.5B to ~1.3M) while preserving model capacity for task-specific adaptation.",
+    "votes 902 (Updated Code Interpretation-n_repetitions=17): Majority voting with early stopping optimizes inference latency without sacrificing accuracy.",
+    "votes 668 (AIMO Mixtral Baseline): 4-bit NF4 quantization combined with gradient checkpointing enables running a large MoE model on limited GPU memory.",
+    "votes 496 (Numina 1st Place Solution): Tool-integrated reasoning with iterative code execution and trace pruning effectively guides LLMs toward correct mathematical solutions.",
+    "votes 426 (AIMO Submission Example): Test problems are served sequentially in a randomized order, requiring immediate predictions that cannot be revised."
+  ]
+}

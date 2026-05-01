@@ -1,0 +1,109 @@
+{
+  "summary": "The author secured 1st place in BirdCLEF 2023 by prioritizing data correctness and curation over model complexity. They discovered and bypassed a bug in the Xeno-Canto API that silently capped species representation at 500 samples, then carefully curated historical competition data and Xeno-Canto recordings for pretraining. The pipeline relied on stratified 5-fold CV, class-weighted focal loss, and a two-stage training process (pretraining on filtered historical data followed by fine-tuning on scored species). Final performance was driven by ensembling three SED models with architecture-specific learning rates, targeted augmentations, and careful inference post-processing.",
+  "extensive_summary": "## Data Curation and Bug Discovery\nThe foundation of the solution was meticulous data preparation. The author identified a critical bug in the `xeno-canto-py` API that capped species representation at exactly 500 samples due to how JSON metadata files were split and processed. By using a corrected version of the API, they significantly enriched the training dataset. Additional data was sourced from the 2020\u20132023 competition datasets and Xeno-Canto, filtered to include only species present in historical data with at least 10 representatives (822 species total), with Xeno-Canto files added for those species. Duplicates were removed manually and via rules matching duration, author, and primary_label. Samples with only one representative were split across validation folds to ensure robust CV.\n\n## Validation Strategy\nThe author emphasized aligning validation with the competition metric (Padded cmAP) rather than using hard thresholds or F1. They employed stratified 5-fold CV and calculated metrics by taking the maximum probability across all 5-second clips per sample, then averaging across folds. They explicitly warned against Out-Of-Fold aggregation for Padded cmAP. This approach yielded a strong CV-to-LB correlation, where CV improvements directly translated to leaderboard gains.\n\n## Training and Model Architecture\nDue to computational constraints, the author avoided stacking deeper layers and focused on a streamlined pipeline. They trained three Sound Event Detection (SED) models: `eca_nfnet_l0`, `convnext_small_fb_in22k_ft_in1k_384`, and `convnextv2_tiny_fcmae_ft_in22k_in1k_384`. Training followed a two-stage approach: pretraining on the curated historical dataset, followed by fine-tuning only on scored species. Key training details included 50 epochs, Adam optimizer, CosineAnnealing LR schedule (1e-4/1e-3 down to 1e-6), batch size 64, 5-second chunks, and crucial class sampling weights calculated as `(value_counts / sum(value_counts)) ** (-0.5)`. Tweak starting learning rates per architecture was noted as vital.\n\n## Augmentations and Inference Tricks\nFinal augmentations included Mixup (or Mixup with probability 0.5), background noise from Zenodo nocall regions, a custom `RandomFiltering` augmentation (simplified random equalizer), and SpecAugment with specific frequency/time parameters. Inference utilized ONNX for optimization, temperature mean scaling (`(pred**2).mean(axis=0) ** 0.5`), and a weighted combination of Attention SED probabilities and max timewise probabilities.\n\n## Lessons Learned\nThe author highlighted that pretraining on filtered historical data was essential for final performance, despite initially being rejected. They also noted that massive pretraining on all Xeno-Canto data, high-quality-only filtering, and several other common augmentation strategies failed to improve the score. Revisiting rejected hypotheses and prioritizing data correctness over model complexity proved decisive.",
+  "rank": 1,
+  "competition_flow": "Raw audio and metadata were curated and deduplicated across multiple competition years and Xeno-Canto, split via stratified 5-fold CV, pretrained on filtered historical data, fine-tuned on scored species with class-weighted focal loss, and finally ensembled into three SED models optimized via ONNX for submission.",
+  "data_reading": [
+    "JSON metadata files parsed via `xeno-canto-py` with URL iteration to download audio files."
+  ],
+  "data_processing": [
+    "Duplicate removal: manual + rule-based (same duration, author, primary_label)",
+    "Splitting single-representative species across validation folds",
+    "Filtering historical data for species with >10 representatives (822 species total)",
+    "Adding Xeno-Canto files for selected species",
+    "Using Zenodo nocall regions as background augmentation",
+    "Augmentations: Mixup, BackgroundNoise, RandomFiltering (custom equalizer), SpecAugment (Freq/Time params)",
+    "Class sampling weights applied during training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l0",
+    "convnext_small_fb_in22k_ft_in1k_384",
+    "convnextv2_tiny_fcmae_ft_in22k_in1k_384"
+  ],
+  "frameworks_used": [
+    "xeno-canto-py",
+    "ONNX"
+  ],
+  "loss_functions": [
+    "Focal loss"
+  ],
+  "cv_strategy": "Stratified 5-fold CV with metrics calculated by taking the maximum probability across all 5-second clips per sample, then averaging across folds (explicitly warning against Out-Of-Fold aggregation for Padded cmAP).",
+  "ensembling": "Final submission was an ensemble of 3 SED models retrained on full training data, with inference post-processing applying temperature mean scaling and a weighted combination of Attention SED probabilities (0.75) and max timewise probabilities (0.25).",
+  "insights": [
+    "Correcting a data loading bug that capped species samples at 500 significantly enriched the training dataset.",
+    "Aligning validation metrics with the competition's Padded cmAP (averaging across folds, not OOF) is critical for reliable leaderboard correlation.",
+    "Pretraining on carefully filtered historical data (species with >10 reps + Xeno-Canto) is essential for final performance, even if initially rejected.",
+    "Tweak starting learning rates per architecture and apply class sampling weights to handle label imbalance."
+  ],
+  "critical_findings": [
+    "The Xeno-Canto API bug silently capped species representation at exactly 500 samples, which was only discovered by inspecting primary_label value counts.",
+    "Pretraining on historical data initially failed to improve the leaderboard but was later revived with stricter filtering, ultimately moving the author up 1-2 ranks.",
+    "Massive pretraining on all Xeno-Canto data, high-quality-only filtering, and several common augmentations (ESC50, 2021 background noise, colored noise) provided no score improvement."
+  ],
+  "what_did_not_work": [
+    "Massive pretraining on all Xeno-Canto data.",
+    "Background noise from 2021 2nd place and ESC50 as background augmentation.",
+    "Selecting only High Quality samples (>=32kHz) from additional data.",
+    "Pretraining on whole Xeno Canto.",
+    "Training on larger chunks.",
+    "Colored Noise augmentations.",
+    "CQT or LEAF.",
+    "Specific finetuning strategies (smaller LR/epochs, freeze backbone, different LRs).",
+    "Loss on Attention SED probs + Loss on Max Timewise probs.",
+    "Deep Supervision.",
+    "Different alpha for MixUp.",
+    "Transformer architectures (e.g., ECAPA-TDNN).",
+    "2021 2nd place model."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ntivirikin/xeno-canto-py",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/denfed/leaf-audio-pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/VSydorskyy/BirdCLEF_2023_1st_place",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "2020 additional competition data",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/398318"
+    },
+    {
+      "description": "Zenodo dataset",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/394358#2179605"
+    },
+    {
+      "description": "Duplicate filtering suggestion",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/395843"
+    },
+    {
+      "description": "Sophisticated validation schemes",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "2nd place description / background noise",
+      "url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412707"
+    },
+    {
+      "description": "2021 background noise dataset",
+      "url": "https://www.kaggle.com/datasets/christofhenkel/birdclef2021-background-noise"
+    },
+    {
+      "description": "ESC50 dataset",
+      "url": "https://www.kaggle.com/datasets/mmoreaux/environmental-sound-classification-50"
+    },
+    {
+      "description": "Inference Kernel",
+      "url": "https://www.kaggle.com/code/vladimirsydor/bird-clef-2023-inference-v1/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412808"
+}

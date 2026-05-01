@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook demonstrates an ensemble strategy for the Shopee Product Matching competition by extracting discriminative embeddings from three pre-trained models (EfficientNetB3, BERT, and ECA-NFNet-L0) and combining them with traditional similarity methods. It manages GPU memory constraints to run RAPIDS alongside TensorFlow and PyTorch, extracts chunked embeddings, and uses KNN with tuned distance thresholds to identify matching products. The final submission merges candidate matches from all modalities via set union to maximize the validation F1 score. Readers should learn how to effectively blend vision, text, and hash-based signals for product matching tasks.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads product data and images, extracts embeddings from three pre-trained models plus TF-IDF and phash features, finds nearest neighbors for each, tunes thresholds on validation, and combines all candidate matches into a final submission.",
+  "data_reading": [
+    "Reads CSVs with pandas and cudf",
+    "Loads images via tf.io.read_file and tf.image.decode_jpeg",
+    "Extracts text titles directly from DataFrame columns"
+  ],
+  "data_processing": [
+    "Resizes images to 512x512 and normalizes to [0,1]",
+    "Tokenizes titles using BERT's FullTokenizer (max_len=70)",
+    "Applies binary TF-IDF vectorization (max_features=25000) via cuML",
+    "Replaces SiLU activations with Mish in the PyTorch model",
+    "Restricts TensorFlow GPU memory to 2GB to free RAM for RAPIDS"
+  ],
+  "features_engineering": [
+    "KNN candidate generation on image/text embeddings",
+    "TF-IDF cosine similarity on titles",
+    "Perceptual hash grouping",
+    "Distance threshold tuning on validation F1"
+  ],
+  "models": [
+    "EfficientNetB3",
+    "BERT (uncased L24 H1024)",
+    "ECA-NFNet-L0"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "torch",
+    "timm",
+    "cuml",
+    "cudf",
+    "cupy",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "None (inference-only notebook; ArcMarginProduct used as embedding head)"
+  ],
+  "cv_strategy": "Holdout validation on train.csv with distance threshold tuning to maximize a custom set-based F1 score.",
+  "ensembling": "Combines candidate matches from image KNN, text KNN, TF-IDF title similarity, and perceptual hash grouping by taking the union of all predicted posting IDs for each product.",
+  "insights": [
+    "Explicitly partitioning GPU memory between TensorFlow and RAPIDS prevents OOM errors and enables fast cuML operations.",
+    "ArcMarginProduct layers create highly discriminative embeddings that improve cross-modal matching performance.",
+    "Distance thresholds for KNN matching must be tuned per modality and dataset split to balance precision and recall.",
+    "Merging heterogeneous similarity signals via set union consistently outperforms relying on a single matching method."
+  ],
+  "critical_findings": [
+    "Test set predictions require smaller confidence thresholds than CV due to different label group distributions.",
+    "The NFNet model requires replacing SiLU activations with Mish to match the original training recipe and achieve expected embeddings."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/prashantchandel1097/ensemble-of-multiple-models-lb0-733",
+  "votes": 650
+}

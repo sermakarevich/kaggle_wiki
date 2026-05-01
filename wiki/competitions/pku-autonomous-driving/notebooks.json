@@ -1,0 +1,121 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on exploratory data analysis to decode the competition's non-standard 3D annotation format and coordinate conventions, alongside implementing CenterNet-style baseline architectures (ResNeXt, ResNet, EfficientNet, HourglassNet) for heatmap-based detection and regression. Key technical contributions include strategic preprocessing pipelines, dynamic loss weighting, sin/cos encoding for angular targets, and leveraging GroupNorm for stable training with small batch sizes.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "utility",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "EDA-focused: Loading CSVs/images, parsing PredictionStrings, visualizing class distributions, 3D meshes, and mask overlays to understand dataset structure.",
+    "Baseline-focused: Parsing labels, preprocessing images into masks/regression maps/heatmaps, training CenterNet-style models (ResNeXt/ResNet/EfficientNet/HourglassNet), and generating submission CSVs via coordinate optimization.",
+    "Utility-focused: Projecting 3D bounding boxes to 2D image space using camera intrinsics and Euler angles for visual verification and wireframe rendering.",
+    "Trivial submission: Expanding multi-object labels, analyzing coordinate distributions, and generating a median-based baseline submission."
+  ],
+  "data_reading": [
+    "pd.read_csv for train.csv and sample_submission.csv",
+    "Custom str2coords function parses space-separated PredictionString into lists of dictionaries per detected car",
+    "Hardcoded numpy array for camera intrinsics matrix",
+    "Loads 3D model JSON files from a directory using json.load",
+    "Reads images and masks using cv2.imread",
+    "keras.preprocessing.image.load_img for train/test images and masks",
+    "shell command !cat for camera intrinsic parameters"
+  ],
+  "data_processing": [
+    "Crops bottom half of images, pads sides with background mean, resizes to various resolutions (512x512 to 2048x512), and normalizes to [0,1]",
+    "Parses prediction strings into float arrays reshaped to (-1, 7) via space-splitting and type casting",
+    "Converts loaded images from BGR to RGB using cv2.cvtColor",
+    "Extracts polygon contours from mask images using cv2.findContours",
+    "Normalizes x,y,z by 100, converts pitch to sin/cos, rotates roll by \u03c0",
+    "Generates 1/8th resolution binary detection masks, regression maps, and Gaussian heatmaps",
+    "Applies camera matrix projection for 2D pixel coordinate mapping and perspective division",
+    "Loads 3D mesh vertices/faces from JSON and reorders coordinates for 3D plotting",
+    "Applies bitwise masking with provided masks and crops the upper half of images to remove sky/background",
+    "Implements custom data generators that yield batches of images and dual target maps",
+    "Converts Euler angles to rotation matrices and constructs 3D box corner coordinates",
+    "Alpha-blends rendered wireframes with original images",
+    "Expands multi-object labels into individual rows by counting spaces and filtering invalid entries",
+    "Filters bad image IDs and handles missing/invalid data points"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Custom UNet-like architecture with EfficientNet-B0 backbone",
+    "ResNeXt-50 32x4d (pretrained)",
+    "Custom CentResnet (U-Net decoder with lateral connections)",
+    "ResNeXt50 with custom GroupNorm implementation",
+    "HourglassNet (CenterNet variant with 2 stacks, 256 cnv_dim)",
+    "CentResnet with ResNet-18 backbone and U-Net upsampling decoder"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "numpy",
+    "pandas",
+    "scipy",
+    "matplotlib",
+    "seaborn",
+    "plotly",
+    "efficientnet-pytorch",
+    "cv2 (opencv)",
+    "json",
+    "os",
+    "keras",
+    "tensorflow",
+    "scikit-learn",
+    "tqdm",
+    "PIL",
+    "pickle",
+    "keras.preprocessing.image"
+  ],
+  "loss_functions": [
+    "Custom log-based binary mask loss (manual BCE implementation)",
+    "L1 regression loss (weighted/unweighted)",
+    "Combined BCE-like mask loss + L1 regression loss with dynamic epoch-based weighting",
+    "Custom focal loss for heatmap/confidence head",
+    "Custom L1 loss for car pose regression head"
+  ],
+  "cv_strategies": [
+    "Fixed holdout validation via sklearn train_test_split (1% split)",
+    "Fixed holdout validation via sklearn train_test_split (8% split, random_state=63)",
+    "Fixed holdout validation via sklearn train_test_split (10% split, random_state=63)"
+  ],
+  "ensembling": [],
+  "insights": [
+    "Predicting pitch as sin/cos pairs avoids angular discontinuity issues near \u03c0.",
+    "Visualizing coordinates in both camera and road space is essential to understand non-standard dataset conventions.",
+    "Padding with background mean before resizing preserves aspect ratio and reduces geometric distortion.",
+    "The dataset contains 79 distinct car model types with highly skewed frequencies, indicating significant class imbalance.",
+    "Annotations are stored as space-separated strings in a single CSV column, requiring string splitting and array reshaping.",
+    "3D car models are provided as JSON files containing vertices and faces, enabling direct visualization of target objects.",
+    "Masks are provided as separate image files, and extracting contours confirms annotation polygons align with ground truth.",
+    "The PredictionString encodes multiple vehicles per image, requiring dataframe expansion for analysis.",
+    "Position coordinates are heavily concentrated near zero, indicating most annotated vehicles are close to the camera.",
+    "A trivial submission using median coordinates and discrete pitch/roll values can temporarily lead the leaderboard.",
+    "Focal loss effectively mitigates the extreme foreground-background class imbalance inherent in heatmap-based detection.",
+    "Coordinate refinement via optimization improves prediction accuracy for dense detection outputs."
+  ],
+  "critical_findings": [
+    "The y and z coordinates appear swapped or non-intuitive compared to standard camera coordinate systems.",
+    "Many ground truth points project outside image boundaries, suggesting potential label noise or coordinate mismatches.",
+    "Pitch and yaw distributions are suspiciously large, indicating they may be swapped in the provided labels.",
+    "Loading the provided .pkl 3D car models fails on Kaggle kernels due to a missing objloader module.",
+    "The official documentation incorrectly states the label format order as yaw, pitch, roll, but the actual data uses pitch, yaw, roll.",
+    "A specific list of image IDs is explicitly excluded as 'bad' data during loading.",
+    "The public leaderboard is calculated on only ~9% of the test set, making early rankings unreliable.",
+    "Coordinate directions are inferred visually from images: X is perpendicular to the road, Z aligns with the road direction, and Y is vertical."
+  ],
+  "what_did_not_work": [
+    "Attempting to load .pkl 3D car models on Kaggle kernels results in a ModuleNotFoundError: No module named 'objloader'.",
+    "Initial versions with 8-16 epochs took too long (>9 hours) and failed to finish training.",
+    "Implementation errors occurred in early versions due to incorrect CenterNet architecture wiring.",
+    "Switching to InceptionResNetV2 and DenseNet201 with RAdam was attempted but not fully detailed as successful."
+  ],
+  "notable_individual_insights": [
+    "votes 1322 (CenterNet Baseline): Predicting pitch as sin/cos pairs avoids angular discontinuity issues near \u03c0.",
+    "votes 311 (A quick & simple EDA): 3D car models are provided as JSON files containing vertices and faces, enabling direct visualization of target objects before training.",
+    "votes 307 (Autonomous Driving Introduction & Data Review): Loading the provided .pkl 3D car models fails on Kaggle kernels due to a missing objloader module, making JSON alternatives necessary.",
+    "votes 259 (Epoch on Fire - resnext50): The public leaderboard is calculated on only ~9% of the test set, making early rankings highly volatile and unreliable.",
+    "votes 232 (CenterNet - Objects as Points): Focal loss effectively mitigates the extreme foreground-background class imbalance inherent in heatmap-based detection targets.",
+    "votes 181 (Vehicle Angle Prediction: Understanding / EDA): A trivial submission using median coordinates and discrete pitch/roll values can temporarily lead the leaderboard when no valid solutions exist."
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "summary": "The team approached the LEAP atmospheric physics competition as a 1D sequence-to-sequence multi-target regression task, leveraging the entire low-resolution ClimSim dataset to maximize training scale. They optimized model training using Smooth L1 loss, an auxiliary difference loss, and cosine annealing learning rate schedules, while introducing group fine-tuning to mitigate interference between different atmospheric target groups. The final submission was constructed by ensembling diverse LSTM, CNN-LSTM, and Mamba-based architectures using a hill-climbing algorithm to optimize blend weights on validation scores.",
+  "extensive_summary": "## Task Framing & Data Strategy\nThe authors framed the competition as a 1D seq2seq multi-target regression problem. A critical finding was the importance of data scale; utilizing the entire low-resolution ClimSim dataset instead of the sampled Kaggle data significantly boosted performance. The training set comprised the first 7 years plus the first half of year 8 (~75M points), with a hold-out validation set from July-December of year 8 and January of year 9.\n\n## Model Architectures & Optimization\nThe team developed a diverse set of models primarily centered around LSTM architectures, which outperformed CNNs, MHSA, NNs, and GRUs. Key architectural variations included ResLSTM, CNN-LSTM, and hybrid LSTM-Mamba structures. All models incorporated residual connections to accelerate convergence. Training was optimized using Smooth L1 loss, an auxiliary difference loss (calculating errors between adjacent atmospheric levels), and a cosine annealing learning rate schedule with decays at epochs 3 and 9.\n\n## Group Fine-Tuning & Post-Processing\nTo address multi-objective learning interference, the authors introduced group fine-tuning. They split 368 targets into seven groups (six atmospheric column metrics and eight single targets), fine-tuning each group separately after initial training to improve scores by 0.0005-0.0015. Post-processing involved denormalization, adjusting specific variables based on linear relationships, and applying weights from the official sample submission.\n\n## Ensembling\nThe final submission was an ensemble of 16 models from four team members. Blend weights were optimized using a hill-climbing algorithm on out-of-fold validation predictions, maximizing the R\u00b2 score. The ensemble achieved a private leaderboard score of 0.78856, with some models receiving negative weights to reduce variance.",
+  "rank": 2,
+  "competition_flow": "Raw low-resolution atmospheric data is loaded and split into a 7.5-year training set and a 2.5-year hold-out validation set, then fed into diverse LSTM/Mamba-based seq2seq models trained with Smooth L1 and auxiliary diff losses, followed by group fine-tuning, denormalization, and hill-climbing weighted ensembling of out-of-fold predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Denormalization using standard deviation and mean",
+    "Linear relationship adjustments for specific variables",
+    "Application of official sample submission weights",
+    "Reverse/shift augmentation applied to sequence features and labels in the data loader"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResLSTM",
+    "CNNLSTM",
+    "LstmMambaMixed",
+    "MAMBA",
+    "Res-ConvLSTM",
+    "MultiheadAttention",
+    "1DCNN",
+    "Transformer",
+    "GRU",
+    "MHSA"
+  ],
+  "frameworks_used": [
+    "mamba-ssm"
+  ],
+  "loss_functions": [
+    "Smooth L1 loss",
+    "auxiliary diff loss"
+  ],
+  "cv_strategy": "Temporal hold-out split using the first 7.5 years for training and July-December of year 8 plus January of year 9 for validation, with a stride_sample parameter of 7.",
+  "ensembling": "Models were ensembled using a hill-climbing algorithm to optimize blend weights on out-of-fold validation predictions, maximizing R\u00b2 score, with some models receiving negative weights; predictions were denormalized, adjusted for linear variable relationships, and weighted per the official sample submission.",
+  "insights": [
+    "Utilizing the entire low-resolution dataset instead of sampled data significantly boosts performance.",
+    "LSTM architectures consistently outperform CNNs, MHSA, NNs, and GRUs for this task.",
+    "Incorporating residual connections accelerates convergence and improves model performance.",
+    "Group fine-tuning effectively mitigates interference between different atmospheric target groups during multi-objective training."
+  ],
+  "critical_findings": [
+    "A simple ResLSTM architecture surprisingly outperformed more complex hybrid models on both local and private leaderboard scores.",
+    "Individual Mamba-based models underperformed pure LSTMs but were crucial for diversity and gains in the final ensemble.",
+    "Different target groups initially promoted each other during training but began to interfere with one another towards the end of the training process."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/ChunhanLi/2nd-kaggle-LEAP",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/leap-stc/ClimSim",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/state-spaces/mamba",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inspiration for group fine-tuning",
+      "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285320"
+    },
+    {
+      "description": "Community discussion on variable adjustments",
+      "url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/499896#2791290"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/523055"
+}

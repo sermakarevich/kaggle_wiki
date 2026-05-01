@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 3rd place by adapting an existing notebook to run the DeepSeek-Math-7B-RL model without fine-tuning, leveraging vLLM for faster inference. They generated 120-160 candidate solutions per problem across multiple iterations, applied a custom scoring rule to penalize small numbers and problem-statement extractions, and aggregated results via majority voting. Key technical choices included using FP16 for the KV cache, increasing generation iterations beyond 6, and forcing consistent answer formatting through prompt engineering. Parallelizing code execution across iterations drastically reduced runtime.",
+  "extensive_summary": "## vLLM Setup and Generation Strategy\nThe author adapted a previous notebook to run DeepSeek-Math-7B-RL without any fine-tuning, choosing vLLM over Huggingface Transformers for its superior speed. They generated 120-160 candidate solutions per problem in a single batch using iterative execution, discovering that more than 6 iterations consistently improved scores. To guarantee consistent formatting, they appended a forcing string like \"The final answer is \\boxed{\" to incomplete outputs, prompting the model to complete the answer correctly. Code execution across iterations was parallelized in batches to drastically cut runtime.\n\n## Scoring Rule and Majority Voting\nA custom scoring rule was developed to handle two prevalent failure modes: the model frequently outputting small numbers (<10) due to code errors, and incorrectly extracting numbers already present in the problem statement. The authors penalized these outputs as a percentage of total generations, which yielded a significant validation score boost. Final predictions were determined via majority voting over the scored candidates.\n\n## BF16 and Continuous Generation Experiments\nThe team experimented with BF16 precision to improve performance, modifying vLLM to bypass hardware checks and wrap the attention module for FP32-to-BF16 casting. While full BF16 and attention-only BF16 versions achieved high validation scores, they proved unstable on the public leaderboard, capping at 25. Keeping the MLP in BF16 also caused severe slowdowns. Additionally, they prototyped a continuous generation approach using logit processors to feed code outputs back into the model without separate vLLM calls, but time constraints prevented it from surpassing the final submission's score.",
+  "rank": 3,
+  "competition_flow": "Raw problem inputs are fed into DeepSeek-Math-7B-RL via vLLM to generate 120-160 candidate code solutions over multiple iterations, which are then executed, scored using a custom rule that penalizes small numbers and problem-statement extractions, and finally aggregated via majority voting to produce the submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "DeepSeek-Math-7B-RL"
+  ],
+  "frameworks_used": [
+    "vLLM",
+    "Huggingface Transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Majority voting with a custom scoring rule was used to aggregate 120-160 candidate solutions per problem, with post-processing that penalizes small numbers (<10) and numbers appearing in the problem statement.",
+  "insights": [
+    "Using FP16 for the KV cache improved the score.",
+    "Increasing the number of generation iterations beyond 6 boosted performance.",
+    "Forcing the model to output answers in \\boxed{} format via prompt appending ensures consistent formatting.",
+    "Running code execution in parallel batches significantly reduced runtime."
+  ],
+  "critical_findings": [
+    "The model frequently outputs small numbers (<10) due to code errors, and often extracts numbers directly from the problem statement, which outweighs the chance of the problem statement containing the correct answer.",
+    "Penalizing these specific error types as a percentage of total generations significantly boosted the validation score."
+  ],
+  "what_did_not_work": [
+    "Full BF16 implementation was unstable and capped at a public leaderboard score of 25 despite high validation scores.",
+    "Keeping the MLP in BF16 made the model very slow.",
+    "The continuous generation version using logit processors to feed code outputs back to the model was liked by the author but could not score as high as the final submission due to time constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/RD211/vllm-bf16",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Adapted notebook source",
+      "url": "https://www.kaggle.com/code/abdurrafae/improved-code-interpretation"
+    },
+    {
+      "description": "Continuous generation prototype",
+      "url": "https://www.kaggle.com/code/davidd2/vllm-continous-generation-with-code-outputs/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ai-mathematical-olympiad-prize/discussion/517206"
+}

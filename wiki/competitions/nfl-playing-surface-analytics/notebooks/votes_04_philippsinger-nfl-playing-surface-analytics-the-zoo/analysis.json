@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook conducts a statistical and machine learning analysis of NFL player tracking data to evaluate how artificial turf impacts injury rates and player movement patterns. It combines survival analysis and chi-squared tests to quantify injury risk accumulation across surfaces, while introducing a custom 1D CNN to predict play attributes from kinematic trajectories. The analysis corrects for severe sample bias in the provided dataset and splits results by player position. Readers should take away that artificial turf significantly elevates injury risk\u2014particularly for non-knee injuries and Cornerbacks\u2014but does not cause players to alter their macro-level movement patterns. The notebook demonstrates how trajectory data can be leveraged for predictive modeling while highlighting the limitations of current tracking data for surface-specific behavioral analysis.",
+  "purpose": "eda",
+  "competition_flow": "Loads NFL play and tracking CSVs, applies kinematic feature engineering and bias correction, runs survival and statistical tests on injury data, and trains a custom 1D CNN on padded player trajectories to predict surface type and roster position.",
+  "data_reading": [
+    "Reads InjuryRecord.csv, PlayList.csv, and PlayerTrackData.csv via pd.read_csv with explicit usecols and np.float32 dtypes.",
+    "Merges datasets on PlayKey and GameID, and fills missing injury PlayKeys by mapping to the last play of each game."
+  ],
+  "data_processing": [
+    "Resamples tracking data to every 3rd frame and converts time to integer milliseconds.",
+    "Pads variable-length trajectories to 200 frames for model input.",
+    "Applies a population bias correction factor (~5.8) to injury frequencies to account for the dataset containing only 250 players.",
+    "Filters and aligns data by player and game boundaries to prevent leakage."
+  ],
+  "features_engineering": [
+    "Computes velocity (sx, sy, s) and acceleration (ax, ay, a) via differencing.",
+    "Calculates the cosine of the angle between consecutive velocity/acceleration vectors (cos_th).",
+    "Derives forward and sideways acceleration components (a_fwd, a_sid).",
+    "Aggregates max speed and acceleration per play."
+  ],
+  "models": [
+    "Custom 1D CNN (Conv1d kernel=50, dim=64, ReLU, BatchNorm1d, AvgPool2d, Linear classifier)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "pytorch",
+    "lifelines",
+    "statsmodels",
+    "matplotlib",
+    "seaborn",
+    "joblib"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=4) split by PlayerKey to prevent data leakage between training and validation folds.",
+  "ensembling": "",
+  "insights": [
+    "Artificial turf significantly increases overall injury risk, with risk accumulating faster over accumulated plays and games compared to natural grass.",
+    "Non-knee injuries (ankle/foot) show a statistically significant higher increase on synthetic turf than knee injuries.",
+    "Elevated injury risk on artificial turf affects all roster positions, with Cornerbacks experiencing the most pronounced relative increase.",
+    "Player movement trajectories contain strong positional signals, allowing roster position prediction with ~80% accuracy using only speed and acceleration.",
+    "Players do not significantly alter their macro-level movement patterns (speed/acceleration) based on the playing surface type."
+  ],
+  "critical_findings": [
+    "The dataset contains only 250 players (mostly injured), requiring a manual correction factor of ~5.8 to estimate realistic population-level injury frequencies.",
+    "Injury rates on synthetic turf spike when the preceding game was played on natural grass, suggesting a short-term adaptation period.",
+    "Statistical p-values for injury subtypes are highly unstable due to the extremely low total number of recorded injuries (105)."
+  ],
+  "what_did_not_work": [
+    "Predicting the playing surface type from player speed and acceleration trajectories failed to outperform a majority-class baseline, indicating no strong predictive signal in the available kinematic features for surface classification."
+  ],
+  "source_url": "https://www.kaggle.com/code/philippsinger/nfl-playing-surface-analytics-the-zoo",
+  "votes": 160
+}

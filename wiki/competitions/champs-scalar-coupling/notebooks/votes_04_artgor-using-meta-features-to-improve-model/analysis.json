@@ -1,0 +1,42 @@
+{
+  "summary": "This notebook demonstrates how to leverage auxiliary training-only data (`scalar_coupling_contributions.csv`) to generate meta-features for a molecular regression task. It merges these contributions, engineers extensive distance-based and group-aggregated features, and trains LightGBM regressors. A key technique shown is creating an out-of-fold (OOF) prediction for the `fc` component and using it as a meta-feature to boost model performance. The author also compares a single global model against separate models trained per coupling type. Readers should learn how to construct group-level aggregations, handle memory efficiently, and validate the impact of meta-features on tree-based models.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads train/test CSVs and auxiliary molecular data, merges and engineers distance-based and group-aggregated features, trains LightGBM regressors with KFold CV, generates an OOF meta-feature from the `fc` component, and produces a submission CSV.",
+  "data_reading": [
+    "pd.read_csv() for train.csv, test.csv, sample_submission.csv, structures.csv, potential_energy.csv, mulliken_charges.csv, scalar_coupling_contributions.csv, magnetic_shielding_tensors.csv, and dipole_moments.csv."
+  ],
+  "data_processing": [
+    "Merges auxiliary data on molecule/atom indices; computes Euclidean distances and squared coordinate differences between atoms; applies reduce_mem_usage to downcast numeric dtypes; label encodes categorical columns (atom_1, type_0, type); handles missing values implicitly via left join."
+  ],
+  "features_engineering": [
+    "Euclidean distance between two atoms (dist), squared coordinate differences (dist_x, dist_y, dist_z), groupby aggregations (mean, min, max, std) of distances and coordinates over molecule names, atom indices, and atom types; count of molecule couples; out-of-fold predictions for the fc component used as a meta-feature (oof_fc); label encoding for categorical features."
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "catboost",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "mae",
+    "group_mae (custom log-mean-absolute-error per group)"
+  ],
+  "cv_strategy": "KFold(n_splits=3, shuffle=True, random_state=11)",
+  "ensembling": "The training function averages predictions across folds internally; the author also trains separate models per coupling type but does not explicitly combine them into a final ensemble.",
+  "insights": [
+    "The fc component of scalar_coupling_contributions is highly correlated with the target variable.",
+    "Distance-based features and their group-level statistics are among the most important predictors.",
+    "Using out-of-fold predictions as meta-features can improve model performance.",
+    "Training separate models per coupling type is a viable alternative to a single global model."
+  ],
+  "critical_findings": [
+    "The target variable is a sum of four terms in scalar_coupling_contributions.csv, with fc showing an 'amazing correlation' to the target.",
+    "Features like molecule_atom_index_0_dist_max and molecule_atom_index_0_dist_mean dominate feature importance plots."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/artgor/using-meta-features-to-improve-model",
+  "votes": 483
+}

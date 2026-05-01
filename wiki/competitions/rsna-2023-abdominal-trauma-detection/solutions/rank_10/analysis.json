@@ -1,0 +1,59 @@
+{
+  "summary": "The team adopted a two-stage pipeline starting with 3D organ segmentation to crop regions of interest, followed by dedicated 2.5D CNN + LSTM models for each organ. For classes requiring large context like bowel and extravasation, they skipped segmentation and used rule-based black region removal before feeding large crops into the models. Final predictions were refined using a stacking model (a 4-layer MLP) trained directly on the competition's weighted logloss metric, including the derived any_injury label. Key insights included handling severe class imbalance via positive upsampling and focal loss, and using pseudo-labeling to mitigate noisy image-level annotations.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a modular approach: first segmenting organs to isolate regions, then training dedicated models per organ, and finally refining predictions via stacking. For bowel and extravasation, where large contextual regions are necessary, segmentation is bypassed in favor of simple black region removal to preserve context.\n\n## Segmentation Model\nA 3D SwinUNETR model from MONAI is used for organ segmentation. To manage computational costs, the entire voxel volume is resized to 128x128x128 before processing. The segmentation works effectively even with limited training data.\n\n## Organ Models\nDedicated models process the cropped regions using a 2.5D CNN + LSTM architecture. Liver and spleen crops are resized to 16x386x386. Left and right kidneys are cropped independently, resized, and concatenated along the horizontal axis to enable horizontal flip augmentation and TTA, resulting in a 16x224x448 input. Bowel crops are resized to 64x224x224, and training leverages both patient-level and image-level labels.\n\n## Stacking Model\nThe stacking model directly optimizes the competition's average weighted logloss, including the any_injury class which is derived from other injury probabilities. A simple 4-layer MLP is trained with the competition metric as the loss function. This step significantly improves the overall score, particularly for any_injury.\n\n## Bowel & Extravasation Specifics\nThis follows a 2-stage approach from a previous RSNA competition. Stage 1 (Image-Level) uses a 3-channel input of adjacent frames with a ResNetRS50 backbone and a custom head, training bowel and extravasation jointly for 1 epoch. Stage 2 (Series-Level) uses the 512-dim flattened features from Stage 1 as image features, extracted with stride=3 and capped at a sequence length of 256. Differences between adjacent features are combined to form a (bs, 256, 1536) input for a BiGRU with combined attention and max pooling. Bowel and extravasation are optimized separately here.\n\n## Training Tricks\nPositive samples are upsampled by a factor of 10, and focal loss is applied. After Stage 1, the max of logits and ground truth are used as pseudo-labels for retraining Stage 1 twice to handle noisy labels. Rule-based black area removal is applied before modeling, using a 384x384 resolution after cropping.",
+  "rank": 10,
+  "competition_flow": "Raw CT volumes are segmented into organ crops (or processed with black-region removal for bowel/extravasation), fed into dedicated 2.5D CNN + LSTM models, and finally aggregated via a 4-layer MLP stacking model trained on the competition's weighted logloss to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Voxel volumes resized to 128x128x128 for segmentation",
+    "Organ crops resized to 16x386x386 (liver/spleen), 16x224x448 (kidney), and 64x224x224 (bowel)",
+    "Rule-based black region removal via erosion and thresholding",
+    "Positive sample upsampling by factor of 10",
+    "Horizontal flip augmentation and TTA for kidneys",
+    "Pseudo-labeling via max of logits and ground truth"
+  ],
+  "features_engineering": [],
+  "models": [
+    "3D SwinUNETR",
+    "2.5D CNN + LSTM",
+    "ResNetRS50",
+    "BiGRU",
+    "4-layer MLP"
+  ],
+  "frameworks_used": [
+    "MONAI"
+  ],
+  "loss_functions": [
+    "weighted logloss",
+    "focal loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions from dedicated organ models are refined via a 4-layer MLP stacking model trained directly on the competition's weighted logloss metric.",
+  "insights": [
+    "Using a 3D SwinUNETR for segmentation works surprisingly well even with limited training data.",
+    "Directly optimizing the competition metric via a stacking model significantly improves final scores.",
+    "Positive sample upsampling by a factor of 10 combined with focal loss effectively handles severe class imbalance.",
+    "Pseudo-labeling using the max of logits and ground truth mitigates noisy image-level annotations."
+  ],
+  "critical_findings": [
+    "The any_injury label requires direct optimization because its weight is relatively large and it is automatically calculated from other injury probabilities.",
+    "Image-level labels appear noisy, necessitating a pseudo-labeling retraining step to improve Stage 1 performance."
+  ],
+  "what_did_not_work": [
+    "Label smoothing",
+    "ResNet3DCSN",
+    "Scaling logits",
+    "GeM pooling",
+    "Transformer backbones",
+    "ConvNeXt (performed slightly worse than ResNetRS50)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference to a 2-stage approach from a previous RSNA competition",
+      "url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/194145"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion/447450"
+}

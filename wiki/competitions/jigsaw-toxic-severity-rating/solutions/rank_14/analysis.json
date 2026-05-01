@@ -1,0 +1,74 @@
+{
+  "summary": "The author achieved 14th place by prioritizing internal validation score maximization over the public leaderboard. The core strategy involved multi-stage fine-tuning of transformer models across several external toxicity datasets, carefully ordering the stages from larger/lower-scoring to smaller/higher-scoring data. A Union-Find method was used to generate non-leaking cross-validation folds, and the final submission was a weighted ensemble of six models optimized via Optuna. Key insights included the importance of fine-tuning order, the pitfalls of fold-wise early stopping, and the surprising effectiveness of RemBERT despite lower individual CV scores.",
+  "extensive_summary": "## Strategy & Validation\nThe author prioritized maximizing the internal validation score over the public leaderboard, ultimately achieving a strong private LB score. To prevent data leakage across folds, a Union-Find method was employed to generate cross-validation splits, avoiding majority voting or other agreement-removal techniques that could artificially simplify the validation set.\n\n## Data & Multi-Stage Fine-Tuning\nMultiple external datasets were integrated, including Jigsaw 1, Jigsaw 2, Ruddit, and OffensEval 2020. The author discovered that multi-stage fine-tuning significantly boosted performance, provided the stages were ordered correctly: starting with larger, lower-scoring datasets (OffensEval, Jigsaw 2) and progressing to smaller ones (Jigsaw 1, Ruddit) before fine-tuning on the competition validation set. Early stopping was applied based on average annotator agreement for external datasets and CV score for the validation set, with evaluation frequency adjusted per dataset size.\n\n## Training & Hyperparameters\nMargin Ranking Loss was tested but ultimately MSE loss was preferred for direct label training. Training utilized warmup (5%) and linear LR decay, with learning rates scaled down in later stages (1e-5 to 1e-6/5e-7). Due to GPU memory constraints with large models, gradient accumulation simulated a batch size of 64 with mixed precision training.\n\n## Models & Ensembling\nSeveral transformer variants were evaluated, primarily DeBERTa and RoBERTa families, alongside RemBERT. The final submission consisted of a weighted mean of six models. Weights were tuned using Optuna, and models were greedily added to the ensemble based on their impact on the OOF score. Interestingly, DeBERTa-large and RemBERT received the highest weights despite lower individual CV scores, highlighting the value of architectural diversity in ensembling.\n\n## Lessons & Limitations\nThe author notes that fold-wise early stopping leads to overly optimistic CV scores. Large models were under-trained due to Colab timeouts during long external dataset fine-tuning. Attempts to use binary-labeled data, TF-IDF with linear models, or spaCy word vectors failed to improve results or integrate well with the multi-stage pipeline.",
+  "rank": 14,
+  "competition_flow": "Raw text data from multiple external toxicity datasets was loaded and split using a Union-Find method to prevent leakage, then sequentially fine-tuned across transformer models using MSE loss and gradient accumulation, with final predictions generated via an Optuna-tuned weighted ensemble of six models.",
+  "data_reading": [],
+  "data_processing": [
+    "Union-Find method to generate non-leaking cross-validation folds",
+    "Multi-stage fine-tuning order (larger/lower-scoring datasets first, then smaller)",
+    "Gradient accumulation to simulate batch size of 64",
+    "Mixed precision training",
+    "Dataset-specific evaluation frequencies during fine-tuning"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa-v3-base",
+    "DeBERTa-v3-large",
+    "DeBERTa-large",
+    "DistilRoBERTa-base",
+    "RemBERT",
+    "RoBERTa-base",
+    "RoBERTa-large"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "MSE loss",
+    "Margin Ranking Loss"
+  ],
+  "cv_strategy": "Union-Find method to generate non-leaking folds; 5-fold (with one 10-fold experiment); early stopping based on the epoch with the highest CV score rather than fold-wise stopping.",
+  "ensembling": "Weighted mean of 6 models selected greedily by adding each to the ensemble and tuning weights with Optuna to maximize the OOF score until no further improvement.",
+  "insights": [
+    "Multi-stage fine-tuning order significantly impacts final performance.",
+    "Union-Find CV prevents artificial validation score inflation from text leakage.",
+    "Architectural diversity in ensembling can outweigh individual CV scores.",
+    "Fold-wise early stopping yields overly optimistic validation metrics."
+  ],
+  "critical_findings": [
+    "DeBERTa-large and RemBERT received the highest ensemble weights despite lower individual CV scores.",
+    "Large models were under-trained due to Colab timeouts during external dataset fine-tuning.",
+    "Binary-labeled data fine-tuning failed to integrate with the multi-stage pipeline without architectural modifications.",
+    "The Measuring Hate Speech dataset labels mismatched the competition validation annotations."
+  ],
+  "what_did_not_work": [
+    "Measuring Hate Speech dataset (labels didn't match validation annotations)",
+    "Binary-labeled data fine-tuning (required layer modifications, didn't chain with multi-stage approach)",
+    "TF-IDF with linear models",
+    "spaCy word vectors with linear models"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/AMontgomerie/jigsaw-toxic-severity-competition",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Ruddit: Norms of Offensiveness for English Reddit Comments",
+      "url": "https://aclanthology.org/2021.acl-long.210/",
+      "arxiv_id": null
+    },
+    {
+      "title": "OffensEval 2020: Multilingual Offensive Language Identification in Social Media",
+      "url": "https://sites.google.com/site/offensevalsharedtask/results-and-paper-submission",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Union-Find CV strategy kernel referenced for fold generation",
+      "url": "https://www.kaggle.com/columbia2131/jigsaw-cv-strategy-by-union-find"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/jigsaw-toxic-severity-rating/discussion/306063"
+}

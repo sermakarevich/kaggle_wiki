@@ -1,0 +1,35 @@
+{
+  "summary": "This notebook demonstrates a complete training pipeline for the OpenVaccine competition using a hybrid GRU/LSTM architecture. It emphasizes the impact of domain-specific feature engineering (BPPS-derived structural features) and data augmentation via external RNA folding tools (ARNIE, ViennaRNA, bpRNA). The author shows how to handle variable sequence lengths by training separate short/long models and uses GroupKFold with KMeans clustering to improve cross-validation reliability. Readers should learn how to integrate external structural data, apply sample weighting based on signal-to-noise ratios, and effectively average predictions across multiple model variants and augmented test sets for robust submissions.",
+  "purpose": "training",
+  "competition_flow": "Loads JSON training/test data and external BPPS files, engineers structural features and clusters sequences, trains four hybrid GRU/LSTM models with GroupKFold and sample weighting, applies data augmentation for TTA, averages predictions across models and folds, and exports a CSV submission.",
+  "data_reading": [
+    "Loads train/test data via pd.read_json(..., lines=True), reads BPPS structural data via np.load() for each molecule ID, and loads augmentation CSVs."
+  ],
+  "data_processing": [
+    "Tokenizes sequences/structures to integers, transposes to (batch, seq_len, features), normalizes BPPS non-zero counts with global stats, filters validation by SN_filter == 1, applies sample weights np.log(signal_to_noise+1.1)/2, and merges predicted alternative structures for augmentation/TTA."
+  ],
+  "features_engineering": [
+    "BPPS-derived features (bpps_sum, bpps_max, normalized bpps_nb); KMeans clustering (200 clusters) on tokenized sequences to generate cluster_id for grouping."
+  ],
+  "models": [
+    "Bidirectional GRU, Bidirectional LSTM, hybrid GRU/LSTM variants (GRU\u2192GRU, LSTM\u2192GRU, GRU\u2192LSTM, LSTM\u2192LSTM) with Dense output layer."
+  ],
+  "frameworks_used": [
+    "tensorflow, keras, numpy, pandas, scikit-learn, plotly"
+  ],
+  "loss_functions": [
+    "Custom mcrmse (Mean Root Mean Squared Error across 5 output columns)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) using KMeans cluster IDs as groups; validation split filtered by SN_filter == 1.",
+  "ensembling": "Averages predictions across 4 model architectures and 5 folds, plus test-time augmentation from merged structures, by dividing fold predictions by the number of folds and computing the mean per id_seqpos.",
+  "insights": [
+    "GroupKFold with sequence clustering improves CV reliability by keeping similar RNAs in the same fold.",
+    "Sample weighting using log(signal_to_noise + 1.1) / 2 helps prioritize high-quality training samples.",
+    "Training separate models for short (107) and long (130) sequences handles variable test lengths without padding artifacts.",
+    "Merging predicted alternative RNA structures via external tools significantly boosts feature richness and model performance."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/its7171/gru-lstm-with-feature-engineering-and-augmentation",
+  "votes": 687
+}

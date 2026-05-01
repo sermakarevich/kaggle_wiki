@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook addresses a critical distribution shift in the G2NET competition where 20% of test samples contain real detector noise rather than purely synthetic noise. The author bridges this gap by generating synthetic training data that overlays real detector noise with simulated gravitational wave signals. A 5-fold ensemble of Inception-V4 models is trained on this custom dataset using PyTorch and Optuna for hyperparameter tuning. The final predictions are blended with two external public submissions and post-processed with thresholding to boost the leaderboard score. Readers learn how to simulate realistic test-time distributions and effectively combine synthetic data with external knowledge to overcome data shift issues.",
+  "purpose": "training",
+  "competition_flow": "Loads real detector noise and simulated signals to generate synthetic training images, trains a 5-fold Inception-V4 ensemble on them, converts test HDF5 data to images, predicts, and blends the results with external submissions for the final output.",
+  "data_reading": [
+    "Reads noise and signal PNGs via glob and regex path parsing into pandas DataFrames.",
+    "Loads test data from HDF5 files using h5py to extract SFT arrays and timestamps."
+  ],
+  "data_processing": [
+    "Generates synthetic training samples by weighted-summing noise and signal images, adds Gaussian noise during training, normalizes pixel values to [0, 255], and applies ToTensor with Normalize(mean=0.5, std=0.1).",
+    "Test HDF5 SFT data is binned, normalized, scaled, and transposed into 2D grayscale images saved as PNGs."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Inception-V4",
+    "ResNeXt-50",
+    "EfficientNetV2-RW-S",
+    "SE-ResNeXt-50"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "torchvision",
+    "optuna",
+    "wandb",
+    "h5py",
+    "pandas",
+    "numpy",
+    "opencv",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "binary_cross_entropy_with_logits"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42)",
+  "ensembling": "Averages predictions across 5 trained folds, then blends them with two external public submissions using weighted coefficients (0.75/0.25 and 0.4/0.6 splits), followed by hard thresholding at 0.05/0.95 and manual overrides for specific IDs.",
+  "insights": [
+    "Synthetic data generation that mimics test-time distributions can effectively mitigate train/test shift.",
+    "Adding Gaussian noise during training acts as a simple but effective regularization technique for synthetic data.",
+    "Model performance on gravitational wave detection is highly dependent on signal strength, requiring evaluation stratified by amplitude.",
+    "Blending custom synthetic-data models with external public solutions can yield significant leaderboard improvements."
+  ],
+  "critical_findings": [
+    "20% of test samples use real detector noise (L1/H1) overlaid with generated signals, creating an unavoidable distribution shift since training data only contains synthetic noise.",
+    "The training set lacks real detector noise characteristics, making external realistic noise simulation necessary for robust generalization."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/batprem/inception-v4-score-boost",
+  "votes": 170
+}

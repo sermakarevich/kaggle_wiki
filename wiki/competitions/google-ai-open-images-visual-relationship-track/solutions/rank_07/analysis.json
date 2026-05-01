@@ -1,0 +1,50 @@
+{
+  "summary": "The author achieved 7th place by leveraging a pre-trained Faster R-CNN for object detection to extract bounding boxes, then constructing heuristic and machine learning models for attribute classification and triplet relationship prediction. A key technical insight was retaining low-confidence object detection predictions without thresholding, which boosted recall without penalizing average precision. The pipeline combined multiplicative probability scoring with per-relationship XGBoost models and simple priors for rare cases, running efficiently on a single GPU.",
+  "extensive_summary": "## Object Detection\nThe pipeline starts with Google\u2019s pre-trained Faster R-CNN model trained on Open Images v2. The author mapped the model\u2019s label hierarchy to the competition\u2019s labels and filtered out irrelevant classes. To improve robustness, predictions were generated on flipped images and combined, raising the object detection score to 0.375. Crucially, the author avoided thresholding low-confidence predictions; because average precision does not penalize additional false positives ranked lower than existing detections, this strategy significantly improved recall.\n\n## Problem Structure & Attribute Classification\nThe challenge splits into two subproblems: single-object attribute classification (`is` labels) and visual relationship triplet detection. Triplets carry roughly 5x more distinct relationships, weighting 80% of the leaderboard metric. For attributes, the author cropped objects to 224x224 and trained a single pre-trained DenseNet121 network to predict probabilities for 5 descriptive classes. Final attribute probabilities were computed multiplicatively: `P(chair is wooden) = P(bounding box is chair) * P(bounding box is wooden)`.\n\n## Triplet Relationships\nFor the ~250 triplet relationships, the author constructed pairwise bounding box datasets. For the top 100 relationships, a separate 5-fold XGBoost model was trained per relationship using hand-crafted spatial features. Predictions were combined as `P(chair at table) = P(bounding box is chair) * P(bounding box is table) * P(chair at table XGBoost)`. For relationships with very few training samples, a simple training-set prior was used instead of complex models. The entire pipeline completes in under 24 hours on an i7 CPU and single GPU.",
+  "rank": 7,
+  "competition_flow": "Raw images are passed through a pre-trained Faster R-CNN to generate bounding boxes, which are then cropped and fed into a DenseNet121 for attributes and per-relationship XGBoost models for triplets, with probabilities combined multiplicatively to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Cropped detected objects to 224x224 for DenseNet input",
+    "Predicted on flipped images and combined results",
+    "Omitted thresholding on object detection confidence scores to preserve low-confidence recall"
+  ],
+  "features_engineering": [
+    "Percentage of box 1 inside box 2",
+    "Percentage of box 2 inside box 1",
+    "IoU (intersection over union between the boxes)",
+    "Horizontal/vertical offset of the box centres",
+    "Euclidean distance between the two box centres",
+    "Euclidean distance normalised by the size of the boxes (zoom invariance)"
+  ],
+  "models": [
+    "Faster R-CNN",
+    "DenseNet121",
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combined predictions from flipped images for object detection and multiplied the probabilities across the object detection, attribute, and relationship models to compute final submission scores.",
+  "insights": [
+    "Not thresholding low-confidence object detection predictions improves recall without penalizing average precision.",
+    "Training separate models per relationship captures distinct feature importances and yields high AUC.",
+    "Final performance scales linearly with the quality of the underlying bounding box detector."
+  ],
+  "critical_findings": [
+    "The Open Images v2 label hierarchy was a superset of the competition labels, simplifying label mapping.",
+    "Visual relationship triplets contain roughly 5x more distinct relationships than single-object attributes, giving them disproportionate weight on the leaderboard metric."
+  ],
+  "what_did_not_work": [
+    "Using linear models for rare relationships with few hundred samples did not improve performance over simple priors."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tensorflow/models",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-ai-open-images-visual-relationship-track/discussion/64630"
+}

@@ -1,0 +1,39 @@
+{
+  "summary": "The author achieved 11th place using an ensemble of four LightGBM models trained to predict user-product pair probabilities and a separate probability of no purchase (Pnone). Key innovations included engineering ~120 hand-crafted features from ~300 candidates, such as user diversity metrics, a binary purchase history streak, and a temporal ordering ratio. To manage memory constraints, the pipeline combined full training data with only the last two prior orders per user, and calibrated Pnone estimates to correct for ignored product correlations. Final model weights were determined via cross-validation and leaderboard performance.",
+  "extensive_summary": "## Models & Architecture\nThe solution relies entirely on LightGBM models targeting two outputs: the probability of a user purchasing a specific product, and the probability of a user purchasing nothing (Pnone). For the user-product model, the author trains on the complete training dataset combined with a subset of prior orders data. Due to RAM limitations, only the last two prior orders per user are included, which yields a ~0.001 score improvement (with a note that including 3 or 4 might help further). For Pnone, two approaches are combined: a multiplicative calibration of the user-product probabilities, `(1-P1)(1-P2)\u2026(1-Pn)`, adjusted by a coefficient to correct for underestimation caused by ignoring product correlations, and a separate LightGBM model trained on order-level features. Averaging these two Pnone estimates outperforms a standalone none-purchase model.\n\n## Feature Engineering\nApproximately 300 features were generated, with 120 selected for the final models. Notable hand-crafted features include:\n- `User_product_diversity`: Counts distinct products per aisle/depart for a user, computed over the last 3 or all prior orders.\n- `User_dumb_degree`: Measures how closely a user's actual order matches a hypothetical strategy of repeating all products from the previous order. Mean, std, and last values of this metric are used as order-level features. This concept was inspired by @Jonathan Weisberg.\n- `User_product_history`: A binary string (e.g., '00101') recording product purchases across the last five orders, capturing purchase streaks more effectively than simple order counts.\n- `User_time_order_ratio`: Calculates the proportion of a user's orders falling into specific time buckets (dow, hours, days_since_prior_orders), which are discretized into four groups to handle sparse order counts. This helps identify anomalous ordering times.\n\n## Ensembling & Validation\nThe final submission is an ensemble of four LightGBM models, each differing in features, datasets, and hyperparameters. Model weights are determined using a combination of cross-validation scores and leaderboard (LB) performance. The author notes that Pnone calibration and the inclusion of recent prior orders were critical score-moving decisions.",
+  "rank": 11,
+  "competition_flow": "Trains LightGBM models on user-product pair probabilities and a separate Pnone predictor using hand-crafted order-level and user-level features, then ensembles four models weighted by CV and leaderboard scores to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Trains on all training data plus a subset of prior orders",
+    "Adds the last 2 prior orders per user to manage RAM constraints",
+    "Discretizes time features (dow, hours, days_since_prior_orders) into four groups",
+    "Generates ~300 features and selects 120 for final models"
+  ],
+  "features_engineering": [
+    "User_product_diversity (distinct products per aisle/depart)",
+    "User_dumb_degree (mean/std/last of repeat-purchase strategy accuracy)",
+    "User_product_history (binary purchase streak over last 5 orders)",
+    "User_time_order_ratio (proportion of orders in discretized time buckets)",
+    "Order-level features for Pnone model"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Final submission is an ensemble of four LightGBM models with different features, datasets, and parameters, with weights determined by cross-validation and leaderboard scores.",
+  "insights": [
+    "Including the last two prior orders per user provides a meaningful score boost while managing memory constraints.",
+    "Multiplying (1-P) probabilities to estimate Pnone underestimates the true probability due to ignored product correlations, requiring a calibration coefficient.",
+    "Averaging two distinct Pnone prediction methods outperforms a single dedicated model.",
+    "Discretizing sparse time features into four groups helps capture meaningful temporal patterns for users with few orders."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/basket-analysis/discussion/38126"
+}

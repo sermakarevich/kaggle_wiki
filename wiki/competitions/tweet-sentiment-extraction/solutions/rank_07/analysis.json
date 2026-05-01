@@ -1,0 +1,55 @@
+{
+  "summary": "The authors achieved 7th place by fine-tuning RoBERTa-base with custom extraction heads and implementing a novel post-processing pipeline to correct label noise caused by extra spaces in the raw text. They experimented with two preprocessing strategies and two model architectures, incorporating auxiliary tasks and Fast Gradient Method regularization. A key insight was converting token probabilities to character-level probabilities for ensembling, which, combined with space-shift correction rules, significantly boosted both validation and leaderboard scores. The solution highlights the importance of trusting the cross-validation strategy, as it perfectly aligned with the private leaderboard.",
+  "extensive_summary": "## Models & Architecture\nThe team fine-tuned **RoBERTa-base** with two distinct custom heads. **Model-1** concatenates the last two hidden layers, passes them through a Conv1D layer, and uses a Linear layer for start/end prediction, with the end position conditioned on the start position. **Model-2** concatenates the last three hidden layers, applies Conv1D and Linear layers, and adds auxiliary tasks for whole-text classification and token segmentation. An even stronger unsubmitted ensemble combined 3 RoBERTa-base models with 1 RoBERTa-large.\n\n## Preprocessing & Tokenization\nTwo preprocessing pipelines were developed. **Method-1** cleans text via `\" \".join(text.split())`, conditionally splits punctuation (50% chance if sentiment is not neutral), corrects offset errors for replacement characters, and caps sequence length at 192. **Method-2** uses raw text with word-level tokenization (using \"\u0120\" for spaces) and dynamic padding. Training samples were built using two patterns: `[sentiment][text]` and `[sentiment][raw sentiment][text]`. Lowercasing was intentionally skipped to serve as an augmentation.\n\n## Training & Optimization\nModels were trained with AdamW (weight decay 0.01), a cosine scheduler with warmup, and CrossEntropy loss with label smoothing. Model-1 underwent an additional 3-epoch fine-tuning with a linear scheduler and lr=1e-5. Model-2 was regularized using the Fast Gradient Method (FGM). The best single model used the `[sentiment][raw sentiment][text]` pattern with Method-1 in a 10-fold setup.\n\n## Postprocessing & Noise Correction\nA major breakthrough was identifying that label noise stemmed from extra spaces between Kaggle's raw text and the labeler's clean text. The team designed deterministic rules to shift prediction spans based on the difference between raw and cleaned text indices, effectively recovering \"lost\" characters. This post-processing improved the validation Jaccard score by ~0.009 and was applied to all non-neutral predictions.\n\n## Ensembling & Final Results\nToken-level probabilities were converted to character-level probabilities before ensembling four model variants (2 patterns \u00d7 2 models). After post-processing, the ensemble achieved a CV of 0.7299 and LB of 0.723 (0.730 private). The authors note an even stronger unsubmitted ensemble that aligned perfectly with the private leaderboard, reinforcing their core lesson: trust your cross-validation.",
+  "rank": 7,
+  "competition_flow": "Raw text and selected text are cleaned and tokenized using two distinct methods, fed into fine-tuned RoBERTa-base models with custom extraction heads, post-processed with space-shift correction rules to fix label noise, and finally ensembled via character-level probability aggregation to produce start/end indices for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Method-1: clean text with `\" \".join(text.split())`, conditionally split punctuation (50% if sentiment != 'neutral'), correct offsets for '\u00ef\u00bf\u00bd', max_len=192",
+    "Method-2: raw text, word-level tokenization with '\u0120' for spaces, dynamic padding",
+    "Augmentations: skip lowercasing, Fast Gradient Method (FGM)",
+    "Post-processing: deterministic rules to shift start/end indices based on extra spaces between raw and clean text, handle single quotation marks"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-base",
+    "RoBERTa-large"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "CrossEntropy with label smoothing"
+  ],
+  "cv_strategy": "10-fold setup",
+  "ensembling": "Token probabilities are converted to character-level probabilities, averaged across four model variants (2 patterns \u00d7 2 models), and start/end indices are extracted, followed by deterministic post-processing rules to correct label noise.",
+  "insights": [
+    "Trusting the cross-validation strategy is critical as it perfectly aligned with the private leaderboard score.",
+    "Post-processing to correct label noise from extra spaces yields a significant and reliable score boost.",
+    "Using raw sentiment as an additional input pattern improves model performance over standard formatting."
+  ],
+  "critical_findings": [
+    "Label noise originates from extra spaces between Kaggle's raw text and the labeler's clean text, causing consistent index shifts that can be deterministically corrected.",
+    "The winning single model configuration uses the `[sentiment][raw sentiment][text]` pattern combined with Method-1 preprocessing.",
+    "CV and LB scores aligned perfectly across all submissions, validating the 10-fold validation approach."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/thuwyh/Tweet-Sentiment-Extraction",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on end position dependency",
+      "url": "https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127545"
+    },
+    {
+      "description": "Discussion on label provider indices",
+      "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/140847#802761"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/discussion/159245"
+}

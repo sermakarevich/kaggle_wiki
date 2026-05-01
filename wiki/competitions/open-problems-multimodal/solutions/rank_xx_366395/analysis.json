@@ -1,0 +1,51 @@
+{
+  "summary": "The author shares technical lessons from a multi-omics time-series extrapolation competition, emphasizing that standard models like decision trees and KNN fail at predicting future time points. Key methodological choices include avoiding the log1p transformation for gene expressions, standardizing targets when using MSE as a surrogate for correlation, and applying PCA/SVD for dimensionality reduction due to high noise and low intrinsic manifold dimensions. The final result was achieved by combining diverse team-contributed models with careful validation strategies and memory-efficient implementations.",
+  "extensive_summary": "## Time Series Extrapolation & Validation Strategy\nThe competition involves predicting future time points from multi-omics data (ATACseq, gene expressions, and proteins). A critical realization is that standard models like decision trees, k-nearest-neighbors, and RBF kernel ridge regression fail at extrapolation. To mitigate this, the author recommends using a GroupKFold on days for validation (emphasizing the last day) while training final submission models with a ShuffleSplit. For the Multiome public leaderboard, training exclusively on the target day's data proved effective.\n\n## Data Transformations & Metric Optimization\nThe author strongly advises against the `log1p` transformation for gene expressions, as it artificially inflates distances between small raw counts (e.g., 0 vs 1), which represent pure randomness. Instead, clipping CITEseq inputs with `clip(3, None)` before SVD improves predictions. Regarding the correlation metric, the author notes it can only be directly optimized by neural networks; for other models, MSE serves as a surrogate. Crucially, targets must be standardized (`Y = Y / Y.std(axis=1).reshape(-1, 1)`) before MSE optimization and ensembling to avoid random sample weighting. When standardized correctly, the MSE optimum equals the correlation optimum. Furthermore, MSE loss is invariant under PCA/SVD transformations, legitimizing dimensionality reduction for both inputs and targets.\n\n## Dimensionality Reduction & Feature Selection\nOver 80-90% of variance in ATACseq and gene expressions is noise. The data resides on low-dimensional manifolds (ATACseq: 100-140/200k, Gene expressions: 70-130/20k, Proteins: ~90/140). PCA or SVD is applied to reduce input dimensionality and concentrate signal. For targets, proteins are reduced to 90 dimensions, while gene expressions require reduction due to computational limits, except for KNN which handles 20k outputs natively but benefits from post-processing to constrain predictions into a 75-dimensional manifold. Feature selection on CITEseq improves results over raw SVD, but attempting feature selection for Multiome failed; dropping the Y chromosome had no score impact, indicating it lacks functional signal in blood cells.\n\n## Computational Efficiency & Team Dynamics\nManaging 100GB of data required careful RAM usage, understanding numpy views vs copies, and algorithm memory complexity (e.g., ExtraTrees scales with estimators/leaves, RBF computes quadratic distance matrices). A custom memory-efficient Ridge regression was implemented for the Multiome ensemble. The final result was achieved through team collaboration, combining diverse models into a robust ensemble.",
+  "rank": null,
+  "competition_flow": "Load multi-omics time-series data, apply dimensionality reduction (PCA/SVD) and target standardization, train diverse models (including KNN, Ridge, ExtraTrees) with day-based cross-validation, and combine them into a final ensemble for extrapolation prediction.",
+  "data_reading": [],
+  "data_processing": [
+    "Clipping CITEseq inputs with clip(3, None) before SVD",
+    "Dimensionality reduction using PCA or SVD on inputs and targets",
+    "Standardizing targets via Y = Y / Y.std(axis=1).reshape(-1, 1) before MSE optimization and ensembling",
+    "Post-processing KNN predictions to constrain them into a 75-dimensional manifold",
+    "Dropping the Y chromosome for Multiome"
+  ],
+  "features_engineering": [],
+  "models": [
+    "decision trees",
+    "k-nearest-neighbors",
+    "rbf kernel ridge regression",
+    "neural networks",
+    "ExtraTrees",
+    "Ridge regression"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "mean squared error (MSE)",
+    "correlation metric"
+  ],
+  "cv_strategy": "GroupKFold on days for validation (with emphasis on the last day) for model selection, and ShuffleSplit for training final submission models.",
+  "ensembling": "The final submission combined diverse models from team members, applying target standardization before ensembling and post-processing KNN predictions to constrain them into a 75-dimensional manifold.",
+  "insights": [
+    "Decision trees, KNN, and RBF kernel ridge regression cannot extrapolate well for future time points.",
+    "The log1p transformation distorts small raw count differences and should be avoided for gene expressions.",
+    "Optimizing MSE as a surrogate for correlation requires target standardization to avoid random sample weighting.",
+    "PCA and SVD are legitimate for dimensionality reduction because MSE loss is invariant under orthogonal transformations.",
+    "Multi-omics data has high noise (>80-90% variance), making dimensionality reduction essential for both inputs and targets."
+  ],
+  "critical_findings": [
+    "The log1p transformation makes raw counts of 0 and 1 appear far apart in transformed space, despite their difference being pure randomness.",
+    "The Y chromosome contains no important functional signal for blood cells, as dropping it leaves the model score unchanged.",
+    "KNN is the only algorithm that can predict 20,000 gene expressions in reasonable time without output dimensionality reduction."
+  ],
+  "what_did_not_work": [
+    "Looking too much at the public leaderboard for final submission selection caused score degradation.",
+    "Attempting to determine the most important features for Multiome yielded no success.",
+    "Using models with 20,000 or 200,000 features directly is not feasible due to computational constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/open-problems-multimodal/discussion/366395"
+}

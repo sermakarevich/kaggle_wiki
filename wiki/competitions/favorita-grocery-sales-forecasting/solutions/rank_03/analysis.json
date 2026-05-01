@@ -1,0 +1,43 @@
+{
+  "summary": "The author secured 3rd place by combining a gradient boosting model (LGBM) with an ensemble of three neural networks (CNN, LSTM, GRU) for a time series forecasting task. Key technical decisions included a strict time-based validation split to prevent future information leakage, training each model for 10 runs with different weight initializations, and averaging predictions across all training epochs rather than just the final ones. The CNN component utilized dilated convolutions with specific dilation rates (2, 8, 32) and no pooling. A final low-weight LGBM was added to the ensemble, and the author emphasizes that careful validation and epoch-level bagging were more impactful than architectural tweaks.",
+  "extensive_summary": "## Validation & Data Splitting\nThe author emphasizes that for time series forecasting, correct validation and bagging are paramount. To prevent future information leakage, the validation set must contain a time period completely absent from the training data, even across different time series, to avoid correlation leaks. The train/validation split uses an 80-day history followed by a 16-day target window for each (item, store) pair, with the split boundary always falling on a Tuesday-to-Wednesday transition to preserve weekly seasonality. After estimating the optimal number of epochs, models are retrained on the most recent available data to incorporate up-to-date information.\n\n## Model Architectures & Bagging\nThe neural network component consists of an ensemble of CNN, LSTM, and GRU architectures, each with three top layers (convolutional or recurrent), two to three bottom fully-connected layers, and embedding layers for categorical features. While architectural tweaks like skip-connections and multi-scale kernel concatenation yielded negligible gains, dilated convolutions proved effective. The CNN applies dilation rates of 2, 8, and 32 across its three layers without pooling. \n\nBagging is implemented in two ways: first, by training each model architecture 10 times with different weight initializations and averaging the results; second, by predicting targets after every training epoch (including the first underfitted epoch) and averaging all epoch predictions, which consistently improved validation scores. The final submission combines this neural ensemble with a low-weight LGBM model. The LGBM component captures monthly dynamics by using sales from the same days of different months as training targets.\n\n## Lessons Learned\nThe author notes that attempting to update promotion information for the training period caused severe public leaderboard leakage and private failure, highlighting the danger of last-minute feature adjustments and the importance of conservative submission strategies.",
+  "rank": 3,
+  "competition_flow": "The pipeline involves splitting time series data into 80-day history and 16-day target windows per item-store pair, training an ensemble of CNN, LSTM, and GRU models with dilated convolutions and epoch-averaging bagging alongside a low-weight LGBM, and combining their predictions for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Time-based train/validation split (80 days history, 16 days target) aligned to Tuesday-Wednesday boundaries",
+    "Retraining models on the latest available data after estimating optimal epochs",
+    "Filling missing onpromotion status for training dates without sales"
+  ],
+  "features_engineering": [
+    "Using sales from the same days of different months as training targets to capture monthly dynamics",
+    "Embedding layers for categorical features"
+  ],
+  "models": [
+    "LGBM",
+    "CNN",
+    "LSTM",
+    "GRU"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Time-based split: 80 consecutive sales days as history, next 16 days as target per (item, store) pair; split boundary always Tuesday to Wednesday; validation set contains a time period not present in training to prevent future information leakage.",
+  "ensembling": "Combined an ensemble of CNN, LSTM, and GRU models with almost equal weights and a low-weight LGBM model; averaged predictions across 10 independent training runs with different weight initializations and across all training epochs.",
+  "insights": [
+    "Correct validation that simulates the train/test split and prevents future information leakage is critical for time series.",
+    "Averaging predictions across all training epochs, including the first underfitted one, consistently improves results.",
+    "Dilated convolutions are a highly effective architectural choice for time series CNNs.",
+    "Careful handling of late-stage feature updates is necessary to avoid public leaderboard leakage."
+  ],
+  "critical_findings": [
+    "Averaging predictions from every training epoch (not just the last few) consistently improved validation scores.",
+    "Using a sophisticated method to update promotion information for the training period caused severe overfitting to the public leaderboard and failed on the private test set."
+  ],
+  "what_did_not_work": [
+    "Filling onpromotion status for training dates without sales using a sophisticated method; it boosted the public leaderboard score but failed on the private leaderboard."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/discussion/47560"
+}

@@ -1,0 +1,61 @@
+{
+  "summary": "The author achieved 11th place by splitting the target distribution into four distinct clusters and building separate XGBoost models for each. They emphasized rigorous cross-validation using a t-statistic framework to avoid overfitting to outliers, which was exacerbated by leaderboard probing. The final submission combined predictions from three independently tuned XGBoost models (trained on different feature subsets) and a cluster mean for the hardest-to-predict fourth cluster.",
+  "extensive_summary": "## Target Distribution & Clustering\nThe author observed that the target distribution consists of four distinct components, which can be effectively estimated using the `X0` feature. Rather than using probed values, they split the data into four clusters based on this feature. The fourth cluster was particularly difficult to model, so they opted to simply return the cluster mean for test objects in that group, as it was the least populated.\n\n## Cross-Validation Strategy\nDue to an uninformative leaderboard caused by probing, the author relied heavily on a robust cross-validation framework. They initially used 10 times 5-fold cross-validation (50 folds total) and tracked the t-statistic (`scipy.stats.ttest_rel`) rather than mean scores, halting progress if the p-value exceeded 0.05 to mitigate multiple testing problems. Despite this, overfitting to outliers persisted. To address this, they adopted a second CV framework suggested by another user: they ran `cross_val_predict` with XGBoost, identified and removed the 1% of objects with the largest errors, and retrained everything on the remaining subset. This revealed that their initial feature selection and `n_estimators` were optimized for outliers rather than the general distribution.\n\n## Model Training & Feature Selection\nThe core approach involved building four independent algorithms, each tuned separately with tailored feature subsets. The final solution used three XGBoost models for the first three clusters, all trained on the entire training set but with different hyperparameters and feature groups. Key hyperparameter choices included `colsample_bytree=0.6`, `colsample_bylevel=0.8`, and careful tuning of the `gamma` parameter to control tree depth and prevent overfitting. The author explicitly avoided categorical features in the final submission, noting that while target encoding performed well on the private leaderboard, it caused CV leakage. Greedy feature addition, add-del methods, and feature shuffling were all tested but ultimately caused overfitting to outliers.\n\n## Final Submission\nThe final submission combined the predictions from the three independently tuned XGBoost models for the first three clusters and used the cluster mean for the fourth cluster. This cluster-aware, outlier-mitigated CV approach allowed the author to reach a local score of 0.58 without dropping outliers and ultimately secure 11th place.",
+  "rank": 11,
+  "competition_flow": "Split the target distribution into four clusters using the X0 feature, train three independently tuned XGBoost models on the first three clusters with outlier-mitigated cross-validation, and combine them with a cluster mean for the fourth cluster to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Split target into four clusters using X0 feature",
+    "Removed top 1% of objects with largest errors during CV to mitigate outlier overfitting",
+    "Excluded categorical features from final submission"
+  ],
+  "features_engineering": [
+    "Cluster assignment based on X0 feature",
+    "Group means by X0",
+    "Tailored feature subsets per cluster"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "scipy",
+    "xgboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "10 times 5-fold cross-validation (50 folds total) using t-statistic (scipy.stats.ttest_rel) with p-value threshold of 0.05; later refined by removing top 1% of objects with largest errors from cross_val_predict and retraining on the subset.",
+  "ensembling": "Combined predictions from three independently tuned XGBoost models (each trained on different feature subsets for three clusters) with a cluster mean prediction for the fourth cluster.",
+  "insights": [
+    "Leaderboard probing can render public LBs uninformative, making rigorous CV the only reliable optimization path.",
+    "Multi-modal target distributions should be modeled with separate estimators per component rather than a single global model.",
+    "Overfitting to outliers can silently corrupt feature selection and hyperparameter tuning if not explicitly monitored."
+  ],
+  "critical_findings": [
+    "Optimizing for CV score often inadvertently fits the model better to outliers than to the true underlying distribution.",
+    "Target encoding may yield strong private leaderboard scores but cause severe cross-validation leakage, making it unreliable for validation.",
+    "Standard feature selection techniques like greedy addition, add-del cycles, and feature shuffling can actively worsen outlier overfitting in this context."
+  ],
+  "what_did_not_work": [
+    "Using probed values for the target.",
+    "Target encoding for categorical features due to CV leakage despite strong private LB performance.",
+    "Greedy feature addition, add-del methods, and feature shuffling as they all caused overfitting to outliers.",
+    "Initial CV framework without outlier removal, which led to overfitting."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Danila89/kaggle_mercedes",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "One-line solution baseline using X0 group means",
+      "url": "https://www.kaggle.com/paulorzp/one-line-solution-in-python-lb-0-55453"
+    },
+    {
+      "description": "Clustering approach for splitting target components",
+      "url": "https://www.kaggle.com/daniel89/mercedes-cars-clustering/"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/mercedes-benz-greener-manufacturing/discussion/36242"
+}

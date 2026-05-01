@@ -1,0 +1,97 @@
+{
+  "summary": "The team achieved a 3rd place finish on the Otto Multi-Target Recommendation competition by combining candidate generation and ranking strategies across four members. They focused heavily on co-visitation matrices, Word2Vec/BPR embeddings, and session-based features to generate high-recall candidate pools. The ranking phase utilized LightGBM and CatBoost with specialized loss functions and cross-validation predictions as features. Final results were combined via rank blending and stacking to maximize the overall score.",
+  "extensive_summary": "## Candidate Generation & Data Preparation\nThe pipeline began with constructing high-recall candidate pools using session history and co-visitation matrices. The team experimented extensively with window sizes, action types, and time-weighted probabilities to quantify item relationships. Candidates were selected based on the session's last action, top actions, or actions within specific time windows (e.g., 1 hour, 1 day). This approach yielded an average of ~120-225 candidates per session with strong target-specific recalls (clicks ~0.68, carts ~0.55, orders ~0.73).\n\n## Feature Engineering\nFeatures were heavily derived from item embeddings and interaction patterns. The team generated Word2Vec and Node2Vec embeddings for items, alongside Bayesian Personalized Ranking (BPR) features using the `implicit` library. Key features included Euclidean and angular distances between candidate and session embeddings, co-visitation probabilities, bi-gram next-visit counts normalized by item hotness, and temporal differences (e.g., time since last action across global vs. session data). Cross-validation (OOF) predictions from auxiliary models were also incorporated as features, particularly for the cart and order ranking models.\n\n## Modeling\nThe ranking phase primarily relied on tree-based models: LightGBM (with `dart` and `gbdt` boosting) and CatBoost (using `PairLogitPairwise` and `LambdaRank` losses). The team trained separate models for clicks, carts, and orders, with carts and orders sometimes merged or weighted differently during training. Negative samples were largely kept un-downsampled to preserve signal, though minor downsampling was applied late in the competition. OOF predictions from click models were fed into cart/order models as highly important features.\n\n## Ensembling & Finalization\nIndividual member scores were combined using rank blending (`1/rank_a + 1/rank_b + 1/rank_c`) on top-50 predictions, followed by stacking with LightGBM and CatBoost to learn optimal weights. Predictions for high-frequency test items were interpolated. The team noted that stacking diverse candidate pools improved results, while adding too many models risked overfitting due to negative sample imbalance.",
+  "rank": 3,
+  "competition_flow": "Raw session logs were processed to generate co-visitation matrices and item embeddings (Word2Vec, BPR, Node2Vec), which fed into a candidate selection stage to produce high-recall item pools per session; these pools were then enriched with temporal, embedding-distance, and interaction features before being ranked by LightGBM/CatBoost models, with final predictions combined via rank blending and stacking.",
+  "data_reading": [],
+  "data_processing": [
+    "truncate dataset splits by date ranges",
+    "BigQuery candidate calculation",
+    "co-visitation matrix probability normalization",
+    "BPR feature generation",
+    "Word2Vec/Node2Vec embedding training",
+    "feature smoothing using overall averages",
+    "negative sample downsampling (1/5 to 1/15 late in competition)",
+    "merging cart/order labels",
+    "interpolating predictions for high-frequency test items"
+  ],
+  "features_engineering": [
+    "co-visitation matrix probabilities (sum/avg/max candidate scores)",
+    "Word2Vec/Node2Vec embedding distances (Euclidean/angular)",
+    "BPR features",
+    "bi-gram next-visit counts normalized by item hotness",
+    "temporal differences (global vs session last action time)",
+    "relative interaction counts",
+    "index of last interaction",
+    "OOF predictions from auxiliary models",
+    "rank blending features"
+  ],
+  "models": [
+    "LightGBM (dart, gbdt)",
+    "CatBoost (PairLogitPairwise, LambdaRank)",
+    "MLP",
+    "GRU",
+    "Word2Vec",
+    "Node2Vec",
+    "BPR",
+    "Matrix Factorization"
+  ],
+  "frameworks_used": [
+    "gensim",
+    "pytorch_geometric",
+    "implicit",
+    "lightgbm",
+    "catboost"
+  ],
+  "loss_functions": [
+    "binary_logloss",
+    "PairLogitPairwise",
+    "LambdaRank",
+    "Logloss"
+  ],
+  "cv_strategy": "Group K-Fold grouped by sessions, date-based train/validation/test splits, and OOF predictions used as features.",
+  "ensembling": "Individual member predictions were combined via rank blending on top-50 candidates using 1/rank_a + 1/rank_b + 1/rank_c, followed by stacking with LightGBM and CatBoost to learn optimal weights, with final test predictions for high-frequency items interpolated.",
+  "insights": [
+    "Using co-visitation matrices and embedding distances effectively captures session context for candidate generation.",
+    "Incorporating OOF predictions from auxiliary models significantly boosts ranking performance.",
+    "Merging cart and order labels with adjusted positive sample weights improves model generalization for high-intent targets.",
+    "Rank blending diverse candidate pools outperforms simple averaging, while stacking helps resolve weight optimization challenges as model count grows."
+  ],
+  "critical_findings": [
+    "Increasing the number of candidates or using Word2Vec/Matrix Factorization KNN neighbors increased maximum possible recall but decreased the validation score.",
+    "Sessions containing only bad candidates do not help the ranking model and can be safely filtered out during training.",
+    "Adding too many models to the ensemble can actually lower the score, likely due to an overwhelming number of negative examples."
+  ],
+  "what_did_not_work": [
+    "Adding second click to positive samples",
+    "Using click predictions as a feature for orders",
+    "Building a second model to re-arrange top-X candidates",
+    "Using penultimate item embeddings for distance features",
+    "Averaging/min distances across all session items",
+    "Using embeddings with last cart/order item",
+    "Training MLP/GRU/pretrained item embeddings",
+    "Relying solely on LightGBM over CatBoost late in competition"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/makotu1208/Otto-kaggle-3rd-solution-makotupart",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion link regarding teammate issue",
+      "url": "https://www.kaggle.com/competitions/otto-recommender-system/discussion/381321"
+    },
+    {
+      "description": "BPR feature notebook",
+      "url": "https://www.kaggle.com/code/sirius81/bpr-feature/notebook"
+    },
+    {
+      "description": "Bi-gram feature notebook",
+      "url": "https://www.kaggle.com/code/sirius81/otto-bigram-feature/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/otto-recommender-system/discussion/382879"
+}

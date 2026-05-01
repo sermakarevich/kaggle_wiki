@@ -1,0 +1,45 @@
+{
+  "summary": "The author developed an 8th-place agent for a game competition by integrating deep neural networks into a Monte Carlo Tree Search (MCTS) framework. The pipeline relied on a custom C++ state transition engine for fast self-play, a specialized MCTS variant using progressive widening and UCB1 to handle simultaneous actions and large action spaces, and neural policy/value networks trained via imitation learning and self-play. Key technical choices included outputting all unit actions simultaneously, incorporating a \"do nothing\" action, and using antisymmetric value network architectures. The author found that replacing computationally expensive rollouts with a value network ensemble and carefully managing time control were critical to achieving a high final score.",
+  "extensive_summary": "## Motivation & Architecture\nThe author aimed to integrate deep neural networks into a Monte Carlo tree search (MCTS) program for a game competition, ultimately targeting deployment via TensorFlow Lite. The overall architecture combines a custom MCTS engine with neural policy and value networks, alongside rule-based components.\n\n## State Transition & Self-Play\nA critical foundation was a C++ implementation of the game's state transition function, which ran significantly faster than the original TypeScript version. This enabled efficient self-play for generating training data. The author notes that omitting certain game mechanics like transfer and pillage was a significant oversight that later hindered performance.\n\n## Tree Search\nTo handle simultaneous actions and exploding action spaces, the author designed a specialized MCTS variant. Key components include a ProposalPolicy that samples a subset of actions, Progressive Widening that gradually increases the ActionNode vector size based on StateNode visits, and UCB1 for action selection. The search uses virtual loss to encourage parallelism across threads and implements dynamic time control, adding 3 seconds if the selected action's value drops below 0.42. The exploration space is intentionally limited to the ProposalPolicy's output, which the author notes still yielded over 100 LB points.\n\n## Policy Network\nThe policy network builds upon an existing imitation learning notebook but introduces several modifications. It uses a ResNet architecture with depthwise convolution and squeeze-and-excitation blocks to balance complexity and accuracy. A crucial design choice was outputting actions for all units simultaneously to fit the MCTS framework. Training utilized data augmentation (flipUD, flipLR, transposeXY) and a probabilistic softmax output. Adding a \"do nothing\" (move center) action alone boosted the score by over 100 points. Later, weak labels from the MCTS agent's own actions were added to the training data to improve robustness.\n\n## Value Network\nThe value network acts as a surrogate for expensive rollouts, trained on self-play data mapping initial states to the win rate of team 0. It employs a classical pooling-based CNN architecture and incorporates antisymmetry about players to improve generalization. Due to declining accuracy near the end of games, the author eventually ensembled the value network with rule-based rollouts for late-game state evaluation.\n\n## Key Takeaways\nThe author observed that few competitors utilized MCTS and noted that proper implementation of resource transfer and citytile policies would have significantly improved the ranking. Reinforcement learning's difficulty in isolating specific bugs delayed fixes for these missing mechanics.",
+  "rank": 8,
+  "competition_flow": "The pipeline starts with a custom C++ state transition engine for fast self-play, generates training data via imitation learning and self-play, trains a ResNet-based policy network and a pooling-based CNN value network, and deploys them within a specialized MCTS framework with progressive widening and dynamic time control to produce game actions.",
+  "data_reading": [],
+  "data_processing": [
+    "flipUD augmentation",
+    "flipLR augmentation",
+    "transposeXY augmentation",
+    "weak labels from MCTS agent actions added to training data",
+    "self-play data generation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet with depthwise convolution and squeeze-and-excitation blocks",
+    "classical pooling-based CNN"
+  ],
+  "frameworks_used": [
+    "TensorFlow Lite"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The author ensembled the value network with rule-based rollouts for late-game state evaluation, and initially experimented with mixing multiple neural network and rule-based policies before heavily weighting the neural network-based policy.",
+  "insights": [
+    "Outputting all unit actions simultaneously was essential for integrating the policy network into MCTS.",
+    "Adding a \"do nothing\" action increased the agent's score by over 100 points.",
+    "Incorporating player antisymmetry into the value network improved generalization performance.",
+    "The MCTS exploration space's effectiveness depended heavily on the strength of the ProposalPolicy rather than exhaustive search."
+  ],
+  "critical_findings": [
+    "Omitting the \"transfer\" and \"pillage\" game mechanics was a major mistake that significantly hurt the agent's ranking.",
+    "The value network's accuracy clearly degraded near the end of games, necessitating a switch to rule-based rollouts for late-game evaluation.",
+    "Despite a very small exploration space relative to the total action space, the specialized MCTS variant still increased the LB score by over 100 points."
+  ],
+  "what_did_not_work": [
+    "Omitting resource transfer and pillage mechanics in the state transition function",
+    "Relying on rule-based citytile policies instead of neural network policies",
+    "Heavily weighting rule-based policies in the final ensemble compared to neural network policies"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-2021/discussion/294603"
+}

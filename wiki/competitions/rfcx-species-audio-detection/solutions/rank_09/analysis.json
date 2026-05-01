@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved 9th place by identifying a critical mismatch between the training and test class distributions, which caused the model to default to the training mean when uncertain. To resolve this, they implemented a post-processing step that scales predicted probabilities via odds conversion, aligning outputs with the actual test-set species frequencies. This calibration alone improved the private LB by +0.037. The final submission combined this technique with an ensemble of EfficientNetB2 models trained on various image sizes and backbones.",
+  "extensive_summary": "## Metric Insight & The Core Problem\nThe competition metric computes **row wise AUC** rather than the standard column wise AUC. This means each row's predictions must represent calibrated probabilities where frequent species get larger values and rare species get smaller values. The training data contained roughly 6x more false positives than true positives per species. Training directly on this distribution caused the model to predict the training mean (~1/7) when unsure, which severely penalized performance on the test set where species frequencies vary drastically (e.g., species 3 appears in ~90% of samples, species 19 in ~1%).\n\n## Post-Processing Strategy\nTo correct this distribution shift, the author applied an odds scaling post-process to the submission probabilities. Predictions were converted to odds using `odds = p / (1-p)`, multiplied by a species-specific factor, and converted back to probabilities via `prob = new_odds / (1 + new_odds)`. This scaling only affects uncertain middle-range predictions, pushing them toward the correct test distribution priors. This single step increased the private LB by +0.037.\n\n## Model Architecture & Training\nAudio files were converted to Mel Spectrograms using Librosa with a sampling rate of 32,000, `n_mels=384`, `n_fft=2048`, `hop_length=512`, and `win_length=2048`, resulting in `(384, 3751)` arrays. These were normalized with `(img+87)/128` and trained using random `384x384` crops covering 20Hz-16,000Hz and ~6.14 seconds. The model concatenated true positive and false positive CSVs, providing labels and masks in a single vector `y` (48 elements: 24 for species, 24 for masks). A custom masked loss was used: `K.binary_crossentropy(y_true, y_pred)` weighted by the mask and multiplied by 24.0. The architecture used EfficientNetB2 with `albu.CoarseDropout` and `albu.RandomBrightnessContrast`, optimized with Adam (`lr=1e-3`, reduce on plateau `factor=0.3`, `patience=3`), ending with `GlobalAveragePooling2D()` and `Dense(24, activation='sigmoid')`.\n\n## Computing Scaling Factors\nThree methods were discussed for calculating the scaling factors: (1) training a model with sigmoid output and BCE loss on combined positives/negatives, then computing the ratio of test-to-training column means converted to odds; (2) probing the LB with all-zero submissions and one column of ones (or random numbers <1 to avoid sorting uncertainty); (3) using factors from RFCx's paper. The author used method 1. Ensembling various image sizes and backbones pushed the final private LB to 0.963.",
+  "rank": 9,
+  "competition_flow": "Raw audio files were converted to Mel spectrograms, processed into 384x384 crops, fed into an EfficientNetB2 model with a custom masked BCE loss, and the resulting probability predictions were calibrated via a test-distribution-aware odds scaling post-process before ensembling across multiple backbones and image sizes for the final submission.",
+  "data_reading": [
+    "Audio files converted to Mel Spectrograms via Librosa (32k Hz, 384 mels, 2048 FFT, 512 hop, 2048 win) into (384, 3751) NumPy arrays",
+    "True positive and false positive CSVs concatenated",
+    "Labels and masks packed into a 48-element vector y"
+  ],
+  "data_processing": [
+    "Normalization via (img+87)/128",
+    "Random 384x384 crops (20Hz-16kHz, ~6.14s)",
+    "Train-time augmentations: albu.CoarseDropout and albu.RandomBrightnessContrast",
+    "Post-processing: odds scaling based on test/train frequency ratios"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB2"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "librosa",
+    "albumentations",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "masked binary crossentropy (BCE)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Ensembling predictions from multiple image sizes and backbones increased the private LB score from 0.921/0.958 (single model) to 0.926/0.963.",
+  "insights": [
+    "The competition metric's row-wise AUC requires predictions to reflect test-set class frequencies, not training-set frequencies.",
+    "Scaling predicted odds based on the ratio of test-to-training class priors effectively corrects model uncertainty without retraining.",
+    "Concatenating true positives and false positives with a mask vector allows efficient multi-label training with a single loss function."
+  ],
+  "critical_findings": [
+    "Training on a dataset with 6x more false positives than true positives causes the model to default to the training mean (~1/7) when unsure, which catastrophically misaligns with the test distribution.",
+    "Using exact zeros in LB probing submissions can trigger sorting uncertainty, so random numbers less than 1 should be used instead."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle notebook demonstrating the post-processing technique with LB probing methods",
+      "url": "https://www.kaggle.com/cdeotte/rainforest-post-process-lb-0-970"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220389"
+}

@@ -1,0 +1,43 @@
+{
+  "summary": "The author achieved 3rd place by switching from a Mask R-CNN baseline to cellpose, a U-Net-based segmentation model that predicts intermediate flow masks to separate touching cells. After discovering cellpose's strong out-of-the-box performance, they implemented a custom fast.ai training pipeline to handle large datasets and heavy augmentations. Key technical choices included pretraining on LiveCell, iterative diameter estimation for inference, and ensembling multiple models to maximize diversity and score.",
+  "extensive_summary": "The solution pivoted from a Mask R-CNN baseline to **cellpose**, a U-Net-based segmentation model that predicts an intermediate \"flow mask\" representation. Instead of directly predicting binary masks, the model calculates the center of mass for each cell and predicts flow vectors pointing toward that center. This flow-based approach effectively disentangles touching or overlapping masks, which is a common failure mode for standard U-Nets. The architecture is relatively lightweight, consisting of 20 convolutional layers on both the down and up paths (~6M parameters).\n\nTraining required significant infrastructure adjustments. The original cellpose library loads all data into memory, so the author wrote a custom **fast.ai** dataloader and training script. Training involved heavy augmentations and high zooms on small image regions, requiring 300-500 epochs. Initially, disk I/O was a bottleneck, which was resolved by reconfiguring storage to an SSD.\n\nA major challenge was estimating the cell **diameter** at inference time. The author experimented with constant values per cell type, TTA ranges, and cellpose's built-in \"size models\" (linear regressions on the U-Net's innermost activations). The final pipeline used an ensemble of 10 models: the first model estimates the diameter via the size model, which is then passed to subsequent models, with the diameter iteratively recalculated on predicted masks to refine estimates. The team also pretrained on the **LiveCell** dataset and added unlabeled data annotated by a larger ensemble, though the latter proved inconclusive. The cellpose models provided crucial diversity alongside a Mask R-CNN model in the final team submission.",
+  "rank": 3,
+  "competition_flow": "Pretrained a U-Net-based cellpose model on LiveCell data, trained it with heavy augmentations and a custom fast.ai pipeline, estimated cell diameters iteratively during inference, and combined multiple models in an ensemble to produce final segmentation masks.",
+  "data_reading": [
+    "Custom fast.ai dataloader for 10,000 520x704 images and PNG annotations; bypassed the original library's in-memory loading."
+  ],
+  "data_processing": [
+    "Pretraining on LiveCell dataset, heavy augmentations with high zooms on small regions, resizing to ground truth cell sizes during training, iterative diameter estimation and recalculation on predicted masks during inference, TTA with diameter ranges."
+  ],
+  "features_engineering": [],
+  "models": [
+    "cellpose (U-Net variant)",
+    "Mask R-CNN (Detectron)",
+    "LiveCell pretrained model"
+  ],
+  "frameworks_used": [
+    "fast.ai",
+    "cellpose"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensemble of 10 cellpose models where the first model estimates cell diameter via a size model, which is passed to subsequent models and iteratively recalculated on predicted masks; combined with Mask R-CNN for team diversity.",
+  "insights": [
+    "Flow-based mask prediction effectively disentangles touching or overlapping cells, solving a key limitation of standard U-Nets.",
+    "Diameter estimation at inference is highly sensitive and requires iterative refinement rather than fixed values.",
+    "Custom dataloaders are essential when off-the-shelf libraries fail to scale to large datasets."
+  ],
+  "critical_findings": [
+    "An untuned, out-of-the-box cellpose model scored 0.307 on the LB, significantly beating an untuned Detectron model (~0.28).",
+    "Disk I/O was the primary training bottleneck, not GPU compute, requiring SSD reconfiguration.",
+    "Iterative diameter recalculation on predicted masks is necessary because guessing cell sizes at inference is inherently difficult."
+  ],
+  "what_did_not_work": [
+    "Adding unlabeled data annotated by a larger ensemble proved inconclusive.",
+    "Using constant diameter values per cell type or simple TTA ranges was less effective than the iterative size model approach."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/discussion/297984"
+}

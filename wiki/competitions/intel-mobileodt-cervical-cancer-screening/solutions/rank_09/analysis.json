@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved 9th place by using two UNet models to extract bounding boxes for regions of interest, which guided heavy data augmentation during CNN training. They trained a suite of pre-trained CNNs (VGG, ResNet, DenseNet, etc.) using a custom Keras batch generator that incorporated ~25% leaked test images from an \"additional\" folder. Final predictions were blended using an XGBoost blender averaged over 500 iterations. The author notes that score improvements were heavily influenced by data leakage and potential label noise in the dataset.",
+  "extensive_summary": "## Data Preparation & ROI Extraction\nThe pipeline began with two UNet models to identify regions of interest in cervical cancer screening images. The first UNet was trained on manually segmented images (created with Sloth) to exclude useless elements like the speculum. The second UNet was trained on bounding boxes provided by another user. Predictions from both were used to extract bounding box rectangles, saved as `rectangles.csv`, and applied during training.\n\n## Model Training & Augmentation\nA suite of pre-trained CNNs was trained: VGG16, VGG19, ResNet50, InceptionV3, SqueezeNet, DenseNet161, and DenseNet121. Training utilized Keras 1.2 with Theano 0.9 via `fit_generator` and a custom batch generator to avoid memory bottlenecks. Augmentations were critical due to the small dataset and included random crops (based on the UNet-derived rectangles), perspective transforms, rotations, mirroring, lightning changes, and rare blurs. Notably, the batch generator injected ~25% images from an \"additional\" folder, which contained leaked test images, significantly boosting validation and leaderboard scores.\n\n## Validation & Ensembling\nModels were validated using a 5-fold cross-validation scheme with varied learning rates and batch sizes. Each model produced out-of-fold (OOF) training predictions and test predictions. These predictions were fed into an XGBoost blender. The final submission was an average over 500 XGBoost iterations with different seeds and hyperparameters. Two final submissions were made: one trained with the \"additional\" (leaked) images and one without, using only \"train\" and \"test_stg1\" data.\n\n## Key Observations\nThe author emphasizes that augmentation was vital for the small dataset. They also explicitly attribute score gains to data leakage in the \"additional\" folder and suggest that mislabeling in the dataset likely caused lower private leaderboard scores, noting that manual cleaning might have worsened results if the private test set shared the same flaws.",
+  "rank": 9,
+  "competition_flow": "Raw cervical cancer images were processed through two UNet models to extract bounding boxes for regions of interest, which guided heavy augmentation in a custom Keras batch generator; a suite of pre-trained CNNs were trained via 5-fold CV, their predictions were blended with an XGBoost blender averaged over 500 iterations, and the final submission was generated.",
+  "data_reading": [
+    "Custom Keras batch generator via `fit_generator` streaming images directly without pre-storing copies in memory or on disk."
+  ],
+  "data_processing": [
+    "Two UNet models used to extract bounding box rectangles (`rectangles.csv`) for ROI cropping.",
+    "Heavy augmentations including random crops, perspective transforms, rotations, mirroring, lightning changes, and rare blur.",
+    "Injection of ~25% leaked test images from an \"additional\" folder during training.",
+    "Final models trained on \"train\" and \"test_stg1\" images."
+  ],
+  "features_engineering": [
+    "Bounding box rectangles extracted from UNet predictions saved as `rectangles.csv` to guide crop ranges during augmentation."
+  ],
+  "models": [
+    "UNet (v1 & v2)",
+    "VGG16",
+    "VGG19",
+    "ResNet50",
+    "InceptionV3",
+    "SqueezeNet",
+    "DenseNet161",
+    "DenseNet121",
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "Keras 1.2",
+    "Theano 0.9",
+    "XGBoost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation with varied learning rates and batch sizes per fold.",
+  "ensembling": "Predictions from multiple CNNs were blended using an XGBoost blender, with the final submission averaging over 500 XGBoost iterations with different seeds and hyperparameters.",
+  "insights": [
+    "Heavy augmentation was essential due to the small dataset size.",
+    "Injecting ~25% leaked test images from an \"additional\" folder significantly improved validation and leaderboard scores.",
+    "Manual data cleaning might have worsened performance if the private test set contained similar labeling errors."
+  ],
+  "critical_findings": [
+    "The \"additional\" folder contained leaked test images, and including them during training artificially boosted scores but likely caused overfitting to the public/private split.",
+    "Low private leaderboard scores were likely driven by dataset mislabeling rather than model limitations."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZFTurbo/ZF_UNET_224_Pretrained_Model",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ZFTurbo/KAGGLE_CERVICAL_CANCER_2017",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion containing bounding box rectangles used for UNet v2 training",
+      "url": "https://www.kaggle.com/c/intel-mobileodt-cervical-cancer-screening/discussion/31565"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/intel-mobileodt-cervical-cancer-screening/discussion/35104"
+}

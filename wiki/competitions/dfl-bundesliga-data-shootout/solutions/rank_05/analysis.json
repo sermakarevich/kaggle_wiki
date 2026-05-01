@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved a public 5th place by training an EfficientNet-B1 model on video frames for a 3-class classification task. Key innovations included using an 11-frame input window (\u00b15 frames) with grayscale conversion and resizing, computing frame differences to explicitly extract temporal features, and applying a custom affine augmentation that varies linearly over time to simulate camera motion. The pipeline also utilized soft labels via Gaussian distributions and an ensemble of 5 models trained with different cross-validation splits.",
+  "extensive_summary": "## Data Preparation & Temporal Feature Extraction\nThe author processed video data by converting frames to grayscale, resizing to 1024x576, and center-cropping to 960x512. To address the limited amount of training data, they explicitly extracted temporal features by computing the difference between consecutive frames and applying an absolute value operation. The model input consisted of 11 channels representing \u00b15 frames before and after the target frame.\n\n## Model Architecture & Training Strategy\nA 3-class classification task was performed using `efficientnet_b1` with binary cross-entropy loss. Instead of hard labels, the author designed soft labels using a Gaussian distribution (sigma=20 frames) to smooth transitions between events. Training involved a custom affine augmentation where parameters (angle, translation, scale) varied linearly across the 11-frame window to synthesize realistic camera zoom and pan effects.\n\n## Inference Optimization & Ensembling\nThe final submission was an ensemble of 5 `efficientnet_b1` models trained with different cross-validation splits. Inference optimization was critical; after failing to parallelize `cv2.VideoCapture` with Dataloaders and testing decord, dali, and pyav, the author offloaded grayscaling/resizing to CPU via `np.array` and performed difference/absolute operations and batch creation on the GPU. This optimization allowed fitting 6 models within the time limit, with 5 ultimately submitted.\n\n## Score Progression\nThe author tracked iterative improvements, showing that larger input resolution, affine augmentations, model ensembling, and a last-minute manual annotation of 5 unannotated videos each contributed progressively to the final score.",
+  "rank": 5,
+  "competition_flow": "Raw video frames were grayscale, resized, and center-cropped, then converted into 11-frame difference tensors, fed into an EfficientNet-B1 model trained with Gaussian soft labels and custom affine augmentations, and finally averaged across a 5-model ensemble for submission.",
+  "data_reading": [
+    "cv2.VideoCapture for video encoding, frames converted to np.array on CPU"
+  ],
+  "data_processing": [
+    "Grayscaling",
+    "Resizing to 1024x576",
+    "Center crop to 960x512",
+    "Frame difference and absolute value computation",
+    "Fliplr augmentation",
+    "Random crop from 1024x576 to 960x512",
+    "Custom affine transformation with parameters varying linearly over time",
+    "Gaussian soft labels (sigma=20 frames)"
+  ],
+  "features_engineering": [
+    "Frame difference and absolute value across \u00b15 frames to explicitly extract temporal features"
+  ],
+  "models": [
+    "efficientnet_b1"
+  ],
+  "frameworks_used": [
+    "torch",
+    "torchvision",
+    "cv2",
+    "numpy"
+  ],
+  "loss_functions": [
+    "binary cross-entropy"
+  ],
+  "cv_strategy": "5 different cross-validation splits",
+  "ensembling": "Ensemble of 5 efficientnet_b1 models trained with different CV splits, averaged for submission.",
+  "insights": [
+    "Explicit temporal feature extraction via frame differences compensates for limited training data.",
+    "Time-varying affine augmentations effectively simulate camera zoom/pan for video training.",
+    "Gaussian soft labels smooth event boundaries and improve classification stability."
+  ],
+  "critical_findings": [
+    "Alternative video decoders (decord, dali, pyav) and DataLoader parallelization failed, making CPU preprocessing + GPU tensor ops the optimal inference path.",
+    "Manually annotating just 5 unannotated videos near the deadline produced a major score increase."
+  ],
+  "what_did_not_work": [
+    "Parallelizing cv2.VideoCapture with Dataloader",
+    "Using decord, dali, and pyav as video decoders"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Training benchmark code referenced by author",
+      "url": "https://www.kaggle.com/code/its7171/dfl-benchmark-training"
+    },
+    {
+      "description": "Inference benchmark code referenced by author",
+      "url": "https://www.kaggle.com/code/its7171/dfl-benchmark-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/360331"
+}

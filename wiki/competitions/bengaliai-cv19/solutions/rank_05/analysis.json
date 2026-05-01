@@ -1,0 +1,54 @@
+{
+  "summary": "The author achieved a Grandmaster rank by training a bag of different seeds of a `seresnext50` model with a custom multi-head architecture for Bengali character recognition. The core innovation was redesigning the consonant diacritic target by decomposing it into lower-level multilabel components, which allowed the model to implicitly learn special fused forms present in other classes. Additional score improvements came from strategic thresholding on logits and a post-processing step that replaced low-confidence predictions with the labels of the closest training examples via cosine similarity.",
+  "extensive_summary": "### Architecture & Backbone\nThe solution relies on a simple bag of different seeds of the same model: `seresnext50` with a custom head. The backbone was adapted for single-channel input by modifying the first convolutional layer to change the input channels from 3 to 1 and adjusting the stride from `(2,2)` to `(1,2)`. The neck architecture follows the approach from a referenced Maciej Sypetkowski solution. The model outputs three primary heads for consonant, vowel, and root classification, plus an auxiliary head for grapheme classification.\n\n### Target Redesign & Key Insight\nThe most significant performance boost came from a fundamental redesign of the consonant diacritic target. The author discovered that the model struggled severely with consonant diacritic 3 (cons3) compared to cons4 due to a domain-specific quirk: special fused forms containing the \"j\u00f4f\u00f4la\" component appear in the training data for cons4 but are absent for cons3. To solve this, the author decomposed the 7 consonant classes into a multilabel problem using 6 lower-level components (`\u0981`, `\u09af`, `\u09b0`, `\u09cd`, and two fused forms). This allowed the model to implicitly learn the special forms from cons4 and apply them to cons3.\n\n### Training & Losses\nTraining was performed on all available data using the Adam optimizer with a 4-cycle cosine annealing schedule that progressively increased augmentations (cutmix, cutout, scale, translate, rotate). The loss function combined CrossEntropy for root and vowel, Multi label Binary Crossentropy for consonant, and a combination of ArcCos and CrossEntropy for the auxiliary grapheme head. The total loss was the sum of all four components.\n\n### Postprocessing & Validation\nPostprocessing involved thresholding the consonant logits at 0.1 and using cosine similarity to find the closest training sample for root and vowel predictions when the top-1 probability fell below 90%. The author carefully balanced performance tuning against the risk of overfitting to the public leaderboard, ultimately selecting a primary submission and a failsafe submission that both performed well on the private leaderboard.",
+  "rank": 5,
+  "competition_flow": "Raw single-channel images are normalized by mean/std, fed into a multi-head seresnext50 bag trained with a custom multilabel consonant target and combined losses, then postprocessed via logit thresholding and cosine-similarity-based label replacement for low-confidence predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "normalized each image by its mean and std without resizing",
+    "progressive augmentations across 4 cosine annealing cycles including cutmix, cutout, scale, translate, and rotate"
+  ],
+  "features_engineering": [],
+  "models": [
+    "seresnext50",
+    "seresnext50_32x4d"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pytorch-lightning",
+    "apex",
+    "pytorchcv"
+  ],
+  "loss_functions": [
+    "CrossEntropy",
+    "Multi label Binary Crossentropy",
+    "ArcCos + CrossEntropy"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The solution uses a simple bag of different seeds of the same model, with post-processing that applies a 0.1 threshold to consonant logits and replaces low-confidence root/vowel predictions with the labels of the closest training examples via cosine similarity.",
+  "insights": [
+    "Decomposing consonant diacritics into lower-level multilabel components allows models to learn special fused forms from related classes.",
+    "Progressive augmentation scheduling helps regularization during training.",
+    "Careful threshold tuning on multilabel logits can significantly shift class boundaries without retraining."
+  ],
+  "critical_findings": [
+    "Consonant diacritic 3 performs poorly because special fused forms containing the 'j\u00f4f\u00f4la' component appear in the training data for cons4 but are absent for cons3.",
+    "Transferring low-confidence predictions from high-frequency to low-frequency classes can artificially boost macro recall metrics by leveraging metric definitions."
+  ],
+  "what_did_not_work": [
+    "Initially attempting to fix poor cons3 performance by manually transferring low-confidence predictions from cons4 to cons3 provided a temporary LB boost but failed to address the underlying data distribution quirk."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference for neck architecture",
+      "url": "https://www.kaggle.com/c/recursion-cellular-image-classification/discussion/110543"
+    },
+    {
+      "description": "Reference for bestfitting postprocessing technique",
+      "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136129"
+}

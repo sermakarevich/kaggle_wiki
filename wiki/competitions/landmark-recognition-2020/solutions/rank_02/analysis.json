@@ -1,0 +1,63 @@
+{
+  "summary": "The author achieved 2nd place in a landmark retrieval/recognition competition by training EfficientNet and ResNet models on a multi-stage fine-tuning schedule using progressively larger input resolutions. They leveraged an expanded training dataset (GLD_v2x) and replaced the baseline loss with ArcFace to improve embedding quality. The pipeline combined these deep features with SuperPoint+SuperGlue+pydegensac for geometric matching, followed by rule-based post-processing and a learned re-ranking model to filter non-landmark images and adjust scores. Ensemble averaging across multiple model sizes provided the final submission.",
+  "extensive_summary": "## Data Definitions & Training Strategy\nThe author defines a cleaned training set (GLD_v2c) with 1.6M images across 81k classes, and an expanded set (GLD_v2x) containing 3.2M images for the same classes. The core retrieval pipeline relies on a multi-stage fine-tuning approach: initial training on 448x448 GLD_v2c images for 5-6 epochs, followed by fine-tuning on 448x448 GLD_v2x, then progressively increasing resolution to 512x512, 640x640, and finally 736x736 for 2-3 epochs each. Inference is performed on 800x800 images to extract embeddings.\n\n## Model Training & Loss\nThe author trained EfficientNet B5, B6, B7, and ResNet152 models, adapting the training strategy from a previous 1st place solution. A key technical choice was replacing the Adaco loss with ArcFace. Optimization used SGD with a learning rate of 0.01, momentum of 0.9, and weight decay of 1e-5. The baseline model was swapped into the host's baseline kernel, yielding a public/private score of 0.5927/0.5582.\n\n## Geometric Matching & Post-Processing\nTo improve retrieval accuracy, the author integrated SuperPoint+SuperGlue+pydegensac, which outperformed DELF+KDTree+pydegensac, pushing scores to 0.6146/0.5756. Recognizing the importance of post-processing, they implemented rule-based adjustments on the validation set: penalizing queries with high similarity to top-3 non-landmark images (>0.3 similarity) and treating landmarks predicted >20 times in the test set as non-landmarks. A custom re-ranking model was also developed to leverage RANSAC inliers and similarity metrics for non-landmark detection.\n\n## Validation & Ensembling\nLocal validation used 200 sampled GLDv2 test images and 2.7k sampled GLD_v2x images, with an index set of 200k images from GLD_v2c. The author notes a distribution shift between local CV and the private test set, acknowledging that using all GLD_v2x images for the index set would have been better. The final submission was an ensemble of EfficientNet B5, B6, B7, and ResNet152, which provided marginal gains over the B7 model alone.",
+  "rank": 2,
+  "competition_flow": "The pipeline extracts deep embeddings from multi-resolution EfficientNet/ResNet models, refines retrieval using SuperPoint+SuperGlue+pydegensac geometric matching, applies rule-based and learned re-ranking filters for non-landmark detection, and averages predictions across an ensemble of four models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Multi-stage fine-tuning with progressive resolution scaling (448x448 \u2192 512x512 \u2192 640x640 \u2192 736x736 \u2192 800x800 inference), training on GLD_v2c then fine-tuning on GLD_v2x."
+  ],
+  "features_engineering": [
+    "Rule-based filters for non-landmark detection (similarity to top-3 non-landmark images >0.3, landmarks predicted >20 times treated as non-landmarks), RANSAC inliers, and similarity metrics used in a custom re-ranking model."
+  ],
+  "models": [
+    "EfficientNet B5",
+    "EfficientNet B6",
+    "EfficientNet B7",
+    "ResNet152",
+    "SuperPoint",
+    "SuperGlue",
+    "pydegensac",
+    "DELF"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFace"
+  ],
+  "cv_strategy": "Validation set consists of 200 sampled GLDv2 test images and 2.7k sampled GLD_v2x images, with an index set of 200k images from GLD_v2c train set.",
+  "ensembling": "Final submission averages predictions from an ensemble of EfficientNet B7, B6, B5, and ResNet152 models, providing marginal improvement over the single B7 model.",
+  "insights": [
+    "Progressive resolution scaling during fine-tuning significantly boosts embedding quality.",
+    "ArcFace outperforms Adaco for landmark retrieval tasks.",
+    "Post-processing and non-landmark filtering are critical for score improvement, often outweighing model architecture changes.",
+    "Using the full expanded dataset (GLD_v2x) for the index set is crucial to avoid missing landmark images present in the test distribution."
+  ],
+  "critical_findings": [
+    "The private test set distribution differed from the local validation and public test set, causing a performance gap.",
+    "Treating landmarks predicted >20 times in the test set as non-landmarks effectively reduced false positives.",
+    "SuperPoint+SuperGlue+pydegensac provided a substantial score jump over the DELF+KDTree+pydegensac baseline."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/bestfitting/instance_level_recognition",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "1st place solution by @keetar",
+      "url": "https://www.kaggle.com/c/landmark-retrieval-2020/discussion/176037"
+    },
+    {
+      "description": "host baseline kernel",
+      "url": "https://www.kaggle.com/camaskew/host-baseline-example"
+    },
+    {
+      "description": "re-rank model reference",
+      "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159315"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2020/discussion/188299"
+}

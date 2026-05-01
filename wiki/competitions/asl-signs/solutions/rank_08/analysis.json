@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved 8th place by training an ensemble of three transformer models from scratch on hand, lip, and pose keypoints. Key technical decisions included aggressive sequence cutout augmentation, min-max normalization, and engineered time-shift delta and angle features. The pipeline was developed in PyTorch but converted to TensorFlow and TFLite for deployment, with specific casting tricks used to optimize inference speed.",
+  "extensive_summary": "The solution relies on an ensemble of three transformer models, each containing two layers (384 hidden dimension, 512 FFN dimension) and an FFN encoder (512->384), trained from scratch. The models ingest hand, lip, and pose keypoints (above the waist), with input diversity achieved by varying the body parts and subsets fed to each transformer. Training utilized a learning rate of 8e-4 with a cosine schedule over approximately 300 epochs, dropout of 0.1, batch size of 1024, and label smoothing of 0.1.\n\nPreprocessing and feature engineering were heavily emphasized. Sequences were linearly interpolated to a fixed length of 96. The author found min-max normalization per body part superior to mean/std normalization. A critical feature engineering step involved creating time-shift delta features on a subset of points using shifts `[1, 2, 3, 4, 6, 8, 12, 16]`, with forward-filling of NaNs proving essential. Additional features included angles between XYZ and XY positions on specific joints, though point-to-point distances provided negligible gains. Later, channel-wise normalization across the entire sequence (averaging the max-min range over all frames) was introduced and yielded significant score improvements.\n\nAugmentations heavily relied on sequence cutout, where 5 random slices per body part were masked with NaNs (0.4 probability), which effectively prevented overfitting. Mirror and random rotation augmentations were also applied. The training pipeline was built in PyTorch, but deployment required conversion to TFLite. The author rewrote preprocessing in TensorFlow and converted models via ONNX to TensorFlow, noting that converting the base transformer via ONNX was a mistake and rewriting it in TF would have been better. A notable inference optimization involved casting the PyTorch model to `half().float()` before ONNX conversion, which accelerated TFLite inference without needing quantization.",
+  "rank": 8,
+  "competition_flow": "Raw keypoint sequences were interpolated to a fixed length, normalized, and enriched with time-shift and angle features before being fed into an ensemble of three PyTorch transformers, which were later converted to TFLite for inference.",
+  "data_reading": [],
+  "data_processing": [
+    "Linear interpolation of longer sequences to max length of 96.",
+    "Min-max normalization per body part (found better than mean/std).",
+    "Forward-filling NaNs for time-shift features.",
+    "Channel-wise normalization across the whole sequence (averaging max-min range over frames).",
+    "Sequence cutout augmentation (0.4 probability, 5 random slices of 0.15 x SequenceLength converted to NaN per body part).",
+    "Mirror left augmentation.",
+    "Random rotation augmentation."
+  ],
+  "features_engineering": [
+    "Time shift delta features on a subset of points using shifts [1, 2, 3, 4, 6, 8, 12, 16].",
+    "Angle features between xyz position and xy positions on specific joints (corner of mouth, hand, arms).",
+    "Point-to-point distances (noted as not helping much)."
+  ],
+  "models": [
+    "Transformer",
+    "FFN encoder"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "tensorflow",
+    "onnx",
+    "tflite"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensemble of 3 transformer models trained from scratch with different input subsets for diversity.",
+  "insights": [
+    "Sequence cutout was the most important augmentation for preventing overfitting.",
+    "Min-max normalization per body part outperformed mean/std normalization.",
+    "Forward-filling NaNs was critical when computing time-shift delta features.",
+    "Channel-wise normalization across the entire sequence provided a significant score lift.",
+    "Casting the PyTorch model to half().float() before ONNX conversion improved TFLite inference speed."
+  ],
+  "critical_findings": [
+    "Point-to-point distances provided negligible gains despite being engineered.",
+    "Converting the base transformer via ONNX to TF was a mistake; rewriting the encoder in TF would have been better.",
+    "Initial channel-wise normalization caused submission score drops, indicating environment or framework-specific behavior that required careful debugging."
+  ],
+  "what_did_not_work": [
+    "Mixup on embeddings worked but required finetuning on non-mixup data.",
+    "CNNs with mixup on raw points failed due to incorrect normalization.",
+    "CNNs with an FFN encoder worked well but were too slow for inference.",
+    "Quantizing the PyTorch model did not increase inference speed."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/AlexanderLutsenko/nobuco",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/MPolaris/onnx2tflite",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/asl-signs/discussion/406411"
+}

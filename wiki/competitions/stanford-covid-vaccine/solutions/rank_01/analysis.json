@@ -1,0 +1,70 @@
+{
+  "summary": "The author achieved first place by focusing primarily on data preprocessing, sample weighting, and a carefully controlled pseudo-labeling strategy rather than novel architecture design. Key innovations included replacing the SN_filter with error-based NaN masking, deriving sample weights from edit-distance clustering, and implementing a cyclic pseudo-labeling pipeline on both the private test set and a randomly generated dataset. A \"save and load\" checkpoint mechanism was used to prevent pseudo-labeling from degrading validation scores, while model diversity and correlation were prioritized over feature/model selection to avoid overfitting to the public leaderboard.",
+  "extensive_summary": "## Data Preprocessing & Weighting\nThe author replaced the standard SN_filter by assigning NaN values to individual positions with large errors (error > 10 and value/error < 1.5) and modified the loss function to ignore NaN targets, preserving significantly more data. Sample weights were derived by calculating edit distance between sequences, clustering them, and assigning weights proportional to `1/sqrt(count_in_cluster)`. Additional weighting favored sequences closer to the private dataset and applied column weights `[0.3,0.3,0.3,0.05,0.05]` to prioritize scored columns.\n\n## Data Augmentation\nTraining and inference utilized sequence reversal, enhanced by encoding start and end positions. Targets were randomly perturbed proportionally to their measurement error or prediction STD. External augmented data from @its7171's arnie kernel was also incorporated to increase diversity.\n\n## Features\nBeyond standard bpp/pairing features, the author engineered a distance matrix for distance embedding, calculated either as raw position difference or iteratively adjusted for primary pairs. Features tracking the distance to the closest paired and unpaired positions were added, noted as highly effective for simpler models but potentially detrimental to complex attention-based architectures.\n\n## Pseudo-Labeling Strategy\nPseudo-labeling was applied to the private test set (restricted to the first 91 positions due to higher variance in positions 91-130) and a randomly generated dataset (length 130). Training alternated between train and pseudo-label sections. A \"save and load\" checkpoint strategy was implemented to revert weights if validation scores dropped by >20 bps during pseudo-labeling phases. Similar NaN masking and target perturbation were applied to pseudo-labels based on prediction STD.\n\n## Architecture & Ensembling\nThe architecture merged a GRU baseline with an ae+gnn framework, adding a GRU layer before the final dense layer. Recognizing that pseudo-labeling leaked fold information and made CV unreliable, the author avoided feature/model picking and instead clustered models by correlation. Final predictions were aggregated via simple mean within each cluster, with weights assigned based on intuition about model clusters.",
+  "rank": 1,
+  "competition_flow": "Raw sequence data was preprocessed with error-based NaN masking and clustering-derived sample weights, fed into a GRU-merged architecture with distance embeddings, trained cyclically with pseudo-labels from the private test and a random dataset, and finally aggregated via clustering-based weighted ensembling.",
+  "data_reading": [],
+  "data_processing": [
+    "Replaced SN_filter with NaN masking for high-error positions (error>10, value/error<1.5)",
+    "Calculated edit distance for clustering to derive sample weights proportional to 1/sqrt(count_in_cluster)",
+    "Applied column weights [0.3,0.3,0.3,0.05,0.05]",
+    "Reversed sequences at train and test time with start/end encoding",
+    "Applied random target perturbations proportional to error/STD",
+    "Incorporated external arnie-augmented data for diversity"
+  ],
+  "features_engineering": [
+    "Distance matrix for distance embedding (raw position difference or adjusted for primary pairs iteratively)",
+    "Distance to closest paired position",
+    "Distance to closest unpaired position",
+    "Standard bpp/pairing based features"
+  ],
+  "models": [
+    "GRU",
+    "ae+gnn",
+    "CNN",
+    "dense"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Models were clustered based on correlation, and predictions were aggregated via simple mean within each cluster with weights assigned based on intuition about each cluster.",
+  "insights": [
+    "Pseudo-labeling the private test set contributed at least 80 bps to the final score.",
+    "Using a \"save and load\" checkpoint mechanism prevents pseudo-labeling from degrading validation scores during later training stages.",
+    "Prioritizing model diversity and correlation over feature/model selection is crucial when pseudo-labeling leaks make cross-validation unreliable.",
+    "Pseudo-labeling a randomly generated dataset alongside the private test set significantly improves final blending diversity."
+  ],
+  "critical_findings": [
+    "Positions 91-130 in the test set exhibited much higher prediction variance than earlier positions, suggesting they are less stable or handled differently by the scoring system.",
+    "Distance features to closest paired/unpaired positions are highly effective for simple models but may actually deteriorate performance in complex models by preventing attention layers from learning them.",
+    "Using blending predictions as pseudo-labels introduces fold leakage, rendering cross-validation untrustworthy and making the public leaderboard the only reliable validation metric."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling the private dataset and positions 68-107 of the train set initially did not work and showed higher variance, prompting a shift to using only the first 91 positions."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "GRU baseline",
+      "url": "https://www.kaggle.com/xhlulu/openvaccine-simple-gru-model"
+    },
+    {
+      "description": "NFL distance embedding discussion",
+      "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119430"
+    },
+    {
+      "description": "AE+GNN kernel",
+      "url": "https://www.kaggle.com/mrkmakr/covid-ae-pretrain-gnn-attn-cnn"
+    },
+    {
+      "description": "Arnie augmentation data",
+      "url": "https://www.kaggle.com/its7171/how-to-generate-augmentation-data"
+    },
+    {
+      "description": "Arnie predicted loop type",
+      "url": "https://www.kaggle.com/its7171/how-to-generate-predicted-loop-type"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stanford-covid-vaccine/discussion/189620"
+}

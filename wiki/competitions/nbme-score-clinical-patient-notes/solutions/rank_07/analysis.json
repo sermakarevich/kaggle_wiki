@@ -1,0 +1,42 @@
+{
+  "summary": "The authors achieved 7th place by shifting from a baseline sequence labeling approach to a multi-class classification pipeline that treats each `pn_num` text as an independent sample. They leveraged pseudo-labeling on unlabeled data to augment the small training set and implemented a custom post-processing step to fix boundary mismatches where predictions missed characters not preceded by a space. This architectural shift drastically reduced inference time to approximately 10 minutes while maintaining high cross-validation and leaderboard scores.",
+  "extensive_summary": "## Baseline & Model Selection\nThe solution initially relied on a baseline notebook using sequence labeling models. The team experimented with several transformer architectures, specifically `deberta-v3-large`, `deberta-large`, `roberta-large`, and `deberta-v2-xlarge`. Before fine-tuning on the labeled data, all models were pretrained on unlabeled data, which provided a measurable boost to both cross-validation (+~0.005) and leaderboard scores.\n\n## Pseudo-Labeling Strategy\nTo expand the training dataset, the authors implemented a pseudo-labeling (PL) pipeline based on ensembling the aforementioned models. To prevent cross-validation leakage, pseudo-labels were generated using a single fold. During training, they randomly sampled 100k pseudo-labeled samples per epoch and combined them with the original training data. This approach helped mitigate the small size of the original training set, which only contained 1000 `pn_num` samples.\n\n## Post-Processing & Boundary Correction\nBad case analysis revealed a systematic mismatch where predicted spans failed to capture characters that did not begin with a space. The authors modified the post-processing logic to adjust the minimum start index (`min_r`) backward by one character when the preceding character in the text was not a space. This targeted fix improved both CV (+0.001~0.002) and LB (+0.001).\n\n## New Multi-Class Pipeline\nRecognizing that the baseline ignored feature relationships within the same `case num`, the team designed a new pipeline framing the task as a multi-class classification problem with a 143-class classification head. Each `pn_num` text was treated as an independent sample. This architectural shift drastically reduced inference time to approximately 10 minutes for `deberta-v3-large` across 5 folds and ~15 minutes for `deberta-v2-xlarge`. The final submission was constructed from an 8-model ensemble, prioritizing cross-validation scores over leaderboard metrics due to observed high leaderboard variance.",
+  "rank": 7,
+  "competition_flow": "Raw text data was processed into `pn_num` samples, pretrained on unlabeled data, augmented with pseudo-labels, fine-tuned using a multi-class classification head, post-processed with boundary corrections, and finally ensembled across 8 models for submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "deberta-v3-large",
+    "deberta-large",
+    "roberta-large",
+    "deberta-v2-xlarge"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission was constructed from an 8-model ensemble, with model selection prioritizing cross-validation scores over leaderboard metrics due to high leaderboard variance.",
+  "insights": [
+    "Pretraining models on unlabeled data before fine-tuning improves both CV and LB scores.",
+    "Treating each `pn_num` text as an independent sample in a multi-class classification pipeline significantly reduces inference time while maintaining performance.",
+    "Prioritizing cross-validation scores over leaderboard metrics is crucial when leaderboard variance is high."
+  ],
+  "critical_findings": [
+    "Predictions systematically missed characters that did not begin with a space, requiring a backward boundary adjustment in post-processing.",
+    "The original training dataset was extremely small (only 1000 `pn_num` samples), necessitating pseudo-labeling to stabilize training."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline notebook reference",
+      "url": "https://www.kaggle.com/code/yasufuminakama/nbme-deberta-base-baseline-train"
+    },
+    {
+      "description": "Pseudo-labeling discussion thread",
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/315321"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322829"
+}

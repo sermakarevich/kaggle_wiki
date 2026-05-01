@@ -1,0 +1,112 @@
+{
+  "summary": "The authors developed a 15-model U-Net ensemble for ink detection on ancient scroll fragments, utilizing an IR-CSN 3D encoder with simple mean pooling bridged to a 2D decoder. They optimized input representation by standardizing on 24 slices and concatenating overlapping temporal voxels to better leverage pretrained weights. The pipeline combined multi-resolution patch cropping (224x224 to 640x640) with varying strides, training both ResNet-50 and ResNet-152 backbones, and aggregating predictions via a fixed 0.5 threshold. Key insights centered on balancing patch size for sample count versus character context, and recognizing that lightweight decoders and specific fold splits significantly impacted validation reliability.",
+  "extensive_summary": "## Approach & Architecture\nThe final solution relies on a 15-model U-Net ensemble. The encoder is an IR-CSN-R50 or R152 3D network, with simple mean pooling bridging the 3D features to a 2D decoder. The decoder architecture is lightweight, starting with 256 channels, adapted from an external reference. The team initially experimented with 2D and pure 3D models but found the 2.5D approach (3D encoder + 2D decoder) most effective.\n\n## Data Preparation & Input Strategy\nThe team processed 3D voxel data from ancient scroll fragments. They standardized on 24 slices per input and constructed overlapping voxels along the temporal dimension using start indices [0, 2, 4]. This concatenation strategy effectively expanded the pretrained first convolution weights, boosting cross-validation scores. For training, they cropped patches at multiple resolutions (224x224, 384x384, 576x576, and 640x640) with corresponding strides to balance sample quantity and contextual character coverage. Input pixels were normalized, and all-zero voxels were filtered out.\n\n## Training & Validation\nValidation was refined by splitting fragment 2 into three sub-fragments, revealing that fold 2 consistently correlated with high public leaderboard scores. Training utilized the AdamW optimizer with an OneCycle scheduler, EMA, and gradient accumulation/DDP for larger patches. Augmentations included ShiftScaleRotate (180\u00b0 rotation limit), mixup, and cutmix (with cutout disabled during cutmix). Loss functions combined BCE and hard dice loss with dynamic weighting.\n\n## Inference & Ensembling\nInference employed multi-size cropping with smaller strides than training. The final submission aggregated 15 models across different resolutions and backbones (R50/R152) without TTA, applying a uniform 0.5 threshold. The team noted that rotation TTA offered diminishing returns when large-resolution models were included, and that overfitting could occur quickly with very large patches (e.g., 864x864).",
+  "rank": 3,
+  "competition_flow": "Raw 3D fragment voxels are sliced, concatenated into overlapping temporal inputs, cropped into multi-resolution patches, processed through a 2.5D U-Net ensemble (R50/R152), and aggregated with a 0.5 threshold for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalized pixels",
+    "Filtered out all-zero inputs",
+    "Standardized to 24 slices per voxel",
+    "Concatenated overlapping temporal voxels with start indices [0, 2, 4]",
+    "Multi-resolution patch cropping (224x224, 384x384, 576x576, 640x640) with varying strides",
+    "ShiftScaleRotate augmentation (rotate_limit=180)",
+    "Mixup and cutmix (cutout disabled when using cutmix)",
+    "4-rotation TTA (later dropped for large-resolution models)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net",
+    "IR-CSN-R50",
+    "IR-CSN-R152"
+  ],
+  "frameworks_used": [
+    "openmmlab"
+  ],
+  "loss_functions": [
+    "BCE",
+    "hard dice loss"
+  ],
+  "cv_strategy": "Split fragment 2 into 3 sub-fragments for local validation (5 folds total); originally used the 3 raw fragments.",
+  "ensembling": "Final submission is a 15-model U-Net ensemble across 224x224, 384x384, 576x576, and 640x640 patch sizes (R50/R152 backbones), aggregated without TTA using a fixed 0.5 threshold.",
+  "insights": [
+    "Smaller patches yield more training samples but miss character context, while larger patches risk overfitting, necessitating a 500-700px trade-off.",
+    "Overlapping temporal voxels effectively leverage pretrained 3D encoder weights by allowing the model to choose optimal z-locations.",
+    "Lightweight decoders are sufficient; decoder channel depth is less critical than encoder choice and input resolution.",
+    "Fold 2 consistently correlates with high public leaderboard scores, highlighting the importance of validation split design."
+  ],
+  "critical_findings": [
+    "Fold 2 initially scored worst locally but consistently yielded the highest public leaderboard scores across experiments.",
+    "Rotation TTA provides minimal performance gains when large-resolution models are included in the ensemble."
+  ],
+  "what_did_not_work": [
+    "2D models",
+    "pure 3D models",
+    "stacked unet which use 2d denoiser",
+    "training a 3d denoiser",
+    "classification branch for stronger supervision",
+    "add maxpooling and conv layers between encoder and decoder"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/traptinblur/VCID_2023_3rd_place_code",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/selimsef/xview3_solution",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Vesuvius Challenge - 3D ResNet Training",
+      "url": "https://www.kaggle.com/code/samfc10/vesuvius-challenge-3d-resnet-training"
+    },
+    {
+      "description": "2.5d segmentaion baseline",
+      "url": "https://www.kaggle.com/code/tanakar/2-5d-segmentaion-baseline-training/comments"
+    },
+    {
+      "description": "Fragment 2 split discussion",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/398329#2201953"
+    },
+    {
+      "description": "Slice selection discussion",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/401667"
+    },
+    {
+      "description": "Slice count discussion",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/403348#2235071"
+    },
+    {
+      "description": "Multi-size cropping reference",
+      "url": "https://www.kaggle.com/competitions/uw-madison-gi-tract-image-segmentation/discussion/337468"
+    },
+    {
+      "description": "Backbone reference",
+      "url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/364837"
+    },
+    {
+      "description": "Backbone reference",
+      "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391667"
+    },
+    {
+      "description": "Pretrained weight alignment discussion",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/395676#219236"
+    },
+    {
+      "description": "Rotation limit discussion",
+      "url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/407972#2302894"
+    },
+    {
+      "description": "3D ResNet baseline inference",
+      "url": "https://www.kaggle.com/code/yoyobar/3d-resnet-baseline-inference"
+    },
+    {
+      "description": "3rd place inference code",
+      "url": "https://www.kaggle.com/code/traptinblur/3rd-place-ensemble-576-8-384-6-224-8/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417536"
+}

@@ -1,0 +1,64 @@
+{
+  "summary": "The author initially experimented with a transformer architecture but discovered that data handling and ensembling were more impactful than model complexity, leading to a switch to lightweight Conv1D multilayer models. Key technical choices included rigorous reference-point normalization, hard augmentations (global transforms, part combinations, CutMix), and tailored TTA strategies that accounted for sequence length and hand presence. Collaboration introduced two transformer variants with motion embeddings and specific preprocessing pipelines. The final submission combined six Conv1D models and two transformers, leveraging extensive ensembling and TTA to secure 3rd place.",
+  "extensive_summary": "## Architecture & Framework\nThe author pivoted from complex transformers to lightweight **conv1d multilayer models** built in **Keras** using native **TFLite layers** like `DepthwiseConv1D`. The typical architecture stacked `Conv1D`, `DepthwiseConv1D`, `BatchNormalization`, `MaxPool1D`, and `GlobalAvgPool1D` layers, followed by dense layers with dropout, outputting a 250-class softmax. Two **Transformer models** were later integrated: one learning separate embeddings per body part, and another learning a single embedding for the whole xyz sequence.\n\n## Data Handling & Normalization\nRaw coordinate data was normalized using specific reference points (`ref = coords[:, [500, 501, 512, 513, 159, 386, 13,]]`) while explicitly ignoring the depth dimension. NaN values were filled with 0.0. Instead of discarding frames without hands, the presence of a hand was factored directly into the TTA strategy. Input sequences were standardized to 32 frames for most models, with one variant using 96 frames.\n\n## Augmentation & TTA\nTraining relied on aggressive, hard augmentations: global rotation/shift/scale, random point shifts, part combinations (e.g., swapping hands from one sample with lips from another sharing the same label), and CutMix (0.7 label for hand regions, 0.3 for others). Time-based augmentations randomly selected or dropped frames with affine transforms. TTA strategies varied per model, applying random left/right padding for short sequences, probabilistic frame dropping for long sequences based on hand presence, and mirroring coordinates when the left hand dominated. Different models ingested different point combinations (hands, lips, eyes, pose).\n\n## Collaboration & Final Pipeline\nA collaborator contributed transformer improvements, including motion embeddings calculated from $(d_x, d_y, \\sqrt{(d_x)^2+(d_y)^2})_t$ where $(d_x, d_y)_t = xyz_t - xyz_{t-1}$, concatenated with xyz embeddings. Training used AdamW, learning rate 1e-3, 100 epochs, LateDropout 0.2-0.3, and Label Smoothing 0.5. The final submission combined six Conv1D models with TTA and two transformer variants, achieving 3rd place through systematic ensembling and robust data-centric engineering.",
+  "rank": 3,
+  "competition_flow": "Raw coordinate sequences are normalized using reference points, heavily augmented (global, temporal, part-based, CutMix), fed into lightweight Conv1D and transformer models with motion embeddings, and combined via ensembling with tailored TTA to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalization using reference points `ref = coords[:, [500, 501, 512, 513, 159, 386, 13,]]` while ignoring depth dimension.",
+    "Filling NaN values with 0.0.",
+    "Global augmentation: rotation (-10,10), shift (-0.1,0.1), scale (0.8,1.2), shear (-1.0,1.0), flip.",
+    "Random small shifts added to every point.",
+    "Part combinations: swapping body parts (e.g., hand from one sample + lips from another with same label).",
+    "CutMix: combining parts from different classes with label values 0.7 (hand) and 0.3 (others).",
+    "Time-based augmentation: random frame selection (1-8) with affine transforms, random frame dropping (filled with 0.0).",
+    "TTA: random left/right padding for short sequences, probabilistic frame dropping for long sequences based on hand presence, mirroring coordinates for left-hand dominance, varying point combinations across models.",
+    "Sequence length standardized to 32 frames (96 for one model)."
+  ],
+  "features_engineering": [
+    "Motion embedding calculated from $(d_x, d_y, \\sqrt{(d_x)^2+(d_y)^2})_t$ sequence where $(d_x, d_y)_t = xyz_t - xyz_{t-1}$, concatenated with xyz embedding."
+  ],
+  "models": [
+    "conv1d multilayer models",
+    "DepthwiseConv1D",
+    "Transformer models (two variants: separate embeddings per part vs. single embedding for whole xyz sequence)"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "TFLite layers",
+    "AdamW"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Six conv1d models with TTA combined with two transformers gave us third place in this competition.",
+  "insights": [
+    "Architecture complexity matters less than proper data handling and ensembling.",
+    "Hard augmentations, particularly part combinations and CutMix, significantly boost scores.",
+    "Incorporating motion embeddings improves transformer performance.",
+    "TTA strategies must be tailored to sequence length and hand presence."
+  ],
+  "critical_findings": [
+    "Using synthetic 3D hand data for preprocessing was attempted but abandoned due to time constraints.",
+    "Training on additional data (WLASL) gave a small local CV increase (~0.005-0.007) but was abandoned for LB submissions.",
+    "Not throwing away frames without hands but accounting for hand presence during TTA was a deliberate choice."
+  ],
+  "what_did_not_work": [
+    "Synthetic data generation script for 3D hand points to predict inner parameters and preprocess data (abandoned due to time).",
+    "Training on additional WLASL data (abandoned for LB submissions)."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "TEPP1de1.pdf",
+      "url": "https://upcommons.upc.edu/bitstream/handle/2117/94313/TEPP1de1.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Public notebook referenced for transformer training and data processing",
+      "url": "https://www.kaggle.com/code/markwijkhuizen/gislr-tf-data-processing-transformer-training"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/asl-signs/discussion/406568"
+}

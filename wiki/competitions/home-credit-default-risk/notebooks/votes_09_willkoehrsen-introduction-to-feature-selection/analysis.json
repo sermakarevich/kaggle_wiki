@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a systematic feature selection pipeline for a tabular dataset, reducing 1,465 manually engineered features down to 536 (and optionally 342) using correlation filtering, missing value thresholds, and LightGBM-based importance scoring. It shows that aggressive dimensionality reduction can maintain or slightly improve public leaderboard AUC while significantly decreasing training time and improving model interpretability. Readers should learn how to safely align train/test splits, prevent identifier-based leakage, and implement iterative feature importance removal without data leakage. The notebook also contrasts model-driven selection with linear dimensionality reduction techniques like PCA, highlighting their trade-offs in tabular contexts.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads pre-engineered tabular features, applies correlation and missing value filtering, uses LightGBM importances to iteratively remove irrelevant variables, and evaluates the reduced feature sets via 5-fold cross-validation to generate leaderboard submissions.",
+  "data_reading": [
+    "Reads pre-engineered CSV files (train_bureau_raw.csv, train_previous_raw.csv, etc.) using pd.read_csv.",
+    "Merges bureau and previous loan dataframes on the unique client identifier SK_ID_CURR.",
+    "One-hot encodes categorical columns using pd.get_dummies and aligns train/test columns via pd.DataFrame.align to prevent shape mismatches."
+  ],
+  "data_processing": [
+    "Drops columns derived from unique identifiers (SK_ID_CURR, SK_ID_BUREAU, SK_ID_PREV) to prevent data leakage.",
+    "Removes features with greater than 75% missing values across train or test sets.",
+    "Handles missing values natively within LightGBM (no explicit imputation for the final model).",
+    "Aligns train and test feature columns using inner join to ensure identical feature spaces."
+  ],
+  "features_engineering": [
+    "Removes highly collinear features using a Pearson correlation threshold of 0.9.",
+    "Drops features with >75% missing values.",
+    "Removes zero-importance features identified via LightGBM (averaged over two random states).",
+    "Optionally retains only features contributing to 95% cumulative importance."
+  ],
+  "models": [
+    "LightGBM (LGBMClassifier)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "AUC (explicit evaluation metric); binary cross-entropy (implicit via objective='binary')"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=False, random_state=50)",
+  "ensembling": "",
+  "insights": [
+    "Aggressive feature reduction from 1,465 to 536 features maintains public leaderboard performance while speeding up training and improving interpretability.",
+    "Iteratively removing zero-importance features and applying cumulative importance thresholds provides a practical, model-driven approach to dimensionality reduction.",
+    "Linear dimensionality reduction techniques like PCA obscure feature interpretability and do not guarantee improved classifier performance on tabular data."
+  ],
+  "critical_findings": [
+    "Features accidentally derived from unique identifiers like SK_ID_CURR can cause severe data leakage if not explicitly filtered during manual engineering.",
+    "Removing highly correlated pairs and high-missingness columns significantly reduces dimensionality without harming generalization performance."
+  ],
+  "what_did_not_work": [
+    "Applying PCA to this dataset did not improve classifier accuracy despite capturing most variance, as PCA ignores label information and obscures physical feature meaning."
+  ],
+  "source_url": "https://www.kaggle.com/code/willkoehrsen/introduction-to-feature-selection",
+  "votes": 835
+}

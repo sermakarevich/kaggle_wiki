@@ -1,0 +1,77 @@
+{
+  "summary": "The author secured 1st place by tackling zero-shot Bengali grapheme recognition through a three-stage pipeline: an out-of-distribution (OOD) detector to filter unseen classes, a classifier for known graphemes, and a CycleGAN-based generator to synthesize unseen characters from TTF fonts. Instead of predicting individual components, the approach maps grapheme roots, vowel diacritics, and consonant diacritics into a unified label space. Synthetic data is generated using Pillow and raqm, then translated to handwritten style via a modified CycleGAN that incorporates a fixed pre-trained font classifier as a discriminator. This strategy effectively bridges the domain gap between synthetic fonts and real handwriting, enabling robust zero-shot generalization.",
+  "extensive_summary": "## Problem Formulation & Label Mapping\nThe competition requires predicting Bengali characters composed of grapheme roots, vowel diacritics, and consonant diacritics. Rather than predicting components independently, the author maps all 14,784 possible combinations into a single grapheme string using a custom `label_to_grapheme` function. This unified label space drives the entire pipeline.\n\n## Three-Model Architecture\nThe solution splits the task into three distinct models. First, an OOD detection model (EfficientNet-b7) outputs independent confidences for 1,295 classes to distinguish seen from unseen inputs. Second, a seen-class classifier (EfficientNet-b7) handles the 1,295 training classes using SoftmaxCrossEntropy. Third, an unseen-class model generates synthetic data from TTF fonts and translates it to handwritten style using a modified CycleGAN.\n\n## Synthetic Data & CycleGAN Training\nSynthetic images are drawn using Pillow and raqm at four font sizes (84, 96, 108, 120). A pre-trained font classifier (EfficientNet-b0) is frozen and used as a feature extractor in the CycleGAN discriminator. The generator is trained with a custom loss combining consistency loss (lambda_consistency=10) and a supervised classification loss from the font classifier (lambda_cls=1.0\u20135.0). This forces the generated images to align with the synthetic domain while preserving class identity.\n\n## Training Details & Critical Observations\nAll models use AdamW with a warmup linear decay scheduler. The OOD and seen models skip resizing/cropping, while the CycleGAN pipeline resizes to 224x224 with random affine, rotation, and cropping augmentations. A key finding is that increasing lambda_cls to 4.0 significantly improved unseen class generalization, even though the generated images became visually unnatural. The author also notes that the initial validation split accidentally created non-existent grapheme root classes, but the model remained robust enough to yield valid local CV scores. Final submissions ensembled two models trained on different TTF fonts (Kalpurush and NikoshLightBan).",
+  "rank": 1,
+  "competition_flow": "Raw Bengali character images are loaded and mapped to a unified grapheme label space, then processed through an OOD detector, a seen-class classifier, and a CycleGAN-based unseen-class synthesizer, with final predictions ensembled across two TTF-trained models.",
+  "data_reading": [
+    "pd.read_csv('../input/bengaliai-cv19/class_map.csv') to extract component types and map them to labels; standard Kaggle CSV/image inputs."
+  ],
+  "data_processing": [
+    "AutoAugment (SVHN policy), random affine, random rotate, random crop, cutout (pre-training only), resize to 224x224 (for pre-training/CycleGAN), no resize/crop for OOD/seen models. Synthetic data generation via Pillow and raqm at four sizes (84, 96, 108, 120)."
+  ],
+  "features_engineering": [
+    "Custom `label_to_grapheme` function that combines grapheme_root, vowel_diacritic, and consonant_diacritic indices into a single Bengali script string based on component ordering rules."
+  ],
+  "models": [
+    "EfficientNet-b7",
+    "EfficientNet-b0",
+    "CycleGAN",
+    "Font Classifier",
+    "OOD Detection Model",
+    "Seen Class Classifier"
+  ],
+  "frameworks_used": [
+    "torch",
+    "pandas",
+    "Pillow",
+    "raqm"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "SoftmaxCrossEntropy",
+    "CycleGAN loss",
+    "Consistency Loss",
+    "Supervised classification loss (lambda_cls)",
+    "OHEM"
+  ],
+  "cv_strategy": "Single fold with random 9:1 split for seen model; OOD model uses 1:0 split; local CV computed as macro average recall excluding non-existent grapheme root classes.",
+  "ensembling": "Ensembled inference from two CycleGAN models trained on different TTF fonts (Kalpurush and NikoshLightBan) at submission time.",
+  "insights": [
+    "Splitting zero-shot recognition into OOD detection, seen-class classification, and domain translation allows effective handling of unseen grapheme combinations.",
+    "Freezing a pre-trained font classifier and using it as a discriminator in CycleGAN successfully bridges the synthetic-to-handwritten domain gap.",
+    "Tuning the supervised consistency loss (lambda_cls) is critical for generalization, even when it degrades visual fidelity of generated images."
+  ],
+  "critical_findings": [
+    "Increasing lambda_cls to 4.0 improved unseen class generalization despite making the generated images visually unnatural.",
+    "The initial validation split accidentally created non-existent grapheme root classes, yet the model still produced valid local CV scores, indicating robustness to label distribution mismatches."
+  ],
+  "what_did_not_work": [
+    "Splitting the training data randomly without verifying valid grapheme root class overlap created non-existent classes in the validation set, breaking proper evaluation."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/DeepVoltaire/AutoAugment",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Font image classifier training code",
+      "url": "https://www.kaggle.com/linshokaku/cyclegan-classifier"
+    },
+    {
+      "description": "Training code for a generator that converts a handwritten image to a font image",
+      "url": "https://www.kaggle.com/linshokaku/cyclegan-training"
+    },
+    {
+      "description": "Submission code",
+      "url": "https://www.kaggle.com/linshokaku/cyclegan-submission"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/135984"
+}

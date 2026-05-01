@@ -1,0 +1,64 @@
+{
+  "summary": "The author secured 3rd place in the LLM 20 Questions competition by deploying two complementary agents: an active \"Alpha\" using alphabetical bisection over a curated 60k keyword vocabulary, and a passive \"Omega\" utilizing an offline policy with entropy minimization and Bayesian probability updates. A regex handler and Llama 3 8b-instruct served as fallbacks for edge cases and answer generation. Key technical decisions centered on vocabulary curation, handling plural/singular forms, estimating question reliability, and iteratively extending the search space when the vocabulary was exhausted. The author notes that a missed ranking step for keyword guessing was the solution's biggest flaw.",
+  "extensive_summary": "### The Answerer & Fallbacks\nThe solution employs a tiered response system. A regex handler catches common patterns like \"first letter\" or \"end with\". Unmatched questions fall to a vanilla HuggingFace Llama 3 8b-instruct model, prompted with a simple system prompt and a 6-shot user prompt. Temperature was minimized to force strict \"yes\"/\"no\" outputs within timing constraints. Minor prompt variations were used for \"keyword\" vs \"it\" phrasing, though unmeasured.\n\n### Alpha Agent: Alphabetical Bisection\nThe Alpha agent drives the primary search using alphabetical bisection. Its vocabulary contains 60,008 keywords compiled from LLM-generated lists, two prior academic papers, public wordlists, marketplace data, and ChatGPT-generated categories. Normalization was handled via the `inflect` package to manage plurals and compound words. The author discovered that keeping both singular and plural forms in the vocabulary was actually detrimental for Alpha, as alphabetical bisection treats them as distinct, whereas Omega benefits from cleaning them. A source-quality ranking was computed for each keyword but was never implemented, which the author identifies as the biggest flaw; applying it would have reduced the average search depth by ~2.3 rounds. When the vocabulary is exhausted, an extension pipeline uses LLMs to generate candidates within the remaining bounds, iteratively narrowing prefixes until a guess is made.\n\n### Omega Agent: Offline Policy\nThe Omega agent operates on a fixed knowledge base of ~95 questions and ~5,294 keywords, annotated with a \"degree of truth\" (0.0\u20131.0) rather than binary answers. Question selection minimizes entropy over the keyword probability distribution, while updates follow a Bayesian formula incorporating a \"question reliability\" (QR) metric. QR was estimated by comparing Llama 3's degree-of-truth outputs against Llama 3.1's binary answers, using mean absolute error inversely. This allows the agent to ask semantically broad questions (e.g., initial letter queries) while still converging efficiently. After 16 rounds, if the keyword remains unguessed, Llama 3 acts as a fallback guesser, though this only succeeded in ~10% of self-play cases.",
+  "rank": 3,
+  "competition_flow": "Curated a 60k keyword vocabulary and built two priority agents (Alpha for alphabetical bisection, Omega for entropy-minimized Bayesian updates) with regex and Llama 3 fallbacks to iteratively narrow down secret keywords and submit guesses.",
+  "data_reading": [],
+  "data_processing": [
+    "Compiled vocabulary from multiple sources, normalized plurals/case/punctuation using the inflect package, computed source-based quality rankings for keywords, and estimated question reliability via MAE between Llama 3 and Llama 3.1 outputs."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Llama 3 8b-instruct",
+    "Llama 3.1",
+    "Phi3",
+    "Gemma 2b",
+    "Gemma 7b"
+  ],
+  "frameworks_used": [
+    "HuggingFace",
+    "inflect"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Two agents (Alpha and Omega) were deployed in a priority pipeline rather than traditional model ensembling, with Llama 3 serving as both the answerer and a fallback guesser after 16 rounds.",
+  "insights": [
+    "Alphabetical bisection is highly effective and often overlooked, but requires careful vocabulary curation to avoid pitfalls like plural/singular mismatches.",
+    "Incorporating a \"degree of truth\" and \"question reliability\" into Bayesian updates allows robust convergence even with semantically broad or noisy questions.",
+    "LLMs struggle with direct letter completion tasks but can be guided iteratively by narrowing prefixes and leveraging commonness scores."
+  ],
+  "critical_findings": [
+    "Keeping both singular and plural forms in the Alpha vocabulary actively harms performance because alphabetical bisection treats them as disjoint sets.",
+    "The biggest scoring flaw was forgetting to implement the pre-computed keyword ranking for guesses, which would have reduced the average search depth by over two rounds.",
+    "Question reliability estimation via MAE between a degree-of-truth model and a binary model provides a practical, model-agnostic way to weight Bayesian updates."
+  ],
+  "what_did_not_work": [
+    "Using Llama to normalize plurals and compound words was slow and ineffective compared to the inflect package.",
+    "Asking questions directly via Llama for the Omega agent produced erratic outputs that couldn't be used for probability updates.",
+    "Relying on Llama 3 as a fallback guesser after 16 rounds only succeeded in roughly 10% of games."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Probing the Multi-turn Planning Capabilities of LLMs via 20 Question Games",
+      "url": "https://arxiv.org/abs/2310.01468",
+      "arxiv_id": "2310.01468"
+    },
+    {
+      "title": "ChatGPT\u2019s Information Seeking Strategy: Insights from the 20-Questions Game",
+      "url": "https://aclanthology.org/2023.inlg-1.17/",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion post about alphabetical bisection controversy",
+      "url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/511343#2866948"
+    },
+    {
+      "description": "Notebook describing offline policy questioner agent",
+      "url": "https://www.kaggle.com/code/khahuras/offline-policy-questioner-agent"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/531387"
+}

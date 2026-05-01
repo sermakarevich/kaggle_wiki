@@ -1,0 +1,91 @@
+{
+  "summary": "Team LAJMBURO achieved 8th place by building a stacking pipeline that combined five distinct level-1 feature sets trained with LightGBM, XGBoost, and Random Forest. They engineered extensive domain-specific features across order, path, datetime, numeric, and categorical columns, then stacked the level-1 predictions with a level-2 weighted ensemble. A custom thresholding and submission strategy was developed to mitigate cross-validation instability and prevent public leaderboard overfitting, ultimately securing a gold medal.",
+  "extensive_summary": "## Modeling & Architecture\nThe team employed a two-level stacking approach. Level-1 consisted of five separate datasets trained with LightGBM, XGBoost, and Random Forest (Neural Networks were initially tried but removed after failing to contribute to level-2). Each level-1 dataset combined different feature subsets, including raw numerics, timestamps, path-based aggregations, and unsupervised nearest neighbor distances. The level-2 stack ingested the 12 level-1 predictions alongside dataset 5 and duplicate-count features. Final level-2 predictions were generated using a weighted ensemble of 30% XGBoost gbtree and 70% Random Forest, with the weaker model receiving higher weight to improve generalization.\n\n## Feature Engineering & Processing\nFeature creation was highly domain-driven and computationally intensive. The pipeline included sorting features by max/min timestamps, calculating absolute and relative differences from path-based cluster means, and applying leave-one-out error rates. Path and station information were redefined using timestamps to maintain consistency, with entry/exit stations and one-hot encoded previous/next stations added. Datetime features leveraged kurtosis per line, lead/lag response rate statistics, and supervised decision tree split points to cluster numeric values by date thresholds. Time trends were removed from numeric data, and duplicate handling involved explicit count and position features.\n\n## Validation & Submission Strategy\nCross-validation relied on 5-fold splits. The team initially attempted to generate \"stable folds\" but reverted to their original folds after discovering that excessive stability harmed performance due to duplicate-related conditioning issues. To combat fold instability and public leaderboard overfitting, they built a custom submission creator that evaluated 10 different thresholding methods based on CV diagnostics (AUC, MCC, positive count, detection rate). A threshold multiplicand of 0.92 was applied to the CV threshold to prevent severe LB overfitting, and a leakage-free backup model was maintained as a fallback.\n\n## Team & Workflow\nThe decentralized team of 8 operated in a project-style workflow, balancing R and Python ecosystems. They utilized Laurae package for fast LightGBM CV, H2O for parallelized Random Forests, data.table for high-speed I/O, and AWS/GCP for compute scaling. The team emphasized rigorous internal diagnostics, knowledge sharing via markdown/Rmarkdown, and iterative feature testing to overcome conditioning bottlenecks when merging external feature sets.",
+  "rank": 8,
+  "competition_flow": "Raw data was processed through extensive path, datetime, and numeric feature engineering, fed into five level-1 datasets trained with LightGBM/XGBoost/RF, stacked via a weighted level-2 ensemble, and submitted using a custom thresholding script that tuned cutoffs based on CV diagnostics to prevent leaderboard overfitting.",
+  "data_reading": [],
+  "data_processing": [
+    "Duplicate handling via explicit count and position features",
+    "Path clustering with calculation of absolute and relative differences from cluster means",
+    "One-hot encoding of categorical station/line features",
+    "Removal of time trends from numeric data",
+    "Supervised decision tree thresholding to cluster numeric values by date groups",
+    "Feature shrinking via XGBoost to reduce dimensionality from ~4000 to ~120 features"
+  ],
+  "features_engineering": [
+    "Faron's magic features sorted by max/min time",
+    "Magic features sorted by numeric values",
+    "Same timestamps previous/next sample after sorting by tmax",
+    "Previous/next response for duplicates",
+    "Path redefinition based on timestamps for station consistency",
+    "Path-based absolute/relative differences from cluster means",
+    "Path-based error rate (leave-one-out)",
+    "Entry/exit station and previous/next station one-hot encoding",
+    "Timestamp per station/line/path and max-min aggregations",
+    "Kurtosis and kurtosis per line",
+    "Lead/lag response rate statistics after sorting by tmax, id, and numeric",
+    "Timestamp label-based density",
+    "Supervised decision tree split points for numeric thresholds"
+  ],
+  "models": [
+    "LightGBM",
+    "xgboost",
+    "Random Forest",
+    "Neural Networks"
+  ],
+  "frameworks_used": [
+    "LightGBM",
+    "xgboost",
+    "scikit-learn",
+    "Keras",
+    "H2O",
+    "data.table",
+    "Laurae package",
+    "R",
+    "Python"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation; original folds were retained over \"stable folds\" because excessive stability harmed performance due to duplicate-related conditioning issues.",
+  "ensembling": "Level-2 stack combined 12 level-1 predictions, dataset 5, and duplicate features, weighted as 30% XGBoost gbtree and 70% Random Forest; a threshold multiplicand of 0.92 was applied to CV thresholds to prevent LB overfitting, and a custom submission script tested 10 thresholding methods based on CV diagnostics.",
+  "insights": [
+    "Weighting the weaker model more heavily in a stack improves generalization.",
+    "Kurtosis per line emerged as a surprisingly strong feature despite its simplicity.",
+    "XGBoost can outperform LightGBM with proper tuning but consumes significantly more RAM and training time.",
+    "Fold instability heavily impacts thresholding, making custom CV diagnostics essential for reliable submissions.",
+    "A single LightGBM model can achieve 0.500+ LB in 10 minutes if features are well-chosen, though feature creation requires >16GB RAM."
+  ],
+  "critical_findings": [
+    "\"Too stable\" cross-validation folds actually degraded performance due to duplicates, while original folds with higher variance helped expose instability.",
+    "Merging external feature sets caused severe feature conditioning that stalled progress for 15 days until entirely new features were introduced.",
+    "Using the raw CV threshold caused public leaderboard overfitting, while applying a 0.92 multiplicand preserved the private score."
+  ],
+  "what_did_not_work": [
+    "Neural Networks were removed after failing to contribute to level-2 predictions.",
+    "Path-based error rate using a leave-one-out method did not improve the score.",
+    "Timestamp-based error rate using a leave-one-out method did not improve the score.",
+    "Numeric data after removing time trend did not improve the score.",
+    "Timestamp label-based density overfitted to the training data."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Microsoft/LightGBM",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/Laurae2/Laurae",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/dmlc/xgboost",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference to Alexey Noskov's House Prices kernel for context on his modeling capabilities.",
+      "url": "https://www.kaggle.com/apapiu/house-prices-advanced-regression-techniques/regularized-linear-models"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bosch-production-line-performance/discussion/25382"
+}

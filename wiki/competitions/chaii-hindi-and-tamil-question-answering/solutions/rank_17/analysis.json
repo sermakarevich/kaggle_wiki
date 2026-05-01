@@ -1,0 +1,99 @@
+{
+  "summary": "The author placed 17th by fine-tuning multilingual language models, notably introducing a MuRIL Large BigBird variant to efficiently handle long contexts. They pre-trained the model on multilingual MC4 sections using masked language modeling, extended position embeddings via tiling, and fine-tuned on multiple QA datasets. The final submission relied on a single model rather than a complex ensemble, though they developed a character-level logit averaging technique to combine predictions across different tokenizers. Key insights included the effectiveness of warm-starting from BERT-like checkpoints and the importance of pretraining data quality over quantity.",
+  "extensive_summary": "## Architecture and Pretraining\nThe core innovation was adapting the BigBird architecture for multilingual question answering. The author noticed that passage contexts were exceptionally long and researched architectures designed for long sequences without excessive compute, settling on BigBird. They warm-started the model from a MuRIL checkpoint, noting that only one module needed adjustment. To handle the extended sequence length (4096), they tiled the original position embeddings 8x, following the Longformer authors' approach. Pretraining was conducted for 150k steps on TPU v3-8 using Flax with a batch size of 1, using Masked Language Modeling on raw, uncleaned sections of the MC4 dataset (Tamil, Hindi, Telugu, Urdu, and English).\n\n## Fine-tuning and Validation\nFine-tuning was performed on SQuAD2, XQuAD, MLQA, TyDiQA (Telugu), and the Chaii dataset. Validation was strictly held on a stratified Chaii fold. The author trained multiple models across different folds: XLM-R (6 folds), MuRIL Large (6 folds), RemBERT (5 folds), and MuRIL Large BigBird (6 folds). RemBERT required TensorFlow and Kaggle TPUs due to GPU constraints, which the author leveraged to introduce model diversity.\n\n## Ensembling and Submission\nWhile the author initially planned to ensemble multiple models, they ultimately submitted a single 6-fold MuRIL BigBird Large model due to time constraints. They developed a character-level logit averaging strategy to bypass tokenizer misalignment: token logits were converted to character logits by averaging overlaps between sliding window sections, concatenated, and then averaged across models. This approach showed promise but was only partially implemented before the submission deadline.\n\n## Lessons and Failures\nThe author highlights that pretraining data quality heavily influences downstream performance; low-quality translated languages (Arabic, Persian, Bengali, Thai, Korean) degraded results, while English, German, Hindi, Telugu, and Tamil improved them. Several architectural and data strategies failed, including attention/conv layers at the end, concatenating start/end logits, test-time translation, monolingual models, and attempting to converge Splinter/FewShotQA or train a question-generating pseudolabeler with mt5.",
+  "rank": 17,
+  "competition_flow": "Pretrained multilingual models on MC4 sections using masked language modeling, fine-tuned them on multiple QA datasets, and combined predictions via character-level logit averaging for the final submission.",
+  "data_reading": [
+    "Raw text from MC4 and QA datasets loaded directly without explicit parsing details."
+  ],
+  "data_processing": [
+    "No cleaning applied to pretraining data.",
+    "Position embeddings tiled 8x to extend sequence length from 512 to 4096.",
+    "Planned passage splitting at ~10k characters based on length."
+  ],
+  "features_engineering": [],
+  "models": [
+    "XLM-R",
+    "MuRIL Large",
+    "RemBERT",
+    "MuRIL Large BigBird",
+    "BigBird",
+    "Splinter",
+    "FewShotQA",
+    "mt5"
+  ],
+  "frameworks_used": [
+    "Flax",
+    "Tensorflow"
+  ],
+  "loss_functions": [
+    "Masked Language Modeling (MLM)"
+  ],
+  "cv_strategy": "6 folds for XLM-R, MuRIL, and MuRIL BigBird; 5 folds for RemBERT. Stratified Chaii fold used for validation during fine-tuning.",
+  "ensembling": "Planned length-based passage splitting for model routing, but ultimately submitted a single MuRIL BigBird Large model while developing a character-level logit averaging method to combine predictions across different tokenizers.",
+  "insights": [
+    "BigBird and LongFormer architectures efficiently handle long contexts without excessive compute.",
+    "Warm-starting from BERT-like checkpoints significantly reduces pretraining steps.",
+    "Tiling position embeddings is a viable method for extending sequence length.",
+    "Character-level logit averaging enables ensembling models with different tokenizers.",
+    "Pretraining data quality matters more than quantity; only high-quality language sections improved performance."
+  ],
+  "critical_findings": [
+    "MuRIL weights load into BigBird with only one module mismatch.",
+    "Position embeddings must be tiled 8x to match the extended 4096 sequence length.",
+    "Pretraining on low-quality translated languages degraded performance, while English, German, Hindi, Telugu, and Tamil improved it."
+  ],
+  "what_did_not_work": [
+    "Attention heads or conv layers on the end",
+    "Concatenating start/end logits",
+    "Test-time translation and cross-lingual QA",
+    "Monolingual models",
+    "QA pretraining on poor-quality languages",
+    "Splinter and FewShotQA (convergence failure)",
+    "NaturalQuestions and TriviaQA (formatting and size issues)",
+    "Question-generating pseudolabeling with mt5"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/transformers",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/oriram/splinter",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "BigBird",
+      "url": "https://arxiv.org/pdf/2007.14062.pdf",
+      "arxiv_id": "2007.14062"
+    },
+    {
+      "title": "Splinter",
+      "url": "https://arxiv.org/abs/2101.00438",
+      "arxiv_id": "2101.00438"
+    },
+    {
+      "title": "FewShotQA",
+      "url": "https://arxiv.org/pdf/2109.01951.pdf",
+      "arxiv_id": "2109.01951"
+    },
+    {
+      "title": "This article indicates",
+      "url": "https://arxiv.org/pdf/1906.05416.pdf",
+      "arxiv_id": "1906.05416"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Final notebook that got the highest score",
+      "url": "https://www.kaggle.com/nbroad/test-1k-6f"
+    },
+    {
+      "description": "Notebook with character-level averaging logic",
+      "url": "https://www.kaggle.com/nbroad/final-sub-char-avg"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/chaii-hindi-and-tamil-question-answering/discussion/287914"
+}

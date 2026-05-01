@@ -1,0 +1,48 @@
+{
+  "summary": "The team pivoted from conventional graph neural networks to an end-to-end transformer approach, feeding raw XYZ coordinates of atoms directly into a BERT encoder instead of relying on distance-derived features. They constructed custom embedding vectors for atomic charge, position, atomic number, inter-atomic distance, and coupling type, concatenating them into 832-dimensional sequences. To compensate for the lack of strict translational and rotational invariance in raw coordinates, they applied rotational and translational Gaussian noise during training. The pipeline leveraged auxiliary targets for spin-coupling decomposition terms, iterative pseudo-labeling on test predictions, and an ensemble of multiple models to secure 3rd place.",
+  "extensive_summary": "## Architecture & Model Choice\nThe team initially explored conventional message-passing graph neural networks with distance-derived edge features, which earned them a silver medal. To bridge the gap to the leaderboard, they adopted an end-to-end transformer approach inspired by a teammate's success in a toxic competition. They implemented a BERT encoder with 8 layers and 8 attention heads, using a dropout ratio of 0.1. The model processes input sequences and transforms them into output sequences via the encoder.\n\n## Input Features & Embedding Layer\nInstead of hand-crafted distance features, the model ingests raw XYZ coordinates, atomic charges, atomic numbers, coupling types, and inter-atomic distances. These are converted into learned embeddings: atomic charge (32), position (256), atomic number (64), distance (64), and type (64). The feature vector for a single coupling is constructed by concatenating embeddings for two atoms and the coupling type, totaling 832 dimensions. While multi-head attention preserves permutational invariance, the concatenation approach does not inherently preserve invariance when swapping `atomic_index_0` and `atomic_index_1`.\n\n## Data Augmentation & Invariance\nTo compensate for the lack of strict translational and rotational invariance in the raw coordinate inputs, the team applied pseudo-invariance via augmentation. During training, they added Gaussian translational noise (mean 0, std 2 per axis) and rotational noise (axis from the translational noise vector, angle from Gaussian noise with mean 0, std \u03c0/2).\n\n## Training Strategy & Loss Functions\nThe model predicts scalar coupling constants, which can be decomposed into four terms: FC, SD, PSO, and DSO. The authors found that using auxiliary targets for these contributions significantly boosted performance. Training minimized a combined loss (`loss1 + loss2`) using the AdamW optimizer. They experimented with different readout networks for each of the 8 coupling types but kept the architecture consistent across them. Due to the large model size (~75M parameters) and limited time, they stuck with linear learning rate decay instead of cycling schedules.\n\n## Pseudo-Labeling & Ensembling\nTo maximize performance, they implemented pseudo-labeling: predicting on the test set and retraining the model with the pseudo-labeled data. This initially pushed CV scores beyond -3.4, but to mitigate overfitting, they later retrained on only the original training data, achieving ~-3.11 LB on single models. For the final submission, they trained 14 models with varying seeds and hidden layers (mostly 8, some 6). They first averaged models weighted by CV score per type to get -3.16, then applied multiple rounds of pseudo-labeling to produce 8 final models, which were combined via simple average to reach -3.19.",
+  "rank": 3,
+  "competition_flow": "Raw atomic XYZ coordinates and coupling metadata are embedded and fed into a BERT encoder, trained with auxiliary targets and noise augmentation, then refined via pseudo-labeling and ensembled to produce final scalar coupling constant predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Applied rotational and translational Gaussian noise for pseudo-invariance during training",
+    "Used pseudo-labeling on test predictions to augment training data",
+    "Performed weighted and simple averaging across multiple model seeds and layers for final submission"
+  ],
+  "features_engineering": [
+    "Learned embeddings for atomic charge (32), position (256), atomic number (64), distance (64), and type (64), concatenated into 832-dimensional vectors per coupling pair"
+  ],
+  "models": [
+    "BERT"
+  ],
+  "frameworks_used": [
+    "pytorch-transformers"
+  ],
+  "loss_functions": [
+    "Combined loss (loss1 + loss2) with auxiliary targets for spin-coupling decomposition terms (FC, SD, PSO, DSO)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Final submission combined 8 models via simple averaging after multiple pseudo-labeling rounds, following an initial weighted average of 14 models based on per-type CV scores.",
+  "insights": [
+    "End-to-end transformer models can effectively learn complex molecular representations without hand-crafted distance features.",
+    "Learning rate scheduling plays a critical role in modeling molecular properties.",
+    "Pseudo-labeling can safely boost performance if overfitting is carefully monitored and mitigated.",
+    "Multi-head attention inherently preserves permutational invariance in sequence ordering."
+  ],
+  "critical_findings": [
+    "Using raw XYZ coordinates instead of distance-derived features, despite breaking strict translational/rotational invariance, outperformed conventional GNNs when paired with noise augmentation and a transformer architecture."
+  ],
+  "what_did_not_work": [
+    "Conventional message-passing graph neural networks with distance-derived edge features plateaued and failed to close the gap to the leaderboard.",
+    "Cycling learning rate schedules were considered but abandoned due to training time constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/pytorch-transformers",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/champs-scalar-coupling/discussion/106572"
+}

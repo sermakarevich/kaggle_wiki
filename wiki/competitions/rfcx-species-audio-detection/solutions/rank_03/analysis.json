@@ -1,0 +1,98 @@
+{
+  "summary": "The author secured 3rd place by manually labeling a substantial portion of the training data, including both true positives and false positives, to drastically improve label quality. They trained a mean blend of 8 classifier models using heavy audio and spectrogram augmentations, alongside a custom modified L-Soft loss function designed to handle noisy versus confident labels differently. Key technical decisions included using iterative stratification for validation to prevent data leakage, applying max-label blending for mixup techniques, and post-processing by thresholding species 3. The approach prioritized high-quality manual annotation and robust augmentation over complex architectural changes or pseudo-labeling.",
+  "extensive_summary": "## Data Preparation & Labeling\nThe author recognized that the provided `train_tp.csv` contained many unlabeled samples and potential errors. To address this, they manually labeled the entire `train_tp.csv` (approx. 1.3k recording IDs) and a portion of `train_fp.csv`, achieving a >0.9 public LB score with just 100 hand-labeled IDs. They introduced a confidence-based labeling scheme, marking recordings as \"noisy\" or \"non-noisy\" to handle incomplete labels differently. An external dataset of Eleutherodactylus frogs was also manually labeled and integrated.\n\n## Modeling & Preprocessing\nAudio was converted to Mel spectrograms (32kHz sampling, 716 hop, 1366 window, 224/128 mels, dimensions 750). The author found that plain standardized Mel spectrograms outperformed more complex representations like PCEN, deltas, or CQT. For validation, they avoided direct splits from `train_tp.csv` due to leakage, instead using iterative stratification on unique recording IDs and multilabel targets to create two distinct 5-fold partitions. Training and inference used 5-second audio clips, randomly sampled during training and via sliding windows during inference.\n\n## Augmentations & Loss Strategy\nHeavy augmentations were applied, including random 5s sampling, pink/white noise, reverberation, time stretch, dynamic resampling (16k/48k to 32k), varied window types, masking non-labeled chunks, FMix, audio mixup, and spec mix. Crucially, mixup and spec mix used the max of labels rather than beta blending to preserve label integrity when mixing noisy and clean samples. The loss function strategy split samples by confidence: BCE for confident/non-noisy samples and a modified L-Soft loss (applied only to negative samples) for noisy ones.\n\n## Ensembling & Post-Processing\nThe final submission was a mean blend of 8 models (EfficientNet, HRNet, ViT, ResNeSt variants) trained on true positive and pseudo labels. Pseudo labels provided minimal gain. Post-processing involved thresholding species 3 at 0.95, which slightly boosted the score. Training utilized early stopping, ReduceLROnPlateau, and Catalyst.",
+  "rank": 3,
+  "competition_flow": "Raw audio recordings were converted to Mel spectrograms, cleaned and manually labeled data was used to train a blend of 8 CNN/ViT classifiers with heavy augmentations and a custom loss function, followed by thresholding species 3 for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Converted audio to Mel spectrograms (32kHz, hop 716, window 1366, 224/128 mels, 750 dims)",
+    "Applied heavy augmentations: random 5s audio sampling, pink/white noise, reverberation, time stretch, dynamic resampling (16k/48k to 32k), varied window types, 10% masking of non-labeled chunks, FMix, audio mixup, spec mix, and external noise from Freesound50k",
+    "Removed suspicious labels from train_tp.csv and added noisy/non-noisy confidence tags",
+    "Integrated external labeled frog dataset",
+    "Used 5-second sliding windows for inference with max prediction pooling"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Efficientnet-b7",
+    "Efficientnet-b8",
+    "HRNet w64",
+    "deitbase224",
+    "vit_large_patch16_224",
+    "ecaresnet50",
+    "resnest50"
+  ],
+  "frameworks_used": [
+    "catalyst",
+    "pytorch",
+    "librosa"
+  ],
+  "loss_functions": [
+    "BCE",
+    "modified L-Soft loss"
+  ],
+  "cv_strategy": "Iterative stratification into 5 folds using unique recording IDs and multilabel targets; two different 5-fold partitions were used.",
+  "ensembling": "Mean blend of 8 models trained on true positive and pseudo labels, with post-processing that thresholded species 3 at 0.95.",
+  "insights": [
+    "Manual labeling of both true positives and false positives significantly improved label quality and local CV consistency.",
+    "Handling incomplete vs. complete labels differently (noisy vs. non-noisy) was crucial for performance.",
+    "Using the max of labels for mixup/specmix preserved label integrity when mixing noisy and clean samples."
+  ],
+  "critical_findings": [
+    "Using train_tp.csv directly for validation leaks data; iterative stratification on recording IDs solved this.",
+    "Plain standardized Mel spectrograms outperformed more complex audio representations like PCEN, deltas, or CQT.",
+    "Pseudo labels provided minimal boost in this setup."
+  ],
+  "what_did_not_work": [
+    "models without pre-trained weights",
+    "timeshift",
+    "using species from the Cornell Competition that are confused with species in this competition as a distractor noise",
+    "using plane sounds from Freesound50k data",
+    "using PCEN, deltas or CQT",
+    "Random Power",
+    "TTA with different window types",
+    "Manifold mixup with resnest50",
+    "using trainable Switchnorm as an initial layer replacing normal standardization",
+    "using trainable Examplar norm as an initial layer replacing normal standardization",
+    "Context Gating",
+    "split audio intro three equal-length chunks and concat as 3 layer image",
+    "lsep and Asymmetric loss",
+    "using rain sounds from Freesound50k data",
+    "using a fixed validation mask similar to how I used random training mask",
+    "use SIREN layer",
+    "Tried to separate some confusing patterns as separate manual labels"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/trent-b/iterative-stratification",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/lRomul/argus-freesound",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Competition discussion on hand-labeled species allowance",
+      "url": "https://www.kaggle.com/c/rfcx-species-audio-detection/discussion/197735"
+    },
+    {
+      "description": "External labeled frog dataset",
+      "url": "https://www.kaggle.com/dicksonchin93/eleutherodactylus-frogs"
+    },
+    {
+      "description": "Extra labels dataset for the competition",
+      "url": "https://www.kaggle.com/dicksonchin93/extra-labels-for-rcfx-competition-data"
+    },
+    {
+      "description": "Minimal notebook reference for ResNeSt models",
+      "url": "https://www.kaggle.com/meaninglesslives/rfcx-minimal"
+    },
+    {
+      "description": "Birdsong recognition competition discussion on Random Power",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183269"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220522"
+}

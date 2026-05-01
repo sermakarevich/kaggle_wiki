@@ -1,0 +1,72 @@
+{
+  "summary": "The team developed a two-stage pipeline for lumbar spine degenerative classification. Stage 1 employs a heatmap-based detection model with Gaussian-expanded labels and an external dataset to locate 25 spinal conditions across sagittal and axial MRI sequences. Stage 2 utilizes a 2.5D CNN-RNN architecture with level-wise sequence modeling to predict severity scores, trained via a two-step process that prioritizes AUC before fine-tuning for the competition metric. Key innovations include applying CutMix with probability 1.0 to prevent overfitting and implementing a TTA-like ensemble strategy that maximizes private leaderboard performance.",
+  "extensive_summary": "## Stage 1: Heatmap-Based Detection\nThe pipeline begins with a heatmap-based detection model inspired by keypoint detection, designed to identify 25 classes of spinal degeneration. Three separate models were trained for different MRI sequences: `sagittal_t2` for spinal canal stenosis (5 classes), `sagittal_t1` for neural foraminal narrowing (10 classes), and `axial_t2` for subarticular stenosis (10 classes). To address class imbalance and slow convergence, the authors replaced raw point labels with a `gaussian-expanding-label` technique. This involved applying a Gaussian filter to x and y coordinates and scaling the z-axis contribution by 0.5 as distance from the target frame increased, effectively expanding the label area. They also leveraged an external public dataset for pretraining. While 3D UNet showed promise, a 2D UNet backbone (`efficientnet_b5`) paired with a sequential model ultimately yielded better z-axis accuracy. For `axial_t2`, increasing the maximum sequence length further boosted performance.\n\n## Stage 2: 2.5D Model and Level-Wise Sequence Modeling\nStage 2 takes the detection coordinates from Stage 1, crops the z-axis by \u00b12 and x/y axes by \u00b132, and resizes the patches to `(5, 128, 128)`. The core architecture is a `2.5d model(cnn + rnn)`. Initially, the team modeled all 25 classes using an LSTM, but a crucial insight emerged from the label structure: symptoms at a specific spinal level are highly correlated. This led to a `level-wise sequence modeling` approach where the model only predicts classes within the same level, significantly improving the score. The implementation reshapes and permutes tensors to process level-wise sequences through an RNN, later incorporating skip connections. For the CNN backbone, `convnext` outperformed RegNet and EfficientNet variants.\n\n## Training Strategy and Augmentation\nThe training process follows a `two-step training` regimen to balance AUC and the competition metric. The first step pretrains the model without weighted loss to maximize AUC. The second step freezes the backbone and fine-tunes only the head parameters using weighted loss and any loss to optimize the final metric. During Stage 2 training, the model quickly overfitted, prompting extensive augmentation testing. `cutmix(p=1.0)` proved overwhelmingly effective for boosting AUC, far surpassing flips, rotations, brightness/contrast adjustments, blur, and mixup. Other augmentations like z-axis jittering or left/right label flipping yielded negligible gains.\n\n## Ensemble Strategy\nThe final submission combines numerous model variations across both stages. Stage 1 ensembles differ by maximum sequence length, CNN backbones (`regnety_002`, `efficientnet_b5`), and coordinate handling (fixed vs. dynamic z-axis coordinates). Stage 2 ensembles vary RNN modeling approaches (skip connections vs. sequence modeling axis) and CNN backbones (`convnext_small`, `convnext_tiny`, `caformer_s18`, `pvt_v2_b3`). The highest-scoring ensemble method mimics test-time augmentation (TTA): instead of merging Stage 1 outputs before Stage 2 inference, they run each Stage 1 model through its corresponding Stage 2 model independently and then ensemble the final predictions.",
+  "rank": 5,
+  "competition_flow": "Raw MRI sequences are processed through a two-stage pipeline: a heatmap-based detection model locates 25 spinal conditions using Gaussian-expanded labels and an external dataset, followed by a 2.5D CNN-RNN classifier that applies level-wise sequence modeling on cropped patches, trained via a two-step AUC-then-metric strategy, and finally combined through a TTA-like ensemble of varied backbones and sequence modeling configurations.",
+  "data_reading": [],
+  "data_processing": [
+    "gaussian-expanding-label",
+    "cropping z-axis by \u00b12 and x/y axes by \u00b132",
+    "resizing patches to (5, 128, 128)",
+    "leveraging external public dataset for pretraining",
+    "increasing maximum sequence length for axial_t2"
+  ],
+  "features_engineering": [],
+  "models": [
+    "heatmap-based detection model",
+    "3d unet",
+    "2d unet",
+    "efficientnet_b5",
+    "2.5d model(cnn + rnn)",
+    "lstm",
+    "regnet",
+    "convnext",
+    "regnety_002",
+    "convnext_small",
+    "convnext_tiny",
+    "caformer_s18",
+    "pvt_v2_b3"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "weighted loss",
+    "any loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The team ensembles numerous Stage 1 and Stage 2 model variations differing in backbones, sequence lengths, and coordinate handling, using a TTA-like strategy where each Stage 1 model is passed through its corresponding Stage 2 model independently before combining the final predictions.",
+  "insights": [
+    "Modeling only classes at the same spinal level significantly improves scores due to high symptom correlation within levels.",
+    "Using CutMix with probability 1.0 is the most effective augmentation for preventing overfitting and boosting AUC in Stage 2.",
+    "A two-step training approach (pretraining for AUC, then freezing backbone and fine-tuning the head with weighted/any loss) prevents overfitting on weighted labels while optimizing the competition metric.",
+    "A TTA-like ensemble strategy that infers Stage 2 models independently per Stage 1 model outperforms merging Stage 1 outputs before Stage 2 inference."
+  ],
+  "critical_findings": [
+    "Replacing raw point labels with Gaussian-expanded labels resolved class imbalance and accelerated convergence while improving z-axis accuracy.",
+    "Training directly with the competition's weighted loss caused overfitting to the labels and degraded AUC, necessitating the two-step training strategy.",
+    "Adding Stage 1 masks as extra CNN channels, using larger CNN backbones for Stage 2, and applying label smoothing all failed to improve performance."
+  ],
+  "what_did_not_work": [
+    "Adding the mask from stage 1 as the stage 2's cnn channel",
+    "Bigger cnn backbone for stage2",
+    "Label smoothing",
+    "Concatenating results of sequence modeling only at the same level and modeling only the same region"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ElFazouani/RSNA-2024-Lumbar-Spine-Degenerative-Classification",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/siwooyong/RSNA-2024-Lumbar-Spine-Degenerative-Classification",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/ahmedelfazouan/rsna-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/539472"
+}

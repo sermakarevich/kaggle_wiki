@@ -1,0 +1,48 @@
+{
+  "summary": "The author developed a three-stage audio classification pipeline to address severe label noise and a significant test-train distribution shift. They generated pseudolabels from true-positive and false-positive audios to expand training data, then trained SED-classifiers and standard CNNs using modified losses and extensive audio augmentations. To correct for skewed test predictions, they applied class balancing multipliers and polished outputs with single-class semantic segmentation models. The pipeline relied heavily on public leaderboard scores due to an unreliable local validation strategy.",
+  "extensive_summary": "The solution tackles an audio classification challenge plagued by noisy labels and a distribution shift between training and test data. The author outlines a three-stage approach:\n\n**Stage 1** trains SED-classifiers (EfficientNet-B1 and B3) on true-positive (TP) labels across 26 classes. Training uses random crops around TP regions, BCE loss, and spectrogram augmentations (SpecAugment, Noise, CutMix). This stage establishes a baseline and generates out-of-fold pseudolabels.\n\n**Stage 2** leverages these pseudolabels for both TP and false-positive (FP) data. Two parallel approaches are explored:\n- *SED-classification*: Models (EfficientNet-B0/B1, MobileNetV2, DenseNet121) are trained on TP pseudolabels plus 2000 random FP samples per fold using soft labels (0.9). Loss is a modified LSEP loss, with raw audio augmentations (GaussianNoiseSNR, PinkNoiseSNR, PitchShift, TimeShift, VolumeControl) and random 5-second crops.\n- *Usual classification*: Models (EfficientNet-B1, ResNet34, SE-ResNeXt50) are pre-trained on test pseudolabels using BCE loss and spectrogram augmentations.\nBoth stages use 5-fold cross-validation.\n\n**Stage 3** combines the Stage 2 ensemble and applies targeted improvements. The author identifies a test distribution shift where the 3rd and 18th classes dominate predictions and correlate with higher LB scores. They apply artificial class balancing multipliers to these classes. Finally, single-class semantic segmentation models are used to polish predictions for classes 3, 11, and 18 using the formula `class_score = class_score * (1 + 0.1 * num_instances) if num_instances > 0 else class_score * 0.9`. Test-time augmentation (TTA) employs six different crop sizes (2, 5, 10, 20, 30, 60 seconds).",
+  "rank": 4,
+  "competition_flow": "Raw audio data is processed into cropped spectrograms and raw segments, fed through SED-classifiers and standard CNNs trained on expanded pseudolabels, then ensembled with class balancing multipliers and semantic segmentation polishing before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Random cropping around TP/pseudolabeled regions (5s for training, 2/5/10/20/30/60s for TTA)",
+    "Pseudolabel generation from TP and FP audios",
+    "Soft labeling (0.9) for pseudolabels",
+    "Spectrogram augmentations (SpecAugment, Noise, CutMix)",
+    "Raw audio augmentations (GaussianNoiseSNR, PinkNoiseSNR, PitchShift, TimeShift, VolumeControl)",
+    "Class balancing multipliers applied to test predictions for classes 3 and 18"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SED-classifiers (EfficientNet-B0, EfficientNet-B1, EfficientNet-B3, MobileNetV2, DenseNet121)",
+    "Usual classifiers (EfficientNet-B1, ResNet34, SE-ResNeXt50)",
+    "Single-class semantic segmentation models (for classes 3, 11, 18)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE",
+    "modified LSEP loss"
+  ],
+  "cv_strategy": "5-fold cross-validation; relied primarily on Public LB scores due to unreliable local validation strategy.",
+  "ensembling": "Ensemble of Stage 2 models combined with class balancing multipliers for the 3rd and 18th classes, followed by semantic segmentation polishing using a multiplicative instance-count formula, and TTA across six crop sizes.",
+  "insights": [
+    "Addressing label noise through pseudolabeling TP and FP data is critical for model performance.",
+    "Test data class distributions differ significantly from training data, requiring explicit balancing adjustments.",
+    "Single-class semantic segmentation polishing outperforms multiclass approaches for targeted score gains."
+  ],
+  "critical_findings": [
+    "Test predictions naturally skew toward the 3rd class as top-1 probability, which correlates with higher LB scores.",
+    "Training TP labels are balanced across classes, but test predictions are heavily imbalanced, indicating a distribution shift."
+  ],
+  "what_did_not_work": [
+    "PANN pretrained weights (ImageNet performed better)",
+    "Using fat encoders",
+    "Focal loss with soft penalty",
+    "Multiclass segmentation",
+    "Raw audio classification with 1d convolutions"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220342"
+}

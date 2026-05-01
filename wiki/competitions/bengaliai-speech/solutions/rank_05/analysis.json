@@ -1,0 +1,62 @@
+{
+  "summary": "The author secured 5th place in the Bengali AI Speech Recognition competition by adapting the YellowKing pipeline with an IndicWav2Vec backbone and a reinitialized CTC layer. To combat local overfitting caused by noisy annotations, they implemented strict data filtering based on MOS scores and WER thresholds. A key innovation was ensembling multiple ASR models by concatenating their hidden states and training a lightweight transformer encoder with a CTC layer on top. The pipeline was completed with a carefully pruned KenLM language model and a XLM-Roberta-Large punctuation model, with significant attention paid to memory management during inference.",
+  "extensive_summary": "## Modeling & Data Filtering\nThe author built upon the YellowKing pipeline, swapping the backbone to IndicWav2Vec and reinitializing the CTC layer. Initial training on the public Dari/normalizing pipeline yielded 0.48x scores without a language model, but suffered from severe local overfitting beyond 40k steps (learning rate 3e-5, batch size 16), likely due to the model memorizing noisy audio/annotation pairs. To fix this, the author implemented strict quality filtering: excluding samples with a MOS score > 2.0 during training, and later removing any samples where either the new model or YellowKing achieved a WER > 0.5. This filtering resolved the local overfitting issue, allowing the model to train for 210k steps (batch size 16, learning rate 8e-5) to reach 0.452 without a language model. A secondary model using the larger wav2vec2-xls-r-1b backbone was also trained for 135k steps with a lower learning rate of 1e-5, achieving 0.454.\n\n## Ensembling Strategy\nSimple logit averaging failed due to prediction misalignment across models. Instead, the author adopted a feature concatenation approach inspired by a referenced paper. They extracted the last hidden states from multiple finetuned ASR models, concatenated these features, and passed them through a newly added transformer encoder followed by a CTC layer. Only the transformer encoder and CTC layer were trained (ASR model weights were frozen) for 7k steps (batch size 8), which boosted the full pipeline score to 0.344.\n\n## Language Model & Inference Optimization\nFor the language model, a standard KenLM was used with datasets like IndicCorp, SLR, and Comp data. The character set was strictly limited to the training data's vocabulary, replacing out-of-vocabulary characters with special tokens to drastically reduce unigram count and fit within Kaggle's environment constraints. The final LM was a 0 0 0 2 2 pruned 5-ngram. To overcome a critical RAM leak in the HuggingFace `Wav2Vec2ProcessorWithLM`, the author decoupled inference: computing and saving all logits locally first, then loading them for decoding, and explicitly calling `decoder.cleanup()` to free memory.\n\n## Punctuation & Final Pipeline\nA XLM-Roberta-Large model was integrated for punctuation restoration, contributing a ~0.02 score improvement. Performance was further nudged by forcing the model to output a `|` or `?` after the final word. The complete pipeline combined the ensemble ASR model, the pruned KenLM, and the punctuation model to achieve the final 5th place result.",
+  "rank": 5,
+  "competition_flow": "Raw audio is processed through an IndicWav2Vec backbone with a reinitialized CTC layer, filtered by MOS/WER thresholds, ensembled via hidden state concatenation into a transformer-CTC adapter, decoded with a pruned KenLM language model, and post-processed with a XLM-Roberta-Large punctuation model to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Excluded samples with mos-score > 2.0 during training",
+    "Removed samples with WER > 0.5 for both the new model and YellowKing",
+    "Limited KenLM character set to training data vocabulary, replacing numbers/other languages with special tokens",
+    "Applied 0 0 0 2 2 pruning to the 5-ngram language model",
+    "Forced punctuation model to output `|` or `?` after the final word"
+  ],
+  "features_engineering": [],
+  "models": [
+    "IndicWav2Vec",
+    "wav2vec2-xls-r-1b",
+    "KenLM",
+    "XLM-Roberta-Large"
+  ],
+  "frameworks_used": [
+    "HuggingFace",
+    "KenLM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Concatenated last hidden states from multiple finetuned ASR models, passed through a trainable transformer encoder and CTC layer while freezing ASR weights, which improved performance significantly over logit averaging.",
+  "insights": [
+    "Quality filtering of noisy data is critical to prevent local overfitting and align local/public scores.",
+    "Ensembling ASR models via feature concatenation and a lightweight adapter outperforms simple logit averaging.",
+    "Precise character set limitation for the language model manages memory and prevents performance degradation from corrupted/irrelevant data."
+  ],
+  "critical_findings": [
+    "Local WER scores diverged from the public leaderboard when training too long, indicating the model was memorizing erroneous audio/annotation pairs rather than learning generalizable features.",
+    "The standard HuggingFace `Wav2Vec2ProcessorWithLM` leaks RAM, requiring a custom decoupled inference pipeline to avoid out-of-memory errors during ensemble decoding."
+  ],
+  "what_did_not_work": [
+    "Averaging model logits directly failed because predictions from different ASR models (even of the same architecture) were not aligned."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/kensho-technologies/pyctcdecode",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/xashru/punctuation-restoration",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/bd317/BengaliAI_Speech_Recognition_5th_solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Host clarification on test data character set",
+      "url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/433469#2410416"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/448006"
+}

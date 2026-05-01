@@ -1,0 +1,65 @@
+{
+  "summary": "The authors achieved 5th place by addressing a strong distribution shift in the private test set through a combination of extensive synthetic data generation, a three-stage training pipeline for Matcha models, and a specialized processing pipeline for scatter plots. They iteratively generated synthetic charts to mimic validation set patterns and augment training data, then split the training into classifier, series extraction, and per-chart-type fine-tuning stages. A separate, multi-component pipeline using ChartDete, VietOCR, and Mask R-CNN was developed specifically for scatter plots, which proved crucial for the final score.",
+  "extensive_summary": "## Synthetic Data Generation\nThe authors leveraged the fact that the competition was not limited to the provided dataset. They built upon the `chart-synthesizer` repository to generate synthetic charts, emulating patterns from both the competition validation set and ICDAR data. This included varying fonts, tick orientations/styles, background colors, grid styles, error bars, and histogram plots. They also added blur and noise effects to match extracted chart aesthetics. The process was highly iterative: they analyzed the validation set, identified low-scoring patterns, and added them to the generator. This loop drove a public LB jump from 0.74 to 0.82. For dot plots, they sampled 10k images from an external dataset provided by @brendanartley.\n\n## Three-Stage Training of Matcha Models\nTraining utilized `matcha-base` models in three distinct stages. Stage 1 trained the model as a chart classifier for 5 epochs using minimal synthetic data and oversampled extracted data. Stage 2 continued for 10 epochs to extract data series across all chart types, incorporating ~150k synthetic images. Stage 3 fine-tuned separate models for 5 epochs per chart type group (vertical bar/dot, horizontal bar, line, scatter) with targeted synthetic data amounts. Initially, stages 1 and 2 were combined, but the authors found that adding large amounts of synthetic data degraded classifier performance, prompting them to separate the classifier training. They also noted that using Matcha for classification yielded slightly better results than a simple CNN.\n\n## Training Details & Scatter Plot Pipeline\nTraining used a learning rate of 3e-5 for stages 1-2 and 2e-5 for stage 3, with a cosine schedule and warmup. The Adafactor optimizer was used, with max patches set to 2048 and max length to 512. The first 4 encoder layers were frozen. The prediction format followed `<chart_type><start>x1|y1;\u2026;xn|yn<end>`, with dynamic rounding based on the data series range. Histograms were trained as a separate type and mapped back to vertical bars at inference.\n\nScatter plots proved significantly harder for Matcha, so a dedicated pipeline was built: plot area and tick label detection via ChartDete, textline rotation via a MobileNetV2 angle classifier, textline OCR via VietOCR (modified with a ResNeXt50 encoder using dilated convolutions), and scatter marker detection via Mask R-CNN with a CoaT backbone trained in detectron2. Final values were deduced from marker and tick positions. This pipeline scored 0.09 public and 0.28 private for scatter plots and was the key to surviving the private test set.",
+  "rank": 5,
+  "competition_flow": "Raw extracted chart images are iteratively augmented with synthetic data, processed through a three-stage Matcha training pipeline for most chart types, while scatter plots are handled by a separate multi-model detection and OCR pipeline, culminating in a unified submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Synthetic data generation emulating fonts, tick orientations/styles, background/grid colors, error bars, histograms, blur, and noise effects",
+    "Oversampling extracted data in stage 1",
+    "Dynamic rounding based on data series range",
+    "Histogram treated as separate type and mapped back to vertical bar at inference"
+  ],
+  "features_engineering": [],
+  "models": [
+    "matcha-base",
+    "matcha",
+    "MobileNetV2",
+    "VietOCR",
+    "Mask R-CNN with CoaT backbone"
+  ],
+  "frameworks_used": [
+    "detectron2"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "No explicit ensembling described; separate models are used per chart type group at inference.",
+  "insights": [
+    "Iteratively generating synthetic data based on validation set failures is highly effective for overcoming distribution shifts.",
+    "Using a vision-language model for chart classification yields slightly better results than a simple CNN.",
+    "Scatter plots require a specialized multi-component pipeline rather than relying on a single vision-language model."
+  ],
+  "critical_findings": [
+    "Adding large amounts of synthetic data during classifier training decreases performance, necessitating separate classifier training.",
+    "Scatter plots are significantly harder for Matcha to handle than other chart types, requiring a completely separate processing scheme to achieve a viable score."
+  ],
+  "what_did_not_work": [
+    "Initially combining stages 1 and 2 for training, as adding a lot of synthetic data decreased the performance of the classification task."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rakutentech/chart-synthesizer",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/pengyu965/ChartDete",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/pbcquoc/vietocr",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/mlpc-ucsd/CoaT",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook for the solution",
+      "url": "https://www.kaggle.com/code/qdv206/benetech-5th-place-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418477"
+}

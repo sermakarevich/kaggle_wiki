@@ -1,0 +1,94 @@
+{
+  "summary": "The authors secured 3rd place in BirdCLEF 2022 by splitting the 21 target bird species into two groups based on training sample size and applying different model architectures and loss functions to each. For larger classes (\u226510 samples), they trained CNN and SED models with BCE loss, while for smaller classes (<10 samples), they used SED models with focal loss to handle class imbalance and avoid missing rare species. They improved robustness by mixing external background noise from previous competitions and leveraged pseudo-labeling to optimize cropping times. The final submission combined specialized model ensembles with per-bird threshold tuning and adaptive post-processing to maximize the private leaderboard score.",
+  "extensive_summary": "## Approach Overview\nThe solution revolves around a strategic split of the 21 target bird species into two groups based on the number of available training samples. Birds with \u226510 samples were assigned to Group 1, while those with fewer were placed in Group 2. This division allowed the team to tailor model architectures and loss functions to the specific characteristics of each group.\n\n## Group 1: Large Classes (\u226510 samples)\nFor Group 1 (14 birds), the authors trained both CNN and SED models using Binary Cross-Entropy (BCE) loss. The CNN architecture details were adapted from a 2nd place BirdCLEF 2021 solution, utilizing two mel-spectrogram front-ends with different sampling rates, window sizes, and hop lengths. Training involved 40 epochs with backbones like `tf_efficientnet_b0_ns`, `tf_efficientnetv2_s_in21k`, `resnet34`, and `eca_nfnet_l0`. The most impactful augmentation was mix-up, supplemented by background noise injection, spec-augment, and cut-mix. Labels were derived from the union of primary and secondary labels, with data stratified by primary label.\n\n## Group 2: Small Classes (<10 samples)\nFor Group 2 (7 birds), the team relied exclusively on SED models trained with focal loss to prevent missing rare species. The SED architecture followed a 4th place BirdCLEF 2021 solution, using two front-ends and backbones like `seresnext26t_32x4d`, `resnet34`, `resnest50`, and `tf_efficientnetv2s`. Training lasted 30-40 epochs with a crop size of 10-15 seconds. To address data scarcity, they employed pseudo-labeling to determine optimal cropping times, oversampled specific classes by hand, and used external background noise from BirdCLEF 2021 soundscapes. Augmentations included GaussianSNR, spec-augment, random cutmix, and random power shifts.\n\n## Thresholding and Ensembling\nThreshold selection was highly customized. Default thresholds were tuned via the public leaderboard (0.05 for Group 1, 0.04 for Group 2), with manual overrides for specific birds like \"skylar\" (0.35). For Group 2, thresholds were set at the 91st percentile of the non-target probability distribution to account for focal loss prediction quirks. The final submission combined ensembles of 8 CNN models and 8 SED models for Group 1, plus 12 SED models for Group 2. Time-smoothing was applied but proved ineffective on the private LB. The team submitted two entries: one optimized for the public LB and another with lower thresholds to prevent score shake-ups, ultimately securing 3rd place.",
+  "rank": 3,
+  "competition_flow": "Raw audio files were converted into multi-resolution mel-spectrograms, mixed with external background noise, and fed into specialized CNN and SED models trained with group-specific loss functions, followed by pseudo-labeling, per-bird threshold tuning, and model ensembling to generate the final submission.",
+  "data_reading": [
+    "Audio loaded at 32kHz and converted to mel-spectrograms using two front-ends with varying window sizes (1024/2048), hop sizes (320/512/1024), fmin/fmax ranges, and mel_bins (64/128/224/256)"
+  ],
+  "data_processing": [
+    "External background noise from freefield1010, AICrowd2020, and BirdCLEF 2021 soundscapes was mixed into training samples.",
+    "Data was stratified by primary label.",
+    "Pseudo-labeling was used to determine optimal cropping times (10-15s crops).",
+    "Small classes were manually oversampled.",
+    "Augmentations included mix-up, background noise injection, spec-augment, cut-mix, GaussianSNR, random cutmix, and random power shifts.",
+    "Labels used the union of primary and secondary labels with specific confidence weights (primary=0.9995, secondary=0.5000, other=0.0025)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "CNN",
+    "SED",
+    "tf_efficientnet_b0_ns",
+    "tf_efficientnetv2_s_in21k",
+    "resnet34",
+    "eca_nfnet_l0",
+    "seresnext26t_32x4d",
+    "resnest50",
+    "tf_efficientnetv2s"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE loss",
+    "BCE2wayloss",
+    "BCEFocal2WayLoss",
+    "focal-loss"
+  ],
+  "cv_strategy": "No formal cross-validation strategy was used; model selection and hyperparameter tuning were primarily driven by monitoring the public leaderboard.",
+  "ensembling": "The final submission combined ensembles of 8 CNN and 8 SED models for Group 1 birds and 12 SED models for Group 2 birds, with time-smoothing applied to Group 1 predictions and per-bird threshold tuning (defaulting to 0.05/0.04 or 91st percentile of non-target distribution) to finalize scores.",
+  "insights": [
+    "Splitting birds by training sample size (\u226510 vs <10) and using different models/losses per group significantly improves performance.",
+    "SED models with focal loss are better for conservative predictions on small classes, while CNNs with BCE loss excel on larger classes.",
+    "Mix-up augmentation is the most impactful data augmentation for CNN training.",
+    "Proper per-bird threshold calibration is critical to accurately reflect model performance, especially when using focal loss."
+  ],
+  "critical_findings": [
+    "Models trained with focal loss tend to make more conservative predictions and avoid missing small classes, whereas BCE loss models outperform on large classes.",
+    "Time-smoothing post-processing boosted the public LB score but failed to improve the private LB score.",
+    "Using pseudo-labeling to determine optimal cropping times from probability distributions significantly improved the SED model's public LB score by over 0.06."
+  ],
+  "what_did_not_work": [
+    "Augmenting only scored birds",
+    "Multiplying loss for scored birds by 10",
+    "Using weighted BCE proportional to class appearance",
+    "Using PCEN",
+    "Using random power shifts and pitch-shift for CNNs",
+    "Using coord-conv",
+    "Incorporating 'rating' data",
+    "Using 'eBird_Taxonomy_v2021' data",
+    "Applying time-smoothing on the private LB"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/dazzle-me/birdclef-2022-3rd-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "tattaka's 4th place solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243293"
+    },
+    {
+      "description": "2nd place BirdCLEF 2021 solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "kaeruru's public note",
+      "url": "https://www.kaggle.com/code/kaerunantoka/birdclef2022-ex005-f0-infer"
+    },
+    {
+      "description": "vlomme's 2021 solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243351"
+    },
+    {
+      "description": "5th place solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/327044"
+    },
+    {
+      "description": "inference kernel",
+      "url": "https://www.kaggle.com/code/asaliquid1011/birdclef2022-3rd-place-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/327193"
+}

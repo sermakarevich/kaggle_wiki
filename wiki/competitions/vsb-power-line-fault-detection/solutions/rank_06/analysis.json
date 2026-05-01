@@ -1,0 +1,58 @@
+{
+  "summary": "The author secured 6th place by ensembling three model families: LightGBM, RNNs (GRU/LSTM), and CNNs (Custom, ResNet50, DenseNet101). A critical preprocessing step involved aligning signals to the 50Hz Fourier phase crossing and cropping the tail, followed by wavelet or Fourier/IQR denoising. For the tree model, extensive handcrafted features were extracted from peak statistics, entropy, fractal dimensions, and polynomial regressions. To mitigate test set overfitting, the author employed a Lasso-based LB predictor to adjust pseudo-labelling weights, ultimately combining predictions via a simple arithmetic mean.",
+  "extensive_summary": "## Preprocessing and Signal Alignment\nThe pipeline began by treating the three signal phases as a single sample. Each signal was aligned using the 50Hz phase of the Fourier transform to start exactly where the signal crosses the axis from negative to positive (\ud835\udf0b/2), and the last quarter of the signal was discarded. This alignment was followed by denoising using either wavelet transforms or a Fourier/IQR approach (eliminating low frequencies and points outside the interquartile range) across two threshold levels, resulting in four distinct signal versions. For RNN and CNN inputs, the 600,000-point signals were undersampled to 300,000 points by retaining the position with the maximum absolute value at each pair of points.\n\n## Feature Engineering and Model Inputs\nThe Gradient Boosting Tree (LightGBM) branch relied heavily on handcrafted features. These included min, max, mean, std, skew, and kurtosis statistics derived from peak count, height, width, and prominences, as well as entropy and fractal dimensions. Additional features captured the slope of lines connecting positive/negative peaks to their counterparts, ratios of positive/negative peaks to the next max/min distance points, and the R\u00b2 and weights from polynomial regressions fitted on the peaks. The RNN and CNN branches received the preprocessed signals reshaped into 40 and 200 columns, respectively.\n\n## Overfitting Mitigation and Ensembling\nA notable challenge was test set overfitting, which the author addressed by training a Lasso model to predict the LB score of submissions. To prevent the Lasso from causing further overfitting, all prediction thresholds were fixed at 0.5, and pseudo-labelling was applied with reduced sample weights for test examples that had low weights in the trained Lasso. Although the author aimed for a 24-model ensemble (6 architectures \u00d7 4 signal versions), time constraints limited it to 16 models. An attempted stacking strategy proved unstable, so the final submission relied on a straightforward arithmetic mean of the model predictions.",
+  "rank": 6,
+  "competition_flow": "Raw signals were phase-aligned and cropped, denoised via wavelet or Fourier/IQR methods, undersampled, and fed into LightGBM, RNNs, and CNNs; predictions were combined via arithmetic mean after Lasso-weighted pseudo-labelling mitigated test overfitting.",
+  "data_reading": [],
+  "data_processing": [
+    "Signals were aligned to the 50Hz Fourier phase crossing and the last quarter was removed.",
+    "Denoising was applied using wavelet transforms and Fourier/IQR filtering with varying thresholds.",
+    "RNN and CNN inputs were undersampled from 600,000 to 300,000 points by taking the maximum absolute value at each pair of points."
+  ],
+  "features_engineering": [
+    "Min, max, mean, std, skew, and kurtosis of peak count, height, width, and prominences.",
+    "Entropy and fractal dimensions.",
+    "Slope of lines connecting positive/negative peaks to the next negative/positive peaks.",
+    "Ratio of positive peaks to the minimum of the next maxDistance points.",
+    "Ratio of negative peaks to the maximum of the next maxDistance points.",
+    "R\u00b2 and weights of polynomial regressions fit in positive/negative peaks."
+  ],
+  "models": [
+    "LightGBM",
+    "GRU",
+    "LSTM",
+    "Custom CNN",
+    "ResNet50",
+    "DenseNet101"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission was an arithmetic mean of predictions from 16 models, with thresholds fixed at 0.5 and test sample weights adjusted based on a Lasso model predicting LB scores.",
+  "insights": [
+    "Aligning signals to the 50Hz phase crossing and removing the tail segment provided a consistent baseline for all models.",
+    "Undersampling via max absolute value pairing effectively reduced dimensionality for RNNs/CNNs without losing critical signal information.",
+    "Pseudo-labelling combined with Lasso-derived weights is a practical way to reduce test set overfitting when a LB predictor is available."
+  ],
+  "critical_findings": [
+    "Attempting to stack models proved unstable, forcing a fallback to a simple arithmetic mean ensemble.",
+    "Building a Lasso to predict LB scores introduced overfitting risks that required careful threshold fixing and weight downscaling for test examples."
+  ],
+  "what_did_not_work": [
+    "Unstable stacking strategy was abandoned due to lack of stability."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/MaxHalford/kaggle-vsb-power",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel for attention BiLSTM with features",
+      "url": "https://www.kaggle.com/tarunpaparaju/vsb-competition-attention-bilstm-with-features"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vsb-power-line-fault-detection/discussion/85170"
+}

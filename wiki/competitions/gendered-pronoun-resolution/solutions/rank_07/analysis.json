@@ -1,0 +1,69 @@
+{
+  "summary": "The author achieved 7th place by combining BERT embeddings with a secondary model, focusing on removing name-specific bias through a novel placeholder name replacement augmentation. They cleaned incorrect ground truth labels, adjusted token extraction logic, and clipped output probabilities to handle noisy labels. Later updates revealed that using deeper BERT layers (-5/-6) significantly boosted performance, demonstrating that strategic augmentation can rival fine-tuning.",
+  "extensive_summary": "## Model Architecture & Features\nThe solution relies on two primary models: a \"pure bert\" model and an \"end-2-end\" model. Both extract BERT features based on a strong baseline, using BERT Large (cased and uncased) with a max token length of 256. The pure BERT model concatenates layer -3 and -4 embeddings, while the end-2-end model uses layer -4 embeddings (later updated to layer -5). The end-2-end model follows the top-level architecture from a referenced paper and incorporates 10 linguistic features from another kernel. No fine-tuning was performed.\n\n## Augmentation Strategy\nA core innovation is name replacement augmentation to neutralize name-specific bias in BERT embeddings. The author replaced male and female names (A and B) with four sets of placeholder names (e.g., Alice/Kate for female, John/Michael for male). This was done by replacing all occurrences of the names in the document, with strict rules to avoid confusion with existing names, multi-word names, or partial matches. Each input row was augmented into four variations, causing the model to see each example five times per epoch. This averaged out name-specific embedding dimensions, forcing the model to rely on sentence structure. Test-time augmentation (TTA) with the same scheme consistently outperformed un-augmented versions.\n\n## Data Cleaning & Label Handling\nThe author identified and corrected 74 incorrect labels in the development set and 85 in the test/validation sets. Because the model tends to make overconfident predictions on clean labels, which leads to severe logloss penalties on dirty labels, all output probabilities were clipped by a tuned threshold (typically 0.005 or 0.006). Additionally, token extraction logic was adjusted to skip two tokens only if the second token is a quotation mark, and documents exceeding the sequence length limit had their initial sentences dropped.\n\n## Validation & Ensembling\nTraining utilized a 5-fold cross-validation scheme on 4400 examples. Each fold's training data was further split into 5 sub-folds for early stopping. Ensemble weights were tuned on clean labels but evaluated on dirty labels. The final submission combined the models as `0.9 * end2end + 0.1 * pure bert`. An update later revealed that using deeper BERT layers (-5/-6) significantly improved both CV and final scores, demonstrating that strategic augmentation can match the benefits of fine-tuning.",
+  "rank": 7,
+  "competition_flow": "Extracted BERT embeddings with placeholder name augmentation, combined them with linguistic features, trained two models in 5 folds, tuned ensemble weights and probability thresholds on clean labels, and submitted the final weighted average.",
+  "data_reading": [],
+  "data_processing": [
+    "Replaced male/female names with 4 sets of placeholder names to remove name-specific bias, applying strict rules to avoid confusion with existing names or multi-word names.",
+    "Fixed 74 development and 85 test/validation labels identified as incorrect.",
+    "Clipped output probabilities by a tuned threshold (0.005/0.006) to mitigate dirty label penalties.",
+    "Adjusted BERT token skipping logic to conditionally skip tokens only when the second token is a quotation mark.",
+    "Dropped initial sentences for documents exceeding the 256 token limit to ensure valid embeddings.",
+    "Applied test-time augmentation (TTA) using the same placeholder name replacement scheme."
+  ],
+  "features_engineering": [
+    "Added 10 linguistic features from an external kernel."
+  ],
+  "models": [
+    "BERT Large (cased)",
+    "BERT Large (uncased)",
+    "end-2-end model",
+    "pure bert model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation with early stopping; each fold's training set was split into 5 sub-folds (2816 train, 704 early-stop validation), and augmented data was cycled through 5 times per epoch.",
+  "ensembling": "Final predictions were a weighted average of 0.9 * end2end + 0.1 * pure bert, with weights tuned on clean labels and output probabilities clipped by a threshold to handle noisy labels.",
+  "insights": [
+    "Replacing names with placeholders removes name-specific bias from BERT embeddings, forcing the model to rely on sentence structure.",
+    "Clipping output probabilities prevents severe logloss penalties when ground truth labels are incorrect.",
+    "Using deeper BERT layers (-5/-6) yields significantly better features than earlier layers.",
+    "Strategic data augmentation can be as effective as fine-tuning for coreference resolution."
+  ],
+  "critical_findings": [
+    "The model becomes overconfident on clean labels, which drastically hurts performance on dirty labels; probability clipping resolves this.",
+    "Replacing long names with short placeholders improves tokenization and embedding quality by reducing token fragmentation.",
+    "Initial assumption that only layers -1 to -4 were available for feature extraction was incorrect, and switching to -5/-6 dramatically improved scores."
+  ],
+  "what_did_not_work": [
+    "Experimenting with fewer, more, or more modern placeholder names for augmentation yielded no improvements.",
+    "Unconditionally skipping the first two BERT tokens caused misalignment; it needed to be conditional on the second token being a quote."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/boliu61/gendered-pronoun-resolution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Strong baseline kernel referenced for BERT features",
+      "url": "https://www.kaggle.com/mateiionita/taming-the-bert-a-baseline"
+    },
+    {
+      "description": "Kernel referenced for end-2-end architecture implementation",
+      "url": "https://www.kaggle.com/chanhu/bert-score-layer-lb-0-475"
+    },
+    {
+      "description": "Kernel referenced for linguistic features",
+      "url": "https://www.kaggle.com/pheell/look-ma-no-embeddings"
+    },
+    {
+      "description": "Discussion thread where incorrect labels were pointed out",
+      "url": "https://www.kaggle.com/c/gendered-pronoun-resolution/discussion/81331#503094"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/gendered-pronoun-resolution/discussion/90334"
+}

@@ -1,0 +1,82 @@
+{
+  "summary": "The authors achieved first place by leveraging the Phikon foundation model to extract tile embeddings from whole slide images (WSI) and tissue microarrays (TMA). They processed the data using custom C code for efficient tiling, standardized patch resolutions, and fed the embeddings into an ensemble of Chowder multiple instance learning (MIL) models. Key to their success was a simple pipeline that included calibration, model filtering, and using prediction entropy to detect outliers. They demonstrated that foundation models combined with straightforward MIL architectures and careful data handling outperform more complex approaches.",
+  "extensive_summary": "## Pipeline Overview\nThe solution processes large PNG whole slide images (WSI) and tissue microarrays (TMA) by first detecting tissue regions via Otsu thresholding on HSV thumbnails. Custom C code using `libpng` splits these into patches, with a strict limit of 200 patches per WSI to manage runtime. TMA patches are initially extracted at 448x448 px and resized to 224x224 px to match WSI resolution, ensuring consistent cell scaling across data types.\n\n## Feature Extraction & Classification\nPatches are passed through Phikon, a ViT-Base foundation model pre-trained with iBOT on 40M pathology tiles, yielding 768-dimensional embeddings. These embeddings are fed into multiple MIL architectures, with Chowder ultimately selected for its performance and interpretability. The winning submission averages predictions from 65 Chowder models trained across different data splits.\n\n## Training & Ensembling\nModels are trained for up to 30 epochs using AdamW (lr=0.0001, weight decay=0.001) and weighted Cross-Entropy loss to handle class imbalance. An ensemble of 50 Chowder models per fold is created solely through varied weight initialization to improve stability. Predictions are calibrated via logistic regression on internal validation sets, followed by a filtering step that retains only the best-performing models. \n\n## Outlier Detection & Insights\nHigh prediction entropy is used as a threshold to identify the challenging 'Other' class, significantly boosting leaderboard scores. The authors emphasize that foundation models and Occam's razor (simple pipelines) are highly effective in digital pathology. They also highlight critical data quirks, such as 8% of slides having incorrect zoom levels due to PNG conversion artifacts, which UMAP analysis helped uncover.",
+  "rank": 1,
+  "competition_flow": "Large PNG whole slide images and tissue microarrays are tiled into 224x224 patches using custom C code, passed through the Phikon foundation model for feature extraction, classified via an ensemble of Chowder MIL models, calibrated, filtered, and combined with entropy-based outlier detection to produce the final submission.",
+  "data_reading": [
+    "Custom C code leveraging libpng and png_read_row to split large PNG images into patches and save them to disk",
+    "Ray used for parallel processing of image pairs"
+  ],
+  "data_processing": [
+    "Otsu thresholding on HSV thumbnails for tissue detection",
+    "Tiling at 224x224 px for WSI and 448x448 px (resized to 224x224) for TMA",
+    "Limit of 200 patches per WSI",
+    "Grayscale conversion and contrast equalization on patches",
+    "UMAP dimension reduction for analysis",
+    "No color normalization applied"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Phikon",
+    "Chowder",
+    "DeepMIL",
+    "DSMIL",
+    "TransMIL",
+    "MeanPool",
+    "ResNet18",
+    "Logistic Regression"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "ray",
+    "umap"
+  ],
+  "loss_functions": [
+    "Cross-Entropy (CE) loss",
+    "Weighted Cross-Entropy loss"
+  ],
+  "cv_strategy": "Stratified 5-fold cross-validation repeated 3 times with different seeds, using a 75%-25% train-validation split per fold and ensuring each test set contains at least 60% TMA.",
+  "ensembling": "Averages predictions from 65 Chowder models, calibrates them via logistic regression on internal validation sets, filters based on CV performance, and uses prediction variance across the ensemble to identify outliers.",
+  "insights": [
+    "Foundation models are highly effective for digital pathology and represent the future of the field.",
+    "Simple, efficient pipelines often outperform more complex architectures.",
+    "Chowder remains competitive with newer MIL models when properly ensembled.",
+    "Multimodality combining imaging, spatial-omics, and clinical data with LLMs is the next frontier."
+  ],
+  "critical_findings": [
+    "Using prediction entropy as a threshold effectively identified the challenging 'Other' class, raising the public LB score from 0.59 to 0.64.",
+    "Approximately 8% of slides had incorrect zoom levels (x12 instead of x20) due to PNG conversion artifacts, particularly affecting 20% of LGSC slides.",
+    "Hyperparameter tuning improved local CV scores but hurt public LB performance due to overfitting."
+  ],
+  "what_did_not_work": [
+    "Color normalization schemes (Vahadane, Reinhard) provided no improvement.",
+    "Sliding window tiling for TMA increased runtime without performance gains.",
+    "Training a tumor detection model on patch features to identify normal cases did not help.",
+    "Hyperparameter tuning with Ray Tune led to overfitting and decreased LB scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/owkin/HistoSSLscaling",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/bytedance/ibot",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/Xiyue-Wang/TransPath",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/lunit-io/benchmark-ssl-pathology",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/facebookresearch/dinov2",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/UBC-OCEAN/discussion/466455"
+}

@@ -1,0 +1,112 @@
+{
+  "overall_summary": "This competition focused on multilingual toxic comment classification, where winning approaches prioritized strategic data handling, iterative pseudo-labeling, and sophisticated post-processing over raw architectural complexity. Top solutions consistently leveraged translated training data, language-specific modeling, and cross-lingual transfer, while heavily relying on ensemble blending and leaderboard-driven prediction adjustments to maximize global AUC scores.",
+  "competition_flows": [
+    "Fine-tuning multilingual and monolingual models on translated data with iterative soft pseudo-labeling and submission-history-based prediction nudging",
+    "Two-phase fine-tuning on subsampled raw text without external translation",
+    "Progressive language narrowing with sorted batch padding, followed by weighted rank percentile ensembling and per-language mean alignment",
+    "Translation to target languages, TPU-based fine-tuning, rank-averaged blending, and public leaderboard-optimized threshold scaling",
+    "Multi-stage training with frozen embeddings, pseudo-labeling, TTA, and blending of baseline/UDA/mono-language models",
+    "Multi-fold averaging on translated/subtitle data, cross-language probability merging, heuristic bot-comment adjustments, and weighted ensemble blending"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Translations of training/validation/test data to target languages",
+    "Sub-sampling/downsampling of negative labels to balance class distribution",
+    "Soft pseudo-labels from test predictions used as training data",
+    "Batch-wise padding with length-sorted samples to minimize padding overhead",
+    "Test-time augmentation via inference across multiple languages",
+    "Label smoothing during training",
+    "Merging probability distributions across different language models",
+    "Regex, clustering, and heuristics to adjust scores for bot-generated comments",
+    "Use of open subtitles data for training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "XLM-Roberta",
+    "CamemBERT",
+    "Rubert",
+    "BerTurk",
+    "BETO",
+    "FastText Bidirectional GRU",
+    "LASER",
+    "mBart",
+    "language-specific BERT models"
+  ],
+  "frameworks_used": [
+    "TensorFlow",
+    "PyTorch",
+    "HuggingFace",
+    "transformers"
+  ],
+  "loss_functions": [
+    "binary cross entropy loss",
+    "KL-Div loss with soft label"
+  ],
+  "cv_strategies": [
+    "k-fold CV with hold-out validation set and public leaderboard score",
+    "6-fold scheme combining Group-3fold per language and a simple 3-fold of validation data to simulate known/unknown languages",
+    "Cross-validation with three languages supplemented by a simulated public/private split for threshold optimization",
+    "Multi-fold averaging across multiple training folds"
+  ],
+  "ensembling": [
+    "Iterative temporal self-ensembling with weighted averaging of previous submissions and submission-history-based prediction nudging",
+    "Weighted sum of rank percentiles with per-language scaling factors to align prediction means with the public leaderboard",
+    "Post-processing trend-based nudging of test predictions scaled by a predefined weight",
+    "Rank-averaged blending with language-specific threshold scaling optimized on the public leaderboard",
+    "Blending of baseline, public, UDA, and mono-language models with TTA blending at an 8:2 ratio",
+    "Weighted blend of RoBERTa XLM, language-specific BERT, and MLM-adapted XLM-RoBERTa with heuristic bot-comment adjustments"
+  ],
+  "insights": [
+    "Transformer performance is heavily impacted by initialization and data order, making heavy ensembling and bagging necessary to mitigate variability.",
+    "Foreign-language monolingual Transformer models significantly outperform multilingual models when predicting only test samples in their specific language.",
+    "Subsampling negative labels to balance class distribution can significantly reduce training time while better matching the validation set's class frequency.",
+    "Padding by batch with length-sorted samples significantly accelerates training and makes longer max sequence lengths computationally feasible.",
+    "Post-processing can effectively leverage submission history trends per language to improve leaderboard scores.",
+    "Optimizing language-specific prediction thresholds on the public leaderboard effectively improved the global AUC score.",
+    "Multi-stage training across different dataset subsets consistently boosts leaderboard scores.",
+    "Single-language BERT models outperform multi-lingual models for a given capacity when applied to specific languages."
+  ],
+  "critical_findings": [
+    "Upsampling pseudo-labels provided a minor but material boost in the final leaderboard score.",
+    "Predicting only test-set samples in a monolingual model's native language worked best, whereas translating test samples from other languages into that language actually worsened performance.",
+    "The novel post-processing technique of nudging predictions based on the averaged delta of successful submissions yielded a material boost despite concerns about overfitting.",
+    "Using a model fine-tuned on tr, it, and es for pt and fr provided a significant boost due to language similarity, despite those languages not being in the validation set.",
+    "Applying per-language scaling factors to align prediction means with the public leaderboard moved the team from 14th to 4th place by correcting global distribution divergence.",
+    "Analyzing the directional trend of consecutive submissions for specific languages reveals a consistent signal that can be exploited to adjust predictions and improve the final score.",
+    "The English training data contained barely any bot comments while the test set contained many, particularly in Turkish, which skewed language performance.",
+    "Using the entire test set with KL-divergence loss and soft labels for pseudo-labeling yielded the best performance.",
+    "Blending models trained exclusively on Spanish, Italian, and Turkish data provided a significant cross-validation and leaderboard boost.",
+    "Around 5-10% of test comments were bot-generated messages containing quoted profanities in usernames or page titles, which were likely mislabeled as non-toxic during data generation and confused the models.",
+    "Applying regex, clustering, and heuristics to adjust raw model scores for these specific bot comments yielded a measurable leaderboard improvement (~0.001)."
+  ],
+  "what_did_not_work": [
+    "Document-level embedders (e.g., LASER)",
+    "Further MLM pretraining of Transformer models using task data",
+    "Alternative ensembling mechanisms (rank-averaging, stochastic weight averaging)",
+    "Alternative loss functions (e.g., focal loss, histogram loss)",
+    "Alternative pooling mechanisms for the classification head (e.g., max-pool CNN across tokens, using multiple hidden layers etc.)",
+    "Non-FastText pretrained embeddings (e.g., Flair, glove, bpem)",
+    "Freeze-finetuning for the Transformer models",
+    "Regularization (e.g., multisample dropout, input mixup, manifold mixup, sentencepiece-dropout)",
+    "Backtranslation as data augmentation",
+    "English translations as train/test-time augmentation",
+    "Self-distilling to relabel the 2018 data",
+    "Adversarial training by perturbing the embeddings layer using FGM",
+    "Multi-task learning",
+    "Temperature scaling on pseudo-labels",
+    "Semi-supervised learning using the test data",
+    "Composing two models into an encoder-decoder model",
+    "Use of translation focused pretrained models (e.g., mBart)",
+    "Training directly on the combined multilingual dataset caused overfitting because each comment appeared multiple times per epoch",
+    "Advanced sampling techniques, label smoothing, and data augmentation did not yield improvements",
+    "Uni-language models performed worse than XLM-Roberta"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution overview): Transformer performance is heavily impacted by initialization and data order, making heavy ensembling and bagging necessary to mitigate variability.",
+    "rank 1 (1st place solution overview): Foreign-language monolingual Transformer models significantly outperform multilingual models when predicting only test samples in their specific language.",
+    "rank null (Insights on achieving 0.9383 without translating data): Relying on cross-lingual models like XLM-Roberta is more practical for production deployment than depending on external translation APIs, especially for low-resource languages.",
+    "rank 4 (4th place solution): The competition metric evaluates global rank across languages, so aligning per-language prediction distributions is critical for maximizing the final score.",
+    "rank 8 (8th place solution): The English training data contained barely any bot comments while the test set contained many, particularly in Turkish, which skewed language performance.",
+    "rank 3 (3rd Place Solution): Around 5-10% of test comments were bot-generated messages containing quoted profanities in usernames or page titles, which were likely mislabeled as non-toxic during data generation and confused the models."
+  ]
+}

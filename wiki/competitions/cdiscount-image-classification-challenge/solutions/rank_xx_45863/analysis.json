@@ -1,0 +1,61 @@
+{
+  "summary": "The author addresses a large-scale image classification competition with over 15 million images and 5,270 product categories. Key strategies included modifying ResNet heads to handle the large class count, concatenating multiple product images into single inputs, and extracting OCR features for CD/BOOK covers. Extensive ensembling of ResNet50, Inception-ResNet-v2, and other architectures yielded a final score of 0.795.",
+  "extensive_summary": "The competition involved a massive dataset of 15+ million images across 5,270 product categories, with challenges like limited images per product and difficult-to-classify items like CDs and books. The author focused on efficient data handling, utilizing SSDs and sparse matrices to manage memory and prediction storage. A core technical insight was addressing the representation bottleneck caused by applying ImageNet-pretrained models to a much larger label space. This was solved by modifying the ResNet head: adding a 1x1 convolution to expand channels to 5,270 followed by a 5,270x5,270 fully connected layer. Training utilized Adam with a stepwise learning rate schedule (starting at 0.0003 and decaying to 0.00001 over 11 epochs).\n\n## Leveraging Multi-Image Products\nInstead of processing product images independently, the author concatenated them into a single image based on the number of available images per product (1, 2, 3, or 4). Separate models were fine-tuned for each product type, significantly improving accuracy.\n\n## OCR Integration\nTo tackle CDs and books, CTPN was used for text box detection and CRNN for text extraction. Due to a lack of French training data, the extracted text features were fed directly into a multi-input CNN alongside ResNet50 FC features. While OCR contributed ~0.14% to the final score, it was noted that its gains were largely absorbed by the broader model ensemble.\n\n## Ensembling & Final Tuning\nThe final submission combined predictions from ResNet50 (trained on different image counts), Inception-ResNet-v2, DenseNet161/169, and DPN92 for diversity. A final fine-tuning step used 224x224 and 299x299 inputs with a VGG-style dual 4096x4096 FC head to add further diversity before ensembling.",
+  "rank": null,
+  "competition_flow": "Raw product images were loaded efficiently via SSDs, concatenated based on product image count, and fed into modified ResNet/Inception models alongside OCR-derived features; predictions were then ensembled across multiple architectures and input resolutions to produce the final submission.",
+  "data_reading": [
+    "Images fed to PyTorch with predictions stored using sparse matrices to save space (~40M file)."
+  ],
+  "data_processing": [
+    "Random cropping of 160x160 patches from 180x180 images",
+    "Concatenating multiple product images into a single input per product category (1, 2, 3, or 4 images)",
+    "Fine-tuning 1-image models with 224x224 and 299x299 inputs"
+  ],
+  "features_engineering": [
+    "OCR-derived features from CTPN bounding boxes and CRNN text extraction fed into a multi-input CNN alongside ResNet50 FC features."
+  ],
+  "models": [
+    "ResNet34",
+    "ResNet50",
+    "ResNet101",
+    "ResNet152",
+    "Inception-ResNet-v2",
+    "InceptionV4",
+    "DenseNet161",
+    "DenseNet169",
+    "DPN92",
+    "VGG",
+    "CTPN",
+    "CRNN"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from ResNet50 models (trained on 1, 2, 3, 4 image products and all images), Inception-ResNet-v2, DenseNet161/169, DPN92, and VGG-head variants were ensembled to maximize diversity and accuracy.",
+  "insights": [
+    "Modifying the network head with a 1x1 conv and large FC layer mitigates the representation bottleneck for high-class-count datasets.",
+    "Adam converges faster than SGD for this task.",
+    "Concatenating multiple product images into a single input significantly boosts performance.",
+    "Early training loss (first 1-2 epochs) is a strong predictor of final model performance."
+  ],
+  "critical_findings": [
+    "Directly applying ImageNet-pretrained models to 5,270 classes creates a representation bottleneck.",
+    "Training with SGD requires significantly more epochs to converge compared to Adam.",
+    "If early 1-2 epochs do not show good results, the final model will likely underperform."
+  ],
+  "what_did_not_work": [
+    "Multi-level categories as multi-task, Hard Example mining, Focal Loss, Dilation, and Dropout were tried but not used in the final solution.",
+    "French OCR failed due to lack of a suitable French dataset."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/bestfitting/kaggle",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/cdiscount-image-classification-challenge/discussion/45863"
+}

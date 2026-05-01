@@ -1,0 +1,96 @@
+{
+  "overall_summary": "This competition focused on extracting structured data from diverse chart images, with top solutions converging on modular, multi-stage pipelines rather than single end-to-end models. Winning approaches heavily relied on extensive synthetic data generation, chart-type-specific routing, and targeted post-processing to bridge domain gaps and handle edge cases like scatter plots and rotated text. Success was driven by iterative data augmentation, careful annotation cleaning, and strategic model ensembling tailored to each chart category.",
+  "competition_flows": [
+    "Raw plot images fed into a finetuned image-to-text transformer through a two-phase pipeline (domain adaptation on synthetic data, specialization on real/pseudo-labeled data), followed by post-processing to standardize chart types and numeric formats.",
+    "Two-step pipeline: chart type classifier (ConvNeXt/Swin ensemble) followed by chart-specific DePlot inference for bars/lines/dots and a hybrid CACHED/DePlot/YOLOX object detection pipeline for scatter plots.",
+    "Two-step pipeline: chart type classification followed by object detection (YOLOX) for scatter/dot plots and sequence-to-sequence modeling (Matcha) for line/bar charts, with interpolation, clustering, and voting for final coordinates.",
+    "Modular multi-model pipeline: chart type classification, text detection/recognition, geometric label-tick mapping, chart-specific object detection/segmentation, and a pretrained DePlot fallback for edge cases.",
+    "Chart type classifier and plot bounding box predictor, followed by OCR for text extraction, specialized object detection/segmentation for chart elements, and rule-based coordinate projection to associate data points with axis ticks.",
+    "Preprocessing with bucketed numerical labels and key-value sequence formatting, fed into a pretrained DePlot model for extraction, supplemented by a U-Net segmentation model for scatter point counting, with post-processing and seed blending.",
+    "Chart classification via ResNet-18d, routed to either a YOLOX-based template matching and median-robust-regression pipeline for scatter plots or a fine-tuned Pix2Struct/MatCha-base model for other types.",
+    "Iterative synthetic data augmentation, three-stage Matcha training pipeline for most chart types, and a separate multi-component detection/OCR pipeline specifically for scatter plots.",
+    "Scatter plots processed via two-stage YOLOX detection and Matcha OCR for axis labels, while other graphs are processed directly by a DePlot model trained on a curated mix of synthetic and external datasets.",
+    "Hybrid pipeline: Donut for axis label extraction and EfficientDet for bounding box detection to enable coordinate-to-value mapping, with a Matcha model directly decoding data series for other chart types."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Synthetic data generation using matplotlib with extensive customization of ticks, labels, grids, spines, legends, markers, textures, aspect ratios, and random special effects.",
+    "Pseudo-labeling external datasets (Wikimedia Commons, ICDAR, PubMed, 500k external charts, 180k generated charts) with manual verification and correction.",
+    "Filtering ICDAR dataset to single XY series and post-processing annotations to match competition conventions.",
+    "Data mixing with multipliers (up to 16x) to oversample extracted and pseudo-labeled real-world data.",
+    "Image augmentations: RandomToneCurve, RandomBrightnessContrast, HueSaturationValue, MotionBlur, MedianBlur, GaussianBlur, GaussNoise, Downscale, JPG compression, symbol injection, digit extension, multi-line label separation, Pixeldropout, color transforms, random scaling, translation, rotation, noise, hue shifts, RGBShift, ColorJitter.",
+    "Numeric formatting: casting to scientific notation, dynamic rounding, rounding to 4 significant digits, and bucketing numerical labels into discrete ranges for cross-entropy alignment.",
+    "Histogram handling: converted to vertical_bar or treated as a separate chart type during inference.",
+    "Annotation cleaning: removing noisy images, manual correction of ground truth, and fixing decimal point calculations based on tick ranges.",
+    "Axis manipulation: swapping x/y axes for horizontal bars during inference.",
+    "Plot area cropping for scatter training and inference.",
+    "Geometric post-processing: label-tick mapping, projection-based value extraction, interpolation, clustering, voting, fixing degenerate polygons, handling perspective rotation, filling missing values with series means, applying max length of xy series, and coordinate-to-value mapping via cross-multiplication."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DePlot",
+    "Matcha (google/matcha-base/matcha-base)",
+    "ConvNeXt (convnext_large_384)",
+    "Swin (swin_large_patch4_window12_384)",
+    "CACHED",
+    "YOLOX (YOLOX-l/m/v7)",
+    "Donut",
+    "NFNet (NfNet-l2/ECA NFNet L1)",
+    "U-Net/U-Net++",
+    "Paddle ppOCRv3",
+    "MobileNetV3-DBNet",
+    "Mask R-CNN (ResNet50/CoaT backbone)",
+    "EfficientNet (B5/B7/v2_s/v2_l)",
+    "Pix2Struct",
+    "MatCha-base",
+    "VietOCR",
+    "EfficientDet",
+    "ResNet-18d",
+    "Generic text detection/recognition models",
+    "Generic object detection/segmentation models"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Cross-entropy loss for chart types",
+    "Cross-entropy loss on key-value sequences",
+    "Auxiliary loss for reversed key-value sequence decoder",
+    "Auxiliary loss for chart type prediction via linear layer on first token"
+  ],
+  "cv_strategies": [
+    "Random folds for chart classification; specific train/validation splits for DePlot training stages.",
+    "Exclusive training on generated data with all extracted data reserved for validation; curated 20-image Google Images dataset for dots validation.",
+    "50% train / 50% validation split on extracted data, with all generated data used for training, and final models trained on the combined dataset.",
+    "3-fold cross-validation with model ensembling.",
+    "25% holdout validation set from extracted images."
+  ],
+  "ensembling": [
+    "Separate models trained for scatter and non-scatter plots with post-processing applied to standardize outputs.",
+    "Weighted ensemble of ConvNeXt and Swin for chart classification; multi-stage training for DePlot.",
+    "Scatter pipeline: YOLOX-m and YOLOX-l ensembled with NMS. Bars/lines pipeline: four Matcha models ensembled using voting for counts/categories, averaging for continuous predictions, and model soup of checkpoints from epoch > 1.",
+    "No ensembling; deterministic sequential pipeline with a pretrained DePlot fallback for rare edge cases.",
+    "Chart type and plot BBox model ensembled across 3 folds; OCR post-processing handles rotation by predicting original and 90-degree clockwise orientations.",
+    "Averaged DePlot decoder predictions during greedy decoding, averaged U-Net segmentation masks before NMS, and blended 4 DePlot seeds.",
+    "No explicit ensembling; separate models used per chart type group at inference.",
+    "No explicit ensembling; post-processing handles missing values, series length, and bounding box confidence thresholds."
+  ],
+  "insights": [
+    "rank 2 (2nd Place Solution [Updated with Code Link]): Separating scatter and non-scatter plot models effectively mitigated the difficulty in predicting scatter data points.",
+    "rank 6 (6th place solution - deplot & UNet postprocessing): Bucketing high-precision numerical labels into discrete ranges significantly improves cross-entropy loss alignment for pix2struct models.",
+    "rank 6 (6th place solution - deplot & UNet postprocessing): Increasing DePlot's token length from 1024 to 2048 provided a substantial +0.03 score boost with minimal overhead.",
+    "rank 7 (7th place solution - no external data): Geometric line-intersection filtering significantly improves label and tick detection accuracy over raw model outputs.",
+    "rank 13 (#13th place solution): Perspective-transformed cropped text often becomes rotated, making standard recognition fail; predicting both original and 90-degree clockwise orientations significantly improves confidence scores.",
+    "rank 14 (14th Place Solution): Implementing a simple hyperparameter-free robust regression using median slopes and intercepts prevents overfitting on small datasets compared to parameter-heavy methods like RANSAC or Huber regression.",
+    "rank 40 (40th place solution + code): Training a single general model across all chart types outperformed training separate models per chart type due to data scarcity."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 2 (2nd Place Solution [Updated with Code Link]): Separating scatter and non-scatter plot models effectively mitigated the difficulty in predicting scatter data points.",
+    "rank 6 (6th place solution - deplot & UNet postprocessing): Bucketing high-precision numerical labels into discrete ranges significantly improves cross-entropy loss alignment for pix2struct models.",
+    "rank 6 (6th place solution - deplot & UNet postprocessing): Increasing DePlot's token length from 1024 to 2048 provided a substantial +0.03 score boost with minimal overhead.",
+    "rank 7 (7th place solution - no external data): Geometric line-intersection filtering significantly improves label and tick detection accuracy over raw model outputs.",
+    "rank 13 (#13th place solution): Perspective-transformed cropped text often becomes rotated, making standard recognition fail; predicting both original and 90-degree clockwise orientations significantly improves confidence scores.",
+    "rank 14 (14th Place Solution): Implementing a simple hyperparameter-free robust regression using median slopes and intercepts prevents overfitting on small datasets compared to parameter-heavy methods like RANSAC or Huber regression.",
+    "rank 40 (40th place solution + code): Training a single general model across all chart types outperformed training separate models per chart type due to data scarcity."
+  ]
+}

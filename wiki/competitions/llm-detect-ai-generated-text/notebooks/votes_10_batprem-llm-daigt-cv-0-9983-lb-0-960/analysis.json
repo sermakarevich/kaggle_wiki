@@ -1,0 +1,48 @@
+{
+  "summary": "This notebook demonstrates a workaround for a data leakage and training bottleneck in a previous submission by training a custom BPE tokenizer on the test set and using it to generate TF-IDF features. It then trains a weighted soft-voting ensemble of four classifiers to predict AI-generated text. The author emphasizes the importance of runtime checks to prevent test data from leaking into the scoring pipeline. Readers should learn how to safely leverage test vocabulary for feature extraction and how combining diverse model families improves robustness on text classification tasks.",
+  "purpose": "baseline",
+  "competition_flow": "Loads train and test text data, trains a custom BPE tokenizer on the test set, converts text to TF-IDF features using the test-derived vocabulary, trains a weighted soft-voting ensemble of four classifiers, and outputs a CSV submission with predicted probabilities.",
+  "data_reading": [
+    "pd.read_csv loads test_essays.csv, sample_submission.csv, and train_v2_drcat_02.csv; duplicates are dropped on the 'text' column in the training set."
+  ],
+  "data_processing": [
+    "Custom BPE tokenizer trained on test text; text is tokenized and passed to TfidfVectorizer with n-grams (3,5) and dummy preprocessor/tokenizer to compute features directly on tokens."
+  ],
+  "features_engineering": [],
+  "models": [
+    "MultinomialNB",
+    "SGDClassifier",
+    "LGBMClassifier",
+    "CatBoostClassifier"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "sklearn",
+    "lightgbm",
+    "catboost",
+    "tokenizers",
+    "datasets",
+    "transformers",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "CrossEntropy (CatBoost)",
+    "modified_huber (SGDClassifier)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Soft voting ensemble with weights [0.07, 0.41, 0.41, 0.51] combining MultinomialNB, SGD, LightGBM, and CatBoost; predictions are extracted via predict_proba[:,1] and saved directly to submission.",
+  "insights": [
+    "Training a custom BPE tokenizer on the test set resolves vocabulary generation bottlenecks but requires runtime checks to prevent data leakage during inference.",
+    "Combining probabilistic, linear, and tree-based classifiers via soft voting leverages diverse decision boundaries for robust text classification.",
+    "Using dummy functions in TfidfVectorizer allows direct TF-IDF computation on pre-tokenized BPE outputs without re-tokenization."
+  ],
+  "critical_findings": [
+    "Using the test set for vocabulary generation in the original notebook caused training to fail during the scoring stage because the provided test file contained mocked data, resulting in zero vectors that broke models like CatBoost."
+  ],
+  "what_did_not_work": [
+    "Attempting to add a VotingClassifier to the original pipeline failed because the mocked test data produced zero vectors, which were unusable by CatBoost and other models."
+  ],
+  "source_url": "https://www.kaggle.com/code/batprem/llm-daigt-cv-0-9983-lb-0-960",
+  "votes": 539
+}

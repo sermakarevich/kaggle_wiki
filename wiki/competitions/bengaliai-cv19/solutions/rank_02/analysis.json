@@ -1,0 +1,41 @@
+{
+  "summary": "The author transitioned from predicting R, C, V components directly to predicting individual graphemes to simplify training and remove the need for complex multi-head loss weighting. They identified that the CV-to-LB gap stemmed from unseen graphemes, particularly rare C=3 and C=6 classes, and implemented a post-processing routine that averages predicted probabilities per component to handle unseen cases effectively. To further improve generalization, they trained separate models for R and C and blended all models per component using tuned weights and inverse frequency class weights for C. This systematic approach to augmentation, post-processing, and component-specific blending secured the 2nd place finish.",
+  "extensive_summary": "## Early Efforts and Target Shift\nThe team initially trained 3-head models for R, C, and V, but noticed a significant performance gap between cross-validation and the public leaderboard. Investigation revealed this gap was primarily caused by unseen graphemes in the test set, with rare C=3 and C=6 classes driving most of the drop. To simplify training and eliminate the need for balancing loss weights across heads, they switched to predicting individual graphemes. This shift allowed them to focus entirely on neural network fitting and augmentations.\n\n## Augmentations and Post-Processing\nReplacing Cutout with Cutmix and then Fmix proved highly effective. Fmix, which mixes 2 or 3 images with 50% probability using beta=4, produced more natural mixed images and outperformed the other techniques. A major breakthrough came from a post-processing routine that calculated component scores by averaging the predicted probabilities of all graphemes sharing that component. This approach treated rare classes equally regardless of training frequency and immediately improved the leaderboard score.\n\n## Model Architecture and Blending\nThe final pipeline relied on SE ResNeXt50 and SE ResNeXt101 models trained on original or 224x224 images. They combined 3 grapheme models, a 3-head model, a dedicated R model, and 2 dedicated C models. Blending was performed per component with specific weights: R used a post-processed grapheme average plus 0.4 times the average of the 3-head and R models; V used a post-processed grapheme average plus 0.2 times a scaled 3-heads model; C used a post-processed grapheme average plus 15 times the average of C models multiplied by inverse frequency class weights. Training utilized Adam and SGD schedulers over 40-130 epochs.",
+  "rank": 2,
+  "competition_flow": "Raw images are processed and fed into SE ResNeXt models predicting either R/C/V components or individual graphemes, followed by probability averaging post-processing and component-specific weighted blending to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Augmentations included Cutout, Cutmix, and Fmix (mixing 2 or 3 images with 50% probability, beta=4).",
+    "Images were resized to 224x224 or kept at original size.",
+    "Class weights for C were set to inverse frequencies and normalized to correct for severe imbalance."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SE ResNeXt50",
+    "SE ResNeXt101"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "A hold-out validation set was created by completely removing a few graphemes from training, including specific C=3 and C=6 cases, to evaluate blending strategies.",
+  "ensembling": "The final submission used component-specific blending of SE ResNeXt models with tuned weights and inverse frequency class weights for C, combined with a post-processing step that averaged predicted probabilities per component to select the highest scoring class.",
+  "insights": [
+    "Switching to individual grapheme prediction simplified training and eliminated the need for complex multi-head loss weighting.",
+    "Fmix produced more natural mixed images and outperformed Cutmix for this task.",
+    "Averaging predicted probabilities per component during post-processing effectively handled unseen graphemes and improved known grapheme scores.",
+    "Training separate models for R and C improved generalization to unseen graphemes compared to a single multi-head model."
+  ],
+  "critical_findings": [
+    "The CV-to-LB gap was primarily driven by rare C=3 and C=6 classes in the test set, not general overfitting.",
+    "Hardcoding additional C=3 and C=6 predictions initially boosted LB scores by 30-40 points, highlighting the severe impact of rare case misclassifications."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Starter kernel for EDA and multi-output CNN with generated graphemes code",
+      "url": "https://www.kaggle.com/kaushal2896/bengali-graphemes-starter-eda-multi-output-cnn"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/135966"
+}

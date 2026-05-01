@@ -1,0 +1,42 @@
+{
+  "summary": "This notebook demonstrates a custom audio classification pipeline for multi-label species detection, combining a ResNet-34 backbone with WaveNet blocks at multiple intermediate layers to capture multi-scale temporal features. It converts raw audio TFRecords into log-mel spectrograms and applies targeted augmentations like time/frequency masking and Gaussian noise to improve robustness. The author trains the model using Sigmoid Focal Cross-Entropy and RectifiedAdam on a TPU, leveraging StratifiedKFold to maintain class balance across folds. Readers should take away the practical value of multi-scale feature extraction for audio tasks, the importance of TPU-compatible TensorFlow graph construction, and how simple fold averaging can effectively boost ensemble performance.",
+  "purpose": "training",
+  "competition_flow": "Parses audio TFRecords into mel-spectrograms, trains a ResNet-WaveNet hybrid model across 5 stratified folds on a TPU, and generates a submission by averaging fold predictions and public model ensembles.",
+  "data_reading": [
+    "Loads data from Kaggle GCS TFRecords",
+    "Parses audio_wav (decoded to mono float32)",
+    "Parses recording_id and label_info (split by quotes and semicolons to extract species_id, songtype_id, t_min, f_min, t_max, f_max, is_tp)"
+  ],
+  "data_processing": [
+    "Converts audio to log-mel spectrograms (STFT, mel-scale, power=2, f_min=40, f_max=24000, 384 mel bins)",
+    "Resizes to (384, 784) and applies per-image standardization",
+    "Applies Gaussian noise, random brightness, random horizontal flip, and time/frequency masking",
+    "Uses center crop for validation, random crop for training, rescales to [0, 255], and converts to RGB"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-34",
+    "WaveNet blocks (custom)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow_addons",
+    "scikit-learn",
+    "librosa"
+  ],
+  "loss_functions": [
+    "SigmoidFocalCrossEntropy"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, random_state=42, shuffle=True) stratified by species_id",
+  "ensembling": "Averages predictions from 5 trained model folds and combines them with public model ensembles to produce the final submission CSV.",
+  "insights": [
+    "Extracting features from multiple intermediate ResNet layers and processing them through WaveNet blocks captures multi-scale temporal patterns effectively.",
+    "Using Sigmoid Focal Cross-Entropy helps handle class imbalance in multi-label audio detection.",
+    "TPU acceleration requires careful handling of @tf.function decorators and dynamic shapes to avoid runtime errors.",
+    "StratifiedKFold by species_id ensures balanced class distribution across validation folds."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/aikhmelnytskyy/resnet-wavenet-my-best-single-model-ensemble",
+  "votes": 287
+}

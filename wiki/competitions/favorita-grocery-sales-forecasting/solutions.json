@@ -1,0 +1,101 @@
+{
+  "overall_summary": "This competition focused on grocery sales forecasting, requiring models to capture complex temporal patterns, promotional effects, and item-store dynamics. Winning approaches predominantly combined extensive time-series feature engineering with gradient boosting (LightGBM) and deep learning architectures (CNNs, LSTMs, GRUs). Success hinged on strict temporal validation strategies, careful handling of missing promotion data, and pragmatic ensembling techniques like weighted blending or epoch-level averaging rather than complex stacking.",
+  "competition_flows": [
+    "Raw 2017 sales data filtered into specific daily and 16-day windows, enriched with statistical aggregations, and fed into separate LightGBM and neural network models before weighted linear blending.",
+    "Raw time series data with categorical embeddings and engineered features fed into a sequence-to-sequence model with dilated causal convolutions and bidirectional LSTM, outputs adjusted by Bernoulli zero-probability, optimized via weighted RMSE on log-transformed targets.",
+    "Pipeline filters store-item combinations present in test set, samples training/validation periods from 2017, engineers temporal and categorical features, trains three separate models with multiple random seeds, applies ratio-matching post-processing, and outputs weighted average for 16 future days.",
+    "Raw time-series data processed with shifted features and value capping, fed into a wavenet model via random sequence sampling, trained with decaying learning rate, predictions aggregated using EMA tuned on local cross-validation.",
+    "Filtered 2017 time-series sales data by recent store-item combinations, engineered statistical and category features over multiple time windows, trained LightGBM and neural network models, selected top features via importance, combined via weighted averaging.",
+    "Raw sales data filtered to post-2014, transformed with log1p, enriched with lagged sales, promotion status, and weekday-aligned seasonal features before fed into custom feedforward NN with 1D convolutional output layer and secondary LightGBM, blended via unweighted averaging.",
+    "Pipeline splits time series data into 80-day history and 16-day target windows per item-store pair, trains ensemble of CNN, LSTM, GRU models with dilated convolutions and epoch-averaging bagging alongside low-weight LGBM, combines predictions.",
+    "Aggregate unit_sales and transaction data by store and item with dynamic lookback windows, train model on extended temporal dataset, generate predictions for 16-day forecast horizon.",
+    "Raw 2017 data processed into over 500 item-store level features (aggregations, quantiles, promotional flags, frequency/one-hot encodings), trained on LightGBM with 07-26 to 08-10 validation split, combined via ensemble of teammates' distinct model runs.",
+    "Raw data processed using sliding window approach, enriched with class-based historical and promotional features, split into perishable and non-perishable subsets, trained on separate simple DNNs, ensembled with external kernel."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Filling missing or negative promotion and target values with 0",
+    "Log-transforming or log1p-transforming target data",
+    "Random imputation of missing `onpromotion` values with learnable probability",
+    "Filtering data to specific time windows (e.g., 2017 only, post-2014-03-31)",
+    "Restricting train/test to store-item combinations observed in recent windows",
+    "Clipping unit sales to be non-negative",
+    "Random sampling of sequence lengths and start dates per mini-batch",
+    "Applying maximum observation value caps",
+    "Replacing label encoding with one-hot encoding for categorical features",
+    "Computing statistical aggregations independently per week to prevent leakage",
+    "Feature selection via model importance",
+    "Retraining models on extended/latest data closer to test period",
+    "Dynamic lookback windows based on prediction horizon",
+    "Splitting data into perishable and non-perishable subsets",
+    "Adding zero-sales rows with `onpromotion=False` for training consistency",
+    "Generating batches for neural network training"
+  ],
+  "features_engineering": [
+    "Statistical aggregations (mean, median, max, min, std, sum) over multiple time windows and entity keys",
+    "Days since last appearance / days since appeared",
+    "Basic categorical features (store, item, family, class, cluster, state, city, type)",
+    "Lags and differences of sales and promotion data",
+    "Rolling statistics and quantiles over time spans",
+    "Date features (day-of-week, weekday/weekend, month boundaries)",
+    "Conditioning time series (average sales per product/store/group)",
+    "Categorical embeddings and label/one-hot encoding",
+    "Shifting unit_sales and onpromotion to capture quarterly/yearly patterns",
+    "Heuristic assignment of sales start dates for new items",
+    "Sequence inputs (item mean, year-ago/quarter-ago sales)",
+    "Target-encoding-like statistical features across keys",
+    "Frequency encoding for items/stores/families/classes",
+    "Future promotional sums and promotion flags",
+    "Class-based features capturing historical stock levels and substitution effects",
+    "Perishable vs. non-perishable category splits for feature grouping"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Network",
+    "CNN",
+    "GRU",
+    "LSTM",
+    "Dilated Causal Convolutions",
+    "Bernoulli Parameter Emission",
+    "WaveNet",
+    "1D Convolutional Output Layer",
+    "Zero-Sales Classifier",
+    "Simple DNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Weighted RMSE of log-transformed data",
+    "RMSLE"
+  ],
+  "cv_strategies": [
+    "Fixed temporal holdout split (typically 16 days: 2017-07-26 to 2017-08-10)",
+    "Random period sampling from the last 365 training days to avoid trend bias",
+    "Step-by-step validation preserving the last 16 days",
+    "10-fold CV with strict store/item pair grouping per fold",
+    "Sliding window time-series validation aligned on weekdays",
+    "Time-based split with 80-day history and 16-day target, boundary aligned to Tuesday-Wednesday",
+    "Extended validation window (32 days) to prevent local overfitting",
+    "Local cross-validation for tuning ensemble parameters"
+  ],
+  "ensembling": [
+    "Weighted linear blend of multiple distinct models",
+    "Averaging predictions across multiple training runs with different random seeds",
+    "Exponential Moving Average (EMA) on predictions tuned via local cross-validation",
+    "Unweighted average of multiple model runs",
+    "Blending with no-promotion model outputs using calibrated weights",
+    "Averaging predictions across all training epochs (epoch-level bagging)",
+    "Ensemble of distinct model variants (e.g., perishable vs. non-perishable) combined with external kernels"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Stacking was ineffective, making a simple linear blend more practical and successful.",
+    "rank 4 (4th-Place Solution Overview): Validation must sample random periods from recent training data to prevent overfitting to periodic trends.",
+    "rank 5 (5th Place Solution): A complex ratio-matching post-processing step to correct promotion bias actually hurt or did not help the public leaderboard score, while a simpler model without special promotion handling performed better.",
+    "rank 2 (2nd place solution overview): EMA on predictions provides more stable performance than simple model averaging, with parameters best tuned via local cross-validation.",
+    "rank 8 (my 10 day journey in this competition and solution sharing): Filtering training and test data to only include store-item combinations observed in a recent window significantly improved CV-public leaderboard consistency.",
+    "rank 8 (8th solution): Using 364 days instead of 365 for yearly seasonality is necessary to maintain weekday alignment in weekly cycles.",
+    "rank 3 (3rd place solution overview): Averaging predictions from every training epoch (not just the last few) consistently improved validation scores."
+  ]
+}

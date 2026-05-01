@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook implements a GNSS single-point positioning pipeline that transforms raw device observations into accurate latitude and longitude coordinates. It demonstrates how to mitigate pseudorange noise through carrier smoothing, handle cycle slips, and estimate position and velocity using robust Weighted Least Squares (WLS). The pipeline further refines these estimates by detecting outliers via velocity and height thresholds, interpolating gaps, and fusing the results with a forward-backward Kalman smoother. Readers should learn how to apply domain-specific signal processing techniques to GNSS data rather than relying on standard machine learning models.",
+  "purpose": "baseline",
+  "competition_flow": "Reads raw GNSS device data and ground truth, applies satellite filtering, carrier smoothing, and robust WLS to estimate position and velocity, cleans outliers via thresholding and interpolation, fuses estimates with a forward-backward Kalman smoother, and outputs a latitude/longitude submission file.",
+  "data_reading": [
+    "Loads device_gnss.csv and ground_truth.csv using pandas.read_csv.",
+    "Groups the GNSS data by utcTimeMillis and satellite/signal type for epoch-wise processing."
+  ],
+  "data_processing": [
+    "Filters satellites using carrier frequency error (<2MHz), elevation angle (>10\u00b0), C/N0 (>15 dB-Hz), and multipath flags.",
+    "Applies carrier smoothing to pseudoranges by detecting cycle slips and merging accumulated delta range with pseudorange offsets.",
+    "Corrects pseudoranges for satellite clock bias, ISRB, ionospheric, and tropospheric delays.",
+    "Estimates position and velocity via robust WLS using scipy.optimize.least_squares.",
+    "Detects outliers using up-velocity and height thresholds, replaces them with NaNs, and interpolates using spline methods.",
+    "Converts ECEF coordinates to geodetic lat/lon using pymap3d."
+  ],
+  "features_engineering": [
+    "Carrier-smoothed pseudorange (pr_smooth) derived from accumulated delta range and pseudorange offsets.",
+    "Satellite selection flags based on signal quality metrics.",
+    "Corrected pseudorange/pseudorange rate incorporating clock bias, ISRB, and atmospheric delays.",
+    "WLS-derived covariance matrices for Kalman filter weighting."
+  ],
+  "models": [
+    ""
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scipy.optimize",
+    "scipy.interpolate",
+    "scipy.spatial",
+    "pymap3d",
+    "matplotlib",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "soft_l1"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Carrier smoothing effectively reduces pseudorange noise by leveraging carrier phase observations, but requires careful cycle-slip detection to avoid propagating errors.",
+    "Robust optimization with soft_l1 loss handles GNSS outliers more effectively than ordinary least squares, albeit at a higher computational cost.",
+    "A forward-backward Kalman smoother successfully fuses noisy WLS position and velocity estimates into a coherent and smooth trajectory.",
+    "Device-specific hardware quirks, such as velocity estimation errors on the XiaomiMi8, require manual variance adjustments in the Kalman filter."
+  ],
+  "critical_findings": [
+    "The author explicitly notes that velocity estimation is specifically unreliable for the XiaomiMi8 device, necessitating increased variance in the Kalman filter.",
+    "Carrier phase jumps and pseudorange jumps are detected via squared thresholds (1.5m\u00b2 and 22m\u00b2 respectively) to identify and reset cycle slips.",
+    "The competition scoring metric relies on a combination of the median and 95th percentile distance errors rather than a simple mean."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/saurabhbagchi/carrier-smoothing-robust-wls-kalman-smootherv2",
+  "votes": 154
+}

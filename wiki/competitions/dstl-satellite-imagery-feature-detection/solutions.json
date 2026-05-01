@@ -1,0 +1,110 @@
+{
+  "overall_summary": "The DSTL satellite image segmentation competition required predicting multiple land cover and object classes from multispectral imagery, characterized by severe class imbalance, varying object scales, and inter-band misalignment. Winning approaches predominantly utilized class-specific U-Net or SegNet architectures trained on multi-scale patches, combined with rigorous post-processing, custom sampling strategies, and diverse ensembling techniques ranging from ZFTurbo pipelines to logical AND operations and Shapely polygon unions.",
+  "competition_flows": [
+    "Raw multi-channel satellite imagery processed through multiple U-Net pipelines with hard negative mining and class-specific augmentations, combined via ZFTurbo",
+    "Raw 20-channel multispectral images resized, normalized, split into patches, trained via stratified K-Fold, and ensembled via Shapely polygon unions",
+    "Raw images preprocessed with collage-based white balancing, fed into class-specific UNets, and averaged across seeds",
+    "Raw M-band imagery processed into spectral features, fed into separate XGBoost/RF/ANN models, combined via logical AND, and refined with geometric rules",
+    "Randomly sampled patches fed into batch-normalized UNet with hybrid CE/Dice loss, followed by border clipping and shifted-prediction averaging",
+    "Raw images rescaled to 20-channel inputs, fed into two pre-trained UNet-like models, and combined with CCCI index and shape heuristics",
+    "Raw 3-band/SWIR imagery fed into SegNet with external script for class 7",
+    "Raw imagery processed into patches/features for LightGBM, transitioned to dilated CNNs, refined with CRF, and blended with benchmarks",
+    "Geospatial data ingested via Apache Spark/Geotrellis for a distributed, industrial-scale pipeline"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Multi-scale resizing and channel concatenation (RGB, P, M, SWIR, up to 20 channels)",
+    "Image normalization (channel-wise max scaling, global mean/stdev)",
+    "Patch extraction (128x128, 224x224, 116x116 with context borders) and sliding window inference",
+    "Hard negative mining and custom positive/negative sampling per epoch",
+    "Class-specific augmentations (flips, arbitrary/small rotations, shifts) and heavy augmentation for rare classes",
+    "Channel alignment/correction (ECC, translations, upscaling low-res layers)",
+    "White balancing via image collages",
+    "Polygon simplification (Shapely with topology preservation) and inter-model prediction cleaning",
+    "Border cropping/discarding (center cropping for inference, discarding 16px borders)",
+    "Area thresholds and edge-intersection heuristics for water classification",
+    "Upsampling low-resolution predictions before polygon conversion",
+    "Terrain-based grouping for threshold selection"
+  ],
+  "features_engineering": [
+    "Spectral indices (NDVI, BAI, REI)",
+    "Geometric features (edge intersection count, object area)",
+    "Color spaces",
+    "Integral images",
+    "k-means clustering on full grids",
+    "Descriptive patch features",
+    "Terrain-based grouping"
+  ],
+  "models": [
+    "U-Net (including modified, multi-input, and small-input variants)",
+    "SegNet",
+    "DenseNet",
+    "VGG/VGG-like modules",
+    "XGBoost",
+    "Random Forest",
+    "Artificial Neural Network (ANN)",
+    "Logistic Regression",
+    "k-means",
+    "CNN with dilated convolutions"
+  ],
+  "frameworks_used": [
+    "Python",
+    "Keras",
+    "Theano",
+    "PyTorch",
+    "MXNet",
+    "OpenCV",
+    "Shapely",
+    "PyStruct",
+    "Pydensecrf",
+    "Rasterio",
+    "XGBoost",
+    "LightGBM",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "Cython",
+    "Luigi",
+    "Scala",
+    "Apache Spark",
+    "Geotrellis",
+    "Sparkling Water",
+    "Spark Notebook"
+  ],
+  "loss_functions": [
+    "Jacquard Coefficient",
+    "Tversky index",
+    "Cross-entropy (including binary)",
+    "Dice loss"
+  ],
+  "cv_strategies": [
+    "Stratified K-Fold cross-validation split by image ID",
+    "Cross-validation with 3/5 folds with different random seeds",
+    "Fixed holdout validation on specific images",
+    "Hold-one-image-out cross-validation",
+    "Validation on a small piece (~30% of frame)",
+    "Early stopping with patience 8-15 epochs"
+  ],
+  "ensembling": [
+    "ZFTurbo pipeline combination",
+    "Sliding window heatmap averaging across folds",
+    "Direct polygon ensembling via Shapely UNION/INTERSECTION",
+    "Model averaging across multiple seeds/folds",
+    "Logical AND operation to minimize false positives",
+    "Shifted prediction averaging (1/3 step)",
+    "Integration of domain indices (CCCI) and shape-based heuristics",
+    "Blending with public benchmarks",
+    "Inter-model prediction cleaning"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 24 (Pixel-based method): Logical AND ensembling significantly reduces false positives compared to simple averaging.",
+    "rank 133 (133rd place solution): Low-resolution labels cause poor validation and leaderboard scores, but simply upsampling final predictions before polygon conversion yields large score increases.",
+    "rank 133 (133rd place solution): CNNs can learn even with critical bugs (e.g., missing activation after batch norm), making debugging extremely difficult.",
+    "rank null (0.51276 Public LB Solution): Stratified K-Fold by image ID provides a validation score highly correlated with the leaderboard.",
+    "rank null (0.50165 Public LB solution): Hard negative mining by selecting low Jaccard score samples per class each epoch effectively targeted model weaknesses.",
+    "rank null (My scalable and industrializable solution with Scala+Spark): Prioritizing industrial scalability and distributed processing over chasing the absolute highest competition score."
+  ]
+}

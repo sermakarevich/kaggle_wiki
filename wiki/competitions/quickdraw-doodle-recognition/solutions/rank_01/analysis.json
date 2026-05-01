@@ -1,0 +1,81 @@
+{
+  "summary": "The authors combined a large ensemble of CNN classifiers, LSTM sequence models, and a LightGBM tabular model to solve a multi-class doodle recognition task. A pivotal insight was deducing that the test set labels were uniformly distributed across all 340 classes, which allowed them to iteratively adjust predicted probabilities to match this distribution, yielding a consistent score boost. They also introduced a novel ensemble strategy that converted top-10 CNN predictions into binary samples for LightGBM, augmented with temporal features. Careful forum monitoring and adapting strategies from past competitions were critical to securing first place.",
+  "extensive_summary": "## CNN Models\nPavel trained a large ensemble of PyTorch classification models, including ResNet variants (18, 34, 50, 101, 152), ResNeXt (50, 101), DenseNet (121, 201), VGG11, PNASNet, InceptionResNet, PolyNet, NASNetMobile, SENet154, and Squeeze-and-Excitation variants (SE-ResNet50, SE-ResNeXt50/101). Preprocessing included both single-channel and three-channel inputs, with image sizes ranging from 112 to 256 pixels. The ensemble comprised roughly 40 models, with the best individual model achieving a score of 0.946.\n\n## RNN Models\nThe author trained LSTM models adapted from a public kernel, modifying the architecture by removing dropouts to improve performance, ultimately reaching a score of 0.893.\n\n## LightGBM & Ensemble Strategy\nTo handle the multi-class nature of the problem, the authors converted top-10 predictions from each CNN model into a binary classification dataset. For each sample, the top 10 predicted labels and their probabilities were transformed into 10 rows: one positive example (the true label) and nine negative examples. This created a lightweight feature set (equal to the number of models) suitable for a gradient booster. Time-specific features, particularly the maximum timestamp from raw stroke representations, were added to this dataset.\n\n## Test Set Distribution Insight\nA critical discovery was that the test set labels were uniformly distributed across all 340 classes. This was deduced by noting that `(112199 + 1) / 340 = 330`, matching the test set size. Leveraging this, they implemented a post-processing step: iteratively decreasing the probabilities of the most frequent predicted class by a small constant until it was no longer the top prediction, repeating until all classes matched the expected uniform distribution. This yielded an average score boost of 0.7% per model.\n\n## Blending & Final Submission\nAfter extensive tuning, the final submission blended the top 5 models using weights that decayed from `5-i` to `1/(i+1)`, mimicking MAP@3 weighting. This strategy pushed the public score from 0.956 to 0.957, securing first place.",
+  "rank": 1,
+  "competition_flow": "Raw stroke data was converted into images and time-series sequences, fed into an ensemble of CNN and LSTM classifiers, combined with a LightGBM model trained on top-10 prediction probabilities and temporal features, then post-processed using a uniform distribution adjustment and weighted blending to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "One and three channels preprocessing were used as well as different image sizes starting from 112 and up to 256."
+  ],
+  "features_engineering": [
+    "Maximum timestamp extracted from raw stroke representations; top-10 prediction probabilities from CNNs converted into binary positive/negative samples for LightGBM."
+  ],
+  "models": [
+    "resnet18",
+    "resnet34",
+    "resnet50",
+    "resnet101",
+    "resnet152",
+    "resnext50",
+    "resnext101",
+    "densenet121",
+    "densenet201",
+    "vgg11",
+    "pnasnet",
+    "incresnet",
+    "polynet",
+    "nasnetmobile",
+    "senet154",
+    "seresnet50",
+    "seresnext50",
+    "seresnext101",
+    "LSTM"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "34,000 random samples used as an overall holdout set, with 1 million samples reserved for training the second-layer LightGBM model.",
+  "ensembling": "Models were blended using decaying weights (5-i to 1/(i+1)) to mimic MAP@3, followed by an iterative probability adjustment algorithm that equalized predicted class distributions to match the known uniform test set distribution.",
+  "insights": [
+    "Reading the competition forum carefully, especially comments from experienced users, can reveal critical clues about data distribution.",
+    "Studying past solutions from similar competitions provides valuable strategies for handling multi-class ensembles and post-processing."
+  ],
+  "critical_findings": [
+    "The test set labels were uniformly distributed across all 340 classes, a fact deduced from the total sample count that provided a consistent 0.7% score boost when leveraged in post-processing."
+  ],
+  "what_did_not_work": [
+    "Producing 17 different balanced submissions without significant score improvements before narrowing down to the final 5 attempts."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/irmen/Pyro4",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Bidirectional LSTM kernel",
+      "url": "https://www.kaggle.com/huyenvyvy/bidirectional-lstm-using-data-generator-lb-0-825"
+    },
+    {
+      "description": "Cdiscount Image Classification Challenge discussion",
+      "url": "https://www.kaggle.com/c/cdiscount-image-classification-challenge/discussion/45733"
+    },
+    {
+      "description": "QuickDraw Doodle Recognition discussion on test distribution",
+      "url": "https://www.kaggle.com/c/quickdraw-doodle-recognition/discussion/70540#416772"
+    },
+    {
+      "description": "SP Society Camera Model Identification discussion",
+      "url": "https://www.kaggle.com/c/sp-society-camera-model-identification/discussion/49334"
+    },
+    {
+      "description": "Ensemble weighted voting kernel",
+      "url": "https://www.kaggle.com/paulorzp/ensemble-weighted-voting"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/quickdraw-doodle-recognition/discussion/73738"
+}

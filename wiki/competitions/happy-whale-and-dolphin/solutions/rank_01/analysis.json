@@ -1,0 +1,89 @@
+{
+  "summary": "The author won 1st place in a whale identification competition using an ensemble of two pipelines built on sub-center ArcFace with dynamic margins. Key technical choices included tuning dynamic margin hyperparameters with Optuna, applying a 10x larger learning rate to the ArcFace head, and combining bounding box mixing with extensive Albumentations augmentations. The pipeline leveraged multiple bounding box crops, GeM pooling, and a dual-head architecture for species classification. Post-processing involved ensembling KNN cosine similarity and raw logits, followed by two rounds of pseudo-labeling to handle extreme class imbalance.",
+  "extensive_summary": "## Overview & Architecture\nThe solution centers on a sub-center ArcFace with dynamic margins, adapted from previous landmark recognition competitions. The pipeline uses several ImageNet-pretrained backbones (efficientnet_b5, efficientnet_b6, efficientnet_b7, efficientnetv2_m, efficientnetv2_l), with efficientnet_b7 yielding the best single-model performance. Instead of Global Average Pooling (GAP), GeM pooling (p=3) is used to enhance feature representation. The final feature map is concatenated with the second-to-last feature map to capture local information before passing to the head. A crucial architectural detail is the normalization layer before the ArcFace head, where BatchNorm outperformed Layernorm. The model employs a dual-head setup: one for individual identification using sub-center ArcFace (k=2) with dynamic margins, and a second head for species classification.\n\n## Data Processing & Augmentation\nTraining relies on a carefully weighted mix of bounding box crops: fullbody, fullbody_charm (custom YOLOv5), backfin, detic, and non-cropped images (ratios 0.60:0.15:0.15:0.05:0.05). Combining backfin bboxes improved robustness, while a small ratio of non-cropped images acted as regularization. Test predictions average outputs from fullbody and fullbody_charm crops. Images are resized to fixed dimensions, primarily (1024, 1024), with some models trained at (1200, 1200) and (1440, 1440) for ensembling. Extensive Albumentations augmentations are applied, including affine transforms, random resized crops, color/blur/noise augmentations, grid shuffle, posterization, and weather effects.\n\n## Training & Optimization\nModels are trained on the full training set. A key training insight is setting the ArcFace head learning rate 10x larger than the backbone's. The author uses AdamW with a warmup cosine annealing scheduler (lr_backbone=1.6e-3, 30 epochs), while the co-author uses Adam with cosine annealing (lr_backbone=1e-4, 20 epochs). Dynamic margin hyperparameters are tuned via Optuna on a smaller scale (256x256 images, efficientnet_b0) before scaling up. Sub-center ArcFace (k=2) is chosen over flipped-image class handling due to varying camera angles.\n\n## Post-processing & Pseudo-labeling\nFinal predictions combine KNN cosine similarity (using sklearn.neighbors.NearestNeighbors on top 500 train samples) and raw model logits. The initial ensemble uses a knn_ratio of 0.5, which shifts to 0.8 after pseudo-labeling. Test-time augmentation averages predictions from original and flipped crops. A threshold is applied to classify low-confidence predictions as \"new_individual\", set to yield a 0.165 ratio of new individuals as the top prediction. Two rounds of pseudo-labeling significantly boosted the public leaderboard score, compensating for extreme class imbalance. The final submission ensembles ~50 models, though a 2-model ensemble also achieved first place.",
+  "rank": 1,
+  "competition_flow": "Raw whale images are cropped using multiple bounding box strategies, resized, and augmented with Albumentations before being fed into an ensemble of EfficientNet/EfficientNetV2 backbones with GeM pooling and sub-center ArcFace heads; predictions are post-processed via KNN-logit ensembling, thresholding for new individuals, and two rounds of pseudo-labeling to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Bounding box cropping with mixed ratios: fullbody (0.60), fullbody_charm (0.15), backfin (0.15), detic (0.05), none (0.05)",
+    "Resizing to fixed dimensions: (1024, 1024) primary, (1200, 1200) and (1440, 1440) for ensembling",
+    "Albumentations augmentations: Affine, RandomResizedCrop, ToGray, GaussianBlur, GaussNoise, RandomGridShuffle, Posterize, RandomBrightnessContrast, Cutout, RandomSnow, RandomRain, HorizontalFlip",
+    "Test-time augmentation via averaging original and flipped crop predictions",
+    "Two rounds of pseudo-labeling to handle class imbalance"
+  ],
+  "features_engineering": [],
+  "models": [
+    "efficientnet_b5",
+    "efficientnet_b6",
+    "efficientnet_b7",
+    "efficientnetv2_m",
+    "efficientnetv2_l",
+    "efficientnet_b0",
+    "YOLOv5",
+    "sub-center ArcFace",
+    "GeM pooling"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "PyTorch Lightning",
+    "PyTorch Image Models",
+    "Albumentations",
+    "Optuna",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "sub-center ArcFace with dynamic margins",
+    "ArcFace"
+  ],
+  "cv_strategy": "Single-fold validation locally; full training data used for final submission.",
+  "ensembling": "The final submission ensembles approximately 50 models by averaging KNN cosine similarity scores and raw logits (with a knn_ratio of 0.5 initially, increased to 0.8 after pseudo-labeling), applies a threshold to flag low-confidence predictions as \"new_individual\", and averages predictions across multiple bounding box crops and flipped test-time augmentations.",
+  "insights": [
+    "Tuning dynamic margin hyperparameters with Optuna on a smaller scale generalizes well to larger architectures.",
+    "Setting the ArcFace head learning rate 10x larger than the backbone significantly improves performance.",
+    "Combining backfin bounding boxes with training data enhances robustness to partial whale images.",
+    "Using a small ratio of non-cropped images acts as an effective regularization technique.",
+    "Two rounds of pseudo-labeling are crucial for handling extreme class imbalance and boosting leaderboard scores."
+  ],
+  "critical_findings": [
+    "Sub-center ArcFace with k=2 outperforms treating flipped images as separate classes due to varying camera angles.",
+    "KNN cosine similarity performs better on cross-validation but slightly worse on the public leaderboard due to class imbalance, necessitating a balanced mix with raw logits.",
+    "A 2-model ensemble (one from each author) was sufficient to win first place, proving that model diversity and careful post-processing outweigh ensemble size."
+  ],
+  "what_did_not_work": [
+    "input 4-channel images with segmentation mask",
+    "input 6-channel images combining 2 types of images cropped by fullbody and backfin bboxes",
+    "input rectangle images such as (512, 1024)",
+    "maintain aspect ratio of images by bounding box expansion instead of resizing",
+    "AdaCos",
+    "triplet loss",
+    "Focal loss",
+    "training p of GeM pooling",
+    "ConvNeXt",
+    "Swin Transformer (384 was too small)",
+    "dolg",
+    "using pseudo labels for knn",
+    "cutmix"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/knshnb/kaggle-happywhale-1st-place",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/tyamaguchi17/kaggle-happywhale-1st-place-solution-charmq",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Google Landmark Recognition 2020 3rd place solution",
+      "url": "https://www.kaggle.com/competitions/landmark-recognition-2020/discussion/187757"
+    },
+    {
+      "description": "Google Landmark Recognition 2021 1st place solution",
+      "url": "https://www.kaggle.com/c/landmark-recognition-2021/discussion/277098"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/discussion/320192"
+}

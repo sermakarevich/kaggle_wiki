@@ -1,0 +1,51 @@
+{
+  "summary": "The authors developed a two-step pipeline that first classifies chart types and then processes them using either object detection for scatter/dot plots or a sequence-to-sequence model (Matcha) for line/bar charts. To address a leaky public leaderboard and insufficient diversity in the provided extracted data, they trained exclusively on synthetically generated matplotlib data while using all extracted data for validation. The solution relies on careful post-processing, interpolation, and model ensembling to mitigate detection and OCR errors, ultimately securing 3rd place.",
+  "extensive_summary": "## Validation & Data Strategy\nThe public leaderboard was identified as leaky, necessitating a validation strategy that prioritizes generalization to unseen data sources. The authors used all extracted training data for validation but trained exclusively on custom-generated synthetic data. For dot plot validation, they curated a small dataset of 20 images from Google Images. The provided extracted data lacked sufficient diversity, making synthetic generation critical for covering edge cases like negative values, missing bars, multiline text, and text rotations.\n\n## Step 1: Classification\nA classification model (NfNet-l2 with 0.2 dropout) was trained on 88k generated images for 2 epochs. Training utilized learning rates of 3e-4 and 5e-4 across two seeds, with Mixup and color augmentations on 256x384 images. This step routes images to the appropriate chart-specific pipeline.\n\n## Step 2: Chart-Specific Processing\n- **Scatter Plots:** YOLOX-m and YOLOX-l were ensembled with NMS to detect markers, ticks, and labels. Detected elements are read and interpolated to infer targets. Post-processing was heavily relied upon to handle OCR and detection mistakes. The team initially used YOLO-v7 but switched to YOLOX due to a rule change, taking a week to match prior performance.\n- **Dot Plots:** Similar to scatter but simplified. Points are detected, clustered, and mapped to x-labels. Instead of counting points (which is error-prone), the height of the uppermost point is used with interpolation for robustness.\n- **Bars & Lines:** `matcha-base` was used with `is_vqa=False`. The model predicts chart type, x-coordinates, and y-coordinates using a custom ground truth format (`<chart_type><x_start>...<x_end><y_start>...<y_end>`). Training used a learning rate of 3e-5 with a cosine schedule over 10 epochs, plus color transforms, compression, and scaling augmentations. An additional cross-entropy loss for chart types was added, and decimal points were fixed based on tick ranges. A model soup of checkpoints from epoch > 1 was saved.\n\n## Ensembling & Final Tweaks\nThe scatter pipeline ensembles YOLOX-m and YOLOX-l with NMS. The bars/lines pipeline ensembles four Matcha models, using voting for output counts and categorical predictions, and averaging for continuous predictions. Retraining on ICDAR data in the final three days provided a minor public LB boost but no private gain.",
+  "rank": 3,
+  "competition_flow": "Raw chart images are first classified into chart types, then processed via a two-pronged approach: object detection (YOLOX) for scatter/dot plots and a sequence-to-sequence model (Matcha) for line/bar charts, followed by interpolation, clustering, and voting to produce final coordinates and values.",
+  "data_reading": [],
+  "data_processing": [
+    "Generated synthetic data using matplotlib to cover diverse styles, fonts, colors, and edge cases (negative values, missing bars, multiline text, text rotations).",
+    "Used all extracted data for validation while training exclusively on generated data.",
+    "Applied color transforms, image compression, and random scaling augmentations.",
+    "Fixed decimal point calculations based on tick ranges.",
+    "Applied post-processing to mitigate OCR and detection errors."
+  ],
+  "features_engineering": [],
+  "models": [
+    "NfNet-l2",
+    "YOLOX-m",
+    "YOLOX-l",
+    "YOLO-v7",
+    "matcha-base"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "cross-entropy loss for chart types"
+  ],
+  "cv_strategy": "Used all extracted data as validation; trained exclusively on generated data. For dots validation, used a curated dataset of 20 images from Google Images.",
+  "ensembling": "The scatter pipeline ensembles YOLOX-m and YOLOX-l with NMS, while the bars/lines pipeline ensembles four Matcha models using voting for output counts and categorical predictions, averaging for continuous predictions, and a model soup of checkpoints from epoch > 1, all followed by post-processing to mitigate OCR and detection errors.",
+  "insights": [
+    "Public LB is leaky, so models must generalize to new data sources rather than overfitting to provided extracted data.",
+    "Generating synthetic data with matplotlib provided the most valuable boost by explicitly covering model failure cases.",
+    "Using the height of the uppermost point and interpolating is more robust to detection mistakes than counting points for dot plots.",
+    "Retraining on external ICDAR data at the end only improved public LB, not private."
+  ],
+  "critical_findings": [
+    "Performance drop on scatter plots almost exclusively stems from overlapping or too-hard-to-detect markers.",
+    "The provided extracted data lacked sufficient diversity for generalization, making custom synthetic data generation essential.",
+    "Switching from YOLO-v7 to YOLOX due to a rule change required a full week to match previous performance."
+  ],
+  "what_did_not_work": [
+    "Retraining Matcha and classification models on ICDAR data during the final three days provided a public LB boost but yielded no improvement on the private leaderboard."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418420"
+}

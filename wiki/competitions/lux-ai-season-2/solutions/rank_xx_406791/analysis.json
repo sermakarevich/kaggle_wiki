@@ -1,0 +1,72 @@
+{
+  "summary": "The author trained a Proximal Policy Optimization (PPO) agent for the Lux AI Season 2 competition using autocurriculum and self-play. Key technical choices include a U-net-like architecture with a multi-discrete action space, a spike learning rate schedule, and a curriculum that linearly transitions from dense to sparse rewards. The agent successfully learned to dig ice, transfer water to factories, and survive the full game length. Transfer learning from a smaller map was attempted but resulted in slower convergence to long-term survival strategies compared to direct full-map training.",
+  "extensive_summary": "## RL Algorithm & Training Setup\nThe author implemented PPO based on `vwxyzjn/ppo-implementation-details`, adapting hyperparameters for a much larger 48x48 map. To manage memory constraints on an Nvidia A10/A100 GPU, the batch size was reduced to 1152/2304 while maintaining 4 minibatches per epoch. A novel \"spike\" learning rate schedule was introduced: starting 100x lower, peaking at 10% of total timesteps, and dropping 1000x lower at the end. This allowed a higher peak learning rate (4e-4) while keeping KL-divergence manageable (0.005-0.02).\n\n## Model Architecture & Action Space\nThe policy network uses a U-net-like architecture with skip connections at each resolution level, scaling the map down 4 times to a 3x3 bottleneck (~3.8M parameters). The critic head uses AvgPool2D to handle variable map sizes, while the actor head generates MultiDiscrete actions per grid cell (Gridnet-style). Actions include factory operations and unit movements/transfers, with action amounts capped by robot capacity. Invalid actions are masked by setting their logits to extremely large negative values, effectively zeroing probabilities and gradients.\n\n## Reward Shaping & Curriculum\nTraining employs a dynamic reward schedule that linearly interpolates from dense to sparse rewards. Early training rewards digging, transferring raw resources, and penalizes factory loss. Late training shifts to sparse win/loss outcomes (+10/-10), lichen generation, and lichen difference vs. opponent. This transition was critical for pushing the agent past the 150-step survival threshold.\n\n## Autocurriculum & Self-Play\nThe agent trained in an autocurriculum setup where half the environments played against the current agent and half played against snapshot agents from a 33-window (~10M step) history. Weights were switched randomly every 144,000 steps. This self-play dynamic helped the agent adapt to evolving opponent strategies.\n\n## Performance & Transfer Learning\nInvalid action masking initially caused training steps per second to drop from ~120/s to 20-30/s due to frequent environment resets from invalid moves, but performance recovered to ~250/s as the agent learned valid patterns. Attempts to improve performance via increased caching and asynchronous rollout step generation yielded minimal gains. Transfer learning from a 32x32 map accelerated initial water production but trapped the agent in a local optima, requiring ~15M steps to exceed 300 episode steps and producing only one-third of the ice compared to direct full-map training.",
+  "rank": null,
+  "competition_flow": "The author wrapped the LuxAI_S2 PettingZoo environment with Gym wrappers and an AsyncVectorEnv, trained a PPO agent with autocurriculum and dynamic reward shaping on a U-net-like architecture, and submitted the resulting policy weights for evaluation.",
+  "data_reading": [
+    "Lux observation dictionaries are converted to a Box space of WxH with ~80 boolean and float outputs per grid position, capturing board resources, factory/unit state, turn, and day cycle information."
+  ],
+  "data_processing": [
+    "Invalid action masking via large negative logits",
+    "linear reward interpolation from dense to sparse over training steps",
+    "random initial bidding distribution (mean 0, std 5)",
+    "rule-based factory placement logic weighted toward opponent proximity"
+  ],
+  "features_engineering": [],
+  "models": [
+    "PPO",
+    "U-net-like model"
+  ],
+  "frameworks_used": [
+    "pettingzoo",
+    "gym",
+    "wandb"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "A spike learning rate schedule allows for a higher peak learning rate while mitigating early training instability caused by large policy updates.",
+    "Transitioning from dense to sparse rewards over the course of training is essential for teaching long-term survival strategies that dense rewards alone cannot sustain.",
+    "Invalid action masking via large negative logits is computationally expensive early in training due to frequent environment resets, but performance stabilizes as the agent learns valid action patterns.",
+    "Transfer learning from a smaller map accelerates initial resource gathering but can trap the agent in local optima that prevent scaling to full-game survival strategies."
+  ],
+  "critical_findings": [
+    "Training steps per second initially drops significantly due to invalid actions causing frequent factory destruction and environment resets, but recovers as the agent learns to avoid them.",
+    "Using the exact same code and hyperparameters on the same commit produced drastically different training results, highlighting the high variance inherent in RL training runs.",
+    "Asynchronous rollout step generation via shared memory provided minimal performance gains because a single environment reset stalls the entire batch, making independent rollout generation more efficient."
+  ],
+  "what_did_not_work": [
+    "Attempts to improve performance through increased caching and asynchronous execution of environments did not help significantly.",
+    "Transfer learning from a 32x32 map resulted in the agent getting stuck in a local optima, taking ~15M steps to exceed 300 episode steps and producing only one-third of the ice compared to direct full-map training."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/sgoodfriend/rl-algo-impls",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/vwxyzjn/ppo-implementation-details",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Gym-\u03bcRTS: Toward Affordable Full Game Real-time Strategy Games Research with Deep Reinforcement Learning",
+      "url": "https://arxiv.org/abs/2105.13807",
+      "arxiv_id": "2105.13807"
+    },
+    {
+      "title": "Emergent collective intelligence from massive-agent cooperation and competition",
+      "url": "https://arxiv.org/abs/2301.01609",
+      "arxiv_id": "2301.01609"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Used for factory placement logic",
+      "url": "https://www.kaggle.com/code/scakcotf/building-a-basic-rule-based-agent-in-python"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-season-2/discussion/406791"
+}

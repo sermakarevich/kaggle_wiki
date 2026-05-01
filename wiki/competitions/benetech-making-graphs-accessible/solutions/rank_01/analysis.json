@@ -1,0 +1,59 @@
+{
+  "summary": "The author developed a two-step pipeline for chart data extraction, starting with a chart type classifier and followed by chart-specific data series inference. For bars, lines, and dots, they fine-tuned Deplot with modified ground truth formats and a multi-stage training strategy. For scatter plots, they abandoned Deplot in favor of a hybrid object detection approach combining CACHED, Deplot, and YOLOX to accurately map points and labels. Extensive synthetic data generation and careful annotation cleaning were critical for robustness.",
+  "extensive_summary": "## Overview & Pipeline\nThe solution employs a two-stage pipeline. First, a chart type classifier is trained using a weighted ensemble of `convnext_large_384` and `swin_large_patch4_window12_384` on ~78k images. The second stage handles data series extraction differently based on the predicted chart type.\n\n## Chart Classification\nThe classification step uses a simple weighted ensemble of ConvNeXt and Swin models. Training runs for 15 epochs with a batch size of 16 and Adafactor optimizer (lr=3e-5). Data is randomly split into folds for training and validation.\n\n## Data Series Inference: Bars, Lines, & Dots\nFor vertical bars, horizontal bars, lines, and dots, the author fine-tunes `Deplot` (originally based on a Donut implementation) with a custom ground truth format: `<0x0A> x_value | y_value <0x0A> ... </s>`. A key modification was swapping x/y axes during inference for horizontal bars to align with Deplot's original concept versus the competition's annotation rules.\n\nTraining follows a multi-stage approach:\n1. **All Chart-type Train**: 120k images, 8 epochs, batch size 2, Adafactor (lr=1e-5), cosine scheduler with 4000-step warmup, and augmentations (GaussianBlur, GaussNoise, color augmentations).\n2. **Specific Chart-type Train**: Chart-specific fine-tuning for vertical bars (2 runs) and lines (1 run) to boost performance. Horizontal bars and dots were kept on the general model due to validation degradation or insufficient data.\n\n## Data Series Inference: Scatter Plots\nDeplot alone proved insufficient for scatter plots. The author built a hybrid object detection pipeline:\n- `CACHED` detects label bounding boxes.\n- `Deplot` reads label text (trained on ~62k images with a modified GT format for labels).\n- `YOLOX-l` detects scatter points on 1280x1280 cropped images over 50 epochs.\nA heuristic maps detected labels to points based on text length and spatial position (left-most/top-most for smallest text, right-most/bottom-most for largest). This approach significantly outperformed end-to-end Deplot for scatter plots.\n\n## Data & Synthetic Generation\nThe author emphasizes that generating ~65k synthetic charts (plus 10k from @brendanartley) was essential to cover edge cases like histograms, error bars, and line breaks in labels. Manual annotation correction and pseudo-labeling on external ICDAR datasets further improved data quality.",
+  "rank": 1,
+  "competition_flow": "A two-step pipeline first classifies chart types using a ConvNeXt/Swin ensemble, then extracts data series using chart-specific Deplot inference for bars/lines/dots and a hybrid CACHED/Deplot/YOLOX object detection pipeline for scatter plots.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed ~100 noisy images from competition dataset",
+    "Manually corrected annotations and pseudo-labeled 1903 ICDAR images using Deplot",
+    "Generated ~65k synthetic charts (histograms, error bars, line breaks, etc.) plus 10k external images",
+    "Modified ground truth formats for Deplot to match competition rules",
+    "Swapped x/y axes for horizontal bars during inference",
+    "Applied GaussianBlur, GaussNoise, and color augmentations",
+    "Cropped plot areas for scatter training and inference"
+  ],
+  "features_engineering": [],
+  "models": [
+    "convnext_large_384",
+    "swin_large_patch4_window12_384",
+    "Deplot",
+    "CACHED",
+    "YOLOX-l",
+    "YOLOX",
+    "Donut"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Random folds for chart classification; specific train/validation splits for Deplot training stages (no explicit fold count mentioned).",
+  "ensembling": "Weighted ensemble of ConvNeXt and Swin for chart classification; multi-stage training for Deplot; no explicit TTA or threshold tuning mentioned.",
+  "insights": [
+    "Generating diverse synthetic data was essential to cover edge cases like histograms and error bars that the official dataset lacked.",
+    "Modifying ground truth formats and handling axis swaps was necessary to align Deplot's expectations with competition annotation rules.",
+    "Decoupling scatter plot extraction into separate detection and reading tasks significantly improved accuracy over end-to-end approaches."
+  ],
+  "critical_findings": [
+    "Deplot alone failed to accurately extract scatter plot data regardless of tuning, forcing a complete pipeline redesign.",
+    "Chart-specific fine-tuning improved vertical bar and line scores but degraded horizontal bar validation, revealing data scarcity issues.",
+    "EasyOCR was rejected for label reading due to rotated character support limitations, highlighting the need for robust OCR in chart contexts."
+  ],
+  "what_did_not_work": [
+    "Training Deplot just by switching models from a Donut-based notebook failed to converge well without ground truth format adjustments and multi-stage training.",
+    "Chart-specific fine-tuning for horizontal bars and dots led to worse cross-validation scores or unviable validation, so the author reverted to the general model.",
+    "Using EasyOCR for scatter label text reading was deemed too difficult to tune for rotated characters and versatility."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/KASSII/benetech_1st_place_train",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's published inference notebook",
+      "url": "https://www.kaggle.com/code/kashiwaba/benetech-1st-place-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418786"
+}

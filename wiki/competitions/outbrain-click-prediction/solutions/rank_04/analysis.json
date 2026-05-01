@@ -1,0 +1,51 @@
+{
+  "summary": "The author achieved 4th place by training a Field-aware Factorization Machine (FFM) model averaged over the last 5 runs. Heavy feature engineering was performed in Scala, generating over 5 million features including CTR aggregations, time-based lags, and user-item interactions. Numerical features were individually optimized using binning, log smoothing, or raw values. The author integrated the competition's MEAP metric directly into libffm for early stopping and found that the model naturally learned data leaks without requiring explicit removal.",
+  "extensive_summary": "## Data & Feature Engineering\nRaw CSV files were merged into train/test/submission formats using Python, then processed line-by-line in Scala for parallelized feature generation and statistics. The `page_views.csv` file was filtered to only include users present in the train/submission sets to keep statistics within RAM limits. No hashing was applied; any feature observed at least 10 times was assigned a unique ID, while unseen submission features were dropped. Numerical features were handled individually using binning, log smoothing, or left raw, with the best strategy selected per field via validation. The final feature set exceeded 5 million columns, encompassing CTR aggregations (publisher, country, state, county, ad, campaign, document), time-based lags (previous/next day and hour), user-item interaction counts (clicked/skipped), frequency counts, and metadata encodings.\n\n## Model & Training\nThe core model was an FFM implemented via `libffm`. Instead of relying on standard logloss for early stopping, the author modified libffm to use the competition's MEAP metric directly. Default libffm parameters were used, with `k=4`. The final submission was created by averaging predictions from the last 5 model runs.\n\n## Hardware & Workflow\nFeature engineering initially ran on a 32GB laptop, scaled to a 128GB RAM machine, and utilized AWS for the final week of training.\n\n## Leakage & Failures\nThe author explicitly noted that removing known data leaks actually reduced precision, as the model had already adapted to them naturally. Several approaches were tested but abandoned: GBT leaves, user clustering, matrix factorization on page views, FFM stacking, and FFM-to-XGBoost stacking (the latter was abandoned due to time constraints).",
+  "rank": 4,
+  "competition_flow": "Raw CSV files were merged and filtered in Python, then processed line-by-line in Scala to generate >5M features (CTR lags, user/item interactions, numerical transformations), which were fed into an FFM model trained with libffm using a custom MEAP early-stopping metric, with final predictions averaged over 5 runs.",
+  "data_reading": [
+    "Merged all files into train/test/submission files, then read line by line for generating features.",
+    "Filtered page_views.csv to users seen in train/submission sets."
+  ],
+  "data_processing": [
+    "Filtered page_views.csv to relevant users to fit statistics in RAM.",
+    "Numerical features handled via binning, log smoothing, or left as is (chosen per field based on validation).",
+    "No hashing used; features seen >=10 times get unique IDs, unseen submission features dropped."
+  ],
+  "features_engineering": [
+    ">5M features including CTR aggregations (publisher, country, state, county, ad, campaign, document), time-based lags (prev/next day/hour), user-item interaction counts (clicked/skipped), frequency counts, document/category/advertiser stats, and metadata encodings."
+  ],
+  "models": [
+    "FFM"
+  ],
+  "frameworks_used": [
+    "libffm",
+    "Scala",
+    "Python"
+  ],
+  "loss_functions": [
+    "logloss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averaged predictions from the last 5 FFM model runs.",
+  "insights": [
+    "Integrating the competition metric (MEAP) directly into the training loop for early stopping is more effective than using standard logloss.",
+    "The model naturally learned data leaks, and explicitly removing them actually reduced precision.",
+    "Scala's parallelization capabilities significantly accelerated feature generation and statistics building compared to Python."
+  ],
+  "critical_findings": [
+    "Removing known data leaks reduced model precision, indicating the model had already adapted to them.",
+    "Heavy feature engineering (>5M features) with careful numerical transformations outperformed simpler approaches like GBT leaves or user clustering."
+  ],
+  "what_did_not_work": [
+    "GBT leaves",
+    "users clustering",
+    "MF of page_views.csv",
+    "stacking of FFM",
+    "stacking FFM->XGBoost (ran out of time)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/outbrain-click-prediction/discussion/27926"
+}

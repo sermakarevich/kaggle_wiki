@@ -1,0 +1,130 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on educational tutorials for audio signal processing and augmentation, alongside practical baseline pipelines for bioacoustic classification. They emphasize extracting hand-crafted acoustic features (MFCCs, chroma, spectral statistics) and applying waveform/spectrogram transforms using libraries like librosa, torchaudio, and audiomentations. A subset of entries also demonstrates baseline modeling strategies combining these features with traditional ML classifiers and semi-supervised techniques like pseudo-labeling.",
+  "common_purposes": [
+    "tutorial",
+    "baseline"
+  ],
+  "competition_flows": [
+    "Loads BirdCLEF 2021 audio metadata and sample files, applies librosa to extract and visualize time, frequency, and spectral features, and outputs static plots and computed feature values for educational demonstration.",
+    "Loads BirdCLEF 2021 audio metadata and sample files, applies a wide range of torchaudio and audiomentations transforms to demonstrate their effects, and outputs visualizations and audio playback for comparison.",
+    "Loads BirdCLEF metadata and audio samples, applies and visualizes a suite of waveform and spectrogram augmentations using torchaudio and audiomentations, and performs basic geographic EDA on the training metadata.",
+    "Loads bird audio WAV files and metadata, extracts acoustic features using librosa, standardizes the features, trains a Keras dense neural network on a train/validation split, predicts on the test set, and formats the results into a CSV submission file.",
+    "Extracts precomputed audio features and wav2vec2 embeddings from training and test recordings, trains per-class LightGBM classifiers with 5-fold CV, generates high-confidence pseudo-labels on the test set, re-trains the models on augmented data, and outputs a CSV submission.",
+    "Loads BirdCLEF 2021 metadata and audio samples, trims silence, and computes/visualizes time, frequency, and spectral audio features using librosa for educational demonstration."
+  ],
+  "data_reading": [
+    "Reads train_metadata.csv using pandas, constructs full file paths by concatenating the base directory with primary_label and filename, and loads individual audio files using librosa.load.",
+    "Reads train_metadata.csv using pandas.",
+    "Constructs full file paths by concatenating the base directory with primary_label and filename.",
+    "Loads audio waveforms using torchaudio.load().",
+    "Metadata files (train_metadata.csv, test.csv, eBird_Taxonomy_v2021.csv, sample_submission.csv, scored_birds.json) are loaded using pandas.read_csv and pd.read_json. Audio files are loaded directly into PyTorch tensors using torchaudio.load.",
+    "Reads WAV files using librosa.load",
+    "Loads metadata, labels, and fold assignments from CSV and text files (species_list.txt, rec_id2filename.txt, rec_labels_test_hidden.txt, CVfolds_2.txt)",
+    "Loads labels from rec_labels_test_hidden.txt",
+    "Maps recording IDs to filenames via rec_id2filename.txt",
+    "Parses precomputed numeric files (histogram_of_segments.txt, segment_features.txt) using a custom delimiter-handling function",
+    "Loads audio files via torchaudio.load",
+    "pd.read_csv('../input/birdclef-2021/train_metadata.csv') for metadata",
+    "librosa.load() for loading individual .wav audio files from the train_short_audio directory"
+  ],
+  "data_processing": [
+    "Trims leading and trailing silence using librosa.effects.trim",
+    "Converts amplitude spectrograms to decibel scale via librosa.amplitude_to_db",
+    "Normalizes spectral features using sklearn.preprocessing.minmax_scale",
+    "Applies resampling, SOX effects (speed change, reverberation), background noise injection with adjustable SNR, SpecAugment (time and frequency masking with Griffin-Lim reconstruction), fade, volume/gain adjustment, time stretching, clipping distortion, pitch shifting, polarity inversion, and forward/backward shifting",
+    "All transforms are applied directly to waveform tensors or numpy arrays with visualization and playback for validation.",
+    "Applies torchaudio.transforms (Resample, Spectrogram, TimeMasking, FrequencyMasking, GriffinLim, Fade, Vol) and audiomentations (Compose, ClippingDistortion, TimeStretch, PitchShift, PolarityInversion, Shift). Implements manual SNR-based background noise addition. Uses librosa.power_to_db for spectrogram visualization.",
+    "Resamples audio using librosa.load with res_type='kaiser_fast'",
+    "Applies StandardScaler to the feature matrix",
+    "Splits data into train/validation/test sets based on provided fold indices and a hardcoded 257-sample validation split",
+    "One-hot encodes labels using to_categorical",
+    "Resamples audio to 16kHz and converts to mono",
+    "Fills missing precomputed features with zeros",
+    "Applies StandardScaler to all features",
+    "Filters out pseudo-labeled samples with -1 (ignore) labels during retraining",
+    "librosa.effects.trim() to remove leading and trailing silence from audio signals"
+  ],
+  "features_engineering": [
+    "Extracts time-domain features (RMSE, Zero Crossing Rate, harmonic/percussive separation, beat tempo/BPM)",
+    "Extracts frequency-domain features (chromagram via STFT and CQT, CENS)",
+    "Extracts spectrum-based features (spectral centroid, spectral contrast, spectral rolloff, MFCCs)",
+    "Extracts MFCCs (40 coefficients), chroma features, mel-scaled spectrogram, spectral contrast, and tonnetz features using librosa",
+    "Takes the mean across time frames for each feature type and concatenates them into a single feature vector per audio clip",
+    "Precomputed histogram of segments (100-dim)",
+    "Segment statistics (mean/std of 38-dim features)",
+    "wav2vec2 base embeddings (mean/std pooled, 1536-dim)",
+    "MFCC statistics with deltas (mean/std of MFCCs and deltas, 52-dim)",
+    "Raw audio statistics (mean, std, max, min, RMS, ZCR, energy, PTP, 8-dim)",
+    "RMSE",
+    "Zero Crossing Rate (ZCR)",
+    "Harmonic-Percussive Source Separation (HPSS)",
+    "Beat tracking (BPM)",
+    "Chromagram (STFT & CQT)",
+    "Chroma Energy distribution Normalized Statistics (CENS)",
+    "Spectral Centroid",
+    "Spectral Contrast",
+    "Spectral Rolloff",
+    "Mel-frequency cepstral coefficients (MFCCs)"
+  ],
+  "models": [
+    "Dense Neural Network (MLP) with Sequential architecture",
+    "LightGBM (LGBMClassifier)"
+  ],
+  "frameworks_used": [
+    "librosa",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    "torch",
+    "torchaudio",
+    "audiomentations",
+    "plotly",
+    "skimpy",
+    "tensorflow",
+    "keras",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "categorical_crossentropy",
+    "binary log loss (via LightGBM objective=\"binary\")"
+  ],
+  "cv_strategies": [
+    "Holdout split (first 257 samples for validation, rest for training) alongside a provided CVfolds_2.txt file for initial train/test separation.",
+    "KFold(n_splits=5, shuffle=True, random_state=42) with per-class ROC AUC evaluation."
+  ],
+  "ensembling": [
+    "No traditional model ensembling; instead, uses high-confidence pseudo-labeling on the test set to augment training data, retraining with a 0.3 weight for pseudo samples and thresholding predictions at 0.90/0.10."
+  ],
+  "insights": [
+    "Different audio feature types capture distinct acoustic properties, with time-domain features reflecting energy and rhythm, frequency-domain features highlighting pitch and harmonic structure, and spectral features describing timbre and frequency distribution.",
+    "Converting linear frequency axes to logarithmic scales (e.g., mel scale or log-frequency spectrograms) better aligns with human auditory perception.",
+    "Chroma-based representations (chromagram, CENS) effectively capture pitch class information, making them robust for comparing audio similarity regardless of octave.",
+    "Spectral features like centroid, contrast, and rolloff provide concise numerical summaries of a signal's spectral shape that can be directly fed into machine learning models.",
+    "Audio augmentations are as critical for audio models as they are for vision models, and understanding their direct impact on waveforms and spectrograms is essential for effective pipeline design.",
+    "Combining torchaudio and audiomentations provides a comprehensive toolkit covering both native PyTorch-compatible transforms and specialized audio-specific augmentations.",
+    "Visualizing and listening to augmented samples is a highly effective way to debug and validate transform parameters before training.",
+    "Audio augmentations significantly alter waveform characteristics and spectrogram structures, which can be effectively understood by listening and visualizing before-and-after transforms.",
+    "Geographic and metadata distributions in bird audio datasets can be quickly explored using lightweight EDA tools like skimpy and plotly.",
+    "Hand-crafted acoustic features like MFCCs and chroma can effectively represent bird vocalizations for classification.",
+    "A simple dense neural network with dropout and early stopping is sufficient as a baseline for bioacoustic tasks.",
+    "Standardizing features is crucial before feeding them into a neural network.",
+    "Pseudo-labeling with high-confidence thresholds can effectively augment training data for semi-supervised scenarios.",
+    "Using scale_pos_weight helps mitigate multi-label class imbalance in tree-based models.",
+    "Combining precomputed audio features with self-supervised wav2vec2 embeddings provides complementary signal for bird sound classification.",
+    "Audio features can be categorized into time-domain, frequency-domain, and spectral-domain representations, each capturing distinct acoustic properties of bird calls.",
+    "Trimming silence is a crucial preprocessing step to focus analysis on actual vocalizations rather than background gaps.",
+    "MFCCs provide a compact, perceptually-motivated representation of the spectral envelope, widely used in audio classification due to their dimensionality reduction and human-auditory alignment."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 375 (BirdCLEF:LIBROSA Audio Feature Extraction): Converting linear frequency axes to logarithmic scales (e.g., mel scale or log-frequency spectrograms) better aligns with human auditory perception.",
+    "votes 113 (Audio Albumentations\ud83c\udfb5Torchaudio + Audiomentations): Visualizing and listening to augmented samples is a highly effective way to debug and validate transform parameters before training.",
+    "votes 18 (Birdclef 2022 Torchaudio + Audiomentations+Skimpy): Geographic and metadata distributions in bird audio datasets can be quickly explored using lightweight EDA tools like skimpy and plotly.",
+    "votes 6 (MLSP 2013 Bird Classification Challenge_1301180283): A simple dense neural network with dropout and early stopping is sufficient as a baseline for bioacoustic tasks.",
+    "votes 2 (notebookbc251977e7): Pseudo-labeling with high-confidence thresholds can effectively augment training data for semi-supervised scenarios.",
+    "votes 0 (BirdCLEF 2021:LIBROSA Audio Feature Extraction): MFCCs provide a compact, perceptually-motivated representation of the spectral envelope, widely used in audio classification due to their dimensionality reduction and human-auditory alignment."
+  ]
+}

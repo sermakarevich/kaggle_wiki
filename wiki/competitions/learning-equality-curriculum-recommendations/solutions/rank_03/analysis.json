@@ -1,0 +1,91 @@
+{
+  "summary": "The author developed a two-stage retrieval and ranking pipeline for the Learning Equality Curriculum Recommendations competition. The retriever stage trains unsupervised SimCSE models on positive pairs and filters candidates via cosine similarity within the same language. The ranker stage fine-tunes a language model as a binary classifier on hard-negative samples and positive pairs, with threshold tuning and linear regression blending across multiple models to finalize predictions.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a strict two-stage architecture: a retriever followed by a ranker. Raw topic and content metadata are formatted into concatenated text strings using `[SEP]` tokens (maxlen 256) to preserve structural information. The retriever generates sentence embeddings via unsupervised SimCSE, and candidates are filtered by computing cosine similarity across all content samples of the matching language.\n\n## Retriever & Ranker Training\nThe retriever is trained using only positive samples from `correlations.csv` with a custom unsupervised contrastive loss. For the ranker, the best SimCSE-finetuned model retrieves top-100 candidates plus all positive samples per topic. Hard negatives from the retriever stage are explicitly highlighted as crucial for ranker performance. The author compares initialization strategies (direct HuggingFace weights vs. SimCSE-finetuned weights), noting that finetuned weights converge faster with marginally better results. Training incorporates FGM and EMA, yielding a consistent 0.01 score improvement.\n\n## Threshold Tuning & Ensembling\nA threshold search loop optimizes F2@5 on a holdout validation set, with a fallback mechanism assigning the top-4 ranked items to topics that receive zero matches. For ensembling, over 20 ranker variants are trained with varying recall sizes (50, 70, 100) and regularization techniques. A `LinearRegression` model is fitted on validation outputs to derive blending weights. Due to compute constraints, the final submission uses up to 6 models, balancing recall size and validation consistency.\n\n## Key Observations\nThe author notes that a simple random holdout validation strategy proved unexpectedly stable. However, the 1,000-topic validation set was too small to maintain CV-LB consistency during the ensembling phase. Retriever ensembling improved validation metrics but did not translate to LB gains, and language-specific thresholds or increased recall for zero-match topics both degraded performance.",
+  "rank": 3,
+  "competition_flow": "Raw topic and content data are formatted into concatenated text strings, passed through an unsupervised SimCSE retriever for cosine similarity filtering, then fine-tuned as a binary classifier ranker with hard negatives, threshold tuning, and linear regression blending before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Text formatting via `[SEP]` concatenation of metadata fields (maxlen 256) for topics and content.",
+    "Hard negative sampling: random same-language samples for validation, retriever outputs for training.",
+    "Threshold tuning loop to optimize F2@5 on holdout data.",
+    "Fallback to top-4 ranked items for topics receiving zero matches."
+  ],
+  "features_engineering": [],
+  "models": [
+    "paraphrase-multilingual-mpnet-base-v2",
+    "all-MiniLM-L6-v2",
+    "mdeberta-v3-base",
+    "xlm-roberta-large",
+    "xlm-roberta-base"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "scikit-learn",
+    "numpy"
+  ],
+  "loss_functions": [
+    "simcse_unsup_loss (cosine similarity cross-entropy)",
+    "F.cross_entropy"
+  ],
+  "cv_strategy": "Random holdout of 4,000 topics (category != 'source'), later reduced to 1,000 topics; never used in training.",
+  "ensembling": "Linear regression blending of up to 12 ranker models trained on different recall sizes (50, 70, 100) with/without FGM/EMA, fitted on validation outputs; post-processing falls back to top-4 ranked items for topics with zero matches.",
+  "insights": [
+    "Hard negative samples significantly boost ranker performance.",
+    "FGM and EMA together improve the score by 0.01.",
+    "A simple random holdout validation strategy proved unexpectedly stable throughout the competition."
+  ],
+  "critical_findings": [
+    "Ensemble retrievers improved validation metrics but did not translate to LB gains.",
+    "SimCSE-finetuned weights matched direct HF weights in performance but converged faster.",
+    "The 1,000-topic validation set was too small to maintain CV-LB consistency during ensembling."
+  ],
+  "what_did_not_work": [
+    "Retriver ensemble (weighted cosine similarity) yielded no LB improvement.",
+    "Recalling more contents for zero-match topics failed to improve LB.",
+    "Using language-specific thresholds dropped both CV and LB scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/yangjianxin1/SimCSE",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/syzong/2023-Kaggle-LECR-Top3-TrainCode",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/princeton-nlp/SimCSE",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Simple Contrastive Learning of Sentence Embeddings",
+      "url": "https://github.com/princeton-nlp/SimCSE",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Tips and recommendations from hosts",
+      "url": "https://www.kaggle.com/code/jamiealexandre/tips-and-recommendations-from-hosts"
+    },
+    {
+      "description": "Text pre-processing discussion",
+      "url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/376873"
+    },
+    {
+      "description": "Stage1 and stage2 train and submit pipeline",
+      "url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/373640"
+    },
+    {
+      "description": "Stage1 and stage2 modeling",
+      "url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/381509"
+    },
+    {
+      "description": "LECR XLM-RoBERTa baseline",
+      "url": "https://www.kaggle.com/code/ragnar123/lecr-xlm-roberta-base-baseline"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/394838"
+}

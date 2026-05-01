@@ -1,0 +1,53 @@
+{
+  "summary": "The author placed 5th in the Birdcall Identification competition by training an ensemble of 14 SED-based CNN models on log-melspectrograms. Key improvements over a baseline included switching to SED architectures, lowering the prediction threshold, filtering for region-specific birds, and implementing a custom ensemble averaging strategy. The pipeline leveraged targeted audio augmentations like contrast scaling, speed variation, and background noise injection, alongside a combined clipwise and segmentwise BCE loss with soft labels. Post-processing involved boosting segment probabilities to clip-level and applying a geometric/arithmetic mean fusion before threshold tuning.",
+  "extensive_summary": "## Data Representation & Augmentations\nRaw audio recordings were converted into 5-second log-melspectrograms with specific parameters (`n_fft=1536`, `sr=21952`, `hop_length=245`, `n_mels=224`), resulting in 224x448 pixel images. The author heavily relied on audio-specific augmentations to improve generalization. Contrast was manipulated by raising the spectrogram to a power between 0.5 and 3 to adjust background noise visibility. Recordings were slightly sped up or slowed down, and various background sounds (rain, conversations, white/pink/band noise) were injected. A 50% probability was used to attenuate upper frequencies, simulating real-world distance attenuation.\n\n## Training & Loss Design\nThe model was trained using a combined loss of clipwise and segmentwise `BCEWithLogitsLoss`, with soft labels (1 for primary birds, 0.3 for background birds) to stabilize training. Validation was monitored exclusively on `train_soundscapes` files rather than training records, and models were trained for 20-40 epochs.\n\n## Postprocessing & Ensembling\nThe final submission utilized an ensemble of 14 models (`sed_resnet50`, `sed_resnest50`, `sed_efficientnet-b0`). Post-processing included boosting the probability of a bird detection in a segment to the entire clip level. Ensemble averaging was performed using a custom fusion: `proba.prod(axis=0)**(1/len(proba))`, squared, averaged, square-rooted, and finally averaged with the original geometric mean. The prediction threshold was lowered by 1% to improve recall.\n\n## Lessons Learned\nSwitching to SED architectures and tuning the ensemble fusion formula provided the most significant score gains. Restricting data to the recording's region of origin yielded no improvement, and increasing noise levels improved recall at the cost of precision. The author noted that alternative approaches failed due to excessive training times, leading to a focus on refining this pipeline instead.",
+  "rank": 5,
+  "competition_flow": "Raw audio files were converted to 5-second log-melspectrograms, fed into an ensemble of SED-based CNNs trained with combined clipwise/segmentwise BCE loss and targeted augmentations, then post-processed with segment-to-clip probability boosting and custom ensemble averaging before threshold tuning and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Log-melspectrogram extraction (n_fft=1536, sr=21952, hop_length=245, n_mels=224, 5s clips, 224x448 images)",
+    "Contrast power scaling (0.5 to 3)",
+    "Speed up/slow down augmentation",
+    "Background sound injection (rain, conversations, white/pink/band noise)",
+    "Random high-frequency attenuation (50% probability)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "sed_resnet50",
+    "sed_resnest50",
+    "sed_efficientnet-b0"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCEWithLogitsLoss (combined clipwise and segmentwise outputs)"
+  ],
+  "cv_strategy": "Validation exclusively on train_soundscapes files rather than training records",
+  "ensembling": "The author averaged predictions from 14 models using a custom geometric/arithmetic mean fusion formula, then lowered the decision threshold by 1%.",
+  "insights": [
+    "Manipulating spectrogram contrast power effectively separates background noise from bird calls.",
+    "Attenuating high frequencies mimics real-world acoustic propagation and improves model performance.",
+    "Using soft labels (0.3) for background birds stabilizes training and improves recall."
+  ],
+  "critical_findings": [
+    "Increasing background noise levels boosts recall but reduces precision.",
+    "Filtering training data to only include birds from the recording's region of origin yielded no score improvement.",
+    "Alternative modeling approaches failed due to excessive training times."
+  ],
+  "what_did_not_work": [
+    "Other modeling approaches failed due to excessive training times."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/vlomme/Birdcall-Identification-competition",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle competition discussion thread referenced for motivation and code sharing.",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183269"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243351"
+}

@@ -1,0 +1,50 @@
+{
+  "summary": "The team achieved 11th place using a straightforward ensemble of two EfficientNet models (B0 and B5) adapted for 6-channel input. Training relied on a stratified 3-fold split, SGD with LookAhead optimizer, gradient accumulation, and a 1-cycle learning rate policy. Key innovations included progressive resizing for faster training, Polyak averaging for smoother convergence, and a post-processing pipeline combining softmax temperature scaling with a Linear Assignment Problem solver to assign classes within each experiment.",
+  "extensive_summary": "## Model Architecture\nThe solution centers on an ensemble of two EfficientNet models (B0 and B5). To accommodate the specific input modality, the first convolutional layer was modified to accept a 6-channel input. Batch normalization is applied before the first convolution, and all images are normalized using the mean and standard deviation computed across the entire experiment dataset.\n\n## Training Strategy\nTraining follows a minimalistic approach, utilizing a stratified 3-fold split based on both cell type and visual appearance to ensure diverse image distribution across folds. The optimization pipeline uses SGD paired with the LookAhead optimizer (a=0.5, k=5) and implements 4-step gradient accumulation. Learning rate scheduling is determined via a 1-cycle policy and LR range test. To accelerate training without sacrificing performance, the authors employ progressive resizing, starting with random 224x224 crops and linearly scaling up to 512x512. Model parameters are smoothed using Polyak averaging (exponentially weighted), which stabilizes metric/loss curves during training and yields significant performance gains in most epochs, though it converges to the same final performance as the non-averaged model. Data augmentation includes random site sampling, flips, transposes, and random channel reweighting (multiplying channels by positive values summing to 6). A single round of pseudo-labeling is applied by selecting top-K confident predictions and fine-tuning for additional epochs.\n\n## Post-Processing and Inference\nThe inference pipeline relies heavily on domain-specific post-processing. Predictions are refined using a Linear Assignment Problem (LAP) solver to assign classes to images within each experiment. A critical step involves applying softmax temperature scaling to logits before the LAP assignment, which sharpens or softens the probability distribution and significantly impacts performance. Additionally, the authors implement a \"277 classes per plate\" constraint: after initial LAP assignment, probabilities for classes not belonging to the target group are zeroed out, followed by a second LAP run. Test-time augmentation (TTA) is not used; instead, predictions from two different sites are simply averaged.",
+  "rank": 11,
+  "competition_flow": "Raw 6-channel images are normalized and progressively resized during training, passed through an ensemble of EfficientNet-B0 and B5 models with SGD/LookAhead optimization, and finally post-processed using softmax temperature scaling and a Linear Assignment Problem solver to assign classes within each experiment before averaging predictions across two sites.",
+  "data_reading": [],
+  "data_processing": [
+    "Images are normalized using mean/std computed across the entire experiment.",
+    "Training uses progressive resizing from random 224x224 crops linearly scaled to 512x512.",
+    "Augmentations include random site sampling, flips, transposes, and random channel reweighting (positive multipliers summing to 6).",
+    "A single round of pseudo-labeling adds top-K confident predictions to each fold's training set for fine-tuning."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B0",
+    "EfficientNet-B5"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "Cross Entropy"
+  ],
+  "cv_strategy": "Stratified 3-fold split based on cell type and visual appearance.",
+  "ensembling": "The final prediction is an average of outputs from two EfficientNet models (B0 and B5) across two sites, refined by applying softmax temperature scaling and a Linear Assignment Problem solver to enforce a \"277 classes per plate\" constraint.",
+  "insights": [
+    "Progressive resizing from 224 to 512 crops accelerates training by 2x without sacrificing final performance.",
+    "Softmax temperature scaling critically impacts performance when combined with the LAP solver by controlling probability distribution sharpness.",
+    "Enforcing a hard constraint of exactly 277 classes per plate via probability zeroing and a second LAP run improves assignment accuracy."
+  ],
+  "critical_findings": [
+    "Polyak averaging does not improve the final model's performance but drastically smooths metric/loss curves and boosts intermediate training steps."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/gatagat/lap",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "LookAhead optimizer",
+      "url": "https://arxiv.org/abs/1907.08610",
+      "arxiv_id": "1907.08610"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110394"
+}

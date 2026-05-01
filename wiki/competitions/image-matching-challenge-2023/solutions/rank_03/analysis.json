@@ -1,0 +1,62 @@
+{
+  "summary": "The team secured 3rd place by refining a SuperPoint/SuperGlue (SP/SG) image matching pipeline and addressing stability issues in COLMAP's optimization. They introduced rotation invariance by testing four orientations and selecting the best match, resized images to a maximum of 1920px on the longer side to improve feature extraction, and fixed camera focal lengths using EXIF data to eliminate optimization randomness. They also adjusted COLMAP's incremental mapper parameters and relaxed constraints when registration ratios were low. The solution prioritized deterministic results and robust matching over complex deep learning matchers, ultimately achieving a stable public/private leaderboard score.",
+  "extensive_summary": "## Pipeline Overview & Rotation Handling\nThe core solution relies on a SuperPoint keypoint detector and SuperGlue matcher (SP/SG). Because SuperGlue lacks rotation invariance, the team fixed image A and rotated image B by 0, 90, 180, and 270 degrees. After running SP/SG matching four times, they selected the rotation angle yielding the most matches for downstream processing.\n\n## Image Preprocessing & SP/SG Configuration\nTo address poor performance on heritage scenes (e.g., Cyprus, where mAA was initially 0.1), they resized images so the longer side did not exceed 1920px, keeping original dimensions if smaller. They also increased SP's NMS from 3 to 8 and capped the maximum number of keypoints at 4000. Keypoints were extracted before resizing to preserve geometric accuracy.\n\n## Geometric Verification & Randomness Mitigation\nGeometric verification was performed using `cv2.findFundamentalMat` with `cv2.USAC_MAGSAC` (threshold 2, confidence 0.99999, 100000 iterations). The team identified that Ceres optimizer fluctuations in COLMAP caused ~0.03 LB instability. By extracting focal lengths from EXIF metadata and initializing camera parameters with these priors (sharing settings per device), they reduced public LB fluctuations to <0.004 and aligned public/private scores closely.\n\n## Mapper Adjustments & Alternative Approaches\nDuring COLMAP's incremental mapping, they relaxed `abs_pose_min_num_inliers=15` if the initial registration ratio fell below 1. They also explored DINOv2 for top-N/2 pair selection (reducing runtime from 9h to 7h but dropping LB from 0.507 to 0.485) and tested DKMv3, GlueStick, SILK, and PixSFM, none of which surpassed SP/SG in overall metrics or stability.",
+  "rank": 3,
+  "competition_flow": "Raw image pairs undergo rotation augmentation and resizing, followed by SuperPoint keypoint extraction and SuperGlue matching, USAC_MAGSAC geometric verification, and COLMAP incremental mapping with EXIF-initialized camera parameters and relaxed mapper constraints to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Rotation augmentation (0, 90, 180, 270 degrees) with best-match selection",
+    "Resizing images to max 1920px on the longer side (original size if smaller)",
+    "EXIF focal length extraction for camera initialization",
+    "SP NMS increased from 3 to 8",
+    "Maximum keypoints capped at 4000"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SP/SG (SuperPoint/SuperGlue)",
+    "DINOv2",
+    "DKMv3",
+    "GlueStick",
+    "SILK",
+    "PixSFM",
+    "Efficientnet_b7",
+    "Convnextv2_huge"
+  ],
+  "frameworks_used": [
+    "OpenCV (cv2)",
+    "COLMAP",
+    "Ceres"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "No explicit ensembling or post-processing was used; the final submission relied on a single deterministic pipeline with EXIF-initialized camera parameters to ensure score stability.",
+  "insights": [
+    "Rotation invariance is critical for SuperGlue; testing four orientations and selecting the best match significantly boosts matching quality.",
+    "Resizing images to a maximum of 1920px on the longer side dramatically improves feature extraction on heritage scenes without needing post-extraction rescaling.",
+    "Providing EXIF-derived focal lengths as priors to COLMAP's camera initialization effectively eliminates optimization randomness and stabilizes leaderboard scores.",
+    "Relaxing mapper constraints when registration ratios are low can recover failed incremental reconstructions."
+  ],
+  "critical_findings": [
+    "The Ceres optimizer in COLMAP is highly sensitive to initial camera focal length values, causing ~0.03 LB fluctuations that are eliminated with EXIF priors.",
+    "Exhaustive image pair matching took nearly 9 hours, while DINOv2-based top-N/2 selection reduced runtime to 7 hours but dropped the LB score from 0.507 to 0.485.",
+    "Half-precision improved local validation results but degraded public leaderboard performance, highlighting potential numerical stability or distribution shifts in the evaluation environment."
+  ],
+  "what_did_not_work": [
+    "DKMv3, GlueStick, and SILK failed to surpass SP/SG overall metrics.",
+    "PixSFM consistently timed out during online testing.",
+    "Cropping images after stage 1 matching and re-matching on crops.",
+    "Half-precision inference (improved locally but hurt LB).",
+    "Merging matches from all four rotation directions instead of keeping only the best angle.",
+    "Using findHomography alongside findFundamentalMat for planar/pure rotation cases.",
+    "3D model refinement via noisy point filtering and re-bundle adjustment."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/colmap/colmap",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/417191"
+}

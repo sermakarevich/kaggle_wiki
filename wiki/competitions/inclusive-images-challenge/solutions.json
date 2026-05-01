@@ -1,0 +1,74 @@
+{
+  "overall_summary": "This multi-label image classification competition was defined by extreme label imbalance, significant train/test distribution shifts, and strict constraints on pretrained models. Winning approaches consistently relied on training CNNs from scratch with heavy augmentations, rigorously tuning thresholds or label distributions on validation sets, and leveraging diverse ensembling or post-processing strategies to maximize metric-specific objectives like F2Beta or f@2.",
+  "competition_flows": [
+    "Images were loaded and split non-uniformly by class frequency, heavily augmented, and fed into seven CNNs trained from scratch with binary crossentropy; predicted probabilities were then optimized via per-class threshold tuning on a tuning set, ensembled via majority voting, post-processed for empty predictions, and submitted.",
+    "The pipeline involved merging a subset of training archives, filtering rare labels, training a NASNetLarge model from scratch with albumentations augmentations, applying 4x TTA, optimizing a probability threshold of 0.049 for the f@2 metric, and blending with Xception/VGG-16 for stage 1 before submitting a final NASNetLarge-only solution for stage 2.",
+    "Train SE-ResNet-101 on Open Images with a custom multi-label loss, finetune on the stage 1 tuning set, apply 10-crop TTA, and tune prediction thresholds and counts before submission.",
+    "Train three CNNs from scratch with diverse architectures, image sizes, and augmentation schedules on a validation set, then predict original and mirrored test images to compute a weighted average for the final submission.",
+    "Raw images were normalized using dataset-wide mean and standard deviation, then fed into two models trained with weighted sampling, positive-label-weighted BCE loss, and softmax outputs, before being ensembled and thresholded at 0.04 for submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Heavy augmentations via albumentations (Gaussian noise, blur, shift/scale/rotate, distortion, CLAHE, color shifts, JPEG compression, elastic transform) and Keras ImageDataGenerator",
+    "Used probabilities from computer-generated labels instead of fixed 1.0 targets",
+    "Non-uniform stratified split by class counts",
+    "Train/test distribution shift analysis",
+    "Dropped labels with frequency less than 50 to reduce unique classes to 3862",
+    "Resized images to 224x224x3",
+    "Applied train-time augmentations via albumentations (CLAHE, HorizontalFlip, ShiftScaleRotate, Blur, OpticalDistortion, GridDistortion, HueSaturationValue)",
+    "Applied 4x TTA during inference",
+    "Filtered predictions using a probability threshold of 0.049",
+    "Random crops and horizontal flips for training",
+    "10 crops for test-time augmentation",
+    "Utilized all 18k labels instead of the 7k in classes_trainable.csv",
+    "Tuned global threshold and constrained min/max predictions per image to 2 and 5",
+    "Increasing augmentation schedule (no augmentation -> soft augmentation with wide ranges -> hard augmentation with narrow/discrete values)",
+    "Test-time image mirroring",
+    "Varying input image sizes (224x224, 400x400, 598x598)",
+    "Computed mean and standard deviation over the entire training dataset for normalization."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet50",
+    "Xception",
+    "InceptionResNetV2",
+    "NASNetLarge",
+    "VGG-16",
+    "SE-ResNet-101",
+    "InceptionV3"
+  ],
+  "frameworks_used": [
+    "keras",
+    "albumentations",
+    "pytorch"
+  ],
+  "loss_functions": [
+    "binary_crossentropy",
+    "F2Beta",
+    "MultiLabelSoftmaxWithCrossEntropyLoss",
+    "binary cross-entropy loss"
+  ],
+  "cv_strategies": [
+    "Non-uniform stratified split by class counts (~1.7M train / ~14.7K valid), with validation monitored on stage 1 tuning labels.",
+    "Small validation set (exact scheme not specified)",
+    "1% of training images held out for validation.",
+    "Validation set tuning (tuning set)"
+  ],
+  "ensembling": [
+    "Simple majority voting (\u22654 out of 7 models must predict a class), followed by post-processing that unions model predictions for empty rows and falls back to the three most common training classes if all models predict nothing.",
+    "Stage 1 used a blend of NASNetLarge, Xception, and VGG-16 predictions, while stage 2 relied solely on NASNetLarge; predictions were post-processed by filtering categories with probabilities below 0.049 and applying 4x TTA.",
+    "The solution relies on test-time augmentation with ten crops rather than model ensembling, combined with post-processing that tunes the global threshold and constrains the minimum and maximum number of predictions per image to 2 and 5.",
+    "Weighted average of predictions from three tuned models on original and mirrored test images.",
+    "Predictions from two independently trained models were ensembled, with no additional post-processing or calibration specified."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 3 (Solution description (3rd place)): Threshold tuning was the most critical component due to the high sensitivity of the F2Beta metric.",
+    "Rank 9 (9th Place - Solution): A very low probability threshold of 0.049 significantly boosted the f@2 metric, indicating that the model outputs many low-confidence but correct predictions.",
+    "Rank 4 (4th place solution and code): Constraining predictions to a minimum of 2 and maximum of 5 per image yielded a significant +0.02 score improvement.",
+    "Rank 2 (2nd place solution overview): Training from scratch avoids the typical pretrained model search rush and can yield strong results.",
+    "Rank 11 (Solution description (11th place)): Using softmax activation with a fixed 0.04 threshold across all classes generalizes better than per-class threshold tuning when train and test distributions differ significantly."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "summary": "The author achieved 9th place by training a single BERT Joint model in TensorFlow 2.1 on TPUs. Key innovations included generating TFRecords with `include_unknowns=0.2` to drastically increase negative examples, constraining predictions via answer type logits, and applying a custom postprocessing rule derived from EDA. A linear regression verifier over nine combined logits was also implemented to validate answers. These targeted tweaks to the original BERT Joint baseline significantly improved performance on the competition dataset.",
+  "extensive_summary": "## Training Setup & Data Preparation\nThe solution relies on a single BERT Joint model implemented in TensorFlow 2.1 and trained on TPUs. The author generated TFRecords using `include_unknowns=0.2`, which produced roughly ten times more examples without answers compared to the original paper's distribution. Training was run for one epoch with a batch size of 128 and a learning rate of 5e-5, taking approximately 4-5 hours on a TPU.\n\n## Model Modifications & Training Details\nInstead of the standard BERT variant, the author used a Whole-Word-Masking BERT Large checkpoint. A major architectural tweak involved leveraging answer type logits to constrain predictions: forcing `yes_no_answer` to 'NO' when `answer_type=1`, 'YES' when `answer_type=2`, and disabling short answers when `answer_type=4`. The model was also configured to retrieve some answers with `top_level=False`.\n\n## Postprocessing & Verification\nEDA revealed a counterintuitive pattern: when two long answer candidates contain a short answer, and one is top-level while the other is not but starts with the \"Li\" HTML token, there is roughly a 70% chance the correct candidate is the non-top-level one. This was implemented as a deterministic postprocessing step. Additionally, the author trained a linear regression model over nine logits (five answer type logits, `cls_start_logit`, `cls_end_logit`, `start_span_logit`, and `end_span_logit`) to act as an answer verifier. Local threshold tuning for `long_non_null_threshold` and `short_non_null_threshold` was attempted but found to have minimal impact on the leaderboard score.",
+  "rank": 9,
+  "competition_flow": "Raw text data was converted into TFRecords with an `include_unknowns=0.2` setting, fed into a single BERT Joint model trained on TPUs for one epoch, and processed through a linear regression verifier and EDA-driven postprocessing rules before final submission.",
+  "data_reading": [
+    "TFRecords generated with include_unknowns=0.2"
+  ],
+  "data_processing": [
+    "TFRecords generation with include_unknowns=0.2 to increase negative examples",
+    "Custom postprocessing rule targeting non-top-level candidates starting with 'Li' HTML tokens",
+    "Threshold adjustments for long_non_null_threshold and short_non_null_threshold"
+  ],
+  "features_engineering": [],
+  "models": [
+    "BERT Joint",
+    "Whole-Word-Masking BERT Large"
+  ],
+  "frameworks_used": [
+    "TensorFlow 2.0",
+    "TensorFlow 2.1",
+    "TPU"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "A single model was used with no ensembling; postprocessing included a linear regression verifier over 9 logits and a custom EDA-driven rule for candidate selection.",
+  "insights": [
+    "Using answer type logits to constrain yes_no_answer and short answer availability effectively guides predictions.",
+    "EDA revealed a strong (~70%) pattern for selecting the correct candidate when comparing top-level vs. non-top-level options starting with 'Li' HTML tokens.",
+    "A linear regression over combined answer type and span logits serves as a robust answer verifier."
+  ],
+  "critical_findings": [
+    "Setting include_unknowns=0.2 during TFRecord generation created 10x more examples without answers than the original paper, significantly shifting the data distribution.",
+    "Adjusting long_non_null_threshold and short_non_null_threshold in the local metric had surprisingly little impact on the actual leaderboard score."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/google-research/language",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/GoogleCloudPlatform/training-data-analyst",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Original BERT Joint baseline notebook referenced for code reuse",
+      "url": "https://www.kaggle.com/prokaj/bert-joint-baseline-notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/discussion/128278"
+}

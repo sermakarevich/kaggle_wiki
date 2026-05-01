@@ -1,0 +1,48 @@
+{
+  "summary": "This notebook provides a step-by-step tutorial for generating high-accuracy GNSS positioning solutions for the Google Smartphone Decimeter Challenge using the open-source RTKLIB library. It demonstrates how to download raw Android observation and satellite navigation data, convert them to RINEX format, and run post-processing kinematic solutions with a carefully tuned configuration. The author highlights practical challenges such as hardware clock discontinuities, tectonic plate movement affecting base stations, and timestamp misalignment, providing code to handle each. Readers learn how to leverage carrier phase observations for differential positioning and how to post-process RTKLIB outputs to match submission formats. Key takeaways include the importance of precise base station coordinates, point-by-point discontinuity filtering, and potential improvements like signal-strength weighting and IMU integration.",
+  "purpose": "tutorial",
+  "competition_flow": "Downloads raw Android GNSS logs and external base/navigation data, converts them to RINEX format, runs RTKLIB post-processing kinematic solutions, interpolates timestamps to match submission requirements, filters hardware clock discontinuities, and outputs a CSV for Kaggle submission.",
+  "data_reading": [
+    "Raw Android GNSS logs are parsed using the android_rinex library to generate RINEX observation files; satellite navigation and base station data are downloaded from NGS/UNAVCO/CDDIS, decompressed via gzip, and converted from CRX to RINEX using crx2rnx.exe.",
+    "Solution files are read as space-delimited text with a fixed header length, extracting position, quality, and accuracy fields using np.genfromtxt."
+  ],
+  "data_processing": [
+    "Converts raw logs to RINEX format, applies carrier phase and pseudorange observations, runs kinematic PPK processing with specific elevation/SNR masks and ionosphere/troposphere corrections.",
+    "Interpolates solution timestamps to align with reference submission files, and filters/replaces corrupted data points based on hardware clock discontinuity counts and horizontal standard deviation thresholds."
+  ],
+  "features_engineering": [
+    "Base station coordinates updated to account for tectonic plate movement.",
+    "RTKLIB configuration tuned for carrier phase/pseudorange weighting, L1+L2+L5 frequency usage, combined forward/backward solution type, elevation mask (5\u00b0), SNR masks per frequency, and ambiguity resolution settings."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "numpy",
+    "requests",
+    "subprocess",
+    "multiprocessing",
+    "android_rinex",
+    "rtklib-py"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The author notes that weighted combinations of multiple RTKLIB solutions using different configuration parameters could outperform single solutions, and mentions merging results from two config files to improve leaderboard scores, though the notebook itself focuses on a single configuration pipeline.",
+  "insights": [
+    "Carrier phase observations combined with differential positioning relative to a known base station significantly reduce satellite orbital, clock, and atmospheric errors compared to absolute baseline solutions.",
+    "Hardware clock discontinuities in raw Android logs corrupt carrier phase measurements and must be detected via log flags and handled point-by-point rather than discarding entire datasets.",
+    "Base station coordinates drift over time due to tectonic plate movement and require periodic updates for accurate differential solutions.",
+    "Timestamp misalignment between RTKLIB outputs and submission templates requires interpolation to avoid submission errors.",
+    "Signal strength weighting and IMU integration offer promising avenues for improving smartphone GNSS accuracy beyond elevation-based weighting."
+  ],
+  "critical_findings": [
+    "Hardware clock discontinuities in the raw Android logs corrupt carrier phase measurements, making RTKLIB solutions worse than Google's baseline for those specific rides if not filtered.",
+    "Multi-day UTC boundaries in training data cause navigation/base station retrieval failures with the provided single-day download script.",
+    "Ignoring receiver-reported cycle slip flags entirely works better than relying on them completely, as consistency checks prove more robust for smartphone receivers."
+  ],
+  "what_did_not_work": [
+    "Relying solely on receiver-reported cycle slip flags is less effective than using internal consistency checks for smartphone receivers.",
+    "Using a single base station for all datasets fails due to geographic spread and tectonic drift.",
+    "The single-day UTC navigation download script fails for training rides crossing UTC day boundaries."
+  ],
+  "source_url": "https://www.kaggle.com/code/timeverett/getting-started-with-rtklib",
+  "votes": 156
+}

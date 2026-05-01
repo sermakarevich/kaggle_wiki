@@ -1,0 +1,80 @@
+{
+  "overall_summary": "The Global Wheat Detection competition focused on accurately localizing wheat heads across diverse agricultural datasets with significant domain shifts and noisy annotations. Winning approaches consistently relied on heavy, empirically tuned data augmentations, iterative pseudo-labeling on external/jigsaw data, and robust post-processing via Weighted Boxes Fusion. Success hinged on carefully aligning validation splits with test distributions, cleaning bounding box artifacts, and prioritizing detection loss over standard mAP for model selection.",
+  "competition_flows": [
+    "Raw training and test images were processed with heavy augmentations and pseudo-labeling, fed into DetectoRS and UniverseNet models trained via MMDetection, and their outputs were fused using rank-scaled Weighted Boxes Fusion with TTA to produce the final submission.",
+    "Raw wheat images were cleaned and augmented with custom mosaic, MixUp, and heavy transformations, then fed into an ensemble of EfficientDet and Faster R-CNN models trained over five stratified folds, followed by Weighted Boxes Fusion, test-time augmentation, and iterative pseudo-labeling to produce the final bounding box predictions.",
+    "Raw 1024x1024 wheat crop images and bounding boxes were loaded, augmented with an empirical recipe, and fed into an EfficientDet-D6 model trained with focal/huber losses and split BatchNorm for semi-supervised jigsaw data, followed by WBF post-processing and threshold/score filtering for submission.",
+    "The pipeline loads the SPIKE dataset, applies custom and Albumentation-based augmentations, generates pseudo labels, fuses them with ground truth using WBF, and outputs the final detection submission.",
+    "Train EfficientDet models across three phases with heavy augmentations and EMA, generate pseudo-labels for test data, and ensemble multi-scale predictions using WBF to produce the final submission.",
+    "Two EfficientDet-D6 models are trained in two rounds using original and cleaned Jigsaw data with pseudo-labeling, incorporating STAC and SplitBatchNorm techniques, before being combined for the final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Heavy online augmentations via Albumentations (HorizontalFlip, ShiftScaleRotate, RandomRotate90, RandomBrightnessContrast, HueSaturationValue, RGBShift, RandomGamma, CLAHE, Blur, MotionBlur, GaussNoise, ImageCompression, CoarseDropout, RandomBBoxesSafeCrop)",
+    "Mosaic augmentation (standard and custom border-preserving variants)",
+    "Mixup and CutMix (including pairing with wheat-head-free images)",
+    "Multi-scale training and inference (768, 1024, 1280)",
+    "Image colorization and style transfer",
+    "External data integration (SPIKE dataset, wheat spikes, wheat 2017)",
+    "Pseudo-labeling and iterative pseudo-labeling on test/jigsaw data",
+    "Bounding box cleaning (removing <10px boxes, fixing oversized boxes, automatic fusion of edge-crossing boxes, manual removal of bad boxes)",
+    "Automatic correction of fractured edge boxes via pairwise IoU and greedy fusion",
+    "Split BatchNorm statistics for original vs. jigsaw data distributions",
+    "Test-time augmentation (HorizontalFlip, VerticalFlip, Rotate90, 4-way flips)",
+    "Mixed Precision (AMP) training",
+    "Exclusion of specific validation sources (usask_1, ethz_1) to match test distribution"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DetectoRS",
+    "UniverseNet+GFL",
+    "GFocal",
+    "ATSS",
+    "SOLO-v2",
+    "YOLOv5",
+    "EfficientDet (d3/d4/d5/d6/d7)",
+    "Faster R-CNN FPN-ResNet152"
+  ],
+  "frameworks_used": [
+    "MMDetection",
+    "Albumentations",
+    "SciPy",
+    "PyTorch",
+    "NVIDIA Apex",
+    "timm",
+    "WBF (Weighted Boxes Fusion)"
+  ],
+  "loss_functions": [
+    "LabelSmoothCrossEntropyLoss",
+    "Huber Loss",
+    "Focal Loss",
+    "Relative Detection Loss",
+    "Weighted sum of original and jigsaw losses"
+  ],
+  "cv_strategies": [
+    "MultilabelStratifiedKFold (5 folds stratified by box count, median box area, and image source)",
+    "5 stratified K-Folds split by source domain",
+    "20% stratified split with manual bad box removal",
+    "Fixed validation set (663 images from usask_1 and others)",
+    "5-fold cross-validation"
+  ],
+  "ensembling": [
+    "Weighted Boxes Fusion (WBF) with rank-based score scaling and custom IoU/score thresholds",
+    "WBF combined with multi-scale TTA (HorizontalFlip, VerticalFlip, Rotate90, 4-way flips)",
+    "WBF with sanity checks and low-score/extreme-size filtering",
+    "WBF with pseudo-label fusion",
+    "Ensemble of two EfficientDet-D6 models with pseudo-labeling"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 9 (The 9th place solution with code): COCO mAP scores do not reliably predict performance on the wheat corpus, making extensive model experimentation essential.",
+    "rank 2 (2nd Place Solution with Code): mAP is unreliable for model selection when train/test distributions are wildly different; detection loss better captures overall classification and regression performance.",
+    "rank 2 (2nd Place Solution with Code): Split BatchNorm statistics allow models to handle different data distributions (original vs. jigsaw) during training without requiring complex semi-supervised architectures.",
+    "rank 42 (42nd place solution): Pairing one training image with one image without wheat heads for mixup proved more effective than standard training-set mixup.",
+    "rank 5 (5th Place Solution (EfficientDet)): Lower prediction thresholds generally improve private leaderboard scores but require careful calibration to avoid severe degradation.",
+    "rank 1 (1st place solution): Custom mosaic augmentation that preserves border information is more effective than standard cropping-based mosaics.",
+    "rank null (Open-sourcing my final submission kernel): Automatically fusing bounding boxes that cross image edges brought a significant change in model performance."
+  ]
+}

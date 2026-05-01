@@ -1,0 +1,41 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the NCAA March Madness prediction competition by transforming raw game logs into team-level aggregated features and pairwise matchup differences. It constructs a symmetric training set, applies temporal validation to prevent leakage, and trains a calibrated stacking ensemble of tree-based and linear models. The author uses Optuna for hyperparameter tuning and probability calibration to optimize log-loss. Readers should learn how to derive domain-specific sabermetrics, handle temporal data splits correctly, and build robust ensembles for sports forecasting.",
+  "purpose": "baseline",
+  "competition_flow": "Loads historical NCAA game results and tournament data, aggregates team-level statistics and external ratings, constructs pairwise feature differences for each matchup, trains a calibrated stacking ensemble of tree-based models using temporal validation, and outputs a probability submission file.",
+  "data_reading": [
+    "CSV files via pd.read_csv with low_memory=False and utf-8 encoding, including MNCAATourneySeeds.csv, MRegularSeasonDetailedResults.csv, MNCAATourneyDetailedResults.csv, MMasseyOrdinals_thruDay128.csv, Conferences.csv, MTeamConferences.csv, and MSampleSubmissionStage2.csv."
+  ],
+  "data_processing": [
+    "Drops NumOT and WLoc columns, strips non-numeric characters from seeds, fills missing values with 0, scales features to [-1, 1] using MinMaxScaler, creates symmetric training data by swapping winner/loser roles, and filters training data to remove matches present in the test set to prevent leakage."
+  ],
+  "features_engineering": [
+    "Aggregated season stats (wins, losses, win%, avg scoring margin), sabermetrics (possessions, PPP, eFG%, assist/rebound/turnover rates, 3PT/FT rates, block/steal to foul ratios), weighted sabermetrics by game count, Massey Ordinal computer ratings, iterative Elo ratings, seed differences, and pairwise metric differences between teams."
+  ],
+  "models": [
+    "XGBClassifier, XGBRFClassifier, LGBMClassifier, LogisticRegression, ExtraTreesClassifier, RandomForestClassifier, KNeighborsClassifier, HistGradientBoostingClassifier, SGDClassifier, StackingClassifier, CalibratedClassifierCV"
+  ],
+  "frameworks_used": [
+    "pandas, numpy, scikit-learn, xgboost, lightgbm, optuna, matplotlib, seaborn, scipy"
+  ],
+  "loss_functions": [
+    "log_loss (Optuna objective & evaluation), binary:logistic (XGBoost), binary (LightGBM), binary_crossentropy (HistGradientBoosting)"
+  ],
+  "cv_strategy": "Temporal split by season (train on past seasons, validate on current season) with internal 5-fold CV in StackingClassifier and CalibratedClassifierCV.",
+  "ensembling": "Combines nine base models into a StackingClassifier with a LogisticRegression meta-learner and cv=5, applies sigmoid probability calibration, and averages predictions across temporal folds for the final submission.",
+  "insights": [
+    "Pairwise feature differences between teams are more predictive than raw team statistics for matchup outcomes.",
+    "Temporal validation prevents future leakage and better simulates real tournament conditions than random k-fold splits.",
+    "Probability calibration significantly improves log-loss performance for ensemble predictions.",
+    "Sabermetrics and computer ratings provide strong signal when aggregated and weighted by the number of games played."
+  ],
+  "critical_findings": [
+    "Dropping the WLoc (home/away) and NumOT (overtime) columns removes important game context that may impact predictions.",
+    "Training data is filtered to exclude any matches that appear in the test set, explicitly preventing data leakage.",
+    "Only seasons from 2003 onward are used for training, discarding historical data that might contain useful patterns."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/toshimelonhead/ncaa-march-madness-sabermetric-spin",
+  "votes": 185
+}

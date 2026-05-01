@@ -1,0 +1,85 @@
+{
+  "summary": "The authors trained a CNN-based global descriptor using a ResNet101 backbone with generalized-mean (GeM) pooling and contrastive loss on landmark image pairs. During inference, descriptors were extracted at three scales, sum-aggregated, L2-normalized, and PCA-whitened on the index set. Retrieval was performed using a diffusion-based graph query expansion technique, and the final submission concatenated these descriptors with R-MAC descriptors trained on an external dataset to achieve a public/private score of 59.1/57.6.",
+  "extensive_summary": "## GeM Descriptor Training\nThe core of the approach is a two-branch network built on the convolutional layers of a ResNet101 pre-trained on ImageNet. The architecture applies generalized-mean (GeM) pooling, L2 normalization, a fully-connected layer, and a final L2 normalization. Training utilizes contrastive loss on pairs sampled from the Google Landmark Recognition Challenge training set, with images resized so the largest dimension is at most 1024. The authors sample up to 50 positive pairs per landmark and re-mine hard negatives every epoch. The fully-connected layer is initialized using parameters from supervised whitening learned on these pairs.\n\n## Descriptor Extraction and Whitening\nAt test time, descriptors are extracted at three scaling factors (1, 1/sqrt(2), and sqrt(2)), sum-aggregated, and L2-normalized. The authors apply unsupervised PCA whitening with shrinkage on the multi-scale descriptors, learning the whitening matrix on the index set. The final descriptor dimension is 2048.\n\n## Search and Ensembling\nRetrieval is handled via diffusion-based graph query expansion. An affinity matrix is constructed using reciprocal k-nearest neighbors (k=50), and diffusion is initiated from the 5 Euclidean nearest neighbors of the query descriptor. The authors note that concatenating the GeM descriptor with R-MAC descriptors trained on an external dataset provides additional performance gains, forming the final submission.\n\n## Infrastructure and Timing\nDescriptor extraction takes 170 ms per image on a GPU. Query time consists of 12 ms for Euclidean search plus 150 ms for diffusion per query on a GPU. The search pipeline runs on an Intel Xeon CPU E5-2630 v2 with 256 GB RAM and a Tesla P100 GPU.",
+  "rank": 6,
+  "competition_flow": "Images are resized to a maximum dimension of 1024, passed through a ResNet101-GeM network to extract descriptors, which are multi-scale aggregated and PCA-whitened; retrieval is performed via diffusion-based graph query expansion, and the final submission concatenates these with R-MAC descriptors.",
+  "data_reading": [],
+  "data_processing": [
+    "Resize largest dimension to 1024",
+    "Multi-scale descriptor extraction at factors 1, 1/sqrt(2), and sqrt(2)",
+    "Sum-aggregation of multi-scale descriptors",
+    "L2 normalization",
+    "Unsupervised PCA whitening with shrinkage on the index set",
+    "Hard negative re-mining per training epoch"
+  ],
+  "features_engineering": [
+    "PCA whitening with shrinkage applied on the index set",
+    "Multi-scale descriptor aggregation",
+    "Concatenation with R-MAC descriptors trained on an external dataset"
+  ],
+  "models": [
+    "ResNet101",
+    "GeM (Generalized-Mean Pooling)",
+    "R-MAC"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "MATLAB"
+  ],
+  "loss_functions": [
+    "Contrastive loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Concatenating the GeM descriptor with R-MAC descriptors trained on an external dataset to compose the final submission.",
+  "insights": [
+    "Multi-scale descriptor extraction and sum-aggregation effectively captures features across different resolutions.",
+    "Unsupervised PCA whitening with shrinkage on the index set significantly improves descriptor quality.",
+    "Diffusion-based graph query expansion is a highly effective retrieval strategy for landmark recognition.",
+    "Hard negative re-mining each training epoch is crucial for contrastive learning convergence."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/filipradenovic/cnnimageretrieval-pytorch",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ahmetius/diffusion-retrieval",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ducha-aiki/manifold-diffusion",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "generalized-mean pooling",
+      "url": "https://arxiv.org/abs/1711.02512",
+      "arxiv_id": "1711.02512"
+    },
+    {
+      "title": "supervised whitening",
+      "url": "https://arxiv.org/abs/1604.02426",
+      "arxiv_id": "1604.02426"
+    },
+    {
+      "title": "PCA whitening with shrinkage",
+      "url": "https://arxiv.org/pdf/1707.07825.pdf",
+      "arxiv_id": "1707.07825"
+    },
+    {
+      "title": "diffusion",
+      "url": "https://arxiv.org/pdf/1611.05113.pdf",
+      "arxiv_id": "1611.05113"
+    },
+    {
+      "title": "R-MAC",
+      "url": "https://arxiv.org/pdf/1610.07940.pdf",
+      "arxiv_id": "1610.07940"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-retrieval-challenge/discussion/58482"
+}

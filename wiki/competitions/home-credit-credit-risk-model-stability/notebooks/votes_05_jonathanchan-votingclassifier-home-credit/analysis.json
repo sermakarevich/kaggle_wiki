@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook demonstrates a complete baseline pipeline for the Home Credit Credit Risk competition, emphasizing efficient data handling and model ensembling. It leverages Polars for fast parquet ingestion and type casting, followed by date arithmetic and correlation-based feature selection to reduce dimensionality. The author trains multiple LightGBM (gbdt and goss) and CatBoost classifiers using a StratifiedGroupKFold strategy grouped by week to prevent temporal leakage. Predictions are combined through a two-stage voting mechanism and refined with a threshold-based correction to stabilize the final submission scores. Readers should take away practical techniques for memory optimization, handling temporal group leakage, and constructing robust ensembles for tabular credit risk data.",
+  "purpose": "ensemble",
+  "competition_flow": "Reads parquet files for train/test, aggregates features by case_id, filters columns, trains CatBoost and LightGBM models via StratifiedGroupKFold, combines predictions via voting, applies threshold correction, and saves a CSV submission.",
+  "data_reading": [
+    "Loads parquet files from /kaggle/input/home-credit-credit-risk-model-stability/parquet_files/ using polars.read_parquet and glob for regex matching."
+  ],
+  "data_processing": [
+    "Casts column types based on suffixes (P, A, M, D), computes date differences relative to date_decision, drops columns with >70% missing values or string columns with 1 or >200 unique values, downcasts numeric dtypes to save memory, and converts object columns to pandas categories."
+  ],
+  "features_engineering": [
+    "Aggregates numeric, date, and string columns per case_id using max, last, and mean expressions; extracts month and weekday from decision dates; joins depth-0, depth-1, and depth-2 feature tables; reduces dimensionality by grouping highly correlated columns (threshold 0.8) that share missingness patterns and keeping one representative per group."
+  ],
+  "models": [
+    "CatBoostClassifier",
+    "LightGBM (LGBMClassifier)",
+    "VotingClassifier",
+    "custom VotingModel"
+  ],
+  "frameworks_used": [
+    "polars",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "lightgbm",
+    "catboost",
+    "joblib"
+  ],
+  "loss_functions": [
+    "binary cross-entropy (via objective='binary')"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED) with groups=weeks (WEEK_NUM)",
+  "ensembling": "Combines two LightGBM variants via soft voting, then averages predictions from five CatBoost and five voting models using a custom wrapper; applies post-processing by clipping predictions below a 0.996 threshold with a linear correction of -0.05.",
+  "insights": [
+    "Polars significantly accelerates parquet ingestion and type casting compared to pandas.",
+    "Grouping features by shared missingness patterns and high correlation effectively reduces dimensionality without substantial information loss.",
+    "Combining different boosting algorithms (gbdt vs goss) in a soft voting ensemble improves generalization.",
+    "Threshold-based post-processing can stabilize submission scores for competitions with strict metric constraints."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/jonathanchan/votingclassifier-home-credit",
+  "votes": 716
+}

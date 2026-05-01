@@ -1,0 +1,142 @@
+{
+  "overall_summary": "The community's top-voted notebooks predominantly implement two-stage retrieval pipelines that combine unsupervised dense embeddings with supervised reranking, alongside robust baseline training recipes using multilingual transformers like XLM-RoBERTa and MPNet. Many contributors emphasize practical inference optimizations, such as GPU-accelerated KNN, dynamic padding, language filtering, and threshold tuning, to balance speed and accuracy. Several notebooks also provide comprehensive EDA and feature engineering strategies, leveraging TF-IDF, NMF, spaCy linguistic features, and license constraints to establish strong zero-shot and supervised baselines.",
+  "common_purposes": [
+    "inference",
+    "baseline",
+    "ensemble",
+    "utility",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Loads topic and content CSVs, extracts dense embeddings via sentence transformers, retrieves top-1000 candidates using KNN, scores topic-content pairs with a fine-tuned XLM-RoBERTa model, applies language and threshold filters, and merges results from three model configurations into a single submission CSV",
+    "Loads topic and content metadata, extracts sentence embeddings via GPU KNN to generate candidate pools, scores pairs with two fine-tuned transformer models, applies language-matching and thresholding, and merges the two model outputs into a final submission CSV",
+    "Loads test topics and content, generates unsupervised embeddings to retrieve top-50 candidates via KNN, reranks them with a fine-tuned supervised transformer, applies a threshold and fallback logic, and outputs a formatted submission CSV",
+    "Loads test topics and content, retrieves top-1000 candidates via unsupervised embeddings and KNN, scores pairs with a fine-tuned XLM-RoBERTa model, applies a threshold, and generates the final submission CSV",
+    "Loads curriculum content and topic CSVs, extracts multilingual linguistic and license features, and generates topic-to-content recommendations using TF-IDF+NMF and transformer embeddings via cosine similarity retrieval",
+    "Loads public topic and content CSVs, extracts transformer embeddings, finds nearest content items per topic via GPU KNN, labels pairs using public correlations, and saves the resulting synthetic training set as a CSV",
+    "Loads topic and content CSVs, extracts sentence embeddings using two unsupervised models, retrieves top-1000 candidates per topic via KNN, constructs a candidate set, reranks them using a fine-tuned XLM-RoBERTa model, applies a threshold, and merges results into a final submission CSV",
+    "Loads training and correlation CSVs, concatenates titles into a single text sequence, fine-tunes xlm-roberta-base with a linear head using 5-fold stratified group validation, and outputs a threshold-optimized F2 score on the validation set",
+    "Loads competition CSVs, retrieves or computes multilingual sentence embeddings for topics and content using a pre-trained SBERT model, filters content by language, computes cosine distances to find the top 5 most similar content IDs per topic, and outputs a formatted submission CSV",
+    "Loads the competition's topic, content, and correlation CSV files, defines custom Python classes to traverse the curriculum hierarchy, and provides strategic recommendations for data exploration, validation setup, and feature weighting"
+  ],
+  "data_reading": [
+    "pd.read_csv for topics.csv, content.csv, and sample_submission.csv",
+    "merges topics with submission to isolate test set",
+    "fills NaN titles with empty strings",
+    "sorts by title length to optimize inference batching",
+    "pd.read_csv() on content.csv, correlations.csv, topics.csv, and sample_submission.csv from /kaggle/input/learning-equality-curriculum-recommendations/",
+    "Reads train.csv and correlations.csv from Kaggle input paths using pd.read_csv",
+    "Fills missing title1 and title2 values with the string 'Title does not exist'",
+    "Loads pre-calculated content and topic vectors from .npy files and json mappings",
+    "Loads topics.csv, content.csv, and correlations.csv from a local Kaggle input directory into pandas DataFrames using index_col=0"
+  ],
+  "data_processing": [
+    "drops unused metadata columns",
+    "sorts inputs by sequence length to improve dynamic padding efficiency",
+    "creates paired text inputs using [SEP] delimiter",
+    "applies language matching and probability thresholding during post-processing",
+    "uses DataCollatorWithPadding for variable-length tokenization",
+    "fills missing titles with empty strings",
+    "drops irrelevant columns",
+    "tokenizes title pairs with [SEP] concatenation using DataCollatorWithPadding",
+    "applies a probability threshold for positive predictions and filters by language match",
+    "fills missing license values with 'None', converts NaNs in text fields to empty strings, merges license limitation binary features, groups data by language, and creates combined merged_text columns from title and description",
+    "fills NaN values in text fields with empty strings, drops non-text columns, sorts rows by title length to optimize inference batching",
+    "concatenates title1 and title2 with [SEP] into a single text column, dynamically computes dataset maximum sequence length to avoid fixed padding overhead, tokenizes inputs with AutoTokenizer using padding and truncation to max_len, applies mean pooling over the transformer's hidden states, trims padded tokens in the collate function",
+    "filters content candidates by matching the topic's language, uses only the title column for text input, handles duplicate titles via duplicated(), and caches pre-calculated embeddings to avoid redundant inference",
+    "splits and explodes the content_ids column in correlations_df for efficient lookups; implements custom Topic and ContentItem classes to traverse parent/child relationships and generate hierarchical breadcrumbs"
+  ],
+  "features_engineering": [
+    "spaCy POS tags, lemmas, and NER labels for title/description across multiple languages",
+    "binary license constraint features",
+    "TF-IDF vectors (max_features=10000/5000)",
+    "NMF dimensionality reduction (61 components)",
+    "cosine similarity scores for retrieval ranking"
+  ],
+  "models": [
+    "all-mpnet-base-v2",
+    "all-MiniLM-L6-v2",
+    "stsb-roberta-base-v2-exp1",
+    "xlm-roberta-base",
+    "paraphrase-multilingual-mpnet-base-v2",
+    "NearestNeighbors (cuML)",
+    "TF-IDF + NMF",
+    "BERT-base-multilingual-cased",
+    "paraphrase-multilingual-MiniLM-L12-v2"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "transformers",
+    "cuML",
+    "CuPy",
+    "pandas",
+    "numpy",
+    "tqdm",
+    "scikit-learn",
+    "spaCy",
+    "kneed",
+    "GPUtil",
+    "numba",
+    "tokenizers",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategies": [
+    "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) stratified by target and grouped by topics_ids"
+  ],
+  "ensembling": [
+    "Combines predictions from three different sentence-transformer configurations by concatenating their submission CSVs, exploding and deduplicating candidate content IDs per topic, and joining them back into a final submission",
+    "Combines two separate submission files by exploding content ID lists, grouping by topic ID to get unique candidates, and joining them into space-separated strings for the final output",
+    "Single model inference with post-processing that applies a threshold to predictions, groups results by topic, and guarantees at least one content ID per topic by falling back to the highest-scoring candidate if none pass the threshold",
+    "Combines candidate sets from two unsupervised retrievers by concatenating their top-1000 predictions, exploding the lists, deduplicating per topic, and passing the merged candidates through a reranker to produce a single submission"
+  ],
+  "insights": [
+    "Dense retrieval with sentence transformers efficiently narrows down large corpora before applying slower supervised models",
+    "Language matching between topics and content significantly improves precision and should be enforced during post-processing",
+    "Sorting inputs by sequence length optimizes dynamic padding and reduces overall inference time",
+    "GPU-accelerated KNN with CuPy/cuML significantly speeds up candidate retrieval compared to CPU",
+    "Combining unsupervised retrieval with supervised reranking improves precision",
+    "Fine-tuning large multilingual sentence transformers improves recall but requires substantial computational resources and tuning time",
+    "A two-stage retrieval architecture effectively balances speed and accuracy for large-scale recommendation inference",
+    "Mean pooling over attention masks provides robust sentence embeddings without requiring task-specific heads",
+    "Aggressive memory management via gc.collect() and torch.cuda.empty_cache() is critical when processing large datasets on a single GPU",
+    "The F2 metric heavily penalizes false negatives compared to F1, making recall optimization critical for recommendation tasks",
+    "Encoding license restrictions as binary features allows the pipeline to respect content usage constraints without complex logic",
+    "Cosine similarity on TF-IDF or transformer embeddings provides a computationally efficient and effective baseline for curriculum recommendation",
+    "Unsupervised sentence embeddings can effectively approximate semantic similarity for curriculum recommendation tasks without task-specific training",
+    "Weak supervision via public correlations can reliably bootstrap a large-scale training set for downstream supervised learning",
+    "Uses differential learning rates (1e-5 for encoder, 1e-4 for head) to stabilize fine-tuning",
+    "Implements a custom F2 metric that exactly replicates the competition's set-based evaluation logic",
+    "Dynamically determines max_len to avoid unnecessary padding while capturing full context",
+    "Leverages mixed precision (GradScaler) and gradient clipping for stable training",
+    "Pre-computing and caching sentence embeddings significantly reduces inference time and allows for rapid iteration",
+    "Filtering candidates by language before computing similarity drastically cuts down computation while maintaining relevance",
+    "Using only the title column is sufficient and often more effective than combining multiple text fields for this task",
+    "Handling duplicate titles and same-title topics prevents redundant or self-matching predictions",
+    "The hierarchical tree structure of topics provides essential semantic context that should not be ignored during modeling",
+    "Training data is heavily biased toward source channels, while test data only contains aligned and supplemental channels, requiring careful validation set construction",
+    "The semantic value of title, description, and text fields varies significantly across items, necessitating careful weighting and combination strategies",
+    "The copyright_holder field is intentionally blanked in test data and should be excluded from training to avoid wasted effort"
+  ],
+  "critical_findings": [
+    "Running the full BERT multilingual model on the entire dataset caused a time error, forcing a switch to a lighter architecture",
+    "Several languages in the dataset lack corresponding spaCy models, requiring conditional processing to avoid crashes",
+    "The training dataset is heavily weighted toward source channels, creating a distribution shift compared to the test set which only contains aligned and supplemental channels",
+    "Relying solely on a topic's title can be misleading, as it often describes the content type rather than the specific subject matter, requiring parent or grandparent context for accurate semantics"
+  ],
+  "what_did_not_work": [
+    "The full bert-base-multilingual-cased transformer baseline timed out during execution, prompting a fallback to the more efficient paraphrase-multilingual-mpnet-base-v2 model"
+  ],
+  "notable_individual_insights": [
+    "votes 420 (LECR-stsb_roberta_base): Dense retrieval with sentence transformers efficiently narrows down large corpora before applying slower supervised models.",
+    "votes 332 (\ud83d\udcdaLearning-Equality, EDA+FE+Modeling\ud83d\udcda): The F2 metric heavily penalizes false negatives compared to F1, making recall optimization critical for recommendation tasks.",
+    "votes 296 (LECR Unsupervised Train Set Public): Weak supervision via public correlations can reliably bootstrap a large-scale training set for downstream supervised learning.",
+    "votes 290 (LECR xlm-roberta-base Baseline): Uses differential learning rates (1e-5 for encoder, 1e-4 for head) to stabilize fine-tuning.",
+    "votes 275 (LECR Simple Unsupervised Baseline): Filtering candidates by language before computing similarity drastically cuts down computation while maintaining relevance.",
+    "votes 258 (Tips and Recommendations from Hosts): The training dataset is heavily biased toward source channels, while test data only contains aligned and supplemental channels, requiring careful validation set construction.",
+    "votes 333 (LECR Inference P): Aggressive memory management via gc.collect() and torch.cuda.empty_cache() is critical when processing large datasets on a single GPU."
+  ]
+}

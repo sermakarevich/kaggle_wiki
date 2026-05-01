@@ -1,0 +1,59 @@
+{
+  "summary": "The author trained three LightGBM models, one per level_group, to predict answers for 18 questions while prioritizing inference efficiency. The core approach relied on hand-crafted features based on time differences between consecutive user actions and occurrence counts of specific event combinations. Incorporating host-published raw data and applying label augmentation for the final level_group further boosted validation scores. The final submission achieved 7th place overall and 1st in the Efficiency prize, with a private leaderboard score of 0.703 and an inference time of roughly 3 minutes.",
+  "extensive_summary": "## Overview\nThe solution targets a competition with 18 prediction questions grouped into three level_groups. To balance accuracy and inference speed, the author trained three separate LightGBM models rather than one per question. The pipeline emphasizes efficient feature extraction and strategic data augmentation.\n\n## Feature Engineering\nThe author constructed features by concatenating six variables (`level`, `name`, `event_name`, `room_fqid`, `fqid`, `text`) as aggregation keys. Key features include the sum of time differences between consecutive or following records for each key, the occurrence count of each key, and specific time deltas for `notification_click` events. These were computed efficiently by treating session data as Python lists rather than relying solely on pandas. To manage dimensionality, rare key combinations were pruned before training.\n\n## Modeling & Data Augmentation\nInitial LightGBM training used a high learning rate (0.1) for feature selection based on gain importance, followed by a second training phase with a lower learning rate (0.02) using 500\u2013700 selected features. The author integrated host-published raw data, which contained incomplete game sessions. Recognizing that incomplete sessions correlated with lower accuracy, the maximum level reached per session was added as a feature. Additionally, labels from the second level_group were augmented when training the model for the last level_group, which the author attributes to suppressed overfitting due to more data for decision tree split points. This augmentation only benefited the final level_group.\n\n## Evaluation & Inference\nValidation relied on a 4-fold CV repeated three times across different seeds. A global threshold of 0.625 was applied without per-question tuning. For final inference, models were retrained on the full dataset to minimize latency, achieving approximately 3 minutes of inference time and securing 1st place in the Efficiency prize alongside a 7th place overall ranking.",
+  "rank": 7,
+  "competition_flow": "Raw session logs were processed into time-difference and count features aggregated over six key variables, supplemented by host-published data and session completion metrics, then fed into three pruned LightGBM models trained with label augmentation and evaluated via repeated 4-fold CV before thresholding and full-data retraining for inference.",
+  "data_reading": [
+    "Treated as Python lists for sequential processing; pandas-like groupby operations used for aggregation."
+  ],
+  "data_processing": [
+    "Aggregated time differences and occurrence counts over six concatenated variables; pruned rare key combinations; integrated host-published raw data containing incomplete sessions; added maximum session level as a feature; augmented labels for the second level_group; applied a global prediction threshold of 0.625."
+  ],
+  "features_engineering": [
+    "Sum of time differences between consecutive/following records per key; occurrence count per key; time delta for 'notification_click' events; maximum level reached per session; feature pruning based on gain importance."
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pandas"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold cross-validation repeated 3 times with different random seeds.",
+  "ensembling": "No explicit ensembling was used; the solution relied on three separate LightGBM models with a global threshold of 0.625 applied to all predictions.",
+  "insights": [
+    "Time-difference features between consecutive actions are highly predictive for this task.",
+    "Incorporating host-published raw data provided a measurable CV improvement (~0.002).",
+    "Label augmentation for the final level_group effectively suppressed overfitting by providing more data for decision tree split points.",
+    "Retraining on the full dataset is preferable to using CV models for inference when minimizing latency is critical."
+  ],
+  "critical_findings": [
+    "Host-published data contained many incomplete game sessions that naturally correlated with lower correct response rates, necessitating the explicit inclusion of the maximum session level as a feature.",
+    "Label augmentation improved accuracy only for the last level_group, not the first or second, indicating task-specific sensitivity to data distribution shifts."
+  ],
+  "what_did_not_work": [
+    "Label augmentation for the second level_group did not improve accuracy for the first and second level_groups."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Notebook 1: Save data",
+      "url": "https://www.kaggle.com/code/rsakata/psp-1-save-data"
+    },
+    {
+      "description": "Notebook 2: Process raw data",
+      "url": "https://www.kaggle.com/code/rsakata/psp-2-process-raw-data"
+    },
+    {
+      "description": "Notebook 3: Feature engineering and training",
+      "url": "https://www.kaggle.com/code/rsakata/psp-3-fe-and-train-lgb"
+    },
+    {
+      "description": "Notebook 4: Test inference",
+      "url": "https://www.kaggle.com/code/rsakata/psp-4-test-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/predict-student-performance-from-game-play/discussion/420119"
+}

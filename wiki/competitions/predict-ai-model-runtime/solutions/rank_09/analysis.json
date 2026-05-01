@@ -1,0 +1,53 @@
+{
+  "summary": "The authors tackled a graph-based layout prediction problem by introducing a Dijkstra-based graph compression technique to handle limited configurable data. They log-transformed node features to stabilize training across different dimensional scales and trained separate GNN models for distinct data types and inferred architectures like ResNet, EfficientNet, and BERT. By focusing learning on the shortest paths from a root node to configuration targets and ignoring irrelevant nodes, they dramatically improved training efficiency and private score. An ensemble of multiple GNN variants, including TransformerConv and GATConv, provided additional steady gains.",
+  "extensive_summary": "## Graph Compression & Preprocessing\nThe core innovation was a Dijkstra-based graph compression method designed to address limited configurable data. For each dataset, they constructed an undirected graph from `edge_index` and ran Dijkstra\u2019s algorithm starting from the node with the largest index (chosen because many graphs were trees rooted at that node). They calculated shortest paths to all `node_config_ids` and took the union of nodes and edges along those paths as the compressed graph. Nodes outside this compressed structure were completely ignored. This reduced average node counts from ~13,894 to 1,736 (xla) and ~5,711 to 570 (nlp). Additionally, a log-transform was applied to node features to resolve order-of-magnitude discrepancies that previously stalled training.\n\n## Training Strategy & Architecture Specialization\nTraining was conducted over 1,000 epochs with a batch size of 2 or 4, sampling 512 configs per iteration. They trained separate models for four data types: xla-random, xla-default, nlp-random, and nlp-default. A key insight came from EDA: architectures like BERT, U-Net, and ResNet could be inferred from IDs, node numbers, or op_codes. Leveraging this, they trained specialized models focused only on data related to each specific architecture, which substantially improved the private score. They also experimented with multiple GNN convolution layers, noting that TransformerConv and GATConv had minimal individual impact but were valuable for ensembling.\n\n## Ensemble & Results\nThe final submission combined predictions from these specialized and multi-architecture models. Although meticulous weight tuning was not feasible due to time constraints, the ensemble still delivered a steady score improvement of +0.01 to +0.02. The approach successfully balanced computational efficiency through graph compression with targeted architectural learning.",
+  "rank": 9,
+  "competition_flow": "Raw graph data is compressed via Dijkstra shortest-path extraction, node features are log-transformed, and specialized GNN models are trained per data type and architecture before being ensembled for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Log-transform of node features to handle dimensional order differences",
+    "Dijkstra-based graph compression extracting union of shortest paths to config nodes",
+    "Ignoring nodes outside the compressed graph",
+    "Sampling 512 configs per iteration"
+  ],
+  "features_engineering": [],
+  "models": [
+    "GNN",
+    "TransformerConv",
+    "GATConv"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "pairwise hinge loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "An ensemble of multiple GNN variants (including TransformerConv and GATConv) provided steady score gains (+0.01\u20130.02) despite minimal weight tuning.",
+  "insights": [
+    "Graph compression via shortest-path extraction dramatically improved learning efficiency on limited configurable data.",
+    "Log-transforming node features resolved scaling issues that stalled training.",
+    "Inferring model architectures from IDs/op_codes enabled specialized training that substantially boosted the private score.",
+    "Proper EDA is crucial for identifying data patterns that inform model specialization."
+  ],
+  "critical_findings": [
+    "Many graphs were trees rooted at the largest index node, making Dijkstra from that node highly effective for compression.",
+    "Compression reduced average node counts by ~87-90%, but ignoring out-of-path nodes was necessary for efficiency.",
+    "Training on all nodes failed to converge or perform well."
+  ],
+  "what_did_not_work": [
+    "MSELoss as aux-loss",
+    "Learning using all nodes"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/google-research-datasets/tpu_graphs",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/kaidic/GST",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/456206"
+}

@@ -1,0 +1,56 @@
+{
+  "summary": "The author secured 3rd place in a time-series forecasting competition by implementing a gap-aware feature engineering strategy and ensembling LightGBM, MLP, and 1DCNN models. A core insight was splitting the test set into 8 periods with varying lag gaps (0 to 45 days) to prevent future data leakage while adapting to different temporal contexts. The pipeline prioritized robust streaming data handling, using identical for-loop feature generation for training and inference, and avoiding pandas for state management to ensure stability and prevent submission errors.",
+  "extensive_summary": "## Model Strategy & Gap Handling\nThe primary challenge was handling time-series data where target information from the test period cannot be used for predictions. To address this, the author introduced a temporal \"gap\" between the prediction date and the lag feature data. The test set was divided into 8 periods, each using a different model trained with a specific gap (0, 3, 7, 14, 21, 28, 35, or 45 days). This approach prevented future leakage while allowing the pipeline to adapt to varying temporal contexts.\n\n## Models & Ensembling\nThe final submission combined three models: LightGBM, MLP, and 1DCNN. The 1DCNN architecture was adapted from a referenced 2nd place solution in the MoA Competition. Each target was ensembled with different weights, allowing the pipeline to optimize performance across multiple prediction objectives.\n\n## Feature Engineering & Data Pipeline\nThe author engineered approximately 440 features using joins and asof merges on basic tables. Key features included player-level lag features (averages over 7/28/70/360/720 days, on-season averages, same-period previous year averages, and game/no-game averages), event counts, days since roster/award/transaction updates, and box score sums. Event-level meta-features were created by aggregating predictions from a separate event-table model and grouping by date, player, and team.\n\n## Implementation & Robustness\nA major focus was building a stable inference pipeline. The author avoided pandas for state updates, opting instead for dictionaries of numpy arrays. Feature generation used identical for-loop streaming logic for both training and inference to prevent pipeline drift. The code was maintained on GitHub, base64-encoded into notebooks, and automatically deployed via GitHub Actions. Local debugging utilized an API emulator with chaos engineering techniques to test robustness against missing data, and exceptions were caught and converted to safe default values.\n\n## Validation & Leakage Handling\nValidation used a time-based split across specific months in 2019, 2020, and 2021. Only ideas that improved scores across all validation periods were adopted. The author also discovered a strange correlation between a `cumcount` from the Time-Series API and the target, suspected to be an artifact. Although it slightly improved CV, it was excluded from the final submission due to its nonsensical nature and potential for row-order leakage.",
+  "rank": 3,
+  "competition_flow": "Raw time-series data was processed through a streaming feature pipeline with gap-aware lags and asof merges, fed into an ensemble of LightGBM, MLP, and 1DCNN models trained with time-based validation, and combined with target-specific weights for final inference.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "lag features per player (averages over 7/28/70/360/720 days, on-season averages, same-period previous year averages, game/no-game averages)",
+    "number of events, pitch events, action events",
+    "days from last rosters, awards, transactions and box scores",
+    "sum of box scores in last 7/30/90 days",
+    "number of games and events in the day",
+    "event-level meta features (aggregation of predictions from event-table model grouped by date, playerId, teamId)"
+  ],
+  "models": [
+    "LightGBM",
+    "MLP",
+    "1DCNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Time-based split across specific months (2019/8, 2020/8, 2021/4 for pre-update; 2020/8, 2021/6, 2021/7 for post-update), requiring improvements across all periods.",
+  "ensembling": "The three models were ensembled with different weights for each target.",
+  "insights": [
+    "Set an appropriate temporal gap between prediction dates and lag features to prevent future data leakage.",
+    "Use identical streaming feature generation logic for both training and inference to ensure pipeline stability.",
+    "Only adopt feature/model ideas that consistently improve validation scores across all time periods."
+  ],
+  "critical_findings": [
+    "A spurious correlation was found between the Time-Series API's row cumcount and the target, highlighting the risk of row-order leakage in streaming APIs."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/nyanp/mlb-player-digital-engagement",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lopuhin/kaggle-imet-2019",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "MoA Competition 2nd place solution (referenced for 1DCNN architecture)",
+      "url": "https://www.kaggle.com/c/lish-moa/discussion/202256"
+    },
+    {
+      "description": "Reference for streaming feature generation logic",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/196942"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/mlb-player-digital-engagement-forecasting/discussion/256620"
+}

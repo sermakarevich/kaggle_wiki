@@ -1,0 +1,138 @@
+{
+  "overall_summary": "The top-voted notebooks focus on lightweight, highly efficient pipelines for detecting AI-generated text, heavily emphasizing custom BPE tokenizers trained on the test set and TF-IDF n-gram features. They predominantly utilize weighted soft-voting ensembles of classical machine learning models (CatBoost, LightGBM, SGD, Naive Bayes) alongside transformer baselines like DeBERTa. Key community themes include mitigating data leakage, handling test-set-dependent preprocessing, and optimizing inference efficiency over heavy pre-trained architectures.",
+  "common_purposes": [
+    "baseline",
+    "training",
+    "utility",
+    "feature_engineering",
+    "ensemble"
+  ],
+  "competition_flows": [
+    "Multi-backend Keras training pipeline with external data augmentation and Weights & Biases tracking",
+    "Test-set-dependent BPE tokenizer training with TF-IDF feature extraction and soft-voting ensemble submission",
+    "Efficiency leaderboard data loading, formatting, and offline export",
+    "Custom BPE tokenization with TF-IDF n-grams fed into a Keras LSTM",
+    "Prompt category filtering with custom tokenizer and weighted ensemble training",
+    "Character-level leakage analysis, source undersampling, and single-epoch DeBERTa baseline",
+    "Runtime-aware test vocabulary training with dummy preprocessor TF-IDF and weighted ensemble submission"
+  ],
+  "data_reading": [
+    "pd.read_csv() used to load train_essays.csv and external datasets (train_drcat_04.csv, argugpt.csv)",
+    "pd.read_csv for test_essays.csv, sample_submission.csv, train_v2_drcat_02.csv, edge_cases.csv, and metrics.json",
+    "Loads leaderboard.csv from ../input/detect-llm-text-efficiency-data/ using pd.read_csv with EfficiencyRank as the index column",
+    "pd.read_csv() used to load test_essays.csv, sample_submission.csv, train_essays.csv, and train_v2_drcat_02.csv",
+    "Reads test_essays.csv, train_essays.csv, train_v2_drcat_02.csv (DAIGT V2), and sample_submission.csv using pandas.read_csv",
+    "pd.read_csv loads test_essays.csv, sample_submission.csv, and a custom train_v2_drcat_02.csv file",
+    "pd.read_csv for train, test, and sample_submission files",
+    "Reads training data via pd.read_csv from /kaggle/input/daigt-v2-train-dataset/train_v2_drcat_01.csv and test data from /kaggle/input/llm-detect-ai-generated-text/test_essays.csv",
+    "pd.read_csv() from Kaggle input directories for train_essays.csv, test_essays.csv, and an external train_v2_drcat_02.csv",
+    "pd.read_csv loads test_essays.csv, sample_submission.csv, and train_v2_drcat_02.csv; duplicates are dropped on the 'text' column in the training set"
+  ],
+  "data_processing": [
+    "Text tokenization and padding to fixed sequence length",
+    "tf.data.Dataset pipeline with caching, shuffling, batching, and prefetching",
+    "Stratified fold splitting based on label and source columns",
+    "Custom BPE tokenizer training on test data",
+    "TF-IDF vectorization with 3-5 word n-grams and sublinear TF scaling",
+    "Bypassing default text cleaning with dummy functions",
+    "Runtime phase checks for training vs scoring",
+    "Duplicate text removal",
+    "NFC/unicode normalization",
+    "Custom Keras Sequence generator for sparse matrices",
+    "Excluding specific prompt categories",
+    "Source undersampling",
+    "Character-level bias removal/cleaning",
+    "Tokenization with max_length, padding, and truncation"
+  ],
+  "features_engineering": [
+    "Custom BPE tokenizer trained on test data",
+    "TF-IDF features with 3-5 word n-grams and sublinear TF scaling",
+    "Readability metrics (Flesch-Kincaid, Gunning Fog, Coleman-Liau, etc.)",
+    "Phrase-level n-grams from custom tokenization"
+  ],
+  "models": [
+    "DeBERTa-v3 base",
+    "DeBERTa-v3-xsmall",
+    "MultinomialNB",
+    "SGDClassifier",
+    "LGBMClassifier",
+    "CatBoostClassifier",
+    "LSTM",
+    "VotingClassifier"
+  ],
+  "frameworks_used": [
+    "keras_nlp",
+    "keras_core",
+    "tensorflow",
+    "torch",
+    "jax",
+    "wandb",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "lightgbm",
+    "catboost",
+    "tokenizers",
+    "datasets",
+    "transformers",
+    "tqdm",
+    "keras",
+    "readability",
+    "seaborn",
+    "matplotlib",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy (label smoothing)",
+    "CrossEntropy",
+    "modified_huber",
+    "binary_crossentropy"
+  ],
+  "cv_strategies": [
+    "StratifiedKFold(n_splits=5, shuffle=True, random_state=42) stratified on label and source columns",
+    "Holdout split using prompt_name == 'Car-free cities' for validation"
+  ],
+  "ensembling": [
+    "Soft-voting ensemble combining MultinomialNB, SGDClassifier, LightGBM, and CatBoost with varying weights",
+    "Soft-voting ensemble combining SGDClassifier and MultinomialNB with varying weights",
+    "Thresholding predictions at 0.5 for final submission"
+  ],
+  "insights": [
+    "KerasCore enables seamless switching between TensorFlow, JAX, and PyTorch backends with minimal code changes",
+    "Automatic hardware detection allows the same pipeline to run efficiently on TPUs, multi-GPU setups, or CPUs",
+    "Combining external datasets with competition data can augment training for text classification tasks",
+    "Using a custom tf.data pipeline with caching and prefetching optimizes memory and throughput, especially on TPUs",
+    "Training the tokenizer on the test set is necessary to avoid zero-vector issues during scoring when the training set lacks real vocabulary",
+    "The model consistently fails on extremely human-like AI-generated texts, yielding a prediction of 1 across all edge cases",
+    "Adjusting CatBoost's learning rate does not significantly improve the LB score, which remains around 0.96 despite high CV AUC",
+    "Phrase-level n-grams (3-5 words) extracted from a custom tokenizer are highly effective for distinguishing AI-generated text",
+    "Custom tokenization can serve as a powerful alternative to heavy typo-correction pipelines",
+    "Character-level analysis can reveal subtle data leakage between different text sources",
+    "Pre-tokenizing text before TF-IDF allows n-grams to respect token boundaries, improving feature quality",
+    "Using dummy functions in TfidfVectorizer allows direct TF-IDF computation on pre-tokenized BPE outputs without re-tokenization"
+  ],
+  "critical_findings": [
+    "The original approach leaked information by using the test set to generate the vocabulary, which only works during scoring but breaks training",
+    "The model cannot distinguish extremely human-like AI-generated text from real human text, as evidenced by all edge cases having a prediction of 1",
+    "There is a significant gap between CV AUC (~0.998) and LB AUC (0.96), indicating potential data leakage or distribution shift",
+    "The author explicitly warns that training the tokenizer on the test set heavily relies on the public leaderboard and test distribution, requiring caution",
+    "Integrating typos into the vocabulary is a viable alternative to time-consuming T5-based correction methods",
+    "The author explicitly trains the BPE tokenizer on the test set, acknowledging it as a deliberate data leakage/quirk to improve feature representation",
+    "Specific prompt names were filtered out during preprocessing, likely to prevent bias or contamination from known edge cases",
+    "Using the test set for vocabulary generation in the original notebook caused training to fail during the scoring stage because the provided test file contained mocked data, resulting in zero vectors that broke models like CatBoost"
+  ],
+  "what_did_not_work": [
+    "Doubling or halving the CatBoost learning rate did not improve the LB score",
+    "The original notebook's test-set-dependent vocabulary caused zero-vector training failures with CatBoost",
+    "Attempting to add a VotingClassifier to the original pipeline failed because the mocked test data produced zero vectors, which were unusable by CatBoost and other models"
+  ],
+  "notable_individual_insights": [
+    "1498 (Detect Fake Text: KerasNLP [TF/Torch/JAX][Train]): KerasCore enables seamless switching between TensorFlow, JAX, and PyTorch backends with minimal code changes.",
+    "972 (LLM DAIGT Analyse edge cases): The model consistently fails on extremely human-like AI-generated texts, yielding a prediction of 1 across all edge cases.",
+    "845 (0.960| Phrases are keys): Phrase-level n-grams (3-5 words) extracted from a custom tokenizer are highly effective for distinguishing AI-generated text.",
+    "728 (Train your own Tokenizer): Training a tokenizer on the test set can effectively capture dataset-specific typos and formatting quirks without explicit preprocessing.",
+    "612 (DetectAI transformers baseline): Character-level analysis can reveal subtle data leakage between different text sources.",
+    "551 (LLM - DAIGText - [0.961]): Pre-tokenizing text before TF-IDF allows n-grams to respect token boundaries, improving feature quality.",
+    "539 (LLM DAIGT CV_0.9983~LB_0.960): Using dummy functions in TfidfVectorizer allows direct TF-IDF computation on pre-tokenized BPE outputs without re-tokenization."
+  ]
+}

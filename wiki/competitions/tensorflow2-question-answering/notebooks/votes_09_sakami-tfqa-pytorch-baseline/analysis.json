@@ -1,0 +1,43 @@
+{
+  "summary": "This notebook provides a PyTorch baseline for the TensorFlow 2.0 Question Answering competition, demonstrating how to train a BERT model for span extraction and answer type classification. It implements a custom data pipeline that reads JSONL files in chunks, tokenizes long documents with a sliding window, and filters out unannotated examples during training. The training loop leverages Apex mixed precision, gradient accumulation, and a combined cross-entropy loss for start/end positions and class labels. A custom evaluation routine computes competition-specific F1 scores by mapping tokenized spans back to original document indices and selecting the best span using a modified logit scoring trick. Readers should learn how to adapt Hugging Face Transformers for multi-task QA, manage memory constraints with AMP and chunking, and implement custom evaluation metrics in PyTorch.",
+  "purpose": "baseline",
+  "competition_flow": "Reads simplified-nq-train.jsonl, tokenizes and chunks documents into BERT-compatible inputs, trains a BERT-based QA model with a classification head using mixed precision and gradient accumulation, and evaluates the model on a validation chunk to compute long/short answer F1 scores.",
+  "data_reading": [
+    "Loads data from ../input/tensorflow2-question-answering/simplified-nq-train.jsonl using a custom JsonChunkReader that iterates through JSON lines in chunks of 2000, parsing each line with json.loads."
+  ],
+  "data_processing": [
+    "Tokenizes documents and questions using BertTokenizer, filters out HTML-like paragraph tags, truncates questions to 64 tokens, and splits long documents into overlapping chunks of 384 tokens with a stride of 128.",
+    "Padding, attention masks, and token type IDs are generated dynamically in the collate function.",
+    "Unknown class labels are filtered during training, and span indices are mapped back to original document tokens for evaluation."
+  ],
+  "features_engineering": [],
+  "models": [
+    "BERT-base-uncased with custom start/end position heads and a 5-class answer type classifier"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "apex",
+    "scikit-learn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss (applied separately to start positions, end positions, and class labels, summed together)"
+  ],
+  "cv_strategy": "Holdout validation chunk from training file",
+  "ensembling": "",
+  "insights": [
+    "Using a sliding window with a fixed stride (128) effectively handles documents longer than the model's maximum sequence length.",
+    "Subtracting the [CLS] token logits from the sum of start and end logits improves span selection quality.",
+    "Gradient accumulation and Apex mixed precision (O1) are necessary to fit the model within Kaggle's time/memory constraints.",
+    "Mapping tokenized indices back to original document tokens is critical for correctly evaluating and formatting predictions against the competition metric."
+  ],
+  "critical_findings": [
+    "The author explicitly notes that span logits minus the cls logits seems to be close to the best for selecting the optimal answer span.",
+    "Training data is filtered to exclude unknown class examples, randomly sampling only from annotated spans to ensure valid supervision."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/sakami/tfqa-pytorch-baseline",
+  "votes": 225
+}

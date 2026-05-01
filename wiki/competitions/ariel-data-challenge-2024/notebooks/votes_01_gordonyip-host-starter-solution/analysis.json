@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook provides a baseline pipeline for the Ariel Data Challenge 2024, demonstrating how to reconstruct exoplanet transmission spectra from noisy transit exposures. It splits the problem into two stages: a 1D CNN estimates the mean transit depth from a white light curve, while a 2D CNN captures atmospheric fluctuations by analyzing cropped, mean-subtracted spectral images. The approach highlights the effectiveness of decoupling global flux variations from wavelength-specific atmospheric signals, and uses MC Dropout to quantify prediction uncertainty. Readers should take away a practical recipe for signal normalization, transit windowing, and combining multi-stage CNN outputs for spectral reconstruction.",
+  "purpose": "baseline",
+  "competition_flow": "Loads pre-binned astronomical exposure data and labels, preprocesses them into normalized 1D light curves and 2D spectral images, trains separate 1D and 2D CNNs to predict mean transit depth and atmospheric fluctuations, combines their outputs, and generates predictions with uncertainty estimates.",
+  "data_reading": [
+    "Loads .npy arrays for training exposures (data_train.npy, data_train_FGS.npy) using numpy.load.",
+    "Loads train_labels.csv for targets and wavelengths.csv using numpy.loadtxt."
+  ],
+  "data_processing": [
+    "Sums FGS data into a column and concatenates with AIRS data cube, then collapses y-axis pixels to form 2D time-wavelength images.",
+    "Normalizes by out-of-transit star flux (mean of first/last 50 instants) and crops to the in-transit window (instants 75-115).",
+    "Subtracts in-transit means and scales both data and targets to [-1, 1].",
+    "Applies MC Dropout (1000 runs for 1D model, 5 runs for 2D model) to estimate prediction uncertainty."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Custom 1D CNN (Conv1D, MaxPooling1D, BatchNorm, Dense, Dropout)",
+    "Custom 2D CNN (Conv2D with asymmetric kernels, MaxPooling2D, BatchNorm, Dense, Dropout)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy",
+    "pandas",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "mse"
+  ],
+  "cv_strategy": "Random 80/20 train/validation split by planet index.",
+  "ensembling": "Combines the 1D CNN mean spectrum prediction and the 2D CNN fluctuation prediction by addition, and fuses their uncertainties via quadrature (square root of sum of squared standard deviations).",
+  "insights": [
+    "Decoupling mean flux from atmospheric fluctuations allows specialized models to target different noise signatures.",
+    "MC Dropout offers a straightforward, computationally feasible method for estimating predictive uncertainty in deep learning baselines.",
+    "Normalizing by out-of-transit flux and cropping to the transit window significantly isolates the signal of interest from background noise."
+  ],
+  "critical_findings": [
+    "The baseline relies on a pre-binned dataset that explicitly skips Linearity Correction, requiring users to implement it manually for full calibration.",
+    "The authors note that Jitter noise has a complex signature that the model must learn to recognize for accurate spectral reconstruction."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/gordonyip/host-starter-solution",
+  "votes": 774
+}

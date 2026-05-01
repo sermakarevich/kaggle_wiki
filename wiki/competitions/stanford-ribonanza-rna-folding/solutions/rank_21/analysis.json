@@ -1,0 +1,60 @@
+{
+  "summary": "The authors entered the competition late and opted for a low-development path by leveraging the ESM2 protein language model family. They pretrained ESM2 backbones (35M, 150M, 650M) using masked language modeling on competition sequences supplemented with 12 million RNA Central sequences, then attached a custom folding head combining bpp attention, bidirectional RNNs, and EfficientNet-style convolutions. Fine-tuning was performed on DMS and 2A3 labels with signal-to-noise (SN) clipping and sample weighting, followed by a 5-fold CV strategy. The final submission averaged predictions across a 15-model ensemble mixing folding-head and linear-head variants.",
+  "extensive_summary": "## Pretraining Strategy\nThe team pretrained three ESM2 model variants (35M, 150M, 650M) on both competition train/test sequences and external RNA Central data. To address the scarcity of long sequences in the competition set, they downloaded 12 million RNA Central samples filtered to lengths between 115 and 457. Pretraining ran for 5-20 epochs depending on dataset size, exposing the models to 25M-70M total samples using Hugging Face's `EsmForMaskedLM` and `DataCollatorForLanguageModeling` with MLM loss.\n\n## Custom Folding Head Architecture\nInstead of a transformer head, they designed a lightweight folding head that ingests ESM2 token embeddings alongside bpp files. The architecture stacks two attention/convolution blocks. Each block consists of a bpp attention layer (where attention weights are the bpp values) followed by a bidirectional RNN (GRU or LSTM) that acts as a neighbor-attention mechanism, and an EfficientNet-inspired convolution block with skip connections. They chose this RNN/Conv design over a transformer due to tight time constraints and the hypothesis that ESM2's pre-trained attention already captured structural dependencies.\n\n## Fine-tuning & Ensembling\nFine-tuning used four data variants based on signal-to-noise (SN) clipping and weighting. SN was clipped to (0, 1) and applied as a sample weight, with model quality improving as SN thresholds and weighting strategies were adjusted. Each model was trained with a 5-fold CV. The final submission averaged predictions across a 15-model ensemble (75 folds total), predominantly using the custom folding head but also including simple linear-head models.",
+  "rank": 21,
+  "competition_flow": "Raw sequences and bpp files were combined with filtered RNA Central data for ESM2 MLM pretraining, followed by fine-tuning with a custom folding head or linear head under SN-weighted 5-fold CV, and finally averaged across a 15-model ensemble for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered RNA Central data to 12M samples with lengths between 115 and 457.",
+    "Clipped signal-to-noise (SN) values to (0, 1) and applied them as sample weights during fine-tuning."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ESM2 (35M, 150M, 650M)",
+    "custom folding head (bpp attention + bidirectional RNN (GRU/LSTM) + EfficientNet-style convolution blocks)",
+    "linear head"
+  ],
+  "frameworks_used": [
+    "transformers (huggingface)"
+  ],
+  "loss_functions": [
+    "MLM (masked language modeling) loss"
+  ],
+  "cv_strategy": "5-fold CV",
+  "ensembling": "Average of each fold model predictions across a 15-model ensemble (75 folds total), mixing models with custom folding heads and simple linear heads.",
+  "insights": [
+    "Leveraging external RNA Central data for pretraining significantly boosted performance under tight time constraints.",
+    "A lightweight RNN/Conv folding head combined with ESM2 embeddings was highly effective, as ESM2's pre-trained attention likely captured necessary structural information.",
+    "Using SN (signal-to-noise) clipped to (0, 1) as a sample weight consistently improved model quality."
+  ],
+  "critical_findings": [
+    "Using ESM2's contact prediction activations as an auxiliary loss improved the metric but increased memory by 4x and training time by 2x, making it impractical for larger models.",
+    "RNA-FM pretrained models underperformed compared to ESM2."
+  ],
+  "what_did_not_work": [
+    "Pretrained models from RNA-FM were not as good as ESM2.",
+    "Using ESM2 contact prediction activations for auxiliary bpp prediction was too computationally expensive for 150M and 650M variants."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/esm",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ml4bio/RNA-FM",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CPMP model reference from Stanford COVID Vaccine competition",
+      "url": "https://www.kaggle.com/competitions/stanford-covid-vaccine/discussion/189723"
+    },
+    {
+      "description": "Notebook reference for EfficientNet-style convolution blocks",
+      "url": "https://www.kaggle.com/thebigd8ta/open-vaccine-pytorch-v"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460285"
+}

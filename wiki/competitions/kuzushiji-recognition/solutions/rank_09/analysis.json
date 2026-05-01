@@ -1,0 +1,69 @@
+{
+  "summary": "The authors developed a two-stage pipeline for detecting and classifying characters in historical Japanese text. They used a heatmap-based HourglassNet detector to locate character centers and bounding boxes, followed by a ResNet-18 classifier trained on cropped character regions. Key strategies included using MSE loss for cleaner heatmap outputs, adding a background class with random empty crops, and applying pseudolabels to images with few characters to mitigate artifacts from drawings and annotations.",
+  "extensive_summary": "## Detection Stage\nThe detection pipeline was inspired by CenterNet and implemented using an HourglassNet architecture. Instead of predicting only centers, the model output heatmaps alongside width and height maps. Input images were processed as 1024x1024 page crops resized to 256x256 pixels. The authors found that using mean squared error (MSE) loss produced cleaner heatmap predictions compared to focal loss or binary cross-entropy, though it required more training epochs. Initial attempts with ellipses proportional to bounding box dimensions were replaced by constant-radius circles, which improved performance.\n\n## Classification Stage\nThe classifier was a ResNet-18 pretrained on ImageNet, implemented via the fastai library. It processed fixed 256x256 pixel crops centered on the detected character locations, which were then scaled down to 128x128. To handle non-character regions, the training data included a background class composed of random 256x256 crops containing no labeled characters. Training utilized standard fastai transforms and MixUp.\n\n## Data Handling & Post-Processing\nEdge artifacts in the heatmap predictions were traced back to drawings and annotations on the original pages. To address this, the authors implemented a pseudolabeling strategy where predictions with \u22645 characters were treated as background/NaN, significantly improving robustness. Augmentations were applied using albumentations, including RandomBrightnessContrast, grayscale conversion, blur, rotation, and a custom RGB shift to simulate varying paper styles. An ensemble technique involving the intersection of bounding boxes from four corner crops was attempted to filter false positives, but the author noted it contained bugs and ultimately did not work properly.\n\n## Validation & Training Details\nDetection was validated using a GroupKFold strategy grouped by book (excluding outliers), while the classifier used a 20% holdout split also grouped by book. The detection model was trained for 20 epochs with a learning rate schedule from 1e-4 to 1e-6.",
+  "rank": 9,
+  "competition_flow": "Raw page images are cropped to 1024x1024 and resized to 256x256 for a heatmap-based detector, which outputs character centers and bounding boxes; these locations are used to extract 256x256 character crops that are scaled to 128x128 and classified by a ResNet-18, with post-processing applied via pseudolabeling and corner-crop intersection.",
+  "data_reading": [],
+  "data_processing": [
+    "1024x1024 page crops resized to 256x256 for detection",
+    "256x256 character crops scaled to 128x128 for classification",
+    "Background class added via random empty crops",
+    "Augmentations: RandomBrightnessContrast, ToGray, Blur, Rotate(5\u00b0), custom RGBShift",
+    "Pseudolabeling applied to predictions with \u22645 characters to handle drawings/annotations"
+  ],
+  "features_engineering": [],
+  "models": [
+    "HourglassNet",
+    "ResNet-18"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "MSE loss",
+    "Dice loss",
+    "IOU loss"
+  ],
+  "cv_strategy": "GroupKFold grouped by book (excluding outliers) for detection; 20% holdout split grouped by book for classification.",
+  "ensembling": "Intersection of bounding boxes predicted from four corner crops was used to filter false positives and edge artifacts, though the author noted the technique contained bugs and did not improve results.",
+  "insights": [
+    "MSE loss yielded cleaner heatmap predictions than focal loss or BCE.",
+    "Including a background class trained on random empty crops improved classifier robustness.",
+    "Pseudolabeling images with \u22645 characters helped the model handle drawings and annotations better."
+  ],
+  "critical_findings": [
+    "Edge artifacts in heatmap predictions were directly caused by drawings and annotations on the original pages.",
+    "Switching from ellipses with proportional radii to constant-radius circles improved detection performance."
+  ],
+  "what_did_not_work": [
+    "Using a sliding window with stride < 1024x1024 and distance-based duplicate removal caused overfitting.",
+    "The corner-crop intersection ensemble technique contained bugs and did not improve results."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mv-lab/kuzushiji-recognition",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/see--/keras-centernet",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CenterNet Keypoint Detector kernel by @kmat2019",
+      "url": "https://www.kaggle.com/kmat2019/centernet-keypoint-detector"
+    },
+    {
+      "description": "Kuzushiji Recognition Starter notebook by @jesucristo",
+      "url": "https://www.kaggle.com/jesucristo/kuzushiji-recognition-starter"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/kuzushiji-recognition/discussion/112807"
+}

@@ -1,0 +1,54 @@
+{
+  "summary": "The author secured 6th place by prioritizing data curation and post-processing over architectural complexity in a Sound Event Detection (SED) pipeline. The core innovation was a human-in-the-loop workflow to generate 2,000 high-confidence, manually verified audio clips for training. Combined with a carefully balanced mix of clean, external, and pseudo-labeled data, the approach relied heavily on extensive post-processing\u2014including prediction time shifting, test-time augmentation, and dynamic threshold tuning\u2014to push the public LB score from 0.79 to 0.84.",
+  "extensive_summary": "## Overview\nThe solution prioritizes data curation and post-processing over architectural complexity, achieving a 6th place finish with a Sound Event Detection (SED) framework. The author emphasizes that clean data and heavy post-processing are the primary drivers of performance.\n\n## Data Curation via Human-in-the-Loop\nInstead of costly manual annotation, the author implemented a human-in-the-loop (HIL) pipeline. This involved training an initial SED model, extracting high-confidence predictions from the training set, and manually verifying them (listening and answering yes/no). This yielded 2,000 clean clips containing only scored birds. The training dataset was composed of three distinct subsets in a 1:4:1 ratio: HIL_data (containing external Hawaiian bird species data), other_data (unscored birds with primary labels), and psuedo_data (scored birds with a weighted pseudo-label combining primary labels and 1st/2nd generation model outputs).\n\n## Model Architecture & Training\nThe backbone models used were `eca_nfnet_l0` and `dm_nfnet_f0`. The pipeline exclusively utilized the `clipwise_output` for both training and inference. Input audio was processed into 5-second segments with an STFT resolution of 250x254 (window_size: 1024, hop_size: 630, mel_bins: 250, fmin: 50, fmax: 14000). Training employed `BCEWithLogitsLoss` with label smoothing (alpha=0.1), optimized via Adam (lr=0.0001) with CosineAnealing scheduler (T=10) over 30 epochs. Augmentations included time shifting, pink/brown noise addition, mixing external ESC-50 audio (frog, rain, airplane, crackling_fire), and SpecAugment++ on Mel-spectrograms.\n\n## Post-Processing & Ensemble\nPost-processing was critical, contributing the largest score gains. Techniques included prediction time shifting (predition_TA), test-time augmentation (TTA) using three overlapping 5-second windows, threshold optimization (ThreshO) tuned per species, and threshold down (ThershD) which lowered thresholds for specific birds if detected once in a 1-minute window. Ensembling 10 models via voting provided only marginal gains compared to post-processing.\n\n## Ablation & Results\nAn ablation study demonstrated that post-processing alone lifted the public LB score from 0.79 to 0.84. The final pipeline combined all post-processing steps, while simpler architectures or alternative methods like AST, PCEN, ArcFace, or STFT Transformer did not yield improvements.",
+  "rank": 6,
+  "competition_flow": "Raw audio clips are segmented into 5-second windows, converted to Mel-spectrograms via STFT, and fed into NFNet backbones trained with a mixed dataset of human-verified, external, and pseudo-labeled audio; predictions are then refined through time-shifting, TTA, and dynamic threshold tuning before final submission.",
+  "data_reading": [
+    "_5-second audio segments processed via STFT (window_size: 1024, hop_size: 630, mel_bins: 250, fmin: 50, fmax: 14000) into 250x254 Mel-spectrograms"
+  ],
+  "data_processing": [
+    "Label smoothing (alpha=0.1)",
+    "Time shifting",
+    "Add pink noise and brown noise",
+    "Mix other audio dataset (ESC-50: frog, rain, airplane, crackling_fire)",
+    "SpecAugment++ (mixing Mel-spec is ESC-50)",
+    "Prediction time shift",
+    "TTA (3 overlapping 5sec windows)",
+    "Threshold optimization per species",
+    "Threshold down for specific birds"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l0",
+    "dm_nfnet_f0"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "_",
+  "ensembling": "Ensembled 10 models using voting, which provided only marginal gains compared to post-processing.",
+  "insights": [
+    "Clean data curation via human-in-the-loop verification is more impactful than complex model architectures.",
+    "Post-processing techniques like dynamic threshold tuning and prediction time shifting significantly outperform model ensembling.",
+    "Balancing training data across human-verified, external, and pseudo-labeled sources (1:4:1 ratio) stabilizes training."
+  ],
+  "critical_findings": [
+    "Prediction time shifting and TTA actually slightly decreased the score when used alone, but became highly effective when combined with threshold optimization.",
+    "Lowering thresholds for specific birds after a single detection in a 1-minute window substantially improved recall without harming precision.",
+    "Ensembling provided only marginal gains, making post-processing the primary lever for score improvement."
+  ],
+  "what_did_not_work": [
+    "AST",
+    "PCEN",
+    "ImportantAug",
+    "ArcFace as few-shot learning method",
+    "STFT Transformer",
+    "Cooccurrence species mapping",
+    "Using BirdClef2021 dataset"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/327187"
+}

@@ -1,0 +1,62 @@
+{
+  "summary": "This notebook demonstrates a technique for intentionally overfitting to the Kaggle Leaderboard by injecting controlled Gaussian noise into out-of-fold predictions and final model outputs. It walks through a complete pipeline for the ISIC 2024 competition, including loading tabular metadata and pre-computed ImageNet features, generating extensive hand-crafted tabular features, and training a LightGBM model with custom early stopping. The author explicitly warns that this approach manipulates the LB metric and will degrade final test performance, serving primarily as an educational example of leaderboard gaming and systematic feature engineering. Readers should take away insights on how noise injection affects feature importance, how to systematically engineer and prune domain-specific features, and the risks of over-optimizing for validation metrics.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads tabular metadata and pre-computed ImageNet predictions, generates extensive hand-crafted tabular and outlier features, trains a 5-fold LightGBM model with custom partial AUC early stopping, applies a stacking ensemble, injects seeded Gaussian noise into the final predictions, and submits the result.",
+  "data_reading": [
+    "Reads train-metadata.csv and test-metadata.csv via pandas",
+    "Merges with pre-computed OOF ImageNet predictions from a separate CSV input",
+    "Loads image data from train-image.hdf5 and test-image.hdf5 using h5py"
+  ],
+  "data_processing": [
+    "Resizes images to 224x224 and normalizes with ImageNet mean/std using Albumentations",
+    "Adds Gaussian noise (std=0.005) to OOF ImageNet predictions to reduce their feature importance",
+    "Applies ordinal encoding to categorical features",
+    "Explicitly removes a large list of features deemed harmful through experimentation"
+  ],
+  "features_engineering": [
+    "Hand-crafted geometric, color, and 3D position features (e.g., lesion size ratio, shape index, hue/luminance contrast, 3D distance)",
+    "Ugly duckling features computed via z-scores, percentiles, counts, severity, and consistency grouped by patient and anatomical location",
+    "Outlier scores from IsolationForest and LocalOutlierFactor on ImageNet features",
+    "Manual feature pruning lists"
+  ],
+  "models": [
+    "LightGBM",
+    "tf_efficientnetv2_b1",
+    "tf_efficientnet_b0"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "lightgbm",
+    "torch",
+    "timm",
+    "albumentations",
+    "scipy",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "LightGBM binary objective",
+    "Custom partial AUC metric (min_tpr=0.80) used for early stopping and evaluation"
+  ],
+  "cv_strategy": "Pre-defined 5-fold splits from OOF ImageNet predictions; falls back to GroupKFold(n_splits=5) grouped by patient_id.",
+  "ensembling": "Stacking ensemble using a LogisticRegression meta-model trained on out-of-fold predictions from five LightGBM models.",
+  "insights": [
+    "Injecting noise into out-of-fold predictions artificially reduces the feature importance of image embeddings, allowing tabular features to dominate.",
+    "Systematic feature pruning is critical, as many hand-crafted features degrade performance despite appearing theoretically sound.",
+    "Sample weighting based on lesion confidence provides only marginal gains in this pipeline.",
+    "Ugly duckling features effectively capture patient- and location-level anomalies by leveraging relative z-scores and percentiles."
+  ],
+  "critical_findings": [
+    "The author explicitly warns that artificially boosting the LB score via noise injection will severely hurt the final test score.",
+    "Feature importances from the trained models do not strongly correlate with actual feature utility, as many high-importance features were later removed.",
+    "A potential bug in the category encoding logic did not impact the final score, suggesting the model is robust to minor encoding inconsistencies."
+  ],
+  "what_did_not_work": [
+    "Three explicit lists of features were removed because experiments showed they hurt the score, including many ugly duckling percentiles, 3D position angles, and color difference metrics.",
+    "Fixing a suspected bug in the ordinal encoding logic did not change the results, indicating the model's predictions were insensitive to that specific implementation detail."
+  ],
+  "source_url": "https://www.kaggle.com/code/richolson/isic-2024-magic-noise-for-lb-overfit",
+  "votes": 375
+}

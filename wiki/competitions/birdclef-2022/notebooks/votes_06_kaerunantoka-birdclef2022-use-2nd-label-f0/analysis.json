@@ -1,0 +1,41 @@
+{
+  "summary": "This notebook implements a baseline audio classification pipeline for the BirdCLEF 2022 competition by converting pre-computed waveforms into mel-spectrograms and treating them as 3-channel RGB images. It leverages a pretrained EfficientNet backbone with custom attention pooling to handle multi-label bird species detection. The author constructs supervision signals by concatenating primary and secondary species labels, and stabilizes training by alternating between mixup/cutmix augmentations in early epochs and standard training later. Readers should learn how to adapt image-based CNN architectures for audio tasks, manage multi-label targets, and apply stratified k-fold validation for robust evaluation.",
+  "purpose": "training",
+  "competition_flow": "Loads pre-computed numpy audio files and metadata, converts waveforms to mel-spectrograms and RGB images, trains a 5-fold EfficientNet-based CNN with a custom focal loss and attention pooling, and evaluates the models using micro F1 scores.",
+  "data_reading": [
+    "Reads pre-computed .npy audio arrays from Kaggle inputs using glob, merges them with train_metadata.csv using filename keys, and parses the secondary_labels string column into a list of bird codes via ast.literal_eval."
+  ],
+  "data_processing": [
+    "Crops or pads audio to 5 seconds at 32kHz, applies waveform augmentations (Gaussian/pink noise, random volume, normalization), computes 224-bin mel-spectrograms, converts them to 3-channel RGB images, and applies Albumentations transforms (horizontal flip, cutout/coarse dropout, ImageNet normalization). SpecAugmentation is applied randomly during training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "TimmSED (custom CNN wrapper around tf_efficientnet_b0_ns with AttBlockV2 attention pooling)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "transformers",
+    "librosa",
+    "torchlibrosa",
+    "albumentations",
+    "numpy",
+    "pandas",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "BCEFocal2WayLoss (BCE Focal Loss on clipwise and framewise max-pooled outputs)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42) stratified on primary_label",
+  "ensembling": "Trains five independent models across folds and evaluates them sequentially; no explicit prediction averaging or post-processing is implemented in the provided code.",
+  "insights": [
+    "Combining primary and secondary species labels into a single multi-label target provides richer supervision for bird detection.",
+    "Converting 1D mel-spectrograms to 3-channel RGB images enables the direct use of powerful pretrained CNN backbones.",
+    "Using attention pooling (AttBlockV2) effectively aggregates temporal CNN features into clip-level predictions.",
+    "Alternating between mixup/cutmix augmentation in early epochs and standard training in later epochs stabilizes optimization."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/kaerunantoka/birdclef2022-use-2nd-label-f0",
+  "votes": 294
+}

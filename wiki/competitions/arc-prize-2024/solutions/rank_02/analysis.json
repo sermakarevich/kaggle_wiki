@@ -1,0 +1,78 @@
+{
+  "summary": "The author developed an \"Omni-ARC\" approach that fine-tunes a Qwen2.5-0.5B-Instruct model on multiple ARC-related tasks to learn a shared, robust representation of grid transformations. The core insight is that exposing the model to diverse tasks (e.g., generating outputs, generating inputs, code mapping) forces it to develop the right internal perspective, enabling learning from very few examples. The pipeline leverages test-time fine-tuning with a batch size of 1 and a high learning rate to rapidly adapt to each private test problem, followed by inference with data augmentation and voting. Finally, predictions are ensembled with a 2020 public solution to secure a 2nd place finish.",
+  "extensive_summary": "## Overview\nThe solution implements an \"Omni-ARC\" approach, fine-tuning `Qwen2.5-0.5B-Instruct` on publicly available ARC datasets to learn a shared representation across multiple ARC-related tasks. The core philosophy is that exposing the model to diverse tasks forces it to develop the right internal representation for grid transformations, enabling learning from very few examples.\n\n## Training Strategy\nThe model was trained on a curated mix of public datasets (original ARC, RE-ARC, PQA, Tama, Mini-ARC, and handcrafted tasks) to perform two primary tasks: `examples + input -> output` and `inputs -> input`. To enhance robustness, the author applied both data augmentation (rotations, flips, color changes, swapping train/test examples) and problem augmentation (composing original transformations with reversible ones like padding, upscaling, or mirroring). Grids were converted to a simple text format enclosed in Markdown code snippets with shape and numbered rows. Training utilized LoRA (rank 128) with a learning rate of 5e-5, batch size 16, and 200k steps over a max sequence length of 8196, implemented via Hugging Face's `trl` and `accelerate`.\n\n## Test-Time Fine-Tuning (TTFT)\nRecognizing that static fine-tuning is insufficient for the private test set, the author applied TTFT directly on each test problem. Using `n-1` training samples per problem, the model was fine-tuned for ~300 steps with a batch size of 1 and a surprisingly optimal learning rate of 8e-5. This configuration was chosen to maximize learning speed under strict compute and submission time constraints.\n\n## Inference & Ensembling\nDuring inference, data augmentation was applied to inputs, predictions were generated at temperature 0 using vLLM, and augmentations were reversed. 96 augmented predictions per problem were aggregated via voting. The final submission ensembled these predictions with a 2020 public solution by simply taking the first attempt from each.\n\n## Key Insights & Findings\n- Training a single model on multiple ARC-related tasks forces it to learn a robust shared representation that generalizes better than single-task training.\n- LLMs fundamentally require test-time fine-tuning to learn novel ARC transformations, as few-shot prompting alone is insufficient.\n- The quality and novelty of external training data matter more than sheer volume; adding 400k GPT-4-generated tasks yielded no performance gain.\n- Model size must be carefully balanced against compute constraints; 0.5B parameters offered the optimal trade-off between data efficiency and inference speed for test-time fine-tuning.\n- Attempting to train the model to generate code or verify outputs showed promise on evaluation metrics but failed to translate to leaderboard gains, likely due to distribution shifts between frozen and TTFT models.",
+  "rank": 2,
+  "competition_flow": "Load and merge multiple public ARC datasets, fine-tune Qwen2.5-0.5B-Instruct via LoRA on multi-task Omni-ARC objectives, apply test-time fine-tuning per test problem with batch size 1, generate predictions via vLLM with data augmentation and voting, and ensemble with a 2020 public solution.",
+  "data_reading": [
+    "ARC grids converted to a simple text representation enclosed in Markdown code snippets, with shape on the first line and numbered rows."
+  ],
+  "data_processing": [
+    "Combined multiple public ARC datasets (original ARC, RE-ARC, PQA, Tama, Mini-ARC, handcrafted tasks).",
+    "Applied data augmentation (rotations, flips, color changes, swapping train/test examples) and problem augmentation (composing original transformations with reversible ones like padding, upscaling, or mirroring).",
+    "Grids tokenized as text.",
+    "Added synthetic BARC dataset (400k tasks) later, though it yielded no improvement."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Qwen2.5-0.5B-Instruct",
+    "SmolLM2-135M",
+    "NanoLM-0.3B",
+    "Qwen2.5-1.5B",
+    "Qwen2.5-7B"
+  ],
+  "frameworks_used": [
+    "huggingface",
+    "trl",
+    "accelerate",
+    "vLLM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Public leaderboard and evaluation dataset used for validation; no explicit fold strategy mentioned.",
+  "ensembling": "Predictions from the fine-tuned model (aggregated via voting over 96 augmented samples per problem) were ensembled with a 2020 public solution by simply taking the first attempt from each.",
+  "insights": [
+    "Training a single model on multiple ARC-related tasks forces it to learn a robust shared representation that generalizes better than single-task training.",
+    "LLMs fundamentally require test-time fine-tuning to learn novel ARC transformations, as few-shot prompting alone is insufficient.",
+    "The quality and novelty of external training data matter more than sheer volume; adding 400k GPT-4-generated tasks yielded no performance gain.",
+    "Model size must be carefully balanced against compute constraints; 0.5B parameters offered the optimal trade-off between data efficiency and inference speed for test-time fine-tuning."
+  ],
+  "critical_findings": [
+    "A higher learning rate (8e-5) than the training rate (5e-5) proved optimal for test-time fine-tuning, likely due to the need for rapid adaptation per problem.",
+    "Using a batch size of 1 during test-time fine-tuning allowed the model to learn new problems faster than larger batches under strict compute limits.",
+    "Attempting to train the model to generate code or verify output correctness showed promising evaluation metrics but failed to improve the leaderboard score, likely due to distribution shifts between frozen and test-time fine-tuned models."
+  ],
+  "what_did_not_work": [
+    "Training the model to generate code or verify output correctness did not improve the leaderboard score despite promising evaluation metrics.",
+    "Adding a large synthetic dataset of 400k GPT-4-generated ARC tasks yielded no significant improvement on the evaluation dataset or leaderboard.",
+    "Using smaller models (SmolLM2-135M, NanoLM-0.3B) resulted in lower accuracy compared to the 0.5B model."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ironbar/arc24",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/michaelhodel/re-arc",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/neoneye/arc-dataset-collection",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/neoneye/arc-dataset-tama",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ksb21ST/Mini-ARC",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "2020 public solution ensembled with the author's model",
+      "url": "https://www.kaggle.com/code/mehrankazeminia/3-arc24-developed-2020-winning-solutions"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/arc-prize-2024/discussion/545671"
+}

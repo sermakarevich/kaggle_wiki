@@ -1,0 +1,75 @@
+{
+  "summary": "The author achieved 5th place in a Kaggle tabular competition by building a highly diverse ensemble of over 100 models, primarily neural networks and XGBoost, trained on extensive hand-crafted device, event, and app/label features. After a public data leakage was discovered, they incorporated leakage-derived features (like row_id and adjacent observation matches) to significantly boost performance, ultimately stacking the top 20 models with a level-2 meta-ensemble. The writeup emphasizes responsible leak handling, the practical value of model diversity over single complex architectures, and lessons learned from training NNs efficiently on sparse data.",
+  "extensive_summary": "## Feature Engineering\nThe solution relies heavily on hand-crafted tabular features derived from device IDs, event logs, and app/label sequences. Device features include event counts, distinct days, date/hour ranges, and min/max timestamps. App event aggregates capture proportions, active rates, and label counts. For app and label sequences, the author employed tf-idf representations, some preserving event_id ordering, and applied truncated SVD to densify the data. Likelihoods and averages based on gender/age were also used for brand/device model encoding.\n\n## Model Architecture & Training\nThe initial approach involved training over 100 models, heavily favoring neural networks and tree-based methods. The best NN used two dense layers (1000, 1000) with rectified linear units, L2 regularization, a batch size of 32, and trained for 3 epochs using Keras. XGBoost served as the second-best model, leveraging the aggregated features and tf-idf outputs. The team also experimented with linear models, Extra Trees, Random Forests, AdaBoost from sklearn, and libFM. All models were extensively bagged and shuffled to maintain diversity.\n\n## Impact of Data Leakage\nA significant public data leakage was discovered during the competition. The author's team incorporated leakage-derived features, notably `row_id` and a flag indicating whether adjacent observations shared the same brand or device. Adding `row_id` provided a substantial uplift (+0.055 for XGBoost, +0.015 for NNs). Attempts to reconstruct sequences or use predictions from neighboring samples failed or were deemed too time-consuming/leaky.\n\n## Ensembling Strategy\nThe final submission was constructed by retraining the top 20 models with the leakage features and stacking them in a level-2 ensemble. The meta-learners were weighted as 50% NN, 37.5% XGBoost, and 12.5% Extra Trees. The author notes that adding leaky features directly to the meta-modeling step caused overfitting, so they were kept in the base models.\n\n## Key Takeaways\nThe author emphasizes responsible data handling, the necessity of diverse ensembles over single complex models, and the practical lessons learned from training NNs efficiently on sparse data. They also highlight the value of community contributions and transparent competition design.",
+  "rank": 5,
+  "competition_flow": "Raw event/app/device logs were aggregated into device-level and sequence-level features (tf-idf + truncated SVD), fed into a diverse ensemble of >100 NNs, XGBoost, and tree models, which were then retrained with leakage-derived features and stacked via a level-2 meta-ensemble (NN/XGBoost/ET) for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Aggregation of event logs into device-level statistics (counts, ranges, min/max dates/hours)",
+    "Encoding brand/device models via likelihoods/averages by gender/age and one-hot encoding",
+    "Sequence processing for apps/labels using tf-idf (with and without order preservation)",
+    "Dimensionality reduction via truncated SVD to densify sparse features",
+    "Extensive bagging and shuffling of training data for model diversity"
+  ],
+  "features_engineering": [
+    "Device-level aggregates (event_count, distinct_days, date/hour ranges, min/max timestamps)",
+    "App_event aggregates (appid_proportion, mean/max/range of active/label counts)",
+    "tf-idf representations of app/label sequences (preserving and ignoring event_id order)",
+    "Truncated SVD outputs for densification",
+    "Likelihood/average encodings of brand/device model by gender/age",
+    "Leakage features (row_id, adjacent brand/device match flag)"
+  ],
+  "models": [
+    "Neural Network (2-layer dense 1000/1000 with rectifiers and L2 regularization)",
+    "XGBoost",
+    "Linear models",
+    "Extra Trees",
+    "Random Forests",
+    "AdaBoost",
+    "libFM"
+  ],
+  "frameworks_used": [
+    "keras",
+    "sklearn",
+    "libfm",
+    "xgboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Final submission used a level-2 ensemble stacking the top 20 retrained models, weighted as 50% NN, 37.5% XGBoost, and 12.5% Extra Trees; base models were extensively bagged and shuffled, and leakage features were added to base models but excluded from meta-modeling to prevent overfitting.",
+  "insights": [
+    "Diverse ensembles of many simpler models often outperform single complex architectures.",
+    "Training neural networks efficiently on sparse tabular data requires careful architecture tuning (e.g., small epochs, L2 reg, bagging).",
+    "Leakage features can provide massive score uplifts but must be handled responsibly to maintain model integrity.",
+    "Community kernel sharing significantly accelerates feature engineering and model development."
+  ],
+  "critical_findings": [
+    "Adding the row_id leakage feature provided a massive +0.055 uplift to XGBoost and +0.015 to NNs, demonstrating how subtle data ordering leaks can dominate tabular predictions.",
+    "Including leaky features directly in the meta-modeling step caused severe overfitting, so they were restricted to base models.",
+    "Attempts to reconstruct app/label sequences or use neighboring predictions failed, showing that simple leakage flags are often more robust than complex sequence modeling in this context."
+  ],
+  "what_did_not_work": [
+    "Reconstructing the exact order of initial data within train/test.",
+    "Using predictions from other models for +-1 observations per sample.",
+    "Adding leakage features directly into the meta-modeling step (caused overfitting).",
+    "Complex sequence modeling for apps/labels before tf-idf creation."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/kaz-Anova/ensemble_amazon",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Linear model on apps and labels by Dvasyukova",
+      "url": "https://www.kaggle.com/dvasyukova/talkingdata-mobile-user-demographics/a-linear-model-on-apps-and-labels"
+    },
+    {
+      "description": "Bag of apps Keras kernel by alexanderlarko",
+      "url": "https://www.kaggle.com/alexxanderlarko/talkingdata-mobile-user-demographics/bag-of-apps-keras-11-08-16/code"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/talkingdata-mobile-user-demographics/discussion/23445"
+}

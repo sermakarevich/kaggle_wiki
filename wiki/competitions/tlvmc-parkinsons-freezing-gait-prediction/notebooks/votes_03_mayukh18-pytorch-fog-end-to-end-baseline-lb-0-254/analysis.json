@@ -1,0 +1,42 @@
+{
+  "summary": "This notebook delivers a complete PyTorch baseline for predicting Freezing of Gait events using raw accelerometer time-series data. It demonstrates a custom dataset pipeline that constructs sliding windows of past and future acceleration readings, padded with zeros, to capture temporal context for a fully connected neural network. The author emphasizes the critical need for subject-level stratified group k-fold cross-validation to prevent data leakage, as train and test sets contain disjoint subjects. By analyzing positive instance distribution across folds, the pipeline ensures balanced validation splits despite extremely scarce positive labels. Readers should take away the importance of subject-aware splitting in medical time-series tasks, effective windowing strategies for temporal modeling, and practical memory optimizations like FP16 mixed precision.",
+  "purpose": "baseline",
+  "competition_flow": "Loads raw accelerometer CSVs from defog and tdcsfog datasets, constructs subject-aware train/validation splits, trains a custom PyTorch MLP on rolling windows of acceleration data using a weighted BCE loss, and generates a CSV submission with predicted probabilities for three FOG event types.",
+  "data_reading": [
+    "Reads individual CSV files per subject from /train/defog/ and /train/tdcsfog/ directories using pandas.read_csv.",
+    "Loads separate metadata CSVs for subject IDs and labels to drive the cross-validation split logic."
+  ],
+  "data_processing": [
+    "Pads sequences with zeros to handle window boundaries and concatenate files.",
+    "Scales acceleration values and concatenates train/valid/test paths.",
+    "Slices rolling windows of past/future acceleration columns (AccV, AccML, AccAP), applies a stride and reversal (x[::cfg.wx, :][::-1, :]), and uses FP16 mixed precision via GradScaler."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Custom PyTorch MLP (FOGModel): Linear input layer -> three blocks of Linear -> BatchNorm1d -> ReLU -> Dropout -> Linear output layer."
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "scikit-learn",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss (with custom sample weighting by the product of Valid and Task columns)"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5, groups='Subject'), with manual fold selection (Fold 2 for tdcsfog, Fold 1 for defog) to balance scarce positive instances across train/validation sets.",
+  "ensembling": "",
+  "insights": [
+    "Subject-level grouping in cross-validation is mandatory to prevent leakage when train and test sets contain completely disjoint subjects.",
+    "Careful fold-level analysis is required to balance extremely rare positive classes in medical time-series data.",
+    "Rolling windows of past and future acceleration data effectively capture temporal dynamics for event prediction.",
+    "Mixed precision (FP16) training is a practical optimization for memory-constrained environments."
+  ],
+  "critical_findings": [
+    "Positive instances in the sequences are extremely scarce, requiring explicit fold-level analysis to avoid highly imbalanced validation sets.",
+    "Subjects are completely disjoint between train and test splits (including public/private), making subject-level grouping non-negotiable to prevent data leakage."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/mayukh18/pytorch-fog-end-to-end-baseline-lb-0-254",
+  "votes": 427
+}

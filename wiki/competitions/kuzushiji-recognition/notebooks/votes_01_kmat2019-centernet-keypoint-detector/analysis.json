@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook demonstrates a three-stage pipeline for character detection and recognition using a keypoint-based approach. It first trains a lightweight CNN to predict the average object-to-image size ratio, which dynamically determines how to split each image into overlapping crops. A custom CenterNet-style detector then predicts center-point heatmaps, offsets, and bounding box sizes on these crops, followed by Non-Maximum Suppression to merge results. Finally, a separate CNN classifies the detected character regions. Readers should learn how to adapt keypoint detectors for highly variable object scales by combining dynamic cropping with a multi-task loss, and how to structure a modular detection-classification pipeline.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads CSV annotations and images, trains a size-prediction model to determine dynamic image splits, detects character bounding boxes via a custom CenterNet heatmap detector on the splits, classifies each detected region with a CNN, and formats the results into a submission CSV.",
+  "data_reading": [
+    "Reads train.csv and sample_submission.csv with pandas.",
+    "Parses the labels column as space-separated strings (category, center_x, center_y, width, height).",
+    "Converts category names to integer indices and loads images via PIL, resizing to 512x512."
+  ],
+  "data_processing": [
+    "Custom data generators with random cropping and resizing.",
+    "Gaussian heatmap generation for center points.",
+    "Dynamic image splitting based on predicted object size ratios.",
+    "NMS for merging overlapping detections.",
+    "Cropping detected regions to 32x32 for classification."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "Custom CenterNet-style detector (ResNet-like encoder with aggregation blocks + U-Net-like decoder)",
+    "Custom classification CNN (ResNet-like blocks with global average pooling)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy",
+    "pandas",
+    "PIL",
+    "cv2",
+    "matplotlib",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "mean_squared_error (Step 1)",
+    "custom combined loss (heatmap focal-like + L1 offset + L1 size) for Step 2",
+    "categorical_crossentropy (Step 3)"
+  ],
+  "cv_strategy": "train_test_split with test_size=0.2 (random split; author notes stratified split would be better but does not implement it)",
+  "ensembling": "",
+  "insights": [
+    "Keypoint-based detectors like CenterNet simplify object detection by predicting center heatmaps instead of using multiple anchors.",
+    "Dynamic image splitting based on predicted object scale significantly improves detection for highly variable character sizes.",
+    "Gaussian heatmaps and a multi-task loss (heatmap + offset + size) stabilize training and improve localization accuracy.",
+    "Modular pipelines (size estimation -> detection -> classification) allow focusing on specific challenges without overcomplicating a single model."
+  ],
+  "critical_findings": [
+    "The ratio of object size to image size varies drastically across samples, making fixed-resolution detection ineffective without dynamic cropping.",
+    "The initial size-prediction model performs poorly but is still used as a heuristic, highlighting the trade-off between quick prototyping and model quality."
+  ],
+  "what_did_not_work": [
+    "The Step 1 size-prediction model was acknowledged as undertrained and inaccurate, yet was retained for the pipeline.",
+    "The classification step was deliberately rushed with minimal preprocessing and ignored class imbalance due to time constraints."
+  ],
+  "source_url": "https://www.kaggle.com/code/kmat2019/centernet-keypoint-detector",
+  "votes": 593
+}

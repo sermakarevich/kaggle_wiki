@@ -1,0 +1,65 @@
+{
+  "summary": "The author achieved 3rd place in a Freesound audio classification competition by combining shallow 1D and 2D convolutional models with a rank-aligned loss function. Key innovations included concatenating a linear frequency map to 2D spectrograms to compensate for convolutional position-invariance, applying a modified MixUp with an OR rule for label mixing, and leveraging iterative pseudo-labeling on a noisy unlabeled subset. The pipeline processed raw audio into GPU-computed STFT and mel spectrograms, trained models with deep supervision via global max pooling, and ensembled 11 variants with differing architectures and data subsets.",
+  "extensive_summary": "## Model Architecture & Training\nThe solution relies on two primary model types: 2D convolutions operating on mel-scale spectrograms and 1D convolutions on raw STFT representations with small windows (~256 samples, ~5ms per frame). Both architectures are intentionally shallow, comprising 10-12 convolutional layers or 5-6 ResNet blocks with a low filter count. A core architectural choice is deep supervision via global max pooling applied after each block (starting from the first or second), with outputs concatenated to form the final feature vector fed into a 2-layer fully-connected classifier. The author also experimented with RNNs replacing max pooling, which yielded slightly worse individual results but provided complementary error patterns for the ensemble. Training utilized large audio segments of 8 to 12 seconds.\n\n## Loss Function & Metric Alignment\nA major insight was recognizing that the competition metric (lwlrap) is rank-based rather than a pure classification metric. Consequently, standard binary losses like BCE or focal loss proved suboptimal. Switching to LSEP (a soft pairwise rank loss) aligned the optimization objective with the evaluation metric, yielding an immediate ~0.015 local CV improvement and significantly faster convergence. The loss encourages positive classes to score higher than negatives, contrasting with independent score adjustments in binary losses.\n\n## Data Augmentation & Frequency Encoding\nTo improve generalization, the author employed two main augmentation strategies. First, a modified MixUp using an OR rule for label mixing, based on the intuition that overlapping sounds remain audible. Second, audio effect augmentations (reverb, pitch, tempo, overdrive) with parameters tuned by careful listening. Additionally, a linear frequency map normalized to [-1, 1] was concatenated as a second channel to the 2D spectrogram inputs to compensate for the position-invariance of convolutions, providing explicit frequency location information.\n\n## Handling Noisy Data & Inference\nThe dataset contained a noisy subset with unreliable labels. Instead of unsupervised methods like Contrastive Predictive Coding, the author implemented iterative pseudo-labeling: predicting labels on the noisy set, selecting the top 1k, 2k, and finally 5k samples with the highest agreement between predictions and noisy labels, and adding them to the curated training set. Beyond 5k, predictions diverged, so remaining samples were used with model predictions as ground truth. Approximately 20 models were trained across different noisy data subsets and pseudo-labeling strategies. Inference was optimized by computing STFT and mel spectrograms on GPU and grouping samples by length to minimize padding, enabling fast predictions (~1 minute per model for 5 folds).",
+  "rank": 3,
+  "competition_flow": "Raw audio is segmented into 8-12 second clips, converted to GPU-computed STFT and mel spectrograms, processed through shallow 1D/2D CNNs with deep supervision and LSEP loss, and ensembled via pseudo-labeled noisy data to produce final predictions.",
+  "data_reading": [
+    "Raw audio segmented into 8-12 second clips, grouped by length to minimize padding, and converted to STFT and mel spectrograms computed on GPU."
+  ],
+  "data_processing": [
+    "Modified MixUp with OR rule for label mixing; audio effect augmentations (reverb, pitch, tempo, overdrive) tuned by listening; linear frequency map normalized to [-1, 1] concatenated as an extra channel to 2D spectrograms; iterative pseudo-labeling on noisy data (selecting top 1k, 2k, and 5k samples by prediction-agreement to augment curated training set, then using model predictions as labels for remaining samples)."
+  ],
+  "features_engineering": [
+    "Linear frequency map normalized to [-1, 1] concatenated as a second channel to 2D spectrogram inputs to provide explicit frequency location information."
+  ],
+  "models": [
+    "1D CNN",
+    "2D CNN",
+    "ResNet blocks",
+    "RNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "LSEP (soft pairwise rank loss)",
+    "binary cross entropy",
+    "focal loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission averages predictions from 11 models trained with varying architectures (1D/2D CNNs, with/without RNNs), different noisy data subsets, and different hyperparameters.",
+  "insights": [
+    "Spectrograms are not images, so concatenating a linear frequency map as an extra channel compensates for the position-invariance of 2D convolutions.",
+    "The lwlrap metric is rank-based, so using a rank-aligned loss like LSEP instead of binary cross-entropy yields better optimization and faster convergence.",
+    "MixUp with an OR rule for label mixing outperforms weighted targets because overlapping sounds remain audible.",
+    "Audio effect augmentations (reverb, pitch, tempo, overdrive) tuned by careful listening provide significant performance gains."
+  ],
+  "critical_findings": [
+    "Switching from binary cross-entropy to a rank-based loss (LSEP) immediately improved local CV by ~0.015 and accelerated convergence.",
+    "RNNs individually underperformed compared to max-pooling CNNs but produced complementary errors, making them highly valuable for the final ensemble.",
+    "Pseudo-labeling on noisy data yields diminishing returns after ~5k samples, as model predictions begin to diverge significantly from the original noisy labels."
+  ],
+  "what_did_not_work": [
+    "Using weighted targets for MixUp instead of an OR rule degraded performance.",
+    "Unsupervised Contrastive Predictive Coding failed to produce good results.",
+    "Splitting audio into shuffled chunks and replacing signal parts with silence did not improve model performance."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ex4sperans/freesound-classification",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "LSEP",
+      "url": "https://arxiv.org/abs/1704.03135",
+      "arxiv_id": null
+    },
+    {
+      "title": "Contrastive Predictive Coding",
+      "url": "https://arxiv.org/abs/1807.03748",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/freesound-audio-tagging-2019/discussion/97926"
+}

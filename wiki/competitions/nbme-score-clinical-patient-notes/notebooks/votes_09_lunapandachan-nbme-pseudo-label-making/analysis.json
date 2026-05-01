@@ -1,0 +1,35 @@
+{
+  "summary": "This notebook generates pseudo-labels for a sequence labeling task on the NBME clinical notes competition by reusing a trained DeBERTa-v3-large model. It loads pre-trained weights, runs inference on a stratified fold of pseudo-data, and averages predictions across five folds. The character-level model outputs are converted back to text spans using tokenizer offset mappings and a threshold of 0.48. Readers should learn how to adapt span-detection models for pseudo-labeling, handle character-level probability mapping, and apply thresholding to generate clean training targets.",
+  "purpose": "inference",
+  "competition_flow": "Loads pre-trained DeBERTa-v3-large weights, runs inference on a stratified fold of pseudo-data, averages five-fold predictions, converts character probabilities to span labels via thresholding, and exports a pseudo-labeled CSV for downstream training.",
+  "data_reading": [
+    "Reads CSVs (test.csv, features.csv, patient_notes.csv, train.csv) via pd.read_csv, merges them on case_num/feature_num/pn_num, and loads pre-trained model config/weights via torch.load and AutoConfig.from_pretrained."
+  ],
+  "data_processing": [
+    "Merges tabular data, filters pseudo-data by a specific fold, tokenizes text pairs with DebertaV2TokenizerFast (max_length=354, padding=max_length), converts model outputs to character-level probabilities using offset mappings, applies a threshold of 0.48, and converts probabilities to span strings."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa-v3-large (custom ScoringModel with linear head and dropout)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "pandas",
+    "scikit-learn",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "StratifiedKFold(n_splits=5) used to split pseudo-data by case_num; inference runs on fold 1 using weights from folds 0-4.",
+  "ensembling": "Averages character-level probability predictions across 5 model folds before thresholding and span conversion.",
+  "insights": [
+    "Pseudo-labeling can be efficiently implemented by reusing inference code from a trained span-detection model.",
+    "Character-level model outputs must be mapped back to original text spans using tokenizer offset mappings.",
+    "Thresholding character probabilities (e.g., 0.48) and grouping consecutive indices is necessary to convert dense predictions into sparse span formats.",
+    "Filtering out zero-length annotations can reduce noise in pseudo-labeled training data."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/lunapandachan/nbme-pseudo-label-making",
+  "votes": 245
+}

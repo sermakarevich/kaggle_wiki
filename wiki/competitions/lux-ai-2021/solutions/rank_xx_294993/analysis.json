@@ -1,0 +1,64 @@
+{
+  "summary": "The author developed a deep reinforcement learning agent for the Lux AI 2021 strategy game using a single fully convolutional ResNet to simultaneously issue commands for all units on a variable-sized board. By padding boards to 32x32 and using learnable embeddings for discrete features alongside continuous normalization, the network effectively handles dynamic game states. Training leveraged FAIR\u2019s IMPALA algorithm with reward shaping, a frozen teacher model for KL regularization to prevent strategic cycling, and progressive network scaling. Test-time performance was boosted via 180-degree rotation augmentation and carefully designed heuristic rules for action queuing and tie-breaking.",
+  "extensive_summary": "## High-Level Approach\nThe solution abandons a rules-based agent in favor of a deep reinforcement learning (RL) approach. Instead of controlling units individually, a single neural network issues commands for all workers, carts, and city tiles simultaneously across the entire board. This design allows the agent to learn coordinated fleet behavior from a single sparse win/loss reward signal.\n\n## Input Encoding & Architecture\nTo handle varying board sizes (12x12 to 32x32), all inputs are padded to 32x32 with masked outputs after convolutional layers to prevent edge information leakage. Discrete observation channels (e.g., unit presence, cargo fullness, researched tech, day/night cycle, game phase, board size) are processed through learnable 32-dimensional embedding layers, concatenated, and projected via a 1x1 convolution with LeakyReLU. Continuous features (e.g., cooldowns, cargo amounts, fuel, distance from center, research points) undergo per-feature normalization before a similar projection. The projected discrete and continuous tensors are concatenated and passed through a final 1x1 convolution into a 128x32x32 tensor. The main body is a fully convolutional ResNet with squeeze-excitation layers, using 128-channel 5x5 convolutions without normalization. It comprises 24 residual blocks (~20M parameters) and outputs three action tensors (workers, carts, cities) and a critic value in [-1, 1].\n\n## Reinforcement Learning Training\nTraining utilizes FAIR\u2019s IMPALA implementation with UPGO and TD-lambda loss terms. To stabilize learning and prevent strategic cycles common in self-play, a frozen teacher model provides a KL regularization term. Policy losses compute the log-likelihood of the joint probability of all selected actions. Reward shaping is applied for the first 20M steps (penalizing/rewarding city/unit changes, research, and fueling) before switching to the sparse win/loss reward. Training progresses by scaling up from an 8-block to a 16-block, and finally a 24-block network, using smaller networks as teachers. The action space is discretized (e.g., workers transfer all resources at once), illegal actions are masked with negative infinity logits, and overlapping units sample actions without replacement until a no-op occurs.\n\n## Test-Time Modifications\nAt inference, the agent averages action probabilities from the original and 180-degree rotated observations. Actions are deterministically selected (no sampling). Handwritten rules refine behavior: build/research actions are queued by probability until caps are reached, movement is queued by probability with collision avoidance, and a post-first-night rule forbids cities from taking no-op until research completes. A final-turn tie-break rule forces cart production.",
+  "rank": null,
+  "competition_flow": "Raw game state observations are encoded into a 32x32 tensor via learnable embeddings and normalization, passed through a fully convolutional ResNet to output joint action probabilities, which are then filtered by masked illegal actions, queued via probability-based heuristics, and executed in the game environment to maximize win/loss rewards via IMPALA training.",
+  "data_reading": [],
+  "data_processing": [
+    "Boards padded to 32x32 with masked convolutional outputs to prevent edge leakage",
+    "Per-feature normalization for continuous observations",
+    "Learnable 32-dimensional embeddings for discrete observations",
+    "180-degree rotation averaging at test-time"
+  ],
+  "features_engineering": [
+    "Distance from board center coordinates",
+    "40-dimensional discrete day/night cycle embedding",
+    "9-dimensional discrete game phase embedding",
+    "4-dimensional discrete board size embedding",
+    "Worker cargo full boolean flags",
+    "City tile fuel share calculations",
+    "Per-team research point channels"
+  ],
+  "models": [
+    "Fully Convolutional ResNet with Squeeze-Excitation"
+  ],
+  "frameworks_used": [
+    "torchbeast"
+  ],
+  "loss_functions": [
+    "Log-likelihood of joint action probabilities",
+    "UPGO loss",
+    "TD-lambda loss",
+    "KL divergence loss against a frozen teacher model"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Game phase and day/night cycle embeddings were crucial for conditioning strategy across different game stages.",
+    "A single network issuing simultaneous commands for all units enables better coordination than per-unit controllers.",
+    "Reward shaping is necessary early in training to overcome sparse win/loss signals and develop rudimentary behaviors.",
+    "Using a frozen teacher model with KL regularization effectively prevents strategic cycling in self-play setups."
+  ],
+  "critical_findings": [
+    "Cities surrounding a forest can actually be harmful by blocking workers from efficiently transporting wood away.",
+    "The agent initially learned a scorched-earth strategy that won early sprints but had to adapt to conserve resources after rule changes.",
+    "The agent can maintain high confidence in victory even when significantly behind in city count due to strong positional advantage evaluation."
+  ],
+  "what_did_not_work": [
+    "The initial rules-based agent was abandoned after the RL approach consistently outperformed it.",
+    "Omitting reward shaping entirely or lacking a diverse training league led to resilience issues in certain late-game scenarios."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/IsaiahPressman/Kaggle_Lux_AI_2021",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/facebookresearch/torchbeast",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-2021/discussion/294993"
+}

@@ -1,0 +1,104 @@
+{
+  "summary": "The author tackles the Image Matching Challenge 2024 by separating transparent and non-transparent scenes, using ALIKED-n16 for keypoint detection and LightGlue for feature matching. A key technical insight involves repurposing DINOv2's VOC2012 class 5 (\"bottle\") as a reliable proxy for transparent foreground segmentation to suppress background keypoints. The pipeline also replaces embedding-based pair selection with exhaustive pairwise matching and incorporates all available test images beyond the official submission list to improve COLMAP triangulation. These strategies collectively drive the solution to a 4th place finish.",
+  "extensive_summary": "## Core Challenges & Pipeline Overview\nThe competition presents two primary difficulties: intentionally rotated images lacking EXIF metadata, and transparent scenes characterized by reflections, specularities, and minimal texture. To address these, the author splits the pipeline into transparent and non-transparent branches, processes them independently, and merges the results for COLMAP-based 3D reconstruction.\n\n## Non-Transparent Scene Processing\nFor standard scenes, keypoint detection is handled by ALIKED-n16. To account for rotations, the author generates and caches keypoints by rotating each image in 90-degree increments. Matching is evaluated using LightGlue, testing four distinct pattern combinations per fixed key1 and selecting the configuration with the highest match count. The match threshold is explored at both 100 and 125.\n\n## Transparent Scene Handling\nTransparent scenes require targeted foreground extraction to prevent background keypoints from corrupting camera pose estimation. The author leverages the DINOv2 Segmenter with the VOC2012 model and discovers that class 5 (\"bottle\") accurately maps to transparent foreground objects. Keypoints are detected at the original image scale within 1024x1024 grid units, strictly confined to the segmented foreground. To optimize computation, feature matching is restricted to corresponding grids rather than performing a full-image search.\n\n## Strategic Tricks & Implementation\nInstead of relying on embedding-based similarity to select image pairs, the author performs exhaustive matching across all pairs, effectively reducing the risk of missing matches due to low similarity scores. A major score-driving discovery comes from utilizing all available images in the test directory (up to 100 sets) beyond those listed in `submission.csv`, which significantly aids triangulation. Implementation prioritizes throughput through parallel CPU/GPU execution, multi-GPU (T4) processing, and Kaggle utility scripts for offline package installation.\n\n## Ablation & Results\nLate submission ablations confirm that handling transparent scenes, applying exhaustive matching, and incorporating all available test images are the primary drivers of the final 4th place score. The transparent scene trick alone jumps the private LB from ~300th to ~8th place, while adding all available images pushes the final private LB to 0.197.",
+  "rank": 4,
+  "competition_flow": "Raw images are split into transparent and non-transparent categories, processed with ALIKED-n16 and LightGlue for keypoint detection and matching, filtered using DINOv2 segmentation for transparent scenes, and fed into COLMAP for 3D reconstruction and camera pose estimation.",
+  "data_reading": [],
+  "data_processing": [
+    "Rotating images by 90 degrees for keypoint detection",
+    "DINOv2 segmentation for foreground extraction in transparent scenes",
+    "Detecting keypoints at original scale in 1024x1024 grids",
+    "Restricting matching to corresponding grids",
+    "Using all available test images beyond submission.csv"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ALIKED-n16",
+    "LightGlue",
+    "DINOv2 Segmenter",
+    "COLMAP",
+    "Doppelgangers classifier",
+    "DKM-ROI",
+    "LoFTR",
+    "DeDoDe",
+    "RoMa"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Local validation on a subset of approximately 50 images generated via a custom notebook.",
+  "ensembling": "No ensembling was used for the final submission; the author tested ensembling ALIKED with LoFTR, DeDoDe, and RoMa for keypoint detection but observed no improvement.",
+  "insights": [
+    "Separating transparent and non-transparent scenes is essential for handling challenging image quality and reflections.",
+    "Leveraging DINOv2's VOC2012 \"bottle\" class effectively segments transparent foregrounds to suppress background keypoints.",
+    "Incorporating all available test images beyond the official submission list directly improves triangulation and reconstruction accuracy."
+  ],
+  "critical_findings": [
+    "DINOv2's class 5 (\"bottle\") reliably maps to transparent foreground objects despite its misleading name.",
+    "Exhaustive pairwise matching outperforms embedding-based similarity search for pair selection in this challenge.",
+    "Non-maximum suppression and overlap region detection (DKM-ROI) fail to improve results when the challenge prioritizes robustness over high matching accuracy."
+  ],
+  "what_did_not_work": [
+    "Symmetries-and-repeats pipeline with Doppelgangers classifier and 3D geometrical verification consistently worsened LB scores.",
+    "DKM-ROI overlap region detection broke down significantly when the initial overlap value was incorrect.",
+    "Non-maximum suppression provided no improvement over ALIKED alone.",
+    "Tuning COLMAP hyperparameters yielded no significant effect."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tmyok/kaggle-image-matching-challenge-2024",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/facebookresearch/dinov2",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/RuojinCai/doppelgangers",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "IMC2023 2nd place solution discussion",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/416873"
+    },
+    {
+      "description": "Camaro's comment on using all images",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2024/discussion/494789#2768517"
+    },
+    {
+      "description": "Validation notebook",
+      "url": "https://www.kaggle.com/code/tmyok1984/imc2024-validation"
+    },
+    {
+      "description": "Parallel processing implementation",
+      "url": "https://www.kaggle.com/code/tmyok1984/imc2024-exp556"
+    },
+    {
+      "description": "Utility script for offline installation",
+      "url": "https://www.kaggle.com/code/tmyok1984/imc2024-install-once"
+    },
+    {
+      "description": "Guide on creating utility scripts",
+      "url": "https://www.kaggle.com/code/kononenko/pip-install-once"
+    },
+    {
+      "description": "IMC2022 DKM-ROI discussion",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2022/discussion/328903"
+    },
+    {
+      "description": "IMC2022 DKM-ROI code",
+      "url": "https://www.kaggle.com/code/tmyok1984/imc2022-ensemble-with-dkm-roi"
+    },
+    {
+      "description": "Overlap detection notebook",
+      "url": "https://www.kaggle.com/code/nartaa/imc24-overlap-detection"
+    },
+    {
+      "description": "1st place solution discussion",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2024/discussion/510084"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2024/discussion/510611"
+}

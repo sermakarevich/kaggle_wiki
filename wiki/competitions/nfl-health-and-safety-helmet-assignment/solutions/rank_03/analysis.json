@@ -1,0 +1,45 @@
+{
+  "summary": "The author developed a multi-stage pipeline for tracking and labeling helmets in football video footage. The approach combines YOLOv5 for detection, DeepSORT for tracking, and iterative closest point (ICP) with the Hungarian algorithm for robust assignment of helmet boxes to tracking IDs. A key insight was leveraging DeepSORT ReID features and k-means color clustering to refine the assignment cost matrix, significantly improving label consistency across frames. The solution also incorporated careful threshold tuning and iterative outlier removal to handle partial visibility and false positives.",
+  "extensive_summary": "## Pipeline Overview\nThe solution is structured into six distinct stages designed to robustly detect, track, and assign team labels to helmets in football video footage. The pipeline begins with object detection, moves to tracking, and then uses geometric and clustering-based refinement to resolve label assignments across frames.\n\n## Detection and Tracking\nIn Stage 1, the author trained `yolov5l6` and `yolov5x6` models on an image size of 1280. To improve robustness against partial visibility during impacts, lower confidence and IoU thresholds were used, and sideline helmets were explicitly excluded from training. During inference, horizontal flip test-time augmentation (TTA) was applied. Stage 2 employs `deepsort` to track the detected helmets. The author modified the DeepSORT code to expose ReID features and confidence scores, which are later used for clustering and cost matrix adjustments. False positives and tracks that disappear for too long are pruned to reduce noise.\n\n## Geometric and Clustering Refinement\nStages 3 through 6 focus on assigning helmet bounding boxes to tracking IDs and team labels. Stage 3 uses Iterative Closest Point (ICP) and the Hungarian algorithm to minimize the distance between detected boxes and tracking data. Coordinates are normalized to [0, 1], and iterative outlier removal is performed by discarding the outermost boxes/tracks and low-confidence detections (<0.5) until convergence. Multiple ICP runs with flipped initial orientations are evaluated to mitigate sensitivity to initialization. \n\nStage 4 introduces a clustering step: helmet boxes are split into two clusters using k-means based on DeepSORT ReID features and helmet color. This color-based clustering informs Stage 5, where the cost matrix for the Hungarian algorithm is adjusted. Distances in the cost matrix are reduced for assignments that align with frequent DeepSORT labels or matching helmet colors, increasing the probability of consistent team labeling. Finally, Stage 6 applies the Hungarian algorithm one last time using a cost matrix based on label frequency within DeepSORT tracks, prioritizing consensus over geometric distance for robust final assignment.",
+  "rank": 3,
+  "competition_flow": "Videos are converted to frames, processed through YOLOv5 detection and DeepSORT tracking, then refined via iterative ICP and Hungarian algorithm assignments guided by ReID features and k-means color clustering to produce final helmet labels.",
+  "data_reading": [
+    "Videos converted to frames/images"
+  ],
+  "data_processing": [
+    "Training image size resized to 1280",
+    "Sideline helmets excluded from training data",
+    "Horizontal flip applied as TTA during inference",
+    "Lowered confidence and IoU thresholds to detect partially visible helmets",
+    "Coordinates normalized to [0, 1] for ICP",
+    "Iterative removal of low-confidence detections (<0.5) and outermost tracks/boxes to filter false positives",
+    "Tracks pruned if they disappear for too many consecutive frames"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5-L6",
+    "YOLOv5-X6",
+    "DeepSORT",
+    "ICP",
+    "Hungarian algorithm",
+    "k-means"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Holdout validation on 24 videos",
+  "ensembling": "Ensembled YOLOv5-L6 and YOLOv5-X6 detections with horizontal flip TTA; combined multiple ICP optimization runs and selected the assignment with the smallest total distance; applied label frequency weighting in the final Hungarian algorithm step.",
+  "insights": [
+    "Lowering confidence and IoU thresholds is necessary to detect partially visible helmets during impacts.",
+    "ICP initialization sensitivity can be mitigated by running multiple optimization patterns with flipped coordinate orientations.",
+    "Prioritizing label frequency from tracking data over geometric distance in the final assignment step improves robustness for hard-to-fit tracks."
+  ],
+  "critical_findings": [
+    "Audience helmets are frequently detected and must be actively filtered out to prevent tracking noise.",
+    "Ignoring geometric distance in favor of label frequency for the final assignment step successfully resolves tracking data that ICP cannot geometrically align."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285076"
+}

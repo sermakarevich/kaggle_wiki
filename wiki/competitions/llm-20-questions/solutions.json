@@ -1,0 +1,80 @@
+{
+  "overall_summary": "The LLM 20 Questions competition challenges participants to design agents that efficiently guess a secret keyword through a series of yes/no questions. Winning approaches predominantly hybridize deterministic strategies (like alphabetical binary search) with entropy-minimizing LLM policies, leveraging offline probability tables, real-time context summarization, and robust rule-based answerer routing to maximize search efficiency and accuracy.",
+  "competition_flows": [
+    "The pipeline estimates keyword probabilities using external frequency datasets and GPT-4o mini, generates an entropy-minimizing question pool via LLM prompting and public leaderboard data, and deploys a dual-LLM Answerer with rule-based routing to handle general and mathematical queries during inference.",
+    "The pipeline generates a custom keyword-question dataset via LLM and Wikipedia, runs a hybrid answer agent (rules \u2192 matrix \u2192 LLM+Wikipedia), iteratively selects questions and guesses keywords using a scoring system and E metric, and falls back to binary search for Agent Alpha before submitting.",
+    "The pipeline constructs a precomputed keyword list, question list, and keyword-question probability table using LLMs and WordNet, then runs an offline policy agent that iteratively selects entropy-minimizing questions and guesses keywords via maximum likelihood, while an Answerer component handles responses using regex rules and 4-bit quantized LLM majority voting.",
+    "The pipeline runs entirely online during competitive gameplay, alternating between a deterministic alpha binary search agent and a multi-modal LLM asker/guesser that dynamically updates a natural language summary of the target keyword to formulate questions and make final guesses.",
+    "Curated a 60k keyword vocabulary and built two priority agents (Alpha for alphabetical bisection, Omega for entropy-minimized Bayesian updates) with regex and Llama 3 fallbacks to iteratively narrow down secret keywords and submit guesses."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Extracted nouns using NLTK and filtered for \"things\" based on competition rules.",
+    "Estimated \"thing-ness\" probability via GPT-4o mini token likelihoods.",
+    "Applied smoothing factors to keyword probabilities and handled missing frequency data for compound words.",
+    "Leveraged vLLM for high-throughput inference on a 35,000 x 13,000 probability matrix.",
+    "LLM iterative keyword generation.",
+    "Wikipedia title matching (exact, case-insensitive, normalized).",
+    "Question collection from episodes and shared datasets.",
+    "Removal of unclear/correlated questions.",
+    "Dataset sorting by E metric.",
+    "Keyword tiering (1-4) with score offsets.",
+    "Text truncation at 2048 characters.",
+    "Lowercasing and stripping.",
+    "Keyword list filtered by LLM generation frequency threshold (>=2) and cleaned of non-object terms.",
+    "Question list compiled from regex templates, public replays, and LLM generation.",
+    "Probability table computed by averaging token probabilities across four LLMs.",
+    "Model loading rotated to manage GPU memory constraints.",
+    "Filtered a 333k unigram dataset down to 120k using two LLM queries to validate word status and layman familiarity; junk words were intentionally left unfiltered.",
+    "Compiled vocabulary from multiple sources, normalized plurals/case/punctuation using the inflect package, computed source-based quality rankings for keywords, and estimated question reliability via MAE between Llama 3 and Llama 3.1 outputs."
+  ],
+  "features_engineering": [
+    "E metric for question selection.",
+    "Tiered keyword scoring system with initial score offsets.",
+    "Reduction factor calculations.",
+    "Keyword-question matrix.",
+    "Protocol matching rules.",
+    "Tie option for clarity."
+  ],
+  "models": [
+    "GPT-4o mini",
+    "Meta-Llama-3-8B-Instruct",
+    "Phi-3-small-8k-instruct",
+    "Gemma-7B-IT",
+    "DeepSeek-Math",
+    "Llama 3.1-8B-IT",
+    "Gemma-9B",
+    "Mistral-7B",
+    "Llama 3.1 8B 8-bit quantized",
+    "Llama 3.0",
+    "Llama 3 8B-Instruct",
+    "Phi3",
+    "Gemma-2B"
+  ],
+  "frameworks_used": [
+    "nltk",
+    "vllm",
+    "HuggingFace",
+    "inflect"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [],
+  "ensembling": [
+    "Averages the keyword-question probability outputs from three LLMs (Meta-Llama-3-8B-Instruct, Phi-3-small-8k-instruct, and Gemma-7B-IT) and uses a rule-based system to route queries between two Answerer models.",
+    "The solution uses a prioritized hybrid pipeline (rule-based \u2192 keyword matrix \u2192 LLM+Wikipedia) and submits two diversified configurations (Tiers 1-4 vs. Tiers 1+2 treated as Tier 1) to maximize robustness.",
+    "The Answerer component uses majority voting across three 4-bit quantized LLMs (Gemma-9B, Llama3.1-8B, Mistral-7B) to improve robustness in noisy environments.",
+    "The solution combines a deterministic alpha binary search agent with a fully online LLM asker/guesser rather than traditional model ensembling, with no threshold tuning or calibration applied.",
+    "Two agents (Alpha and Omega) were deployed in a priority pipeline rather than traditional model ensembling, with Llama 3 serving as both the answerer and a fallback guesser after 16 rounds."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution): Using biased keyword probability estimation significantly improves search efficiency compared to uniform probability assumptions.",
+    "rank 9 (9th Place Solution - LLM 20 Questions): Clarity and independence are more critical than pure information gain when selecting questions for the 20 Questions game.",
+    "rank 9 (9th Place Solution - LLM 20 Questions): Real-world question p-values cluster around 0.33 rather than the theoretical 0.25, requiring adjustment of the reduction factor formula.",
+    "rank 11 (11th place solution (majimekun)): LLMs with 7\u20139B parameters perform more reliably on single keyword-question pairs than on extended 20-turn histories.",
+    "rank 2 (2nd Place Solution for the LLM 20 Questions Competition): Substituting the target keyword back into the prompt before asking the LLM to answer drastically improves answerer accuracy.",
+    "rank 3 (3rd place solution): Keeping both singular and plural forms in the Alpha vocabulary actively harms performance because alphabetical bisection treats them as disjoint sets."
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "summary": "The notebook demonstrates a baseline approach for predicting stock returns over the next two days using XGBoost. It highlights the challenge of highly noisy financial time series data and shows how aggregating high-frequency returns into a single daily feature mitigates overfitting. The author emphasizes using feature selection via XGBoost importance to filter out noise, and adopting a linear-like loss function instead of MSE to improve robustness. The final model consistently beats naive baselines like all-zero and median predictions, ranking competitively on the private leaderboard. Readers should learn how to handle noisy financial data, avoid leakage in time-series splits, and prioritize simple, robust modeling strategies over complex ones.",
+  "purpose": "baseline",
+  "competition_flow": "Loads zipped CSV training and test data, aggregates intra-day returns, imputes missing values, selects top 10 features via XGBoost importance, trains two XGBoost regressors using Pseudo-Huber loss on a time-based split, and generates a submission by blending predictions with the median.",
+  "data_reading": [
+    "Loads train.csv.zip and test_2.csv.zip using Python's zipfile module, then reads them into Pandas DataFrames via pd.read_csv."
+  ],
+  "data_processing": [
+    "Imputes missing values with feature means using SimpleImputer(strategy='mean').",
+    "Splits data temporally (first 30k train, next 5k validation, rest test) to prevent lookahead bias.",
+    "Aggregates minute-level returns (Ret_2 to Ret_120) by summing them into a single feature representing the first two hours.",
+    "Uses all-zero prediction for intra-day returns instead of modeling the raw sequence."
+  ],
+  "features_engineering": [
+    "Sums intra-day stock returns (Ret_2 to Ret_120) to create a single aggregated feature.",
+    "Selects the top 10 most important features based on an initial XGBoost model's feature importance scores."
+  ],
+  "models": [
+    "XGBoost Regressor"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "scikit-learn",
+    "mlxtend"
+  ],
+  "loss_functions": [
+    "reg:pseudohubererror"
+  ],
+  "cv_strategy": "Temporal holdout split (30k train, 5k validation, rest test) to prevent leakage; 3-fold cross-validation used internally for early stopping during feature selection.",
+  "ensembling": "Blends XGBoost predictions with the median of the training target (10% model prediction + 90% median) to reduce overfitting before submission.",
+  "insights": [
+    "Aggregating noisy high-frequency time series into a single feature prevents overfitting compared to modeling the raw sequence.",
+    "Using a linear-like loss function (Pseudo-Huber) is more robust to outliers in financial returns than conventional MSE.",
+    "Feature selection via model importance is crucial when independent variables have near-zero correlation with the target to avoid noise injection.",
+    "Temporal splitting is mandatory for financial time series to prevent lookahead bias/leakage."
+  ],
+  "critical_findings": [
+    "Independent variables are almost uncorrelated with target variables, making it extremely hard to beat naive predictions.",
+    "RNNs and other sequence models performed worse than all-zero prediction for intra-day returns due to extreme noise.",
+    "PCA degraded model performance by mixing useful and useless variables rather than decoupling them effectively."
+  ],
+  "what_did_not_work": [
+    "Recurrent Neural Networks (RNNs) for intra-day time series prediction suffered from severe overfitting.",
+    "Principal Component Analysis (PCA) made the model perform worse by mixing useful and useless independent variables.",
+    "Modeling raw intra-day stock returns directly failed to beat the all-zero prediction baseline."
+  ],
+  "source_url": "https://www.kaggle.com/code/zonghao/predicting-stock-returns-by-xgboost",
+  "votes": 135
+}

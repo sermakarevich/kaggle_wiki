@@ -1,0 +1,61 @@
+{
+  "summary": "The author tackles a microbusiness density forecasting competition by shifting the prediction target from raw values to monthly multipliers (ratios). They preprocess the historical county data by normalizing for population changes, then convert the time series into consecutive month-over-month ratios. A TensorFlow GRU model is trained on these ratios using GroupKFold to predict future multipliers, which are then applied recursively to the last known value. Post-processing based on public leaderboard probing significantly boosts the final score.",
+  "extensive_summary": "## Core Strategy: Predicting Multipliers\nInstead of forecasting raw microbusiness density values, the author focuses on predicting monthly multipliers (ratios between consecutive months). Drawing inspiration from the M5 competition, this approach isolates the growth dynamics from absolute population levels. The historical data is first adjusted to a common 2021 census baseline to remove population drift artifacts.\n\n## Data Preparation & Time Series Construction\nThe raw data consists of 41 historical months for 3,135 US counties. The author generates 18 overlapping time series per county, each using 13 consecutive months as input to predict the next 5 months, resulting in roughly 56,000 training sequences. To reduce noise, only the largest 90% of counties by size are used for model training; smaller counties fall back to a last-value baseline. The raw values are then transformed into month-over-month ratios, yielding 12 training ratios and 5 validation ratios per sequence.\n\n## Model Architecture & Training\nA TensorFlow GRU model is implemented to map the 12 input ratios to 5 output ratios. The architecture stacks three GRU layers (8 units each) followed by a linear dense layer for the 5-step output. Training uses the Adam optimizer with a learning rate of 1e-4 and Mean Squared Error loss. Crucially, GroupKFold is enforced to keep all 18 time series from a single county within the same fold, preventing data leakage and ensuring reliable cross-validation.\n\n## Inference & Post-Processing\nPredictions are generated recursively: the last known historical value is multiplied by the predicted ratios sequentially. The author discovers through public leaderboard probing that the first month's ratio (January/December) has a consistent average of ~1.0045 for large counties. By overriding the model's first predicted ratio with this probing-derived value, and applying similar ratio adjustments for smaller counties, the solution jumps from 15th/12th place to 3rd place Gold. A secondary linear model submission also performed well but the GRU with post-processing took the podium.",
+  "rank": 3,
+  "competition_flow": "Raw county microbusiness density data is population-adjusted and converted into month-over-month ratios, which are fed into a TensorFlow GRU trained with GroupKFold to predict future multipliers that are recursively applied to the last known value and refined via public leaderboard probing.",
+  "data_reading": [],
+  "data_processing": [
+    "Population adjustment to 2021 census baseline",
+    "Creation of 18 overlapping 13-month input / 5-month target time series per county",
+    "Filtering to the largest 90% of counties",
+    "Conversion of raw values into consecutive month-over-month ratios"
+  ],
+  "features_engineering": [],
+  "models": [
+    "GRU",
+    "Linear Model"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [
+    "MeanSquaredError"
+  ],
+  "cv_strategy": "GroupKFold ensuring all time series from a single county remain in the same fold to prevent data leakage.",
+  "ensembling": "Predictions are post-processed by overriding the first predicted ratio with a probing-derived average ratio (~1.0045 for large counties) and applying similar ratio adjustments for smaller counties, with no explicit model ensembling used.",
+  "insights": [
+    "Predicting monthly multipliers (ratios) is more effective than forecasting raw density values.",
+    "Microbusiness density must be normalized to a common census baseline to remove population drift artifacts.",
+    "The smallest 10% of counties exhibit near-zero month-over-month variance, making a last-value baseline optimal for them.",
+    "GroupKFold is essential for time series forecasting to prevent data leakage across county sequences.",
+    "Public leaderboard probing can reveal consistent seasonal or structural ratios that correct model bias."
+  ],
+  "critical_findings": [
+    "Probing the public leaderboard revealed a consistent January/December ratio of ~1.0045 for large counties, which when applied as a post-processing override dramatically improved the score.",
+    "The smallest 10% of counties show almost no month-over-month variance, making them better served by a simple last-value baseline than a complex model.",
+    "Enforcing GroupKFold to keep all county sequences in the same fold is critical for accurate cross-validation and hyperparameter tuning in time series forecasting."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/denizstij/GoDaddy_Microbusiness_Density_Forecasting",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "M5 competition discussion referenced for multiplier strategy",
+      "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/discussion/163621"
+    },
+    {
+      "description": "Vitaly's notebook referenced for baseline multiplier technique",
+      "url": "https://www.kaggle.com/code/vitalykudelya/21-lines-of-code"
+    },
+    {
+      "description": "Discussion thread for the linear model submission",
+      "url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/395098"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/godaddy-microbusiness-density-forecasting/discussion/418287"
+}

@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved 2nd place by constructing a GNSS positioning pipeline that corrects baseline pseudorange measurements using an XGBoost stacked ensemble and computes velocity via a translated MATLAB algorithm. Multi-device signals are fused using a Kalman filter with windowed median averaging, followed by velocity-based stopping, ADR trajectory snapping, and ground truth snapping with region-specific thresholds. The entire workflow is optimized using joblib and Optuna, with careful handling of corrupted ephemeris files and fallback strategies for algorithmic failures.",
+  "extensive_summary": "## Baseline Correction & XGBoost Ensemble\nThe pipeline begins by correcting baseline Pseudorange Measurements (PrMs) using data from other devices. An XGBoost stacked ensemble was trained for this purpose, with each model requiring approximately 5 hours of GPU training. A key technical insight was using the amount of correction applied by the ensemble as weights in a Weighted Least Squares (WLS) algorithm, which improved the baseline by 10-40 cm without applying further pseudorange smoothing.\n\n## Velocity & ADR Processing\nVelocity was computed by translating the `WlsPvt.m` script from the Google GPS measurement tools into Python, utilizing `PseudorangeRateMetersPerSecond` to achieve a mean accuracy of 0.08 m/s. When the velocity algorithm failed, the author implemented a fallback to the baseline `speedMps`, which significantly improved downstream Kalman filtering and the \"mean by stop\" technique. Attempts to compute relative position directly from ADR data failed, prompting a switch to derived files from the public Android GPS tools. Processing raw GNSS files in this software was time-intensive and failed for two test phones, largely due to corrupted automatically downloaded ephemeris files that required manual replacement and offline processing.\n\n## Signal Fusion & Post-Processing\nMulti-device signals were mixed using a Kalman filter approach, with median averaging proving superior to mean averaging. The fused signal was windowed across 10-30 epochs, dynamically adjusted by speed category and region, based on the observation that variance across epochs remained relatively consistent. Post-processing steps included removing and interpolating consecutive outliers, applying a velocity threshold of 0.5-1 m/s for the \"mean by stop\" technique, and snapping positions to the ADR shape using an uncertainty-weighted shift (public: 3.345 m, private: 1.903 m). Final refinement involved snapping to ground truth with a 2 m threshold for high-speed segments and a higher threshold for SJC regions, which were identified by a mean speed of less than 6 m/s.\n\n## Optimization & Tools\nThroughout the pipeline, joblib and Optuna were heavily utilized to automate and optimize hyperparameters and processing steps, drastically reducing manual tuning time.",
+  "rank": 2,
+  "competition_flow": "Raw GNSS measurements and multi-device data are corrected via an XGBoost ensemble and translated MATLAB velocity algorithm, fused using a Kalman filter with windowed median averaging, and refined through velocity-based stopping, ADR snapping, and ground truth snapping with region-specific thresholds to produce the final position submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Correction of baseline Pseudorange Measurements (PrMs) using other device data",
+    "Windowing fused signals across 10-30 epochs adjusted by speed category and region",
+    "Removal and interpolation of consecutive outliers",
+    "Velocity thresholding (0.5-1 m/s) for stopping logic",
+    "Uncertainty-weighted shifting for ADR snapping",
+    "Ground truth snapping with speed-dependent thresholds (2m for high speed, >2m for SJC regions)"
+  ],
+  "features_engineering": [
+    "Correction amounts from XGBoost ensemble used as weights in WLS algorithm",
+    "SJC region classification using mean speed < 6 m/s threshold",
+    "Dynamic window size adjustment based on speed category and region"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "joblib",
+    "optuna"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "An XGBoost stacked ensemble was used to correct baseline pseudorange measurements, with correction magnitudes applied as weights in a WLS algorithm; median averaging was preferred over mean for multi-device signal mixing.",
+  "insights": [
+    "Median averaging consistently outperforms mean averaging when mixing signals from multiple devices.",
+    "Windowing the fused signal (10-30 epochs) based on speed category and region stabilizes variance across epochs.",
+    "Using baseline speed as a fallback when the velocity algorithm fails significantly improves Kalman filtering and stopping logic.",
+    "SJC regions can be reliably isolated using a mean speed threshold of less than 6 m/s."
+  ],
+  "critical_findings": [
+    "Automatically downloaded ephemeris files are frequently corrupted, requiring manual download and offline processing to avoid failures.",
+    "Public Android GPS tools fail to process raw GNSS files for certain test phones, highlighting reliability gaps in automated raw data pipelines."
+  ],
+  "what_did_not_work": [
+    "Computing relative position directly from ADR data failed, necessitating a switch to derived files from the public Android GPS tools."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Smart PPP algorithm",
+      "url": "https://link.springer.com/article/10.1007/s10291-021-01106-1",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-smartphone-decimeter-challenge/discussion/261876"
+}

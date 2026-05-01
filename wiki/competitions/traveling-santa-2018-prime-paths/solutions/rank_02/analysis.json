@@ -1,0 +1,49 @@
+{
+  "summary": "The authors secured 2nd place in a TSP competition by combining the LKH heuristic with a custom Rust-based Lin-Kerninghan implementation for fine-tuning. Their approach heavily emphasized non-sequential moves (particularly 4-opt), a graduated penalty schedule, and a custom merging strategy using Iterative Partial Transcription (IPT) to combine tours. They optimized move evaluation to O(k) and leveraged heavy multithreading across 48-72 cores to escape local optima and explore the solution space.",
+  "extensive_summary": "## LKH Initialization\nThe pipeline began with the LKH heuristic, run with random internet-sourced settings for several days to reach a baseline score around 1502611.8. Candidate edges from LKH were retained for subsequent optimization.\n\n## Custom Fine-Tuning in Rust\nThe core of the solution was a custom Rust implementation centered on the Lin-Kerninghan (LK) move idea, which involves removing and adding `k` edges. Move evaluation was optimized to O(k) using prefix sums for penalties across possible offsets and reversals, while move execution took O(n). Move finding relied heavily on random selection, starting from a random edge and vertex, with strict limits on base TSP length changes (typically 2 or 3).\n\n## Non-Sequential Moves & Patching\nA critical insight was handling moves that break the tour into multiple cycles. The authors implemented a patching mechanism to convert these into non-sequential moves, primarily focusing on 2-cycle cases by testing vertices on the non-main cycle to join them back to the main cycle via candidate edges. Patching more than 2 cycles yielded diminishing returns.\n\n## Escaping Local Optima & Penalty Schedules\nTo escape local minima, they employed two \"kick\" strategies: global 8-opt moves with bounded cost increases, and region-based kicks that altered penalty configurations before reverting to regular penalties. Crucially, they discovered that applying a 10% penalty immediately was counterproductive. Instead, they used a graduated penalty schedule (1%, 2%, ..., 9%, 10%) to keep the pure TSP cost lower longer and prioritize moves affecting longer tour segments.\n\n## Tour Merging & Multithreading\nAfter optimization, results were merged with the best tour using a custom IPT implementation that accounts for penalties. This involved compressing paths by renumbering cities to align segments, checking for identical vertex subsets, and swapping subpaths to improve the score. The entire process was heavily parallelized across 48 or 72 cores, with dedicated threads for move finding, kicking, and optimization.",
+  "rank": 2,
+  "competition_flow": "The pipeline starts with LKH initialization to generate candidate edges and a baseline tour, followed by a custom Rust-based Lin-Kerninghan fine-tuning phase that uses graduated penalties, non-sequential move patching, and IPT-based tour merging, all executed across dozens of cores to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "LKH",
+    "custom Lin-Kerninghan implementation",
+    "(Integer) linear programming",
+    "ATSP reduction"
+  ],
+  "frameworks_used": [
+    "Rust"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The authors merged optimized tours with the best-known tour using a custom penalty-aware Iterative Partial Transcription (IPT) algorithm that compresses and swaps identical vertex segments between paths to improve the final score.",
+  "insights": [
+    "Non-sequential moves, particularly 4-opt, are critical for pushing scores from the 15152xx to the 1514xxx range.",
+    "A graduated penalty schedule (starting at 1% and increasing) is more effective than applying high penalties immediately.",
+    "Merging segments from newly optimized tours into the best tour yields better results than simply comparing raw scores.",
+    "Heavy multithreading across 48-72 cores is necessary to explore multiple local optima and mitigate stochastic variation."
+  ],
+  "critical_findings": [
+    "Applying a 10% penalty right after LKH initialization degrades performance; a gradual penalty increase preserves the pure TSP cost longer.",
+    "Patching moves that break the tour into exactly 2 cycles provides significant improvement, but patching more than 2 cycles yields diminishing returns.",
+    "The solution space contains multiple distinct local optima, causing significant score variation even with identical seeds due to multithreading."
+  ],
+  "what_did_not_work": [
+    "(Integer) linear programming (ILP) formulations failed due to fixed subpaths outside bounding boxes and excessive diff edges between recombined tours.",
+    "Reduction to the Asymmetric TSP (ATSP) caused LKH to fail entirely."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rtinos/gpx2",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/usamec/kaggle2018",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/traveling-santa-2018-prime-paths/discussion/77250"
+}

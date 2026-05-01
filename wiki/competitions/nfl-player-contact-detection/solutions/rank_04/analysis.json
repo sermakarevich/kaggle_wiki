@@ -1,0 +1,78 @@
+{
+  "summary": "The author describes a two-stage pipeline for detecting player contact in NFL tracking data. First, multiple CNNs predict contact from endzone and sideline camera views. Second, these predictions are aggregated with tracking coordinates and helmet bounding box features into a tabular dataset. The tabular data trains four GBDT models and one neural network, whose outputs are averaged and threshold-optimized separately for player-player and player-ground contacts.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a two-stage architecture. The first stage employs multiple CNNs to generate contact predictions from endzone and sideline camera views. These CNN outputs are then combined with tracking coordinates and helmet detection bounding boxes to construct a comprehensive tabular feature set.\n\n## Feature Engineering\nThe second stage relies heavily on tabular modeling. The authors filtered out player-player pairs with a distance greater than 3 meters, retaining approximately 880K rows for training. Feature creation focused on spatial and temporal dynamics: tracking features included inter-player distances, team center distances, lag/lead metrics for acceleration and speed, and grouped aggregations (max/min/mean) across plays and steps. A novel \"interceptor\" feature was engineered to detect players positioned between two others based on angular and distance thresholds. Helmet features captured bounding box geometry, overlap, and coordinate shifts. Crucially, rolling window features (5/11/21 frames) and meta-features derived from the first-stage CNN predictions were added to handle frames lacking helmet detections.\n\n## Modeling & Training\nFive models were trained on the tabular data: four GBDT variants (LightGBM and XGBoost) using different combinations of first-stage CNN predictions, and one neural network (\"camaro2\"). The authors deliberately avoided early stopping, as the optimal iteration count for MCC consistently exceeded that for AUC. Predictions from all five models were averaged, and separate optimal thresholds were computed for player-player and player-ground contact tasks.\n\n## Key Observations\nCNN-derived features dominated the feature importance rankings, accounting for over 90% of the top 30 features. Rolling features for CNN predictions proved most critical. Tracking features like minimum inter-player distance and team mean distances also significantly boosted performance.",
+  "rank": 4,
+  "competition_flow": "CNNs predict contact from multi-view video data, which are aggregated with tracking and helmet bounding box features into a tabular dataset; this dataset trains multiple GBDT and NN models that are averaged and threshold-optimized for final contact predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Excluded player-player pairs with distance > 3 meters, retaining ~880K rows for training.",
+    "Assigned 0 to filtered pairs during inference time.",
+    "Binarized final predictions with separate optimized thresholds for player-player and player-ground contact."
+  ],
+  "features_engineering": [
+    "distance between two players",
+    "distance/x_position/y_position from step0",
+    "distance from around player (full/same team/different team)",
+    "distance between team center",
+    "distance to second nearest player",
+    "current step / max step",
+    "lag / lead of acc, speed, sa etc",
+    "max/min/mean of x, y, speed, acc, sa, distance group by (play, step), (play, step, team) and (play, player1, player2)",
+    "x/y positon diff from step=0",
+    "\"interceptor\" features (find playerC meeting angular/distance conditions to detect interception)",
+    "bbox aspect ratio",
+    "bbox overlap",
+    "lag / lead of bbox coordinates",
+    "bbox center x,y std/shift/diff",
+    "distance of bbox centers",
+    "oof predictions of 1st stage CNNs",
+    "max/min/std of predictions group by (play, step) and (play, player1, player2)",
+    "5/11/21 rolling features",
+    "lag / diff",
+    "around players\u2019 player-ground prediction value",
+    "registration errors from helmet-tracking coordinate transform"
+  ],
+  "models": [
+    "LightGBM",
+    "xgboost",
+    "Camaro 2 (NN)",
+    "K_mat model (CNN)",
+    "camaro model (CNN)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Simple average of 5 models (4 GBDT + 1 NN), with predictions binarized using separate optimized thresholds for player-player and player-ground contact.",
+  "insights": [
+    "Rolling features for CNN prediction values are the most important features in the models.",
+    "The optimal number of training rounds for MCC is always longer than for AUC, so early stopping was avoided.",
+    "Minimum distance between players, distance between away/home team means, and player-player distance are key tracking features for score improvement."
+  ],
+  "critical_findings": [
+    "CNN predictions are so strong that more than 90% of the top 30 important features were CNN-related.",
+    "Excluding player-player pairs with distance > 3 meters effectively filtered noise and focused the model on relevant interactions."
+  ],
+  "what_did_not_work": [
+    "Catboost",
+    "Residual fit",
+    "Meta Features by non CNN (e.g. logistic regression prediction values/k-means clustering feature)",
+    "Separate player-player and player-ground model",
+    "1DCNN",
+    "External NFL data",
+    "Focal loss",
+    "Adding previous competition pseudo labeling data",
+    "Removing noisy label",
+    "all29 assignment and its prediction",
+    "2.5D or 3D CNN",
+    "Aggregate near frame information"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391761"
+}

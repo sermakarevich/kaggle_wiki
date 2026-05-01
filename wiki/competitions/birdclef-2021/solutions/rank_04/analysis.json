@@ -1,0 +1,74 @@
+{
+  "summary": "The author achieved 4th place in BirdCLEF 2021 by training an ensemble of up to 62 Sound Event Detection (SED) models with various backbones on short audio segments. Key innovations include inferring predictions using global context by processing 30-second segments and cropping the target 5-second clip, applying a double-thresholding strategy to refine class predictions, and leveraging spatial/temporal priors via post-processing based on site proximity and monthly bird occurrence. Pseudo-labeling was carefully designed to handle noisy labels and secondary labels, while checkpoint selection and a secondary attention module finetuned on longer segments helped mitigate label noise from short training clips.",
+  "extensive_summary": "## Training & Modeling\nThe pipeline begins by extracting logmelspectrograms using TorchAudio, normalized per image using their own means and variances. The core architecture is a Sound Event Detection (SED) model with various backbones, trained on segments ranging from 10s to 30s to maintain a batch size of 36. Augmentations include adding Gaussian, uniform, and pink noise to the waveform, and applying Mixup on the logmelspectrogram (probability 0.2\u20130.5, alpha=0.8). The loss function directly optimizes `clipwise_pred` using `bce_with_logits` on both the clip-level and the maximum framewise prediction, which helped suppress NaN gradients during backpropagation. Training runs for 40\u201350 epochs, and checkpoints are selected based on the lowest out-of-fold (OOF) loss computed on segments matching the training duration.\n\n## Pseudo-labeling & Finetuning\nTo address label noise, the author experimented with several pseudo-labeling strategies. Simple per-audio file relabeling used `clipwise_pred` with a threshold of 0.2. A more effective approach saved `framewise_pred` and `time_att` over the entire audio file, then cropped the training period to compute `clipwise_pred`, applied only to files lacking a secondary label. If pseudo-label confidence dropped below 0.05, there was a 10% chance of removing both primary and secondary labels. Additionally, larger models trained on short segments suffered from noisy labels; to fix this, only the Attention module was finetuned for 10 epochs on 30s segments, yielding a slight improvement included in the final ensemble.\n\n## Inference with Global Information\nThe most impactful technique involves leveraging long-range context during inference. Instead of predicting isolated 5s clips, the model processes 30s segments centered on the target clip. The 5s `framewise_pred` is scaled, and `clipwise_pred` is computed by summing the sigmoid of framewise predictions weighted by softmaxed time attention. This global context improved scores by ~0.03. Furthermore, a double-thresholding strategy was applied: a high threshold (0.05) on the 30s prediction generates a candidate bird list, which is then intersected with a low threshold (0.025) on the 5s prediction via an AND operation. Thresholds were optimized using `scipy.optimize.dual_annealing` on `train_soundscape`.\n\n## Post-processing & Public LB Probing\nSpatial and temporal priors were enforced via post-processing: birds not observed within 450m of a site or outside their typical monthly occurrence were removed from submissions (with a relaxed rule for the nearby COR and COL sites). Rare classes near sites had their thresholds quadrupled. The author also probed the public leaderboard distribution by submitting a modified file that replaced unseen sites/birds with `nobird`, causing a significant score drop (0.71 to 0.58), confirming the public LB contains out-of-distribution sites and birds not present in `train_soundscape`. This led to the assumption that the public/private split was random. The final ensemble uses a simple average of predictions.",
+  "rank": 4,
+  "competition_flow": "Raw audio is converted to logmelspectrograms, fed into an ensemble of SED models with various backbones trained on short segments, then refined via global-context inference, double-thresholding, and spatial-temporal post-processing before final submission.",
+  "data_reading": [
+    "TorchAudio MelSpectrogram extraction"
+  ],
+  "data_processing": [
+    "Logmelspectrogram normalization using per-image means and variances",
+    "Waveform augmentations (random Gaussian, uniform, and pink noise)",
+    "Logmelspectrogram augmentation (Mixup with probability 0.2\u20130.5, alpha=0.8)",
+    "Pseudo-labeling strategies for label noise mitigation",
+    "Spatial/temporal masking for post-processing based on site proximity and monthly occurrence"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SED model",
+    "Attention module"
+  ],
+  "frameworks_used": [
+    "TorchAudio",
+    "scipy"
+  ],
+  "loss_functions": [
+    "bce_with_logits"
+  ],
+  "cv_strategy": "Out-of-fold loss on validation segments matching training duration",
+  "ensembling": "Simple average of up to 62 models (47 for private LB); hard voting was tested but yielded negligible gains.",
+  "insights": [
+    "Using global context (30s segments) to crop and predict short 5s clips significantly improves Sound Event Detection performance.",
+    "Directly optimizing `clipwise_pred` with `bce_with_logits` stabilizes training and prevents NaN gradients during backpropagation.",
+    "Public leaderboard distributions can contain out-of-distribution sites and species not present in the training soundscape, necessitating careful validation probing."
+  ],
+  "critical_findings": [
+    "Training larger models on short segments (10s) introduces noisy labels, which can be partially mitigated by finetuning only the Attention module on longer 30s segments.",
+    "A double-thresholding strategy (high threshold on long context, low threshold on short context) effectively filters false positives and improves both training and public LB scores.",
+    "The public leaderboard contains sites and bird classes absent from `train_soundscape`, as verified by a submission probe that dropped the score from 0.71 to 0.58."
+  ],
+  "what_did_not_work": [
+    "Soft labels (e.g., 0.5) for secondary labels",
+    "Hard voting in ensembling"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tattaka/birdclef-2021",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "PyTorch training starter kernel",
+      "url": "https://www.kaggle.com/hidehisaarai1213/pytorch-training-birdclef2021-starter"
+    },
+    {
+      "description": "Previous Birdcall competition discussion",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183204"
+    },
+    {
+      "description": "7th place solution discussion from previous Birdcall competition",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183571"
+    },
+    {
+      "description": "Inference notebook for best submission",
+      "url": "https://www.kaggle.com/tattaka/birdclef2021-submissions-pp-ave?scriptVersionId=64016465"
+    },
+    {
+      "description": "Aggregation notebook for post-processing masks",
+      "url": "https://www.kaggle.com/tattaka/make-month-and-site-mask"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243293"
+}

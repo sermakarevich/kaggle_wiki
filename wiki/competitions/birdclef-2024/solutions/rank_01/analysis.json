@@ -1,0 +1,80 @@
+{
+  "summary": "The authors secured 1st place in BirdCLEF 2024 by focusing on a streamlined pipeline using efficient CNN backbones and careful data preprocessing. They discovered that signal strength statistics varied significantly across folds, leading them to filter noisy/loud audio and use a specific quantile-based fold selection strategy. Key technical choices included training on 10-second audio chunks with averaged labels, using Mel spectrograms with specific parameters, and applying a combination of CE loss with sigmoid inference, chunk averaging, and min() reduction ensembling to handle the multiclass nature of the problem.",
+  "extensive_summary": "## Data and Label Preprocessing\nThe pipeline relies exclusively on 2024 BirdCLEF data (`train_audio` and `unlabeled_soundscapes`). The authors identified that fold0 had significantly lower signal strength statistics (std, var, rms, pwr) compared to other folds, indicating that noisy or overly loud audio harms model performance. To mitigate this, they filtered `train_audio` using the Google-bird-vocalization-classifier, dropping chunks where the max prediction didn't match the primary label, replacing the primary label with the secondary label when it matched, and distributing label weights (0.5 primary, 0.5 split among secondaries). They also added pseudo-labels from the Google classifier to the training labels with a coefficient of 0.05. Duplicates were removed, and short sounds were cyclically padded.\n\n## Model Architecture and Input\nModels process 10-second chunks composed of two adjacent 5-second segments with averaged labels to ensure full chirps are captured. The audio is converted to Mel spectrograms (1x128x640) using `n_fft=1024`, `hop_length=500`, `n_mels=128`, `fmin=40`, `fmax=15000`, and `power=2`. The backbone architectures are `efficientnet_b0` and `regnety_008`, both pretrained on ImageNet. The authors explicitly note that more complex models (Seresnext, ViTs, BirdCLEF 2021 CNN, SED) either underperformed or were too slow, concluding that simple backbones are sufficient.\n\n## Training and Augmentation\nTraining uses CrossEntropyLoss with AdamW and CosineAnnealingLR (initial LR 1e-3 to 3e-3) over 7\u201312 epochs with a batch size of 96. Data augmentation includes random audio segmentation, XY masking, and horizontal cutmix. A crucial insight is using CE loss instead of BCE, as the problem behaves like a multiclass task due to the high number of labels (182) and sparse label presence. During training, logits pass through Softmax, but inference uses Sigmoid to handle noisy predictions. Audio is segmented into 60-second chunks during training to balance the distribution between `train_audio` and `unlabeled_soundscapes`.\n\n## Inference and Ensembling\nInference uses a 10-second window per chunk (5s from the target chunk, 2.5s from adjacent chunks). The pipeline relies heavily on chunk averaging and an ensembling strategy using `min()` reduction to suppress uncertain predictions caused by the CE-to-sigmoid mismatch. Optimization techniques include OpenVINO compilation, parallel Mel spectrogram computation via joblib, and RAM caching. The final submission uses an ensemble of 6 models (mix of `efficientnet_b0` and `regnety_008`) with `mean[min(3 efficientnet_b0), min(3 regnety)]` or similar configurations, achieving a private score of ~0.689.",
+  "rank": 1,
+  "competition_flow": "Raw audio files are filtered and pseudo-labeled using a Google classifier, converted to Mel spectrograms, fed into efficient CNN backbones trained with CE loss and specific augmentations, and finally aggregated via chunk averaging and min() reduction ensembling for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Duplicate removal",
+    "Filtering with Google-bird-vocalization-classifier (dropping mismatched chunks, replacing primary with secondary label, distributing weights)",
+    "Pseudo-labeling with coefficient 0.05",
+    "Cyclic padding for short sounds",
+    "Mel spectrogram extraction (n_fft=1024, hop_length=500, n_mels=128, fmin=40, fmax=15000, power=2)",
+    "60-second audio segmentation during training",
+    "10-second inference windows with 2.5s overlap",
+    "Chunk averaging",
+    "min() reduction ensembling"
+  ],
+  "features_engineering": [],
+  "models": [
+    "efficientnet_b0",
+    "regnety_008"
+  ],
+  "frameworks_used": [
+    "OpenVINO",
+    "joblib"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss",
+    "BCE",
+    "focal loss"
+  ],
+  "cv_strategy": "Used fold0 combined with a 0.8 quantile threshold on signal strength statistics (T = std + var + rms + pwr) instead of standard 5-fold cross-validation.",
+  "ensembling": "The final submission uses an ensemble of six models (mix of efficientnet_b0 and regnety_008) aggregated via chunk averaging and a min() reduction strategy to suppress noisy predictions, replacing the initial mean ensembling approach.",
+  "insights": [
+    "Simple CNN backbones are sufficient and outperform complex architectures like ViTs or SED for this task.",
+    "Using CrossEntropy loss with sigmoid inference effectively handles the sparse multiclass nature of bird vocalization data.",
+    "Signal strength statistics are critical for identifying and filtering noisy audio folds.",
+    "min() reduction ensembling successfully mitigates prediction noise caused by the CE-to-sigmoid inference mismatch."
+  ],
+  "critical_findings": [
+    "Fold0 consistently yields better results than other folds due to significantly lower signal strength statistics, indicating that loud/noisy audio degrades performance.",
+    "BCE loss performs significantly worse than CE loss despite the multi-label nature of the dataset, because augmentations keep active labels sparse (1-3 per chunk).",
+    "Pseudo-labeling train_audio with a high coefficient harms performance, acting as detrimental label smoothing rather than useful augmentation."
+  ],
+  "what_did_not_work": [
+    "Adding 183rd nocall class from external data",
+    "Mel spectrogram normalization and alternative parameters",
+    "Input image size 224x224",
+    "15-second chunk input",
+    "Softmax temperature scaling",
+    "SWA and EMA weight averaging",
+    "Pseudo labeling with softmax temperature",
+    "Pretraining on previous years' data",
+    "BCE loss, weighted BCE, focal loss",
+    "Mixup, noise, pixdrop, blur, 1D audio augmentations, horizontal flip",
+    "STFT instead of Mel spectrograms",
+    "Additional Xeno-canto data",
+    "High-coefficient pseudo labeling of train data",
+    "Training on 10s chunks and inferring on 5s chunks",
+    "Training additional bird call detection models",
+    "Multistage training (train on train_audio then unlabeled_soundscapes or vice versa)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "3rd place NVBird solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2024/discussion/511905"
+    },
+    {
+      "description": "2nd place BirdCLEF 2021 solution",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+    },
+    {
+      "description": "Inference Notebook",
+      "url": "https://www.kaggle.com/code/chemrovkirill/birdclef-2024-1st-place-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2024/discussion/512197"
+}

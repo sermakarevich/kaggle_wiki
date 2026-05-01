@@ -1,0 +1,88 @@
+{
+  "summary": "The author achieved 6th place using a two-model ensemble of MLP-encoder-frame-transformer architectures. Key innovations included customizing the DeBERTa attention layer for efficiency, implementing manifold mixup and mean teacher strategies, and applying extensive data augmentations like truncation and face cutmix. The pipeline relied on careful sequence preprocessing, stratified patient-grouped cross-validation, and model soup ensembling of late checkpoints to maximize correlation scores.",
+  "extensive_summary": "## Preprocessing & Architecture\nThe solution processes sequential landmark data by first removing frames without fingers and striding the sequence to a maximum length (`max_len=25` or `80`). Normalization is applied per sequence for zero mean and unit variance, with an additional centering step before the MLP. The embedding stage uses two 1D convolutions (kernel size 5) to smooth positions, followed by embeddings for landmark ID and type. A feature extractor combines all features via a single MLP, supplemented by four specialized MLPs for specific landmark types (hands, face, lips), with max aggregation used for hands to account for unilateral signing.\n\n## Transformer & Training Strategy\nThe core architecture replaces standard BERT with DeBERTa, requiring a custom attention layer rewrite for efficiency. To manage parameters and enable blending, a smaller initial transformer layer is used with dynamic upscaling/downscaling in the output layer. Training spans 100 epochs with a learning rate of 3e-4, 25% warmup, and linear decay. The loss function is cross-entropy with label smoothing (eps=0.3). Optimization employs OUSM (excluding top k=3 highest loss samples), weight decay of 0.4, and a batch size of 32 across 8 GPUs.\n\n## Augmentations & Advanced Techniques\nExtensive augmentations include horizontal flips, random rotations, scaling, cropping, and interpolation for missing values. Manifold Mixup is applied progressively during training to features before transformer layers. During the first half of training, missing hand landmarks are filled from existing ones, and face cutmix replaces face landmarks with those from another signer performing the same sign. The training pipeline also integrates Mean Teacher and Knowledge Distillation across three simultaneously trained models, with the distilled version used for inference. Model soup is applied to the last 10 checkpoints.\n\n## Validation & Results\nA stratified 4-fold validation grouped by patient yielded strong CV-LB correlation. The final pipeline combines two distilled models trained on different input/model/teacher sizes, achieving a private score of 0.877. The author notes that while DeBERTa outperformed BERT, pre-trained weights were ineffective, and custom architectures like GCNs or graph features failed to improve results.",
+  "rank": 6,
+  "competition_flow": "Raw sequential landmark frames are preprocessed (strided, normalized, centered), passed through a custom MLP-encoder and DeBERTa-based transformer with specialized landmark embeddings, trained with manifold mixup and mean teacher strategies, and finally submitted as a two-model ensemble of distilled checkpoints.",
+  "data_reading": [],
+  "data_processing": [
+    "Remove frames without fingers",
+    "Stride sequences to max_len=25 or 80",
+    "Per-sequence normalization (0 mean, 1 std) with extra centering before MLP",
+    "Set NaN values to 0",
+    "Horizontal flip, rotation (-60 to 60\u00b0), scaling (0.7-1.3), cropping 20% start/end, interpolation for missing values",
+    "Manifold mixup applied progressively to features before transformer layers",
+    "Fill missing hand landmarks with existing ones during first half of training",
+    "Face cutmix replacing face landmarks with those from another signer doing the same sign"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MLP-encoder-frame-transformer",
+    "DeBERTa",
+    "Bert"
+  ],
+  "frameworks_used": [
+    "nobuco",
+    "onnx"
+  ],
+  "loss_functions": [
+    "Cross entropy with smoothing (eps=0.3)"
+  ],
+  "cv_strategy": "Stratified 4-fold grouped by patient",
+  "ensembling": "The final submission uses a two-model ensemble of distilled models trained on different input/model/teacher sizes, combined with model soup of the last 10 checkpoints and inference via the Nobuco library for speed.",
+  "insights": [
+    "Using DeBERTa instead of BERT provided a significant performance boost.",
+    "Manifold Mixup applied progressively during training improved convergence and final scores.",
+    "Model soup of late checkpoints and Mean Teacher distillation effectively stabilized training and boosted generalization.",
+    "Careful sequence striding and per-sequence normalization were critical for handling variable-length landmark data."
+  ],
+  "critical_findings": [
+    "Pre-trained DeBERTa weights failed to improve performance, requiring training from scratch with a custom attention layer.",
+    "Max aggregation for hand landmarks was necessary to account for signers using only one hand.",
+    "Face cutmix, replacing face landmarks with those from another signer doing the same sign, proved highly effective during early training."
+  ],
+  "what_did_not_work": [
+    "CNNs and GCNs failed to improve results.",
+    "Pretraining parts of the model did not help.",
+    "Handcrafted graph features (adjacency matrices, edge features) and adding extra landmarks (eyes, eyebrows) were ineffective.",
+    "Attempting a successful 3-model sub and relabeling data to reduce label noise yielded no gains."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/TheoViel/kaggle_islr",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/AlexanderLutsenko/nobuco",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Manifold Mixup",
+      "url": "https://arxiv.org/abs/1806.05236",
+      "arxiv_id": "1806.05236"
+    },
+    {
+      "title": "OUSM",
+      "url": "https://arxiv.org/pdf/1901.07759.pdf",
+      "arxiv_id": "1901.07759"
+    },
+    {
+      "title": "Mean teacher",
+      "url": "https://arxiv.org/abs/1703.01780",
+      "arxiv_id": "1703.01780"
+    },
+    {
+      "title": "Model soup",
+      "url": "https://arxiv.org/abs/2203.05482",
+      "arxiv_id": "2203.05482"
+    },
+    {
+      "title": "Mish",
+      "url": "https://arxiv.org/abs/1908.08681",
+      "arxiv_id": "1908.08681"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/asl-signs/discussion/406537"
+}

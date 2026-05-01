@@ -1,0 +1,53 @@
+{
+  "summary": "This notebook implements a multi-output CNN training pipeline for the RSNA 2023 Abdominal Trauma Detection competition using CT scan images. It addresses the competition's mixed binary and multi-class targets by employing separate network heads with sigmoid and softmax activations respectively. The author demonstrates a robust data pipeline featuring custom affine transformations, Coarse Dropout, and MixUp/CutMix augmentations, alongside StratifiedGroupKFold to strictly prevent patient-level data leakage. Integrated Weights & Biases tracking enables systematic experiment comparison. Readers learn how to structure multi-task medical image classification, handle class dependencies, and optimize training workflows on TPUs.",
+  "purpose": "training",
+  "competition_flow": "Loads CSV metadata and PNG CT scans, applies stratified group k-fold splitting and extensive augmentations, trains a multi-head EfficientNetV1B0 model with separate binary and categorical loss functions, and logs metrics to Weights & Biases for cross-validation evaluation.",
+  "data_reading": [
+    "Reads train/test CSVs with pandas and constructs image paths by concatenating patient_id, series_id, instance_number, and .png extension.",
+    "Uses tf.io.read_file and tf.image.decode_png to load images, resizes them to 256x256, normalizes pixel values to [0,1], and casts to float32."
+  ],
+  "data_processing": [
+    "Custom affine transformations (shear, zoom, shift) with random probability.",
+    "Random horizontal and vertical flips.",
+    "Pixel-level augmentations: random brightness, contrast, hue, and saturation adjustments.",
+    "Coarse Dropout (random square patches removed with configurable probability, count, and size).",
+    "MixUp and CutMix implemented via TensorFlow Probability Beta distributions.",
+    "Data caching and prefetching via tf.data for TPU/GPU optimization.",
+    "TTA configured (tta=1) but not executed in this training cell."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetV1B0 (multi-head architecture with GlobalAveragePooling2D)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras-cv-attention-models",
+    "wandb",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "tensorflow_addons",
+    "tensorflow_probability",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy(label_smoothing=0.05) for bowel and extravasation heads",
+    "CategoricalCrossentropy(label_smoothing=0.05) for kidney, liver, and spleen heads"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=42), stratifying on concatenated target columns and grouping by patient_id to prevent patient-level leakage.",
+  "ensembling": "",
+  "insights": [
+    "Leveraging known class dependencies (complementary healthy/injury pairs and mutually exclusive organ classes) reduces output dimensionality and simplifies model design.",
+    "StratifiedGroupKFold is critical for medical imaging tasks to ensure strict patient-level separation between training and validation folds.",
+    "Combining geometric transforms, pixel-level adjustments, and Coarse Dropout effectively regularizes CNNs on medical CT scans.",
+    "Integrating Weights & Biases callbacks streamlines experiment tracking, metric logging, and model checkpointing across distributed TPU workers."
+  ],
+  "critical_findings": [
+    "bowel_injury and bowel_healthy (similarly for extravasation) are perfectly complementary, summing to 1.0, allowing the model to drop the healthy columns and predict them via sigmoid.",
+    "The organ injury classes (healthy/low/high) are mutually exclusive and sum to 1.0, justifying the use of softmax activations for those heads instead of independent binary heads."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/awsaf49/rsna-atd-cnn-tpu-train",
+  "votes": 406
+}

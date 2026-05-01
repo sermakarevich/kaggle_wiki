@@ -1,0 +1,69 @@
+{
+  "summary": "The author developed a two-stage pipeline for the RSNA 2024 Lumbar Spine Degenerative Classification competition. In the first stage, they trained 3D and 2D convolutional models to predict vertebral instance numbers and spatial coordinates, which were then used to crop specific regions of interest from the DICOM scans. In the second stage, they employed an Attention-based Multiple Instance Learning (MIL) architecture combined with a bi-LSTM to predict degenerative severity scores. Key technical choices included custom coordinate-based cropping, pre-training coordinate models on an external dataset, and using smaller ConvNeXt/EfficientNet variants over larger models or Vision Transformers.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a strict two-stage approach. Stage 1 generates `test_label_coordinates.csv` by separating instance number prediction from coordinate prediction. Stage 2 uses these coordinates to crop and feed images into severity prediction models.\n\n## Stage 1: Coordinate & Instance Prediction\nFor instance number prediction, a simple 3D ConvNeXt encoder with level-separated heads was used. Input data consisted of DICOM slices normalized to [0, 1], sorted by metadata, and padded to a fixed depth of 32. The model was trained with a dual-task setup using L1 Loss for regression (predicting x, y, z coordinates) and Cross Entropy Loss for classification. Predictions were ensembled via median across classification and regression heads.\n\nFor coordinate prediction, a 2D encoder with level-separated heads processed 3-channel images reshaped to 512x512. The author pre-trained these models on an external dataset provided by another competitor, which yielded better results than standard ImageNet pre-training. ConvNeXt-base and Efficientnet-v2-l were used, with predictions ensembled via mean. Axial instance numbers were derived using a borrowed projection method, and coordinates were predicted similarly to the sagittal pipeline.\n\n## Stage 2: Severity Prediction\nThe final stage attempted both a simple 2.5D model and an Attention-based MIL approach. The MIL architecture was enhanced with a bidirectional LSTM (`bi-LSTM`) and auxiliary losses (`aux_attn_score` fed directly into cross entropy). This combination significantly improved the public LB score. Encoders for this stage were ConvNeXt-small and Efficientnet-v2-s.\n\n## Preprocessing & Augmentation\nA crucial step was coordinate-based cropping. Using predicted coordinates, the author cropped specific pixel ranges around the target vertebrae for different views (sagittal/scs, sagittal/nfn, axial/ss). Data augmentations were split into pre-cropping (random coordinate/instance shifts to simulate prediction errors) and post-cropping (RandomBrightnessContrast, ShiftScaleRotate).",
+  "rank": 1,
+  "competition_flow": "Raw DICOM volumes are normalized and padded, then passed through 3D/2D models to predict instance numbers and coordinates; these coordinates drive a cropping step that feeds cropped 512x512 images into an Attention-MIL + bi-LSTM severity model, with predictions ensembled for the final submission.",
+  "data_reading": [
+    "DICOM slices normalized from 0 to 1, sorted by DICOM metadata, and padded to a fixed depth of 32 for 3D models; 2D models receive 3-channel images reshaped to 512x512."
+  ],
+  "data_processing": [
+    "Coordinate-based cropping with view-specific pixel offsets (e.g., 96 left/32 right for scs), normalization to [0,1], reshaping to 512x512, pre-cropping random shifts of coordinates/instance numbers, post-cropping RandomBrightnessContrast and ShiftScaleRotate augmentations."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ConvNeXt (3D, base, small)",
+    "Efficientnet-v2-l",
+    "Efficientnet-v2-s",
+    "bi-LSTM",
+    "Attention-based MIL",
+    "2.5D model"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "L1 Loss",
+    "Cross Entropy Loss"
+  ],
+  "cv_strategy": "5-fold cross-validation for each task in stage 1.",
+  "ensembling": "Instance number predictions were combined using the median across classification and regression heads, coordinate predictions were averaged via mean, and severity models were ensembled to produce the final submission.",
+  "insights": [
+    "Pre-training coordinate prediction models on a specialized external dataset outperformed standard ImageNet pre-training.",
+    "Adding a bi-LSTM and auxiliary attention losses to the MIL architecture significantly boosted the public LB score.",
+    "Using smaller encoder models (ConvNeXt-small, Efficientnet-v2-s) was more effective than using larger variants or Vision Transformers."
+  ],
+  "critical_findings": [
+    "Intentionally adding random shifts to instance numbers during training was crucial for robustness against first-stage prediction errors.",
+    "Vision Transformers and larger ConvNeXt models underperformed compared to smaller convolutional architectures in this specific task."
+  ],
+  "what_did_not_work": [
+    "MAMBA and Self-Attention instead of bi-LSTM",
+    "Sharing weight between aux_attention layer and attention layer",
+    "Using certain image types for mismatched classification tasks (sagt1 for scs, etc.)",
+    "Training for long epochs (7-14)",
+    "Using large models (ConvNeXt-large)",
+    "Vision Transformers"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/FrancescoSaverioZuppichini/ConvNext",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "External dataset/discussion by @brendanartley used for pre-training coordinate models",
+      "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/524500"
+    },
+    {
+      "description": "Notebook by @hengck23 for 2D-to-3D projection method",
+      "url": "https://www.kaggle.com/code/hengck23/2d-to-3d-projection-for-dicom/notebook"
+    },
+    {
+      "description": "Author's inference pipeline code",
+      "url": "https://www.kaggle.com/code/wadakoki/rsna-infer-pipeline-public/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/540091"
+}

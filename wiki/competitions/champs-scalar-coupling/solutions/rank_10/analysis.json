@@ -1,0 +1,58 @@
+{
+  "summary": "The author's team achieved 10th place in the Champs Scalar Coupling competition by transitioning from tree-based models to graph neural networks. They implemented two SchNet architectures that predict scalar coupling constant (scc) contributions using 3D molecular coordinates and atom/bond features. Key innovations included using quantile regression for blending model checkpoints and out-of-fold predictions, leveraging cyclic learning rate scheduling, and averaging predictions via median instead of mean to align with the MAE metric.",
+  "extensive_summary": "## Approach Evolution\nThe team initially explored tree-based models, leveraging custom code to extract bond information from 3D coordinates and aromatic indicators. Permutation feature importance was used to eliminate useless features, which initially pushed them to 6th place. However, they observed that tree-based models could not compete with Graph Convolutional Networks (GCN) for this task.\n\n## Graph Neural Networks & SchNet\nAfter developing a custom GCN, they merged with a teammate skilled in neural networks and shifted to SchNet architectures. Two SchNet models were trained:\n- **SchNet1** used node features (x, y, z coordinates, atom type, Mulliken charges) and edge features (binary bond indicator for distance 1, angle for distance 2, dihedral for distance 3) to predict four scalar coupling constant (scc) contributions and the scc itself, achieving around -2.7 LB.\n- **SchNet2** replicated SchNet1 but fed the four out-of-fold scc contributions and the scc itself as edge features for applicable pairs, explicitly excluding the edge of the learning instance to prevent data leakage. This was noted as distinct from stacking and improved LB to -2.85.\n\n## Training Strategy & Optimization\nThe team utilized cyclic learning rate scheduling and trained 3 to 4 different seeds across 4-fold splits for each model type, with additional 8-fold training for smaller subsets like xJHN. They maximized compute by exploiting local GPUs and Google Cloud Platform free credits.\n\n## Prediction Blending & Metric Alignment\nRecognizing that MAE penalizes deviations from the median, they replaced linear regression with quantile regression (q=0.5) for two blending steps: merging periodic valley model checkpoints from CyclicLR (keeping only the last 50%) and blending out-of-fold predictions across SchNet1 and SchNet2 seeds. This yielded a 0.01-0.02 LB boost. For final test fold predictions, they used median averaging instead of mean, which aligned perfectly with the LB performance.",
+  "rank": 10,
+  "competition_flow": "The pipeline started with extracting 3D molecular coordinates and bond features, trained tree-based models initially before switching to SchNet architectures that predict scalar coupling contributions using cyclic learning rates and quantile regression blending, finally averaging predictions via median to optimize for MAE.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "node features: x, y, z coordinates, atom type, Mulliken charges",
+    "edge features: binary bond indicator (distance 1), angle (distance 2), dihedral (distance 3)",
+    "aromatic indicator per atom",
+    "out-of-fold scc contributions and scc as edge features in SchNet2"
+  ],
+  "models": [
+    "SchNet",
+    "GCN",
+    "tree-based models"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "quantile regression (q=0.5)"
+  ],
+  "cv_strategy": "4-fold cross-validation (with 8-fold for smaller subsets like xJHN), out-of-fold predictions used as edge features in SchNet2",
+  "ensembling": "The team blended out-of-fold predictions across multiple SchNet1 and SchNet2 seeds and cyclic learning rate checkpoints using quantile regression (q=0.5), then averaged final test fold predictions via median instead of mean to align with the MAE metric.",
+  "insights": [
+    "Permutation feature importance is highly effective for eliminating useless features.",
+    "MAE optimization benefits from predicting the median, making quantile regression and median averaging superior to mean/linear regression.",
+    "Tree-based models are outperformed by GCNs for this molecular task.",
+    "Feeding out-of-fold predictions as edge features improves performance without causing data leakage if the target edge is excluded."
+  ],
+  "critical_findings": [
+    "Using quantile regression (q=0.5) for blending instead of linear regression yielded a measurable LB boost by aligning with MAE's median focus.",
+    "A custom bond extraction method from 3D coordinates was initially impressive but ultimately unnecessary due to existing chemistry toolboxes.",
+    "Tree-based models initially performed well but quickly fell behind GCNs as the competition progressed."
+  ],
+  "what_did_not_work": [
+    "Tree-based models plateaued and could not compete with GCNs.",
+    "A custom GCN implementation based on forum code reached -2.5 to -2.6 LB but failed to reach -2.7.",
+    "A custom 3D coordinate-based bond extraction method was ultimately unnecessary."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Akira's separate post about SchNet architecture",
+      "url": "https://www.kaggle.com/c/champs-scalar-coupling/discussion/106293#latest-610869"
+    },
+    {
+      "description": "Custom GCN kernel",
+      "url": "https://www.kaggle.com/joshxsarah/custom-gcn-10th-place-solution"
+    },
+    {
+      "description": "SchNet light Kaggle version kernel",
+      "url": "https://www.kaggle.com/petersk20/schnet-10th-place-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/champs-scalar-coupling/discussion/106271"
+}

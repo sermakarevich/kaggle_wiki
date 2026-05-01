@@ -1,0 +1,75 @@
+{
+  "summary": "The author developed a solution centered on LightGBM with extensive hand-crafted features derived from astronomical light curves. Key technical choices included using sample weights to approximate the competition's class-averaged log loss, applying training-time Gaussian noise augmentation based on flux error, and stacking LightGBM with teammates' neural network models. The approach directly addressed competition-specific challenges like uneven time sampling, biased training distributions, and an open classification setup.",
+  "extensive_summary": "## Baseline & Feature Engineering\nThe author built a baseline using LightGBM with hand-crafted features computed passband-per-passband and overall. Features included statistical moments (std, skewness, kurtosis) to differentiate peak shapes, ratios of max flux per passband to the largest max to capture spectral views, and delta features (average sign change, ratio of delta std over flux std) to isolate rapidly varying sources. Magnitude was estimated using flux max minus flux min, scaled by the square of hostgal_photoz. MJD diff (std of detected days) and Bazin/Newling curve fitting parameters (max values, rise/decay rates) were also extracted. Flux was normalized by dividing by the max value per object_id.\n\n## Objective Function & Loss Strategy\nInstead of implementing complex loss functions, the author used sample weights to mimic the competition's class-averaged log loss. Each sample's weight was calculated as the class weight divided by the class frequency, which quickly pushed the solution to the top 10.\n\n## Training-Time Augmentation & Stacking\nTraining data was augmented by generating 5 variants per object, adding Gaussian noise with the `flux_err` standard deviation. Crucially, augmented variants were kept within the same fold to prevent target leakage. After joining a team, the author blended the LightGBM model with an MLP and implemented stacking using out-of-fold predictions for training data and test predictions from teammates' RNN models. A second level of stacking was applied, accounting for roughly half of the team's LB improvement.\n\n## Addressing Competition Challenges\n- **Uneven Sampling:** Curves were interpolated using Bazin, Newling, and Gaussian process (celerite with Matern32 kernel) to generate evenly sampled series, though time constraints limited final implementation.\n- **Biased Training Data:** `hostgal_photoz` exhibited a physically unrealistic distribution in training data that artificially isolated certain classes. The author removed the continuous feature and kept only a binary flag (0 or positive) to separate galactic from extra-galactic sources, which improved LB despite degrading CV.\n- **Small Dataset & Open Classification:** Addressed via TTA and scaling class_99 probabilities. The author notes that CV was fundamentally unreliable due to train/test distribution shifts and insufficient bias correction.",
+  "rank": null,
+  "competition_flow": "Raw light curve data was processed with hand-crafted statistical and curve-fitting features, normalized, and fed into a LightGBM model trained with sample weights; predictions were then stacked with teammates' RNN/MLP models and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalized flux by dividing by max value per object_id",
+    "Generated 5 training variants per object by adding Gaussian noise with flux_err standard deviation",
+    "Interpolated uneven curves using Bazin, Newling, and Gaussian process (celerite with Matern32 kernel)",
+    "Reduced hostgal_photoz to a binary flag (0 or positive) to separate galactic from extra-galactic sources"
+  ],
+  "features_engineering": [
+    "Statistical moments (std, skewness, kurtosis)",
+    "Ratios of max flux per passband to largest max",
+    "Delta features (average sign change, ratio of delta std over flux std)",
+    "Magnitude estimation (flux max - flux min scaled by square of hostgal_photoz)",
+    "MJD diff (std of detected days)",
+    "Bazin and Newling curve fitting parameters (max values, rise/decay rates)",
+    "Flux normalization factor"
+  ],
+  "models": [
+    "LightGBM",
+    "MLP",
+    "RNN",
+    "Autoencoders",
+    "KNN",
+    "CNN"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "scipy",
+    "celerite",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "Sample weights (class weight divided by class frequency) to approximate class-averaged log loss"
+  ],
+  "cv_strategy": "Out-of-fold predictions used for stacking; author notes CV was unreliable due to small and biased training data.",
+  "ensembling": "Blended a LightGBM model with an MLP on a feature subset, then stacked out-of-fold training predictions with teammates' RNN test predictions, followed by a second level of stacking.",
+  "insights": [
+    "Using sample weights (class weight / class frequency) effectively mimics the competition's class-averaged log loss without needing complex loss functions.",
+    "Training-time augmentation with Gaussian noise based on flux_err works well for non-deep learning models, not just neural networks.",
+    "Simplifying hostgal_photoz to a binary galactic/extra-galactic flag improved LB score despite degrading CV, due to unrealistic training distributions."
+  ],
+  "critical_findings": [
+    "The competition evaluation averages loss per class rather than globally, making standard log loss ineffective without weighting.",
+    "hostgal_photoz has a physically unrealistic distribution in training data that artificially isolates certain classes, making it a dangerous feature to use in its raw form.",
+    "Cross-validation was fundamentally unreliable due to significant train/test distribution shifts and insufficient bias correction."
+  ],
+  "what_did_not_work": [
+    "Autoencoders (latent vectors or generated curves)",
+    "Anomaly detection",
+    "KNN",
+    "CNN",
+    "Adversarial validation",
+    "Gaussian Process (due to time constraints)",
+    "k_correction (undo redshift)",
+    "LombScargle"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jfpuget/Kaggle_PLAsTiCC",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle forum discussion link referenced for efficient pandas feature computation",
+      "url": "https://www.kaggle.com/c/PLAsTiCC-2018/discussion/71398#latest-430428"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/PLAsTiCC-2018/discussion/75050"
+}

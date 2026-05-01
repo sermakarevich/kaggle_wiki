@@ -1,0 +1,70 @@
+{
+  "summary": "The author achieved a top placement by adopting a simple frame-by-frame classification approach rather than complex video-level architectures. They leveraged EfficientNet-B5 and B7 encoders with a fixed 380x380 input size, applying aggressive domain-specific augmentations to force the network to learn face warping and blending artifacts. A custom confidence-based heuristic for aggregating frame predictions significantly improved public leaderboard scores, and tracking separate validation metrics for real versus fake videos revealed a distribution shift that guided the final submission strategy.",
+  "extensive_summary": "## Approach & Data Preparation\nThe solution relies on a straightforward frame-by-frame classification pipeline. The author extracted face bounding boxes and landmarks using MTCNN, saved them as JSON, and generated original-size face crops as PNGs. Additionally, SSIM masks were computed by comparing real and fake frames to highlight differences. The face detector input size was dynamically scaled based on the video's wider side: 2x resize for <300px, no resize for 300-1000px, 0.5x for >1000px, and 0.33x for >1900px.\n\n## Model Architecture & Training\nAfter benchmarking multiple EfficientNet variants, the author settled on EfficientNet-B5 and B7 with a fixed input size of 380x380 to manage memory constraints. Training utilized SGD with momentum 0.9, weight decay 1e-4, PolyLR scheduler starting at 0.01, and label smoothing (eps=0.01). Models were trained for 75k iterations over 2500 iterations per epoch, using Apex mixed precision, SyncBN, and DDP across 4 GPUs. Batch sizes were 16x4 for B5 and 12x4 for B7.\n\n## Augmentations & Generalization\nTo combat overfitting and improve generalization, the author implemented extensive augmentations including image compression, Gaussian noise, blur, color jittering, scaling, and rotations. Crucially, domain-specific augmentations were designed to destroy visual artifacts and force the network to learn face warping and blending artifacts. These included removing half the face horizontally/vertically using dlib convex hulls, blacking out MTCNN landmarks (eyes, nose, mouth), and masking half the image while preserving SSIM mask confidence.\n\n## Prediction Heuristics & Validation\nInstead of simple averaging, a confidence-based heuristic was applied to 32 sampled frames per video. Predictions above a threshold (t=0.87) were averaged if they met count conditions, while low-confidence predictions were handled similarly, falling back to mean averaging otherwise. Validation tracked separate logloss metrics for real and fake videos, revealing that fakes were easier to detect. This insight led to switching validation to a holdout of 400 public test videos that correlated better with the public leaderboard.",
+  "rank": 1,
+  "competition_flow": "Raw videos are processed through MTCNN for face detection and SSIM mask generation, crops are extracted and augmented, EfficientNet-B5/B7 classifiers are trained frame-by-frame, and frame-level predictions are aggregated using a confidence-based heuristic to produce the final video-level submission.",
+  "data_reading": [
+    "MTCNN-extracted face crops and SSIM masks saved as PNGs, with bounding boxes/landmarks stored as JSON."
+  ],
+  "data_processing": [
+    "Dynamic face detector resizing based on video resolution; 30% margin added to face crops; training augmentations include image compression, Gaussian noise/blur, color jittering, scaling, rotations, and grayscale conversion; domain-specific augmentations remove half faces, black out landmarks, or mask half the image to destroy blending artifacts; label smoothing (eps=0.01) and balanced fake/real crop sampling."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B3",
+    "EfficientNet-B4",
+    "EfficientNet-B5",
+    "EfficientNet-B6",
+    "EfficientNet-B7",
+    "MTCNN",
+    "UNet",
+    "ResNet34"
+  ],
+  "frameworks_used": [
+    "Apex",
+    "dlib",
+    "MTCNN",
+    "pytorch-toolbelt",
+    "pytorch-image-models"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Holdout validation using folders 0-2 initially, later switched to a holdout of 400 public test videos; tracked separate logloss metrics for real and fake videos.",
+  "ensembling": "Averages predictions from 15 EfficientNet-B5 and 7 EfficientNet-B7 models across 32 sampled frames per video using a confidence-based heuristic that selectively averages high-confidence predictions or falls back to the mean, with conservative thresholds applied for real videos in the final submission.",
+  "insights": [
+    "Tracking separate logloss metrics for real and fake videos revealed that fakes were significantly easier to detect, guiding validation strategy adjustments.",
+    "Adding a 30% margin around face crops effectively helped models learn face warping artifacts.",
+    "Domain-specific augmentations that deliberately destroy visual artifacts are more effective for learning blending artifacts than trying to predict explicit blending masks.",
+    "Label smoothing with an epsilon of 0.01 proved optimal for public leaderboard performance and eliminated the need for gradient clipping."
+  ],
+  "critical_findings": [
+    "EfficientNet-B6 performed worse than B5 despite being larger, contradicting typical scaling expectations.",
+    "Tracking validation metrics separately showed that fake videos were trivially easy to classify compared to real ones, indicating a potential public/private distribution shift.",
+    "Steganalysis features failed to improve validation scores, suggesting they do not capture the relevant forgery signals for this dataset."
+  ],
+  "what_did_not_work": [
+    "Metric learning",
+    "UNet with SSIM difference prediction",
+    "Self-supervision with blending real faces",
+    "Self-supervision with rotations",
+    "Temperature scaling",
+    "Using steganalysis",
+    "RNN-based approaches"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/selimsef/dfdc_deepfake_challenge",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/BloodAxe/pytorch-toolbelt",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/deepfake-detection-challenge/discussion/145721"
+}

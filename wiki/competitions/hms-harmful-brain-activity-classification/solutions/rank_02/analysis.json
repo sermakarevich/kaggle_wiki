@@ -1,0 +1,49 @@
+{
+  "summary": "The author achieved 2nd place by combining spectrum and raw EEG signals using a multi-model ensemble. Recognizing that 2D-CNNs struggle with channel positional information, they processed EEG data into image-like formats and used a 3D-CNN (X3D-L) for STFT spectra alongside 2D-CNNs (EfficientNet-B5, HGNet-B5) for raw signals. Key preprocessing included double banana montage, 0.5-20Hz filtering, and specific reshaping strategies. The final submission relied on a weighted ensemble of six models, emphasizing that raw EEG data is more critical than spectral features.",
+  "extensive_summary": "## Architecture & Model Choices\nThe solution centers on a dual-branch approach that processes both EEG spectra and raw EEG signals as image-like inputs. The author initially found that feeding `bsx4xHxW` inputs directly into 2D-CNNs yielded poor results due to the position-sensitive nature of the labels and the lack of padding in the channel dimension. To address this, they adopted a 3D-CNN for spectrum data and 2D-CNNs for raw EEG.\n\n## Spectrum Processing & X3D-L\nFor the spectrum branch, raw EEG undergoes double banana montage, 0.5-20Hz filtering (via MNE or scipy.signal), and clipping to +-1024. Short-Time Fourier Transform (STFT) is applied using `torchaudio.transforms.Spectrogram` with varying hop lengths (50 and 10) to capture different temporal resolutions. The resulting 16-channel spectrum images are fed into an X3D-L model loaded via `torch.hub` from `facebookresearch/pytorchvideo`. The model's final blocks are modified with `nn.Identity` and `AdaptiveAvgPool3d` to adapt the pretrained weights.\n\n## Raw EEG Processing & 2D Vision Models\nFor the raw EEG branch, the `bsx16x10000` tensor is reshaped and permuted to mimic a 3-channel image (`bsx3x160x1000`), allowing 2D vision models like EfficientNet-B5 and HGNet-B5 (via `timm`) to process time and channel dimensions simultaneously. The author notes that treating raw EEG as a 2D image aligns with how humans visually inspect EEG signals, preserving temporal and spatial relationships.\n\n## Training & Validation\nTraining follows a two-stage approach: Stage 1 runs for 15 epochs with AdamW (lr=0.001), cosine scheduler, and a loss weight of `voters_num/20`. Stage 2 runs for 5 epochs with lr=0.0001 and a loss weight of 1. Data augmentation includes mirroring EEG and flipping left/right brain channels. Validation uses a 10-fold strategy with a dynamic validation set (moving 1000 samples to training, leaving 709) and a voting threshold (`vote_num>=6`) for metric calculation.\n\n## Ensemble & Final Results\nThe final submission is a weighted ensemble of six models: two spectrum models, three raw EEG models (using different filters/architectures), and one mixed EEG-spectrum model. Despite the complexity, the author notes that increasing ensemble size to six models only marginally improved the private LB score (0.28 to 0.27), highlighting the importance of raw EEG features and careful architectural alignment over sheer model count.",
+  "rank": 2,
+  "competition_flow": "Raw EEG data is montaged, filtered, and clipped, then split into STFT spectra and reshaped raw signals; these are fed into X3D-L and EfficientNet/HGNet models, trained in two stages with specific augmentation and validation strategies, and finally combined via a weighted ensemble for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Double banana montage (16 channels)",
+    "0.5-20Hz filtering (MNE or scipy.signal)",
+    "Clipping to +-1024",
+    "STFT extraction (n_fft=512, win_length=128, hop_length=50/10)",
+    "Reshaping EEG tensors to image-like formats (e.g., bsx3x160x1000)",
+    "Train-time augmentations (mirroring EEG, flipping left/right brain channels)",
+    "Random EEG label offset averaging"
+  ],
+  "features_engineering": [],
+  "models": [
+    "X3D-L",
+    "EfficientNet-B5",
+    "HGNet-B5"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchaudio",
+    "timm",
+    "mne",
+    "scipy.signal"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "The author used a 10-fold cross-validation strategy with a dynamic validation set (moving 1000 samples to training, leaving 709) and calculated metrics using a voting threshold of vote_num>=6.",
+  "ensembling": "The final submission is a weighted ensemble of six models (two spectrum, three raw EEG, one mixed) with weights [0.1, 0.1, 0.2, 0.2, 0.2, 0.2], combining outputs from different architectures and filter types to maximize diversity.",
+  "insights": [
+    "Raw EEG data is more important than spectral features for this task.",
+    "Feeding raw EEG into a 2D model effectively preserves time and channel dimensions similar to human observation.",
+    "2D-CNNs lack channel padding and struggle with positional information, making 3D-CNNs or channel concatenation necessary for spectrum data."
+  ],
+  "critical_findings": [
+    "Feeding bsx4xHxW inputs directly to 2D-CNNs produced worse results than the one-image method due to channel dimension limitations.",
+    "Expanding the ensemble to six models only marginally improved the private LB score (0.28 to 0.27), suggesting diminishing returns on ensemble size."
+  ],
+  "what_did_not_work": [
+    "Combining six models did not yield significant score improvement (0.28->0.27 private LB).",
+    "Feeding bsx4xHxW input to a 2D-CNN produced worse results than the one-image method."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492254"
+}

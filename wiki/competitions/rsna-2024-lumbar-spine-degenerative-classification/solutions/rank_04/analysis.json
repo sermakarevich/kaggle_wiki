@@ -1,0 +1,84 @@
+{
+  "summary": "The authors developed a two-stage pipeline that first detects anatomical keypoints on lumbar spine MRI slices using 2.5D CNNs and UNet architectures, then crops regions around these keypoints to train classification models. They combined multi-view inputs with transformer-based attention pooling and auxiliary losses, alongside a single-view 2.5D CNN approach tailored to specific stenosis types. Final predictions were refined through a stacking ensemble that leveraged an MLP optimized with Nelder-Mead, LightGBM, and XGBoost, with careful handling of slice interpolation and affine transformations to standardize inputs across varying slice counts.",
+  "extensive_summary": "## Keypoint Detection Pipeline\nThe solution begins by localizing regions of interest across axial and sagittal MRI modalities. For axial slices, each slice is resized to 128\u00d7128 and processed through a 2.5DCNN + LSTM to estimate vertebral levels (L1\u2013S1) and detect boundary slices. Up to five boundary slices are then fed into a UNet to predict left and right keypoints. For sagittal T1, T2/STIR, images are resized to 20x256x256 and processed with backbones including caformer_s18, convnext_tiny, resnetrs50, and swinv2_tiny. SCSE attention is applied to the UNet decoder, and the model is trained with a combined BCELoss * 0.2 + DICELoss * 0.8 objective. Sagittal T2/STIR keypoints are additionally derived by extracting the middle slice of the series.\n\n## Classification Models\nTwo classification architectures are employed. The multi-view model crops areas around detected keypoints from Sagittal T1, Sagittal T2/STIR, and Axial T2 volumes. The crop scale is set to twice the distance between neighboring keypoints. Sagittal inputs are padded if slice count < 30 or linearly interpolated if > 30 (with a variant resizing directly to 20). Axial inputs extract \u00b12 slices around predicted disc gaps. Features from 2D backbones (caformer_s18, resnetrs50, rdnet_tiny, maxxvitv2_nano) are passed through a transformer encoder with attention pooling, and an auxiliary loss is calculated during training. The single-view model estimates severity scores by cropping patches centered on keypoints (scaled by average inter-keypoint distance) and applying an affine transformation to Axial T2 patches to fix keypoint positions. These patches are fed into a 2.5D CNN, which proved effective specifically for subarticular stenosis and spinal canal stenosis.\n\n## Stacking & Ensembling\nModel outputs are refined via a multi-tier stacking strategy. An MLP stacking model incorporates a standard skip connection and adds an output optimized by the Nelder-Mead method, effectively learning the residual between ground truth and the optimizer's baseline. LightGBM and XGBoost are used for additional stacking, strictly per-level and using only inputs matching the target type. The authors emphasize that cross-target stacking inputs were ineffective, and careful slice interpolation/padding was critical for stabilizing training across varying anatomical slice counts.",
+  "rank": 4,
+  "competition_flow": "Raw MRI volumes are processed to detect anatomical keypoints via 2.5D CNNs and UNets, followed by targeted cropping around these keypoints to feed into multi-view and single-view classification models, with final predictions refined through a stacking pipeline of MLPs, LightGBM, and XGBoost.",
+  "data_reading": [],
+  "data_processing": [
+    "Resizing axial slices to 128\u00d7128 and sagittal images to 20x256x256.",
+    "Padding applied if sagittal slices < 30; linear interpolation used if > 30 (or direct resize to 20).",
+    "Cropping areas around detected keypoints at twice the distance between neighboring keypoints.",
+    "Affine transformation applied to Axial T2 patches to position keypoints at fixed locations.",
+    "Multiple augmentation patterns and preprocessing variations applied across slices."
+  ],
+  "features_engineering": [],
+  "models": [
+    "2.5DCNN",
+    "LSTM",
+    "UNet",
+    "caformer_s18",
+    "convnext_tiny",
+    "resnetrs50",
+    "swinv2_tiny",
+    "rdnet_tiny",
+    "maxxvitv2_nano",
+    "transformer encoder",
+    "MLP",
+    "LightGBM",
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCELoss * 0.2 + DICELoss * 0.8",
+    "auxiliary loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Final predictions are refined by stacking outputs from multiple classification models using an MLP optimized with Nelder-Mead (incorporating skip connections and an optimized offset) alongside LightGBM and XGBoost, where stacking is performed per level using only inputs matching the target type.",
+  "insights": [
+    "Applying attention pooling to features before the transformer encoder and calculating an auxiliary loss are critical for successfully training the multi-view classification model.",
+    "Stacking inputs must strictly match the target type; using predictions for different targets in the stacking pipeline degrades performance.",
+    "Careful handling of slice interpolation and padding is essential when dealing with varying numbers of sagittal slices to maintain feature consistency."
+  ],
+  "critical_findings": [
+    "For the single-view model, only specific combinations of image modalities and stenosis types (e.g., Axial T2 for subarticular and spinal canal stenosis) yielded significant results, while other combinations failed.",
+    "The Nelder-Mead guided stacking MLP learns the difference between ground truth and its optimized results via a skip connection, proving more effective than standard direct stacking."
+  ],
+  "what_did_not_work": [
+    "Using predictions for different targets in the stacking approach was not effective.",
+    "Other combinations of image modalities and stenosis types in the single-view model did not yield significant results."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tattaka/rsna-2024-lumbar-spine-degenerative-classification-public",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/naver-ai/rdnet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/yu4u/kaggle-rsna2024-4th",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "best submission notebook",
+      "url": "https://www.kaggle.com/code/ren4yu/rsna2024-ensemble-submission-stacking-tattakav2/notebook?scriptVersionId=200046802"
+    },
+    {
+      "description": "MLP stacking for scs",
+      "url": "https://www.kaggle.com/code/tattaka/rsna2024-stacking"
+    },
+    {
+      "description": "MLP stacking for nfn",
+      "url": "https://www.kaggle.com/code/tattaka/rsna2024-stacking-nfn"
+    },
+    {
+      "description": "MLP stacking for ss",
+      "url": "https://www.kaggle.com/code/tattaka/rsna2024-stacking-nfn"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/539443"
+}

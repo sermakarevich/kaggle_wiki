@@ -1,0 +1,61 @@
+{
+  "summary": "This notebook presents an iterative training recipe for the Commonlit Evaluate Student Summaries competition, focusing on refining a DeBERTa-v3-base and LightGBM pipeline. It demonstrates that removing the LGPL-licensed autocorrect library does not degrade performance, and that jointly predicting content and wording scores in a single transformer model is both effective and efficient. Key takeaways include the value of targeted parameter tuning (dropout, epochs, fp16) and the practical necessity of custom n-gram implementations to avoid submission errors. Readers learn how to structure a dual-target regression pipeline with GroupKFold validation and text-similarity feature engineering.",
+  "purpose": "training",
+  "competition_flow": "Loads prompt and summary CSVs, engineers text-similarity features, fine-tunes DeBERTa-v3-base for dual regression targets using GroupKFold, trains LightGBM on the engineered features, averages fold predictions, and exports a submission CSV.",
+  "data_reading": [
+    "pd.read_csv for prompts_train.csv, prompts_test.csv, summaries_train.csv, summaries_test.csv, and sample_submission.csv."
+  ],
+  "data_processing": [
+    "Merges prompts and summaries on prompt_id",
+    "Tokenizes text with AutoTokenizer",
+    "Applies padding and truncation to max_length=512",
+    "Uses DataCollatorWithPadding",
+    "No explicit normalization or augmentation"
+  ],
+  "features_engineering": [
+    "Text length",
+    "Length ratio",
+    "Word overlap count",
+    "Bigram and trigram co-occurrence counts",
+    "Quotes overlap count",
+    "Spelling error count via pyspellchecker"
+  ],
+  "models": [
+    "DeBERTa-v3-base",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "datasets",
+    "torch",
+    "lightgbm",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "nltk",
+    "spacy",
+    "spellchecker"
+  ],
+  "loss_functions": [
+    "RMSE",
+    "Mean Columnwise RMSE (mCRMSE)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=4) grouped by prompt_id",
+  "ensembling": "Averages predictions across 4 GroupKFold folds for both DeBERTa and LightGBM models, with the final submission primarily relying on the averaged DeBERTa outputs.",
+  "insights": [
+    "Removing the LGPL-licensed autocorrect library does not degrade model performance compared to using it.",
+    "Jointly learning content and wording scores in a single DeBERTa model is as effective as training separate models and simplifies the workflow.",
+    "Targeted parameter tuning (increasing epochs to 10, adjusting dropout to 0.007, enabling fp16) yields measurable CV and LB improvements."
+  ],
+  "critical_findings": [
+    "The nltk.ngrams function caused submission failures, necessitating a custom n-gram implementation.",
+    "Separating the training and inference phases with similar parameter tuning resulted in worse LB scores (0.487 vs 0.451)."
+  ],
+  "what_did_not_work": [
+    "The autocorrect library was abandoned due to LGPL licensing concerns violating competition rules.",
+    "NER overlap features were skipped during training due to excessive computation time.",
+    "Separating learning and inference phases led to degraded LB performance."
+  ],
+  "source_url": "https://www.kaggle.com/code/tsunotsuno/debertav3-lgbm-no-autocorrect",
+  "votes": 325
+}

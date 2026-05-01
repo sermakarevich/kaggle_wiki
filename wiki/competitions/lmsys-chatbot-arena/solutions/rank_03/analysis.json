@@ -1,0 +1,69 @@
+{
+  "summary": "The authors achieved 3rd place by fine-tuning reward models rather than chat models, leveraging large-scale pseudo-labeling, and carefully managing inference batching and sequence lengths. They generated over 500k additional training samples using diverse LLMs via vLLM, ensembled baseline models to create soft labels, and combined them with the competition dataset. Key technical choices included using QLoRA with specific hyperparameters, disabling Gemma2's softcapping, and implementing turn-based batching during pseudo-label generation to maximize throughput. The final submission combined two Gemma2-based models with length-sorted ensembling and response-flipping TTA.",
+  "extensive_summary": "## Data & Prompt Formatting\nThe solution leveraged the official competition dataset alongside a 33k additional dataset provided by LMSYS (deduplicated to ~21k samples). For pseudo-labeling, they utilized the `mlabonne/orpo-dpo-mix-40k` dataset and generated 500k paired responses using diverse open LLMs on the 1m LMSYS dataset. Prompts were formatted with custom XML-like tags (`<PROMPT>`, `<RESPONSE A>`, `<RESPONSE B>`) without adding separator tokens to the vocabulary.\n\n## Model Training & Architecture\nTraining focused on sequence classification using a custom `nn.Module` equivalent to `AutoModelForSequenceClassification`. They fine-tuned two primary backbones: `RLHFlow/pair-preference-model-LLaMA3-8B` and `sfairXC/FsfairX-Gemma2-RM-v0.1`. QLoRA was applied with a rank of 64, alpha of 16, batch size of 16, and targeted all linear layers. The Gemma2 reward model emerged as the strongest backbone. A critical discovery was disabling the softcapping configuration in Gemma2, which improved both CV and LB scores by ~0.002.\n\n## Pseudo-Labeling Pipeline\nPseudo-labeling was a cornerstone of the approach. The authors generated 500k+ samples using vLLM, opting for continuous batching over ctranslate2 for higher throughput. To prevent performance bottlenecks from mixed sequence lengths, they batched conversations by turn count rather than token length. An ensemble of the two baseline models produced soft labels over two rounds. While the second round yielded minimal gains, the pseudo-labeled data significantly boosted performance, though it introduced a discrepancy between CV and LB scores.\n\n## Inference & Submission\nThe final submission was an ensemble of two Gemma2-9b checkpoints. Inference used maximum sequence lengths of 4096 and 3072 respectively. They implemented test-time augmentation (TTA) by swapping Response A and Response B, which provided a ~0.007 boost. The ensemble was sorted by length, and the models were combined to maximize diversity and score stability.",
+  "rank": 3,
+  "competition_flow": "Raw conversation data and generated pseudo-labeled pairs were formatted into custom prompt templates, fine-tuned via QLoRA on reward model backbones, and ensembled with length-sorted inference and response-flipping TTA to produce final preference scores.",
+  "data_reading": [],
+  "data_processing": [
+    "Deduplication of 33k additional dataset to ~21k samples",
+    "Custom prompt formatting with XML-like tags without adding separators to vocabulary",
+    "Pseudo-label generation using vLLM with turn-based batching instead of token-length batching",
+    "Soft-labeling via baseline model ensemble",
+    "Filtering ~300 examples with high train loss",
+    "Label smoothing (0.03) for baseline models",
+    "Truncating conversations to first 2 and last 2 turns if exceeding 4 turns"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RLHFlow/pair-preference-model-LLaMA3-8B",
+    "sfairXC/FsfairX-Gemma2-RM-v0.1",
+    "google/gemma-2-9b-it",
+    "meta-llama/Meta-Llama-3.1-8B-Instruct",
+    "Gemma2-27B"
+  ],
+  "frameworks_used": [
+    "vLLM",
+    "PyTorch",
+    "ctranslate2"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Final submission combined two Gemma2-9b checkpoints sorted by length, with TTA applied by flipping response A and B to boost scores.",
+  "insights": [
+    "Starting fine-tuning from a reward model rather than a chat model yields better results.",
+    "Batching pseudo-label generation by conversation turn count rather than token length significantly improves vLLM throughput.",
+    "Disabling softcapping in Gemma2 improves both CV and LB scores.",
+    "Pseudo-labeling is highly effective for score improvement but can alter validation behavior."
+  ],
+  "critical_findings": [
+    "Pseudo-labeling caused a break in the CV/LB correlation, lowering CV scores despite LB improvements.",
+    "Llama 3.1 performed worse than Llama 3.",
+    "Gemma2-27B could not be trained properly despite being a strong candidate.",
+    "Predicting the model as an auxiliary loss did not help."
+  ],
+  "what_did_not_work": [
+    "Predicting the model as an auxiliary loss did not help.",
+    "Llama 3.1 underperformed compared to Llama 3.",
+    "Gemma2-27B could not be trained properly.",
+    "ctranslate2 provided lower throughput than vLLM.",
+    "Ultrafeedback dataset did not improve results over the ORPO DPO dataset."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mtenenholtz/lmsys-chatbot-arena-solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/rbiswasfc/lmsys-arena",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Submission notebook",
+      "url": "https://www.kaggle.com/code/conjuring92/lmsys-3rd-place-submission"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/527766"
+}

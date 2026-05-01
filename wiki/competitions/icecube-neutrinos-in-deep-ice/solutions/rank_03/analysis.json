@@ -1,0 +1,84 @@
+{
+  "summary": "The author achieved 3rd place by training a scaled self-attention model on normalized pulse sequences and combining it with a von Mises-Fisher (vMF) MLP model. Instead of traditional averaging, they used gradient boosting classifiers to ensemble predictions from multiple attention checkpoints and the vMF model, leveraging model disagreement and confidence metrics. Key insights emphasized that scaling compute and model size consistently outperformed manual feature engineering, and that boosting can effectively merge heterogeneous model outputs.",
+  "extensive_summary": "## Base Architecture & Scaling\nThe core of the solution is a self-attention model adapted from NanoGPT. Pulse sequences are normalized and sampled up to a maximum length of 256, prioritizing pulses where `auxiliary=False`. The model outputs two classification heads (128 bins each) for azimuth and zenith angles. The author heavily emphasizes Sutton's \"Bitter Lesson,\" noting that scaling compute and model size repeatedly outperformed hand-engineered features or architectural tweaks. The final submitted model uses 18 self-attention layers with a 512 embedding size, trained on 650 batches. Scaling from smaller configurations (e.g., 128 embedding / 9 layers) to the final setup dropped the LB score from ~1.001 to 0.982. Fine-tuning on longer sequences (up to 3072) provided a marginal improvement.\n\n## Engineering & Training Tricks\nTo maximize throughput on limited hardware, the author grouped batches by event length to eliminate wasted attention computation on padding, yielding up to a 3.5x speedup over standard attention. Mixed precision training (FP16 with FlashAttention) was used initially but switched to FP32 after instability emerged at higher scores. Loading a portion of the training data per epoch was also implemented to accelerate iteration.\n\n## Loss Function & Digitization\nAngles are digitized into 128 bins. The author introduces a \"smoothed cross entropy loss\" by applying a 1D Gaussian convolution to the target one-hot vectors, creating an inductive bias that classes are ordered rather than independent (with wraparound for azimuth and extension for zenith). The von Mises-Fisher loss proved unstable for the attention model, likely due to improper encoding of continuous variables via a standard fully connected layer.\n\n## Ensembling & XGBoost Integration\nA separate MLP with vMF loss was trained on average-pooled encoder embeddings (~0.978). Simple averaging of the vMF and base models yielded ~0.976. The breakthrough came from using gradient boosting (XGBoost and sklearn's HistGradientBoostingClassifier) to merge predictions. By leveraging model disagreement, confidence metrics (bin probability for the classifier, kappa for vMF), and event features, the boosting classifier predicted which outputs were unreliable and flipped incorrect angles, dropping the score to ~0.965. The final submission merged an 18-layer model, a 15-layer model, and an additional checkpoint using another boosting classifier combined with distance-based voting rules, reaching ~0.962.\n\n## Key Lessons\nScaling compute is paramount; test scaling before investing in feature engineering. Optimize the training pipeline early to accelerate experimentation. When models exhibit high disagreement, gradient boosting is a powerful ensembling tool. Finally, persistence and hardware investment directly correlate with competitive results.",
+  "rank": 3,
+  "competition_flow": "Raw pulse sequences are normalized and sampled into fixed-length tokens, fed into a scaled self-attention model with a smoothed cross-entropy loss, then combined with a vMF-MLP model and multiple checkpoints using gradient boosting classifiers and voting rules to produce the final angle predictions.",
+  "data_reading": [
+    "Normalized pulse data with transparency information loaded from Kaggle dataset; sequences sampled up to max length 256, prioritizing pulses where auxiliary=False."
+  ],
+  "data_processing": [
+    "Digitizing angles into 128 bins",
+    "Applying 1D Gaussian convolution to target one-hot vectors for smoothed cross-entropy loss",
+    "Grouping batches by event length to reduce padding",
+    "Loading a portion of training data per epoch",
+    "Fine-tuning on sequences up to 3072"
+  ],
+  "features_engineering": [],
+  "models": [
+    "self-attention model",
+    "MLP with vMF loss",
+    "XGBoost",
+    "HistGradientBoostingClassifier"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "sklearn",
+    "xgboost"
+  ],
+  "loss_functions": [
+    "smoothed cross entropy loss",
+    "von Mises-Fisher (vMF) loss",
+    "cross entropy loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Combined predictions from an 18-layer attention model, a 15-layer attention model, a vMF-MLP model, and an additional checkpoint using gradient boosting classifiers (XGBoost/HistGradientBoosting) and distance-based voting rules to resolve disagreements and flip incorrect angles.",
+  "insights": [
+    "Scaling compute and model size consistently outperformed manual feature engineering and architectural tweaks.",
+    "Optimizing the training pipeline early (e.g., batch grouping, mixed precision) drastically accelerates experimentation.",
+    "Gradient boosting is highly effective for ensembling models that exhibit high prediction disagreement rather than simple averaging."
+  ],
+  "critical_findings": [
+    "Training with FP16 and FlashAttention caused instability beyond a certain score threshold, necessitating a switch to FP32 for larger models.",
+    "Grouping batches by event length provided massive speedups (up to 3.5x) by eliminating wasted attention computation on padding.",
+    "The von Mises-Fisher loss was unstable for the attention model, likely due to improper continuous variable encoding via a standard fully connected layer."
+  ],
+  "what_did_not_work": [
+    "Finding and ignoring dataset noise during training.",
+    "Training the attention model end-to-end with von Mises-Fisher loss.",
+    "Reducing zenith prediction bias via class weightage and oversampling.",
+    "Using multiple pooling layers instead of average pooling (caused overfitting).",
+    "Using an angle classifier on spherical coordinates instead of two separate classifiers."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/karpathy/nanoGPT",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/dipamc/kaggle-icecube-neutrinos",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "The Bitter Lesson",
+      "url": "http://www.incompleteideas.net/IncIdeas/BitterLesson.html",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "External baseline for normalization/transparency info",
+      "url": "https://www.kaggle.com/code/anjum48/early-sharing-prize-dynedge-1-046"
+    },
+    {
+      "description": "Inference notebook for final submission",
+      "url": "https://www.kaggle.com/code/dipamc77/3rd-place-attention-xgboost-ensembler"
+    },
+    {
+      "description": "Inference notebook for single attention model",
+      "url": "https://www.kaggle.com/code/dipamc77/single-attention-model-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice/discussion/402888"
+}

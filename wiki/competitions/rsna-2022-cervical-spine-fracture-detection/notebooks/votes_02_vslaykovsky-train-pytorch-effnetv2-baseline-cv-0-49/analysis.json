@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook implements a baseline training pipeline for cervical spine fracture detection using a PyTorch-based EfficientNetV2-S model. It demonstrates how to handle multi-label slice-level predictions for C1-C7 vertebrae fractures alongside vertebrae visibility targets, leveraging a custom weighted loss function that aligns with the competition's scoring metric. The author shows how to aggregate slice-level probabilities into patient-level predictions using visibility-weighted averaging and a probabilistic combination formula. Key takeaways include the importance of patient-level GroupKFold splitting to prevent data leakage, the utility of decoding JPEG-encoded DICOMs to expand the training set, and the effectiveness of mixed-precision training with OneCycleLR for compute-constrained environments.",
+  "purpose": "training",
+  "competition_flow": "Loads DICOM images and metadata, trains a 5-fold EfficientNetV2-S model with a custom weighted BCE loss and visibility masking, aggregates slice-level predictions into patient-level scores using a probabilistic formula, and evaluates the cross-validation score.",
+  "data_reading": [
+    "DICOM files are loaded using pydicom and pylibjpeg to support both standard and JPEG-encoded scans, converted to normalized RGB tensors, and paired with labels from train.csv and train_segmented.csv via pandas DataFrames."
+  ],
+  "data_processing": [
+    "Images are resized to 3x384x384 using ImageNet default transforms, normalized via min-max scaling to 0-255 uint8, and converted to RGB. Fracture targets are masked by visible vertebrae targets to ensure predictions only apply to visible slices. Training data is subsampled to mitigate overfitting."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetV2-S"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "pydicom",
+    "pylibjpeg",
+    "opencv-python",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "wandb"
+  ],
+  "loss_functions": [
+    "Weighted Binary Cross Entropy with Logits (BCEWithLogitsLoss)",
+    "Binary Cross Entropy with Logits (BCEWithLogitsLoss)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) split by StudyInstanceUID (patient ID)",
+  "ensembling": "Combines 5-fold slice-level predictions using visibility-weighted averaging for individual vertebrae and a probabilistic formula (1 - product of non-fracture probabilities) to derive patient-level fracture scores.",
+  "insights": [
+    "Decoding JPEG-encoded DICOM scans effectively expands the training dataset without manual conversion.",
+    "GroupKFold by patient ID is critical to prevent data leakage from correlated slices within the same study.",
+    "Aligning the training loss weights with the competition's scoring metric improves optimization direction.",
+    "Mixed-precision training with OneCycleLR provides a strong performance-to-compute tradeoff for baseline models."
+  ],
+  "critical_findings": [
+    "Fracture targets must be masked by vertebrae visibility targets to avoid predicting fractures on non-visible slices.",
+    "A specific StudyInstanceUID was identified as problematic and explicitly removed from the training set."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/vslaykovsky/train-pytorch-effnetv2-baseline-cv-0-49",
+  "votes": 575
+}

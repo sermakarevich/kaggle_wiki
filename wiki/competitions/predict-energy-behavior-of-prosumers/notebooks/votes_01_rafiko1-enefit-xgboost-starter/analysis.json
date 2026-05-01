@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook provides a baseline pipeline for the Enefit energy prediction competition, focusing on aligning multi-source tabular and time-series data before training an XGBoost model. It demonstrates a structured approach to feature engineering, including time-based extractions, county-level weather aggregations, and lagged target features. The author shows how to correctly handle data_block_id offsets and categorical dtypes for XGBoost, ultimately achieving a competitive single-fold validation score. Readers should take away the importance of precise temporal alignment, lagged target leakage for forecasting, and robust merging strategies when working with competition APIs.",
+  "purpose": "baseline",
+  "competition_flow": "Loads and merges multiple CSV datasets (train, client, weather, prices) with precise temporal and spatial alignment, engineers time and lag features, trains a single XGBoost regressor on a block-based holdout, and generates predictions via the official Enefit API.",
+  "data_reading": [
+    "pd.read_csv for train, client, historical_weather, forecast_weather, electricity_prices, and gas_prices",
+    "json.load for county_id_to_name_map.json",
+    "pd.read_csv for external county lat/lon mapping dataset"
+  ],
+  "data_processing": [
+    "Converts datetime columns and extracts temporal features (year, quarter, month, week, hour, day_of_year, day_of_month, day_of_week)",
+    "Maps latitude/longitude to counties using an external lookup",
+    "Aggregates weather features by county and data_block_id (mean only)",
+    "Flattens multi-index columns from aggregations",
+    "Applies hour-dependent time offsets to historical weather (1 or 2 days ahead) and electricity prices (1 day ahead)",
+    "Converts categorical columns to pandas category dtype for native XGBoost handling",
+    "Handles revealed target lags for both train and test sets with explicit NaN filling"
+  ],
+  "features_engineering": [
+    "Time-based features (year, quarter, month, week, hour, day_of_year, day_of_month, day_of_week)",
+    "County-level mean weather aggregations grouped by data_block_id",
+    "Derived mean gas price from lowest/highest prices",
+    "Lagged revealed targets (2 to N days ago) for both train and test",
+    "Merged client attributes (capacity, EIC count) with suffixes"
+  ],
+  "models": [
+    "XGBoost (XGBRegressor)"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "torch",
+    "lightgbm",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "reg:absoluteerror"
+  ],
+  "cv_strategy": "Holdout split based on data_block_id (first 600 blocks for training, remaining blocks for validation)",
+  "ensembling": "",
+  "insights": [
+    "Properly aligning data_block_id and applying hour-dependent time offsets prevents data leakage and ensures correct feature availability at prediction time.",
+    "Lagged revealed targets are highly effective for forecasting energy consumption and production.",
+    "XGBoost natively handles categorical features when enable_categorical=True is set, avoiding one-hot encoding overhead.",
+    "Weather data must be aggregated to the county and data_block_id level to match the prediction granularity."
+  ],
+  "critical_findings": [
+    "Historical weather data requires a 1-day or 2-day datetime offset depending on whether the hour is before or after 11 AM.",
+    "The test set may contain new prediction units not seen in training, requiring robust left-join handling.",
+    "Missing revealed targets in the test set must be explicitly filled with NaN to avoid shape mismatches during prediction."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/rafiko1/enefit-xgboost-starter",
+  "votes": 1058
+}

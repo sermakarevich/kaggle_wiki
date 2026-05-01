@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a multi-target forecasting pipeline for MLB player engagement metrics. It combines a LightGBM ensemble with a simple TensorFlow ANN, leveraging a cascading prediction strategy where predicted targets are fed back as features for other targets. The author incorporates external player-level descriptive statistics, temporal lag features, and label encoding to construct the feature set. A temporal holdout split is used for LightGBM validation, while the ANN uses 6-fold stratified cross-validation. The final submission blends both model families with a 0.4/0.6 weight ratio, applying post-processing like clipping and NaN imputation.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads and parses nested JSON training data, merges it with external player stats and game logs, engineers temporal and descriptive features, trains LightGBM and ANN models, and generates a blended submission by averaging cross-predicted LightGBM outputs and fold-averaged ANN predictions.",
+  "data_reading": [
+    "Parses train.csv by evaluating JSON strings in each row using eval() and parallel_apply, then concatenates them into flat DataFrames",
+    "Loads players.csv, rosters_train.pkl, nextDayPlayerEngagement_train.pkl, playerBoxScores_train.pkl, and external player_target_stats.csv via pd.read_csv and pd.read_pickle"
+  ],
+  "data_processing": [
+    "Label encodes categorical identifiers (playerId, primaryPositionName, teamId, status)",
+    "Handles missing test data by checking JSON validity and constructing fallback DataFrames",
+    "Clips all predictions to the [0, 100] range",
+    "Fills remaining NaNs with 0"
+  ],
+  "features_engineering": [
+    "Label encoding for categorical IDs",
+    "External player-level descriptive statistics (mean, median, std, min, max, prob) for each target",
+    "Temporal lag features (1 to 20 days) for all targets",
+    "Yearly median features per player",
+    "Merging of batting and pitching box score statistics"
+  ],
+  "models": [
+    "LightGBM (4 base models + 12 cross-prediction models)",
+    "TensorFlow/Keras ANN (3-layer dense network: 50-50-4)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "tensorflow",
+    "keras",
+    "scikit-learn",
+    "tqdm",
+    "pandarallel",
+    "mlb"
+  ],
+  "loss_functions": [
+    "mean_absolute_error (explicitly used for ANN compilation; LightGBM loss is not shown in code)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=6) stratified by playerId for ANN; temporal holdout split (date < 20210401) for LightGBM validation",
+  "ensembling": "Averages predictions from 6 ANN folds and cross-predicted LightGBM models, then blends the LightGBM and ANN outputs with a 0.4/0.6 weight ratio before clipping to [0, 100] and filling NaNs with 0",
+  "insights": [
+    "Feeding predicted targets back as features for other targets creates a useful cascading signal.",
+    "External descriptive statistics per player significantly enrich the feature space.",
+    "Combining tree-based and neural models via blending captures complementary patterns.",
+    "Temporal lags and yearly medians effectively encode player engagement trends."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/mrigendraagrawal/fork-of-1-35-lightgbm-ann-2505f2",
+  "votes": 132
+}

@@ -1,0 +1,72 @@
+{
+  "summary": "The author and teammates developed a time series forecasting solution for the M5 competition by heavily focusing on data denoising, zero-pattern analysis, and targeted feature engineering. They removed spurious sales within zero gaps and structural changes, applied controlled subsampling to speed up training, and engineered standard temporal features alongside item encodings. The pipeline relied primarily on LightGBM, supplemented by XGBoost, CatBoost, Prophet, and neural networks, with custom losses tailored to the WRMSSE metric. Cross-validation was carefully structured around 28-day blocks to match the competition's data collection artifacts, and the final submission was a weighted blend of two model sets.",
+  "extensive_summary": "## Data Cleaning & Preprocessing\nThe team began by analyzing trend patterns at the store and subgroup levels, discovering that mean sales trends were largely stable but masked by structural changes and spurious zero-gap periods. They identified multi-modal zero gap distributions (peaks at 2, ~8, and ~90 days) and treated them as data collection artifacts rather than natural phenomena. To denoise the training set, they removed leading bad periods, detected structural store changes, and filtered out low-count sales occurring within zero gaps. They also applied 0.3\u20130.5 random subsampling to the training set, adjusting `min_data_in_leaf` accordingly, which significantly improved training and validation speed without sacrificing stability.\n\n## Feature Engineering\nFeatures followed standard time series conventions but were carefully curated. The set included weekday lags, rolling lags, period differences and proportions, calendar features with lags, price, revenue, and discounts. Since raw `id` and `item_id` were excluded, they used encodings and trend clusterizations to describe items. PCA and clusterization were also explored. Final feature sets ranged from 30\u201350 (distilled) to 120\u2013150 (brute-force), calculated on both untouched competition data and imputed versions.\n\n## Modeling & Loss Functions\nThe primary modeling stack consisted of LightGBM, XGBoost, CatBoost, ARIMA (via statsmodels), Prophet, and a neural network. LightGBM served as the backbone, with separate models built for department-level and item-level daily values. They experimented with a Regressor/Classificator split for non-zero and zero targets but abandoned it due to time constraints. Loss functions were tailored to the WRMSSE metric: Tweedie (with and without sell price weighting), RMSE for the non-zero regressor, Binary (AUC) for the zero classifier, and custom losses for LGB/XGB. They also tested l2 regression on targets scaled by item 99th quantile.\n\n## Cross-Validation Strategy\nRecognizing that daily aggregations in the metric were problematic, the CV strategy split days into 28-day blocks to align with the competition's data collection rhythm. They created two validation subsets (with and without 28 zero spans) and used at least three folds: the public part, the last 28 days of training, and a shifted period matching the private test. Tuning was strictly performed on WRMSSE for levels 10, 11, and 12 to prevent daily overfitting, with periodic checks on the overall score.\n\n## Ensembling & Results\nThe final ensemble was weighted based on the last two CV folds' OOF predictions using WRMSSE, resulting in a 4/3 blend favoring Konstantin's models over Evgeny's. No post-processing was applied. The team emphasized that recursive models and multipliers introduced cumulative error and artificial mean adjustment rather than capturing true trends, making direct multi-level modeling preferable.",
+  "rank": 219,
+  "competition_flow": "Raw sales data was denoised by removing spurious zero-gap sales and structural changes, then enriched with lags, calendar, and price features before being fed into LightGBM, XGBoost, CatBoost, Prophet, and neural networks trained with Tweedie and RMSE losses, validated via a 28-day block split tuned on WRMSSE, and finally blended into a 4/3 weighted ensemble.",
+  "data_reading": [],
+  "data_processing": [
+    "Remove leading bad periods",
+    "Detect and remove data before structural store changes",
+    "Noise imputations based on zero gaps analysis",
+    "0.3-0.5 random subsampling with adjusted min_data_in_leaf",
+    "Split data by stationarity and variance",
+    "Remove low-count sales within zero gaps"
+  ],
+  "features_engineering": [
+    "Weekdays lags",
+    "Rolling lags",
+    "Period diffs and proportions",
+    "Calendar features and events with lags",
+    "Price, revenue, and discounts",
+    "Encodings and trend clusterizations for items",
+    "PCA and clusterization"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "CatBoost",
+    "ARIMA (statsmodels)",
+    "Prophet",
+    "Neural Network",
+    "Regressor for non-zero target",
+    "Classificator for zero target"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Tweedie",
+    "RMSE for non-zero regressor",
+    "Binary (AUC) for zero classifier",
+    "Custom loss for LGB and XGB",
+    "l2 regression for scaled target"
+  ],
+  "cv_strategy": "Split days into 28-day blocks with two validation subsets (with/without 28 zero spans), using at least three folds (public part, last 28 days of train, same period as private with 1-year shift) and tuning on WRMSSE for levels 10-12.",
+  "ensembling": "Weighted blend based on the last two CV folds' OOF predictions using WRMSSE, resulting in a 4/3 ratio favoring Konstantin's models over Evgeny's models.",
+  "insights": [
+    "Daily aggregations in the metric are problematic and weekly aggregations would be more stable.",
+    "Zero patterns are likely data collection artifacts that should be denoised from the training set.",
+    "Recursive models and multipliers introduce cumulative error and mean adjustment rather than capturing true trends.",
+    "High-level model OOFs can be safely used as meta-features for full models without overfitting higher levels.",
+    "Subsampling training data to 0.3-0.5 improves speed and stability without hurting performance."
+  ],
+  "critical_findings": [
+    "Maximum zero gaps are multi-modal with peaks at 2, ~8, and ~90 days.",
+    "CA_3 is a particularly noisy store but has high sales volume.",
+    "Periodograms reveal a strong ~30-day monthly period alongside 7-day weekly seasonality.",
+    "Removing low-count sales within zero gaps significantly cleans the signal."
+  ],
+  "what_did_not_work": [
+    "Experiments with XGBoost and CatBoost lacked CV proof of stability or boost.",
+    "The Regressor/Classificator split approach was abandoned due to time limits.",
+    "Experimental colinear error punishment was too slow and performed worse on lowest levels.",
+    "Attempting separate models for high/low variance items yielded unstable results."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CV strategy discussion",
+      "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/163503"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/discussion/163206"
+}

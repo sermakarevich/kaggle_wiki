@@ -1,0 +1,87 @@
+# No 😎 place solution 
+
+- **Author:** RB
+- **Date:** 2024-01-10T14:10:43.257Z
+- **Topic ID:** 466945
+- **URL:** https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/discussion/466945
+---
+
+Thank you @kaggle and The Learning Agency Lab for hosting another competition. 
+
+*Congratulations  🎉 to my teammate @sid00733 on becoming Kaggle Competitions Master 🏆*
+
+--- 
+
+**Context**
+
+**Business context:** https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/overview
+
+**Data context:** https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/data
+
+
+**Overview of the approach**
+Our selected submission consisted of 
+- LightGBM  (cv 0.5959)
+- Many other types of NN models  (cv 0.59)
+- Simple MLP NN model (cv 0.6125)  
+- Public Kernel  with minor changes - changing folds to match ours, adding few more features.  (cv 0.6058) - Catboost and LGBM (XGB had 0 weight)  Thank you @awqatak and @snnclsr for a well organized notebook. 
+
+Overall ensemble cv 0.5866 and pvt. LB 0.561 public LB 0.575
+
+**Cross validation**
+Kfold - 10 folds 
+Many of our models were built with multiple seeds but folds remained the same
+
+**Feature Engineering**
+Shout out to my teammates @sid00733 and @kanbehmw for brilliant feature engineering 🏅🏅🏅
+
+- Volatility features - change of % in activity over time.
+- P-Burst - (R-burst didn’t work) 
+- Count vectorizer features
+- TF-IDF features with characters and ngram(4,4) i.e. 4 character words 
+- Essay features - word level, bigrams, trigrams 
+- Sentence, paragraph features with essays 
+- IDF features for activity, events and text changes 
+- Sequential features for Input, Non-Production and Remove/Cut activities 
+- IKI features (IWI features didn’t work) 
+- KeyStrokes features
+- Change in Typing Speed Features(WPM)
+- Feature selection using BorutaPy only on TF-IDF and CountVectorizer features
+
+**NN Models** 
+In our neural network pipeline, we've implemented a multi-faceted approach for processing a dataset with 1356 features, incorporating different types of feature scaling and complex neural network architectures:
+
+*Feature Scaling:*
+For float columns, we applied three types of scalers: Robust Scaler, Standard Scaler, and Power Transformation Scaler, each tailored to normalize the data considering different aspects of distribution.
+For integer columns, MinMaxScaler was used to ensure the values are within a specific range.
+
+*Neural Network Architectures:*
+- First NN Model: It's a hybrid model combining a 1D CNN with LSTM, GRU, RNN, and a Transformer encoder. The output is a weighted average from these models, aiming to capture both spatial and temporal relationships in the data.
+- Second NN Model: This layer employs LSTM and RNN with a self-attention mechanism. It starts by embedding the sequences, then processes them through bidirectional LSTM and unidirectional RNN, applying self-attention to each before integrating the results.
+- Third NN Model: Similar in structure to the second layer but replaces the RNN with a unidirectional GRU, again using self-attention and integrating the outputs.
+The different configurations achieved a cross-validation score of 0.590 locally and 0.568 on a private leaderboard.
+
+**Ensemble:**
+We picked weights manually. We tried NelderMead as well as stacking with Ridge, but our final selection was hand picked weights. One of the reasons ensemble with Ridge/NelderMead didn’t work is because of disparate models and their scores. NN models had low cv but high public LB whereas LGBM models had comparable (to NN) or higher CV but much better public LB. Ridge/NelderMead would assign higher weight to NN models (with lower cv)  which didn’t work on public LB. 
+Since public LB was 50% of test set, we manually picked weights - 65% for LGBM models and 35% for NN Models
+
+
+**Post processing** 
+We rounded values in range (3.95,4.05) to 4.0 and (3.45,3.55) to 3.5 . Other possibilities of rounding didn’t work. Also clipped predictions to (0.5,6.0) 
+
+**Other attempts**
+- Creating Model over different time event 0-10, 10-20, 20-30 minutes and using this model oof on overall models, It was best single model  but dropped due to bad performance on public LB(CV - 0.591, PL - 0.582, PVTLB - 0.563) 
+- Classification models to use in final regression models
+- mouse events features
+- VotingRegressor notebook, it worked well with our ensemble but it was not part of our best private submission
+- Experimented with Meta Pseudo Labels (inspired by GANs) and incorporating DeBERTa v3 XSmall embeddings, but these approaches did not improve the local CV score.
+- LGB custom loss functions 
+
+
+**Acknowledgments**
+Many good public kernels shared in this competition by  @kawaiicoderuwu for Essay Constructor which we used as is, 165 features by @awqatak. I found IDF features here quite fascinating by @olyatsimboy. Apologies if I missed crediting original work, considering there were many similar kernels. 
+Also big thank you to my teammates - @aman1391, @fightingmuscle, @sid00733 and @kanbehmw 🙏
+
+
+
+

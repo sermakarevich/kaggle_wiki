@@ -1,0 +1,61 @@
+{
+  "summary": "The authors achieved a top 10 finish by blending two LightGBM models trained on datasets derived from distinct wavelet transformations. A core technique involved post-processing predictions by scaling them to match the test set's mean, calculated via a referenced methodology. They also experimented with target normalization and heavy regularization, ultimately finding that conservative LightGBM parameters and dropping pre-computed statistical features yielded the best results.",
+  "extensive_summary": "## Approach & Models\nThe solution centers on a blend of two LightGBM models, each trained on datasets constructed from different wavelet transformations. The feature engineering pipeline, which generated hundreds of wavelet-based features, was handled by a teammate.\n\n## Post-Processing & Target Handling\nA pivotal step was adapting the mean of the predictions to align with the test set's mean, following a method described in a referenced paper. The authors calculated this target mean to be approximately 6.51 and applied the scaling equation `ypred = ypred * 6.51 / mean(ypred)` to their outputs. They also tested normalizing the `time_to_failure` target across all quakes to 1, which boosted cross-validation scores by over 0.01 but degraded private leaderboard performance compared to the original target.\n\n## Hyperparameters & Validation Strategy\nLightGBM required highly conservative settings with substantial regularization. The final configuration included `objective=\"gamma\"`, `max_depth = -1`, `feature_fraction = 0.025`, `bagging_fraction = 0.250`, `num_leaves = 7`, `min_data_in_bin = 2`, `max_bin = 25`, `min_data_in_leaf = 4`, `lambda_l1 = 1.1`, `lambda_l2 = 0.1`, and `learning_rate=0.01`. Model selection and feature evaluation relied on a nested based CV schema. This involved splitting the training set into 10 quakes for training and 7 for validation, repeated 30 times with different random splits. Within each split, K-fold CV with early stopping was applied to the training folds, and predictions on the validation set were post-processed using the known validation mean. The 30 runs were averaged to assess stability, leading to the decision to drop all statistical features calculated prior to the wavelet transformations.\n\n## Lessons & Post-Mortem\nThe authors highlight several counterintuitive findings and mistakes. Normalizing the target hurt private LB performance. Deep learning approaches and reverse-engineering test segment ordering yielded poor results. They also note that using LightGBM weights to match the test mean was ineffective. Finally, they share two post-mortem lessons: forgetting to refit on the full training set cost them a #2 rank, and using a slightly different test mean of 6.3 instead of 6.51 would have placed them in the money.",
+  "rank": 10,
+  "competition_flow": "Wavelet-transformed datasets were fed into two LightGBM models, whose predictions were scaled to match the test set mean and averaged, with model selection guided by a nested cross-validation scheme.",
+  "data_reading": [],
+  "data_processing": [
+    "Datasets constructed via wavelet transformations",
+    "Tested normalizing time_to_failure target to 1 (reverted due to private LB degradation)",
+    "Dropped pre-computed statistical features"
+  ],
+  "features_engineering": [
+    "Hundreds of features derived from wavelet decomposition",
+    "Pre-computed statistical features were ultimately dropped"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "gamma"
+  ],
+  "cv_strategy": "Nested cross-validation grouping by quakes: 30 iterations of random splits (10 quakes train, 7 quakes validation), with K-fold CV and early stopping on the training folds, followed by averaging results.",
+  "ensembling": "The final submission blends two LightGBM models, with predictions post-processed by scaling them to match the test set mean (6.51) before averaging.",
+  "insights": [
+    "LightGBM requires very conservative parameters and heavy regularization to perform well.",
+    "Adapting prediction means to match the test set mean significantly improves performance.",
+    "Normalizing the target variable can improve CV scores but may hurt private leaderboard performance.",
+    "Dropping pre-computed statistical features after wavelet transformation was beneficial."
+  ],
+  "critical_findings": [
+    "Normalizing time_to_failure to 1 improved CV by 0.01+ but performed worse on the private LB than using the original target.",
+    "The actual test set mean was slightly less than the calculated 6.51, costing them a better rank.",
+    "Using LightGBM weights to match the test set mean did not work."
+  ],
+  "what_did_not_work": [
+    "DeepLearning models scored around 1.498",
+    "Reverse engineering testset segments order using DL",
+    "Using lgb weights to try to match testset mean",
+    "Normalizing time_to_failure target to 1 (hurt private LB performance)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Feature engineering details by teammate",
+      "url": "https://www.kaggle.com/amjad85/10th-place-feature-engineering?scriptVersionId=15179664"
+    },
+    {
+      "description": "Top 1 LB solution demonstrating the post-processing trick",
+      "url": "https://www.kaggle.com/titericz/top-1-lb-2-252-private"
+    },
+    {
+      "description": "Discussion thread reference",
+      "url": "https://www.kaggle.com/c/LANL-Earthquake-Prediction/discussion/94467#latest-543680"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/LANL-Earthquake-Prediction/discussion/94466"
+}

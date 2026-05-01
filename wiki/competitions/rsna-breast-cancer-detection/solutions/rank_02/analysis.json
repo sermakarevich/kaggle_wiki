@@ -1,0 +1,80 @@
+{
+  "summary": "The team achieved 2nd place by prioritizing high-resolution image processing and a staged training pipeline over complex ensembling. They pre-trained a ConvNeXtV1-Small model on external data at 1280x1280 resolution, then fine-tuned it at 1536x1536 resolution without external data. The final approach combined single-view, dual-view, and multi-laterality dual-view models, leveraging auxiliary losses and EQL loss for cancer detection. Key insights emphasized the importance of large batch sizes, high resolution, and avoiding unnecessary cropping or ensembling in favor of a single high-res model.",
+  "extensive_summary": "## Approach Overview\nThe solution centers on a staged training strategy that prioritizes high-resolution inputs and external data for pretraining. The pipeline begins with pretraining a single-view model at 1280x1280 resolution using an external dataset, followed by fine-tuning the same model at 1536x1536 resolution without external data. This fine-tuned single-view model is then used to initialize a dual-view model and a multi-laterality dual-view model.\n\n## Data Preparation & Augmentation\nTo focus the model on the target breast region, the authors manually annotated bounding boxes for ~300 images and trained a Faster R-CNN to crop breast regions, specifically minimizing the box to exclude the nipple and extraneous body parts. For the final submission, they abandoned cropping after observing that using original uncropped images yielded slightly better and more stable scores, suggesting breast size contains useful signal. Augmentations include `ShiftScaleRotate` from Albumentations (justified by the assumption that cancer detection relies on tissue/texture rather than orientation), along with `RandomFlip`, `RandAugment`, and `RandomErasing` from mmcls.\n\n## Model Architecture & Training\nThe backbone is ConvnextV1 small from mmclassification. The single-view model employs EQL loss for the primary cancer task and auxiliary EQL/CE losses (weighted at 0.1) for BIRADS, density, difficult negative cases, view, and invasive status. Training uses AdamW with a learning rate of 0.00015, CosineAnnealingLR scheduler, 24 epochs, and a large batch size of 192 (via gradient accumulation) to ensure stability and performance. EMA is applied. The dual-view model incorporates meta-info (age, implant, machine_id), while the multi-laterality dual-view model is designed to compare left and right breasts, leveraging the observation that image style is consistent per patient but varies across machines.\n\n## Final Submission & Insights\nDespite considering ensembling lower-resolution models, the team opted for a single high-resolution model, concluding that resolution is more critical than ensemble complexity. They focused experimentation on fold 0 after finding its scores strongly correlated with CV and leaderboard results. TTA was limited to diagonal flips. Key takeaways highlight that ConvNeXtV1, EQL loss, high resolution, large batch sizes, auxiliary losses, more epochs, and external pretraining data were crucial, while techniques like mixup, SWA, Lion optimizer, and rule-based cropping did not work.",
+  "rank": 2,
+  "competition_flow": "Raw DICOM images are optionally cropped via a Faster R-CNN (though ultimately discarded for final submission), preprocessed with geometric and random augmentations, fed into a staged ConvNeXtV1-Small training pipeline (pretrain at 1280x1280 with external data, fine-tune at 1536x1536, then dual-view initialization), trained with EQL/auxiliary losses and large batch sizes, and submitted via diagonal flip TTA on a single high-resolution model.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual bounding box annotation for ~300 images to train a Faster R-CNN for cropping (later abandoned for final submission)",
+    "Resizing to 1280x1280 for pretraining and 1536x1536 for fine-tuning",
+    "Augmentations: ShiftScaleRotate (Albumentations), RandomFlip, RandAugment, RandomErasing (mmcls)",
+    "External dataset used for 1st stage pretraining",
+    "Final submission used uncropped original images"
+  ],
+  "features_engineering": [
+    "Meta Info: age, implant, machine_id"
+  ],
+  "models": [
+    "ConvnextV1 small",
+    "Faster R-CNN",
+    "Single view model",
+    "Dual view model",
+    "Multi laterality dual view model"
+  ],
+  "frameworks_used": [
+    "mmclassification",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "EQL loss",
+    "CE loss",
+    "Auxiliary loss"
+  ],
+  "cv_strategy": "5-fold CV initially, then focused exclusively on fold 0 after finding its scores strongly correlated with cross-validation and leaderboard results.",
+  "ensembling": "Ensembling was considered but abandoned in favor of a single high-resolution model; final submission combined predictions from the fine-tuned single-view and dual-view models with diagonal flip TTA.",
+  "insights": [
+    "High resolution is more critical for cancer detection than model ensembling.",
+    "Breast size contains useful signal, making uncropped original images preferable to cropped inputs for final submission.",
+    "Image style varies significantly across machines but remains consistent per patient, motivating the multi-laterality dual-view approach.",
+    "Large batch sizes are essential for stable training and better performance."
+  ],
+  "critical_findings": [
+    "Fold 0 scores exhibited a strong correlation with both cross-validation and leaderboard results, allowing the team to focus all experimentation on a single fold.",
+    "Training with external data at the second fine-tuning stage did not work, contradicting the expectation that more external data would always help.",
+    "Rule-based cropping with cv2 and concatenating cropped images horizontally performed worse than using original uncropped images."
+  ],
+  "what_did_not_work": [
+    "Train models with external dataset at 2nd stage",
+    "Concat cropped image horizontally",
+    "Rule-based crop with cv2",
+    "Upsample dataset",
+    "EfficientNet",
+    "SE-ResNext",
+    "SwinTransformer",
+    "Mixup augmentation",
+    "Max pooling",
+    "Lion optimizer",
+    "BIRADS/density pseudo label",
+    "Train models by machine id",
+    "SWA",
+    "DualView (minor reduction in Public LB score)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Ezra-Yu/ACCV2022_FGIA_1st",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ShuzhiLiu/RSNABreast2ndPlace",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "External data discussion thread",
+      "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/377790"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/391676"
+}

@@ -1,0 +1,60 @@
+{
+  "summary": "The author developed a multi-stage pipeline for tracking and assigning player helmets in football video footage. The approach combined a YOLOv5x detector for helmet localization with a geometric tracking method using shape context and iterative homography estimation. Player labels were initially assigned via homography-based matching, then refined using DeepSORT with carefully tuned parameters. The pipeline leveraged temporal consistency between frames and adaptive false-positive handling to achieve a 9th place finish.",
+  "extensive_summary": "## Pipeline Overview\nThe solution tackles helmet tracking and player assignment through a four-part pipeline: helmet detection, homography matrix estimation, initial label assignment, and a secondary assignment step using DeepSORT.\n\n## Helmet Detection\nThe author initially relied on host-provided baseline detections but found they missed helmets involved in impacts. To address this, a YOLOv5x model was trained on 1280px JPG images for 20 epochs with mixed precision on AWS SageMaker. This detector significantly improved recall, though it was later replaced by the baseline detections in the final submission to avoid overfitting or distribution shifts.\n\n## Homography Estimation & Tracking\nTo link 3D tracking data to 2D bounding boxes, the author employed shape context histograms for point set registration. Coordinates were normalized using the median distance between nearest players. A brute-force search optimized rotation and scaling factors across a discrete grid. The homography matrix was computed iteratively (similar to ICP), initially using `cv2.LMEDS` to reject outliers before switching to standard estimation. Temporal consistency was exploited by propagating the homography from previous frames and searching across the last 60 frames. False positive bboxes were adaptively ignored based on cost function improvements.\n\n## Label Assignment & DeepSORT Refinement\nInitial labels were assigned using the computed homography and a cost function based on RMS distance and the Hungarian algorithm. If fewer than 22 helmets were assigned, remaining pairs were matched greedily. A second assignment pass ran DeepSORT on the labeled bboxes, using parameters inherited from another competitor's notebook. Cluster voting and iterative label propagation resolved conflicts, falling back to linear assignment for remaining unlabeled clusters.",
+  "rank": 9,
+  "competition_flow": "Raw video frames and sensor tracking data are processed through YOLOv5 detection, shape-context-based homography estimation, and iterative Hungarian matching, followed by a DeepSORT refinement pass to produce final player-helmet assignments.",
+  "data_reading": [],
+  "data_processing": [
+    "Normalized bounding box and sensor coordinates using median nearest-player distance",
+    "Applied brute-force rotation/scaling optimization across discrete grids",
+    "Adaptively ignored false positive bboxes based on cost function improvement thresholds",
+    "Propagated homography matrices across 60 preceding frames for temporal smoothing"
+  ],
+  "features_engineering": [
+    "Shape context histograms for point set registration",
+    "Iterative homography estimation with LMEDS outlier rejection",
+    "Custom RMS distance cost function combined with Hungarian matching",
+    "DeepSORT tracking parameters (MAX_DIST, MIN_CONFIDENCE, NMS_MAX_OVERLAP, MAX_IOU_DISTANCE, MAX_AGE, N_INIT, NN_BUDGET)"
+  ],
+  "models": [
+    "YOLOv5x",
+    "DeepSORT",
+    "FairMOT",
+    "ByteTrack",
+    "Tracktor++",
+    "YOLOX",
+    "ReID model"
+  ],
+  "frameworks_used": [
+    "scipy",
+    "cv2",
+    "AWS SageMaker",
+    "torchreid"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Shape context proved more robust than camera matrix optimization for initial frame assignment.",
+    "Temporal consistency allows homography matrices to be propagated and refined across adjacent frames.",
+    "Adaptive filtering of false positive detections based on cost function improvements significantly boosts tracking stability."
+  ],
+  "critical_findings": [
+    "Training a custom YOLOv5x detector improved the score by ~0.057, but baseline detections ultimately yielded better final results.",
+    "Camera matrix optimization frequently traps in local minima, especially in sideline-heavy videos, making shape context the superior choice."
+  ],
+  "what_did_not_work": [
+    "FairMOT",
+    "ByteTrack",
+    "Tracktor++",
+    "YOLOX detector",
+    "Exploiting speed/acceleration/orientation data",
+    "Jersey number detection",
+    "Training ReID models using torchreid",
+    "Camera matrix optimization for initial assignment guess"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/284940"
+}

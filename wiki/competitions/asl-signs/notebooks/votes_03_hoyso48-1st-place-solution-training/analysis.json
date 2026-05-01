@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook provides a complete training recipe for a 1st place solution to a sign language recognition competition, focusing on processing 3D hand, face, and pose landmark sequences. It demonstrates a custom hybrid architecture that combines causal depthwise convolutions with multi-head self-attention to capture spatial and temporal dependencies in landmark data. The author emphasizes practical training stability, detailing how to handle NaN values, apply aggressive spatial-temporal augmentations, and leverage mixed precision on TPUs. Readers should learn how to adapt raw coordinate sequences for deep learning, manage optimization instability with advanced perturbation techniques, and structure a scalable, reproducible TPU training pipeline.",
+  "purpose": "training",
+  "competition_flow": "Reads 5-fold TFRecord data containing 3D landmark coordinates, preprocesses them into normalized spatial-temporal features, trains a custom Conv1D/Transformer hybrid model on TPUs using AWP and mixed precision, and saves model weights for each seed.",
+  "data_reading": [
+    "Loads data from /kaggle/input/islr-5fold/*.tfrecords using tf.data.TFRecordDataset.",
+    "Parses 'coordinates' (decoded from raw bytes to float32 and reshaped to (-1, 543, 3)) and 'sign' (int64) via tf.io.parse_single_example.",
+    "Reads /kaggle/input/asl-signs/train.csv for metadata reference."
+  ],
+  "data_processing": [
+    "Filters out frames where all selected landmarks are NaN.",
+    "Normalizes coordinates using the nose landmark mean and global standard deviation.",
+    "Crops/pads sequences to MAX_LEN=384 and computes first and second-order temporal differences (dx, dx2).",
+    "Applies aggressive augmentations: random resampling, left-right flipping (swapping hand/lip/eye/pose landmarks), spatial random affine (scale, shear, rotation, shift), temporal cropping, and spatial/temporal masking.",
+    "Uses tf.data pipeline with AUTOTUNE, padded_batch, and prefetching."
+  ],
+  "features_engineering": [
+    "Computes first and second-order temporal differences of 3D landmark coordinates and concatenates them with raw coordinates.",
+    "Selects specific landmark subsets (LIP, LHAND, RHAND, NOSE, REYE, LEYE) to reduce dimensionality and focus on relevant regions.",
+    "Normalizes spatial coordinates using nose landmark mean and global standard deviation to remove scale/position bias."
+  ],
+  "models": [
+    "Custom hybrid architecture: Stem Dense layer -> 3x Conv1DBlock (Causal Depthwise Conv + ECA attention + BN + DW) -> TransformerBlock (MultiHeadSelfAttention + FFN) -> repeated blocks -> GlobalAveragePooling1D -> LateDropout -> Classifier."
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow-addons",
+    "tf_utils",
+    "numpy",
+    "pandas",
+    "sklearn",
+    "matplotlib",
+    "cv2",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "CategoricalCrossentropy(from_logits=True, label_smoothing=0.1)"
+  ],
+  "cv_strategy": "5-fold split by filename pattern (fold0-fold4), with training on fold 0 by default and code provided to iterate through all folds.",
+  "ensembling": "Trains 4 separate models with seeds 42, 43, 44, and 45 to obtain multiple weight sets for later ensembling; no explicit averaging or post-processing code is shown in this training notebook.",
+  "insights": [
+    "Using first and second-order temporal differences of 3D landmarks significantly improves sequence modeling compared to raw coordinates.",
+    "Aggressive spatial-temporal augmentations (masking, affine transforms, resampling) are crucial for robust landmark-based recognition.",
+    "Training instability with high AWP lambda (0.2) can cause NaN losses; reducing it to 0.1 or lowering the learning rate stabilizes training with minimal accuracy loss.",
+    "Mixed bfloat16 precision on TPUs combined with RectifiedAdam + Lookahead optimizers enables efficient training of large sequence models."
+  ],
+  "critical_findings": [
+    "High AWP lambda (0.2) causes NaN losses roughly once every five epochs, requiring careful tuning or lower learning rates.",
+    "Colab TPU (v2-8) training takes ~3 hours, which is unexpectedly slower than Kaggle's TPU (v3-8) for the same setup.",
+    "Label smoothing (0.1) and reduced epochs (300 vs 400) are necessary trade-offs for stable reproducibility, slightly lowering peak accuracy."
+  ],
+  "what_did_not_work": [
+    "The original configuration used clipvalue=1. and label_smoothing=0, but these were changed to None and 0.1 respectively to prevent training instability.",
+    "The original epoch count of 400 was reduced to 300 to improve reproducibility and avoid overfitting/stability issues."
+  ],
+  "source_url": "https://www.kaggle.com/code/hoyso48/1st-place-solution-training",
+  "votes": 623
+}

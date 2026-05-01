@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 2nd place by training a fine-grained image retrieval model using a ViT-H14-224 backbone with an ArcFace head. Key innovations included a dynamic margin strategy for the ArcFace loss and a stratified learning rate approach that heavily down-weights the backbone's learning rate relative to the neck and head. Despite experimenting with complex architectures and backbone ensembles, the author found that freezing the backbone early and carefully tuning the learning rate factor for the non-backbone components yielded the most significant score improvements. The approach leveraged a large, diverse set of external fine-grained datasets without extensive selection or complex feature engineering.",
+  "extensive_summary": "## Approach Overview\nThe solution leverages a large collection of external fine-grained image datasets, including Aliproducts, DeepFashion, Fashion200K, Stanford_Cars, and others, without performing heavy data selection. The core architecture uses `open_clip_torch` with a `Vit-H14-224-visual` backbone, followed by a fully connected (FC) layer with a dropout rate of 0.2 as a neck, and an ArcFace head for metric learning.\n\n## Training Strategy & Key Innovations\nThe author emphasizes two major technical choices that drove the final score. First, a **Dynamic Margin** strategy was applied to the ArcFace loss, inspired by a previous Shopee competition solution. The margin starts at `m=0.1` and increases by `0.1` per epoch up to a maximum of `0.8`. Second, and most critically, a **stratified learning rate** approach was implemented to preserve the pretrained representation ability of the backbone. The head/neck initialization learning rate was set to `1e-4`, while the backbone's learning rate was scaled down by a factor (`lr_factor`). Through experimentation, `lr_factor=0.001` proved optimal, yielding a final score of 0.713.\n\n## Experimental Insights & Bottlenecks\nInitially, the author sampled ~1M images and experimented with complex necks, backbone ensembles, and sub-center ArcFace, but scores plateaued around 0.670. Recognizing this bottleneck, the strategy shifted to freezing the backbone and focusing optimization on the non-backbone components. After extensive tuning, unfreezing the backbone with a carefully controlled learning rate factor allowed the model to escape the plateau, ultimately reaching 0.713. The author also notes that lightly resampling data to balance class weights (with a minimum of 20 images per class) and dynamic margin adjustments contributed to steady improvements.",
+  "rank": 2,
+  "competition_flow": "The pipeline loads a curated set of external fine-grained image datasets, samples and resamples them to balance class distributions, and trains a ViT-H14 backbone with an ArcFace head using dynamic margins and stratified learning rates, followed by test-time flipping to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "External fine-grained image datasets were used with minimal selection. Training data was sampled with a maximum of 100 and minimum of 3 images per class, then lightly resampled to balance class weights with a minimum of 20 images per class. Test-time augmentation included flipping."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Vit-H14-224-visual",
+    "FC layer with dropout 0.2",
+    "ArcFace head",
+    "sub-center ArcFace head"
+  ],
+  "frameworks_used": [
+    "open_clip_torch"
+  ],
+  "loss_functions": [
+    "ArcFace loss with dynamic margin"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The author experimented with backbone ensembling but found it yielded slow score improvements; the final submission relied on test-time augmentation via flipping rather than explicit model ensembling.",
+  "insights": [
+    "Using a stratified learning rate with a very low backbone factor (0.001) preserves pretrained representations and drives significant score gains.",
+    "Freezing the backbone and focusing optimization on the neck/head components helps escape performance plateaus during fine-tuning.",
+    "Lightly resampling training data to balance class weights with a minimum threshold per class improves model generalization."
+  ],
+  "critical_findings": [
+    "Simply unfreezing the backbone and fine-tuning it directly causes the score to drop rapidly, indicating that uncontrolled backbone updates are detrimental.",
+    "A lower backbone learning rate factor (0.001) consistently outperforms higher factors (0.005, 0.01), highlighting the need for extreme learning rate stratification."
+  ],
+  "what_did_not_work": [
+    "Using more complex necks, sub-center ArcFace heads, and backbone ensembles yielded only slow score improvements.",
+    "Simply unfreezing the backbone and fine-tuning it without stratified learning rates caused the score to drop rapidly."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/XL-H/GUIE-2nd-Place-Solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference Notebook",
+      "url": "https://www.kaggle.com/code/w3579628328/2nd-place-solution?scriptVersionId=107642661"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-universal-image-embedding/discussion/359525"
+}

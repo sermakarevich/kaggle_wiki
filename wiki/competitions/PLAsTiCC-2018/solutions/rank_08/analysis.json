@@ -1,0 +1,93 @@
+{
+  "summary": "The author achieved 8th place in the PLAsTiCC 2018 competition by combining GPU-accelerated feature engineering with a non-linear stacking ensemble and deep learning. They leveraged RAPIDS cudf to drastically speed up CSV processing and groupby aggregations, then built a stacked model of LightGBM and MLPs with careful overfitting controls. The major score breakthrough came from generating pseudo-labels on the 3M test samples and using them to train an attention-based RNN, effectively bridging the gap caused by limited labeled training data. Key takeaways include the importance of base model diversity in stacking, simplifying level-2 models to prevent overfitting, and using bottleneck representations for transfer learning.",
+  "extensive_summary": "## Baseline Models and Feature Engineering\nThe author began with a baseline LightGBM model using roughly 80 features. To accelerate data processing, they replaced pandas with RAPIDS cudf for CSV reading and groupby-aggregations, reporting up to 100x speedups on a single GPU. Feature engineering focused on astronomical time-series patterns: decline rate from the peak, counting flux curve ups/downs, passband count percentage around the peak, and optimized period features. A key diversity trick involved generating a second feature set using only `detected==1` time series data. While LightGBM slightly outperformed XGBoost, XGBoost GPU was used for experimental validation due to speed, with LightGBM reserved for the final submission.\n\n## Stacking: Non-linear Ensemble\nTo push past single-model limits, the author implemented a non-linear stacking ensemble with three level-1 base models: LightGBM on the full time series, LightGBM on `detected==1` features trained separately for galaxy and ex-galaxy classes, and an MLP. Two critical tricks prevented stacking overfitting: avoiding early stopping on OOF labels in level-1 models (using an internal split instead), and drastically simplifying the level-2 model (e.g., depth 1 for LightGBM, 1 layer for MLP). Level-2 predictions from LightGBM/XGBoost and neural networks were averaged with equal weights, improving CV to 0.51 and LB to 0.95.\n\n## RNN Feature Extraction with Attention\nThe final score jump came from applying deep learning to the time-series data. Flux and MJD were log-transformed and differenced, segmented, and padded with random zero-filled gaps. An RNN with bidirectional layers and an attention mechanism extracted a bottleneck representation. Since only 7K labeled training samples were available, the author generated pseudo-labels from the 3M test samples using their best ensemble (`np.argmax(test_predictions, axis=1)`). This pseudo-labeled test data trained the RNN, while original training data was held out for validation. Additional tricks included a multi-objective loss (classification + next flux diff prediction), interleaving GRU and LSTM cells across experiments, and using bottleneck features rather than softmax outputs. Iterative pseudo-labeling converged the LB score to 0.80.",
+  "rank": 8,
+  "competition_flow": "Raw astronomical time-series data was processed using GPU-accelerated cudf for feature engineering, fed into a stacked ensemble of LightGBM and MLP models, and finally refined by training an attention-based RNN on pseudo-labeled test data to produce the final submission.",
+  "data_reading": [
+    "CSV files read via RAPIDS cudf (replacing pandas)"
+  ],
+  "data_processing": [
+    "Log transform of flux, first-order differencing of flux and MJD, time series segmentation with boundary resets, insertion of random zero-filled gaps, filtering for detected==1 events to create a secondary feature set."
+  ],
+  "features_engineering": [
+    "Decline rate from peak, flux curve ups/downs count, passband count percentage around peak, optimized period features, features adapted from other kernels, dual feature sets (full time series vs. detected==1 subset)."
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "MLP",
+    "RNN (with attention)",
+    "GRU",
+    "LSTM"
+  ],
+  "frameworks_used": [
+    "cudf",
+    "pandas",
+    "keras",
+    "tensorflow",
+    "lightgbm",
+    "xgboost"
+  ],
+  "loss_functions": [
+    ""
+  ],
+  "cv_strategy": "Fold-wise validation with internal train/validation splits for early stopping; original training data held out for RNN validation.",
+  "ensembling": "Level-2 predictions from LightGBM/XGBoost and neural networks were averaged with equal weights, with iterative pseudo-labeling used to refine the final model outputs.",
+  "insights": [
+    "Stacking relies heavily on diversity of base models to capture different data patterns.",
+    "Avoiding early stopping on OOF labels in level-1 models prevents overfitting in the stacking process.",
+    "Simplifying the level-2 model (e.g., depth 1) is crucial for successful non-linear stacking.",
+    "Deep learning requires large datasets or transfer learning; pseudo-labeling test data can bridge the gap when labeled data is scarce.",
+    "Using bottleneck layer representations rather than softmax outputs provides more generalizable features for downstream training."
+  ],
+  "critical_findings": [
+    "A Keras MLP outperformed a custom TensorFlow implementation with identical architecture and hyperparameters, while the reverse was true at the level-2 stage.",
+    "Training the RNN exclusively on pseudo-labeled test data (with train data only for validation) forced the model to learn a middle-ground representation that fit both distributions effectively.",
+    "Interleaving different RNN cells (e.g., using GRU pseudo-labels to train an LSTM) across experiments yielded better results than sticking to a single cell type."
+  ],
+  "what_did_not_work": [
+    "Extensive feature engineering attempts beyond the selected set failed miserably, and training the RNN solely on the 7K labeled training samples without pseudo-labels yielded no improvement."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/daxiongshu/Rapids_PLAsTiCC_2018",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/rapidsai/cudf",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Olivier's kernel for meta and data",
+      "url": "https://www.kaggle.com/ogrellier/plasticc-in-a-kernel-meta-and-data/code"
+    },
+    {
+      "description": "Period analysis feature extraction",
+      "url": "https://www.kaggle.com/rejpalcz/feature-extraction-using-period-analysis"
+    },
+    {
+      "description": "Forked LGBM kernel with ideas from other kernels",
+      "url": "https://www.kaggle.com/cttsai/forked-lgbm-w-ideas-from-kernels-and-discuss"
+    },
+    {
+      "description": "Simple neural net for time series classification",
+      "url": "https://www.kaggle.com/meaninglesslives/simple-neural-net-for-time-series-classification"
+    },
+    {
+      "description": "PLAsTiCC-2018 discussion thread 1",
+      "url": "https://www.kaggle.com/c/PLAsTiCC-2018/discussion/71949"
+    },
+    {
+      "description": "PLAsTiCC-2018 discussion thread 2",
+      "url": "https://www.kaggle.com/c/PLAsTiCC-2018/discussion/72646"
+    },
+    {
+      "description": "TensorFlow Speech Recognition Challenge discussion",
+      "url": "https://www.kaggle.com/c/tensorflow-speech-recognition-challenge/discussion/47722"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/PLAsTiCC-2018/discussion/75012"
+}

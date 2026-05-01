@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook provides a complete training pipeline for the RSNA Breast Cancer Detection competition using PyTorch and timm. It demonstrates a multi-task learning approach where auxiliary clinical metadata from the training CSV is used as additional targets to regularize and improve the primary cancer classification head. The author emphasizes handling severe class imbalance via a weighted binary cross-entropy loss and optimizing inference thresholds post-training. Key takeaways include the efficiency gains from using pre-cropped 1024x512 ROI images, the utility of multi-task auxiliary targets, and the integration of Wandb sweeps for hyperparameter optimization.",
+  "purpose": "training",
+  "competition_flow": "Loads preprocessed breast MRI images and clinical metadata, trains a multi-task timm-based model with weighted loss and auxiliary targets using 5-fold stratified group cross-validation, and generates patient-level aggregated predictions with optimized thresholds.",
+  "data_reading": [
+    "Loads train.csv for metadata and splits",
+    "Reads preprocessed 1024x512 PNG images from a Kaggle dataset using PIL",
+    "Maps patient/image IDs to file paths"
+  ],
+  "data_processing": [
+    "Fills missing age with mean and bins into 10 quantiles",
+    "Label-encodes categorical metadata",
+    "Applies random horizontal flip, rotation, and random resized crop during training",
+    "Normalizes images with specific mean/std",
+    "Uses mixed precision training"
+  ],
+  "features_engineering": [
+    "Label-encodes 11 clinical metadata columns (site_id, laterality, view, implant, biopsy, invasive, BIRADS, density, difficult_negative_case, machine_id, age) as auxiliary multi-task targets to guide the backbone representation"
+  ],
+  "models": [
+    "seresnext50_32x4d",
+    "resnext50_32x4d",
+    "efficientnetv2_rw_s",
+    "inception_v4",
+    "efficientnet_b4"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "wandb",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "PIL",
+    "torchvision"
+  ],
+  "loss_functions": [
+    "binary_cross_entropy_with_logits (weighted)",
+    "cross_entropy (auxiliary targets)"
+  ],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5) grouped by patient_id",
+  "ensembling": "No model ensembling during training; patient-level predictions are aggregated across folds using the maximum and mean of predicted probabilities, with optimal thresholds searched per fold.",
+  "insights": [
+    "Multi-task learning with clinical metadata as auxiliary targets effectively regularizes the model and improves cancer classification performance.",
+    "Pre-cropping images to remove empty space significantly accelerates data loading without hurting accuracy.",
+    "Class imbalance is effectively mitigated by weighting the positive class in the loss function and searching for optimal prediction thresholds."
+  ],
+  "critical_findings": [
+    "The cancer target is highly imbalanced, necessitating a weighted loss function.",
+    "Using a preprocessed dataset of 1024x512 ROI images speeds up the dataloader by approximately 10x with no measurable performance degradation."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/vslaykovsky/train-pytorch-aux-targets-weighted-loss-thres",
+  "votes": 400
+}

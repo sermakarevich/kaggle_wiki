@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook demonstrates a training pipeline for the BirdCLEF 2024 competition, converting 5-second audio clips into mel spectrograms that are treated as 3-channel images. It leverages a pretrained `eca_nfnet_l0` backbone with generalized mean pooling and a custom linear head to solve a multi-label classification task. The recipe emphasizes handling class imbalance and label noise through secondary label weighting, input-target mixup, and a combined BCE-Focal loss. Readers should learn how to adapt audio data for vision models, stabilize training with warmup/cosine scheduling, and use ROC-based early stopping to prevent overfitting when training loss continues to drop.",
+  "purpose": "training",
+  "competition_flow": "Loads bird audio metadata and wav files, converts them to normalized mel spectrograms, trains a CNN with a custom loss and augmentation pipeline across 5 stratified folds, and saves the best model per fold based on validation ROC.",
+  "data_reading": [
+    "pd.read_csv for train_metadata.csv and sample_submission.csv",
+    "torchaudio.load for raw wav files"
+  ],
+  "data_processing": [
+    "Resampling audio to 32kHz",
+    "Padding/cropping to 5-second duration",
+    "Mel spectrogram extraction (128 mels, 2048 FFT, hop 512, Slaney normalization)",
+    "Amplitude-to-DB conversion (top_db=80)",
+    "Custom normalization: mean/std followed by per-sample min-max scaling",
+    "Expansion to 3-channel image format and permutation to CHW",
+    "Albumentations transforms: horizontal flip (0.5), resize to 256x256, coarse dropout (0.7), normalization",
+    "Multi-label target encoding with primary label weight 1.0 and secondary labels weighted by secondary_coef (1.0)",
+    "Rating clipping to [0.1, 1.0]"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l0 (backbone)",
+    "Custom CNN with GeM pooling, BatchNorm1d neck, and Linear head"
+  ],
+  "frameworks_used": [
+    "torch",
+    "timm",
+    "torchaudio",
+    "albumentations",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "FocalLossBCE (combines BCEWithLogitsLoss and torchvision.ops.focal_loss.sigmoid_focal_loss with alpha=0.25, gamma=2)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, random_state=42, shuffle=True) stratified on primary_label",
+  "ensembling": "",
+  "insights": [
+    "Converting audio to mel spectrograms allows direct reuse of pretrained computer vision backbones.",
+    "Applying mixup to both inputs and targets simultaneously improves model robustness and generalization.",
+    "A combined BCE and Focal loss effectively balances gradient contributions across frequent and rare classes.",
+    "Gradual warmup followed by cosine annealing prevents early training instability with large learning rates.",
+    "Monitoring validation ROC with early stopping is crucial when training loss continues to drop but generalization plateaus."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/salmanahmedtamu/training-0-65-0-66",
+  "votes": 294
+}

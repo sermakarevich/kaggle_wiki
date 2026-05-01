@@ -1,0 +1,48 @@
+{
+  "summary": "The author developed a multi-stage 3D medical imaging pipeline to predict abdominal injury intensity from CT scans. First, a U-Net Bi-Conv-LSTM with an EfficientNet backbone performs semantic segmentation to extract organ-specific 3D crops. These crops are then classified using two separate Resnet 3D CSN models, while extravasation probabilities are derived directly from the segmentation mask outputs without a dedicated classifier. Key technical choices include intensive geometric augmentations, temporal shifting, gradient checkpointing, and numpy memmaps to manage severe overfitting and memory constraints in a low-data regime.",
+  "extensive_summary": "## Problem & Pipeline Overview\nThe competition required predicting injury intensity for abdominal organs using large 3D CT volumes in DICOM format with partial NIFTI segmentation annotations. The author structured the solution into three interconnected stages: semantic segmentation, 3D classification, and extravasation detection.\n\n## 3D Semantic Segmentation\nOrgan segmentation was handled by a **U-Net Bi-Conv-LSTM** with an **Effnet_v2_b0** backbone, optimized with a **CE-Dice-Focal** loss. To balance efficiency and coverage, the model was trained on **96x256x256 crops** and inference was performed by tiling the full image with overlapping crops (initially 48x256x256, later reduced to save time and VRAM). Overfitting was mitigated using geometric augmentations like ShiftScaleRotate, RandomBrightnessContrast, Flips, GridDistortion, and ElasticTransform. The model achieved a macro dice score of ~0.96 per image in about 12 hours.\n\n## 3D Classification\nCrops extracted from the segmentation masks were classified using two separate **Resnet 3D CSN** models (from mmaction): one for kidney/liver/spleen and another for bowel. The temporal dimension was handled via basic **3D resize** interpolation to standardize crops to **96x256x256**. Severe overfitting was combated with intensive geometric augmentations (ShiftScaleRotate, RandomBrightnessContrast, and four blur types) and **temporal shifting**. Training took roughly 4-10 hours per fold.\n\n## Extravasation Detection & Validation\nInstead of training a separate classifier for extravasation, the author leveraged the segmentation mask directly. The 3D mask was flattened, sigmoid probabilities were sorted, and the mean of the top `n` values was used as the positive probability. Validation employed a **StratifiedGroupKFold** (4 folds, stratified by labels, grouped by patient) yielding a mean competition metric of 0.400.\n\n## Training Optimizations & Final Notes\nThe pipeline incorporated SWA on final checkpoints, EMA during training, gradient checkpointing for larger batches, and numpy memmaps for fast data loading. The author notes that increasing the batch size from 14 to 24 near the deadline significantly improved model performance, though submission errors prevented using the final version. Heavy models and samplers were explicitly discarded as ineffective.",
+  "rank": 16,
+  "competition_flow": "Raw DICOM CT volumes are converted to numpy memmaps, cropped into 96x256x256 patches, passed through a U-Net Bi-Conv-LSTM for organ segmentation, which then guides the extraction of 3D crops fed into two separate Resnet 3D CSN classifiers for injury intensity, while extravasation probabilities are derived directly from the segmentation mask outputs.",
+  "data_reading": [
+    "DICOM CT volumes and NIFTI annotations are converted to numpy memmaps (uint8) for fast loading and crop extraction."
+  ],
+  "data_processing": [
+    "CT volumes are cropped into 96x256x256 patches with overlapping inference windows; segmentation masks are used to extract organ-specific 3D crops which are resized to 96x256x256 via 3D interpolation.",
+    "Training augmentations include ShiftScaleRotate, RandomBrightnessContrast, Flips, GridDistortion, ElasticTransform, four blur types, and temporal shifting.",
+    "Numpy memmaps are used for efficient data handling and crop extraction."
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net Bi-Conv-LSTM",
+    "Effnet_v2_b0",
+    "Resnet 3D CSN"
+  ],
+  "frameworks_used": [
+    "mmaction",
+    "numpy"
+  ],
+  "loss_functions": [
+    "CE-Dice-Focal loss"
+  ],
+  "cv_strategy": "StratifiedGroupKFold with 4 folds, stratified by classification labels and grouped by patient ID.",
+  "ensembling": "No explicit ensembling or post-processing was applied; two separate final submissions were made, one optimized for competition loss and another for AUC.",
+  "insights": [
+    "Leveraging segmentation mask probabilities directly for extravasation detection is a highly efficient alternative to training a separate classifier.",
+    "Temporal shifting and intensive geometric augmentations are critical for mitigating severe overfitting in 3D classification tasks with limited annotations.",
+    "Increasing batch size near the competition deadline can yield significant performance gains, provided sufficient GPU memory is available.",
+    "Gradient checkpointing and numpy memmaps are essential for managing memory and accelerating data loading in large 3D medical imaging pipelines."
+  ],
+  "critical_findings": [
+    "Heavier 3D models (like 2+1D or Uniformer) and custom samplers performed worse than the lighter CSN architecture.",
+    "Removing inference crop overlaps saved substantial time and memory without negatively impacting segmentation quality.",
+    "A late-stage batch size increase from 14 to 24 dramatically improved model scores, highlighting the sensitivity of 3D training to batch normalization statistics."
+  ],
+  "what_did_not_work": [
+    "Samplers",
+    "Heavier models (2+1D or Uniformer)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion/447448"
+}

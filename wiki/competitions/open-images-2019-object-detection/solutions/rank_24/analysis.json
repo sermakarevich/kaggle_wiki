@@ -1,0 +1,60 @@
+{
+  "summary": "The author leveraged Google Cloud TPUs to train object detection models (RetinaNet with NAS-FPN and ResNet/EfficientNet backbones) within a tight one-month timeframe. Key strategies included splitting the 443 leaf classes into six frequency-based groups to train specialized models, applying Soft-NMS blending, and using class-specific validation blacklists to handle noisy labels. Despite time constraints and TPU-specific limitations like static graph requirements and channel swapping, the pipeline achieved a 24th place finish through careful model selection, augmentation, and ensemble construction.",
+  "extensive_summary": "## TPU Infrastructure & Setup\nThe author utilized Google Cloud TPUs (v2x8 and v3x8) to overcome time constraints, noting that TPUs are significantly faster than GPUs but come with strict operational limitations. These include the requirement for a completely static TensorFlow graph (forcing fixed image resizing), mandatory NHWC to HWCN channel swapping, lack of local storage (requiring Google Cloud Storage for I/O), and the necessity of using `TPUEstimator`, which defaults to keeping only the last five checkpoints and lacks built-in validation-based learning rate scheduling.\n\n## Model Architecture & Training Strategy\nThe core architecture was RetinaNet combined with NAS-FPN, initially using a ResNet50 backbone. The author extended the TPU models repository to support EfficientNet backbones and trained specialized models for six frequency-based class splits: classes 1-100, 101-200, 201-300, 301-400, 401-432, and human parts (11 classes). Training leveraged AutoAugment and DropBlock regularization for both the FPN and backbone. While papers suggested RetinaNet could train well without pretrained weights using these augmentations, the author found pretrained ImageNet weights necessary and manually generated custom pretrained models for ResNet101, ResNet152, and ResNet200.\n\n## Data Handling & Validation\nData was converted to TFRecords for TPU compatibility, and validation data was formatted into a COCO JSON file since the competition metric (AP@50) aligned with standard COCO/PASCAL VOC metrics. The author noted significant label noise, manually curating a validation blacklist per class to filter out obvious mislabels (e.g., \"cello\" vs. \"violin\"). A naive baseline on all 443 classes yielded 0.283 on the public leaderboard, but the frequency-based split strategy raised this to 0.48.\n\n## Ensembling & Final Results\nThe author teamed up with a collaborator who provided five pretrained models and a Soft-NMS blending script, pushing the public LB score to 0.54. Additional 5-fold training of one model yielded 0.51 alone and 0.55 in ensemble. The final ensemble was constrained by time and a last-minute TensorFlow bug preventing EfficientNet inference, leaving the team to rely on ResNet-based models. The solution ultimately placed 24th, demonstrating that TPUs are viable for object detection despite their operational friction.",
+  "rank": 24,
+  "competition_flow": "Raw images and noisy labels were converted to TFRecords and COCO JSON, then fed into a TPU-based RetinaNet + NAS-FPN pipeline with frequency-based class splitting, AutoAugment, and DropBlock, followed by Soft-NMS blending and multi-model ensembling to produce the final submission.",
+  "data_reading": [
+    "Converted to TFRecords for TPU input and validation data formatted into a COCO JSON file."
+  ],
+  "data_processing": [
+    "Fixed resolution resizing to accommodate TPU static graph requirements, NHWC to HWCN channel swapping, AutoAugment augmentations, DropBlock regularization, manual label cleaning via class-specific validation blacklists, and frequency-based class splitting for multi-model training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "RetinaNet",
+    "NAS-FPN",
+    "ResNet50",
+    "ResNet101",
+    "ResNet152",
+    "ResNet200",
+    "EfficientNet",
+    "SE-ResNeXt"
+  ],
+  "frameworks_used": [
+    "TensorFlow",
+    "TPUEstimator"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation for one model; frequency-based class splitting across six separate models for the main pipeline; manual per-class validation blacklist for label cleaning.",
+  "ensembling": "The final submission combined multiple models trained on frequency-based class splits using a Soft-NMS blending script, though time constraints and a TensorFlow bug prevented the inclusion of EfficientNet models in the final ensemble.",
+  "insights": [
+    "TPUs offer massive speedups for object detection but require strict static graphs, specific channel layouts, and cloud storage for I/O.",
+    "Splitting highly imbalanced leaf classes by frequency into specialized models significantly improves baseline performance over training on all classes jointly.",
+    "AutoAugment and DropBlock are highly effective regularizers for RetinaNet, though pretrained backbones remain beneficial in practice.",
+    "Label noise in object detection datasets can be mitigated by manually curating per-class validation blacklists to filter obvious misannotations."
+  ],
+  "critical_findings": [
+    "The competition's AP@50 metric behaves identically to standard COCO/PASCAL VOC AP@50 as long as class hierarchies are ignored, allowing direct use of standard object detection tutorials.",
+    "Despite theoretical claims that RetinaNet can train effectively without pretrained weights when combined with AutoAugment and DropBlock, the author found pretrained ImageNet weights strictly necessary for their setup.",
+    "SE-ResNeXt backbones ran too slowly on TPUs, likely due to unhandled channel transposition or unsupported operations like REFLECT padding."
+  ],
+  "what_did_not_work": [
+    "Training a single model on all 443 leaf classes simultaneously resulted in a poor baseline score of 0.283.",
+    "Using SE-ResNeXt backbones proved too slow on TPUs.",
+    "EfficientNet models could not be used in the final ensemble due to a last-minute TensorFlow inference bug.",
+    "Relying on standard TF checkpointing without custom logic caused the loss of intermediate validation checkpoints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/artyompal/tpu_models",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/tensorflow/tensorflow",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/open-images-2019-object-detection/discussion/110941"
+}

@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook provides a comprehensive baseline and exploratory analysis for the Feedback Prize competition, which requires classifying student essay sections as Ineffective, Adequate, or Effective. It demonstrates a complete pipeline from data loading and EDA to training a custom DeBERTa-v3 model and generating predictions. Key takeaways include the effectiveness of passing essay text as a `text_pair` during tokenization, the utility of integrating external BERTopic metadata, and the necessity of multi-sample dropout to prevent rapid overfitting on this small dataset. The author also explores pseudo-labeling from a related 2021 competition, highlighting its potential and pitfalls for data augmentation.",
+  "purpose": "baseline",
+  "competition_flow": "Loads training CSVs and essay text files, merges them with external topic metadata, trains a 4-fold stratified DeBERTa-v3 baseline with pseudo-labeled data augmentation, and averages fold predictions to generate a submission CSV.",
+  "data_reading": [
+    "Training and test metadata are loaded via pandas read_csv, while essay texts are read directly from the filesystem using Python's open() function and Path.iterdir() to verify coverage."
+  ],
+  "data_processing": [
+    "Text is lowercased and concatenated with discourse type and topic name using separator tokens for tokenization.",
+    "Sequences are truncated to 384 tokens and padded dynamically via DataCollatorWithPadding.",
+    "Pseudo-labels from the 2021 competition are filtered by confidence and merged into the training set for augmentation."
+  ],
+  "features_engineering": [
+    "External topic modeling data (BERTopic) merged via essay_id",
+    "discourse_type metadata concatenated into input text",
+    "pseudo-labels from the 2021 competition dataset used as additional training data"
+  ],
+  "models": [
+    "microsoft/deberta-v3-base"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "wandb",
+    "datasets",
+    "bertopic",
+    "nltk"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=4, shuffle=True, random_state=420) stratified by discourse_effectiveness and essay_id",
+  "ensembling": "Averages softmax predictions across 4 folds to generate final submission probabilities.",
+  "insights": [
+    "Passing essay text as a text_pair during tokenization improves performance over direct concatenation.",
+    "Multi-sample dropout effectively combats rapid overfitting on this small dataset.",
+    "External topic modeling data provides useful contextual features for classification.",
+    "The Ineffective class is consistently the hardest to predict across all discourse types."
+  ],
+  "critical_findings": [
+    "The dataset is highly imbalanced, with Evidence discourse type having the highest probability of being marked Ineffective.",
+    "Pseudo-labels from the 2021 competition initially appeared to make results worse, suggesting soft labels or a more accurate source model may be needed.",
+    "Using StratifiedKFold instead of StratifiedGroupKFold yields better leaderboard scores despite risking data leakage across folds."
+  ],
+  "what_did_not_work": [
+    "Naive pseudo-labels from the 2021 competition dataset degraded performance, prompting the author to reduce their quantity and note that soft labels or a better source model would likely help."
+  ],
+  "source_url": "https://www.kaggle.com/code/lextoumbourou/feedback-prize-the-complete-overview",
+  "votes": 366
+}

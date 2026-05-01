@@ -1,0 +1,48 @@
+{
+  "summary": "This notebook acts as a utility script that orchestrates multiple baseline submissions for the Home Credit Risk Model Stability competition. It downloads and executes four external notebooks to generate individual predictions, then trains a lightweight LightGBM model from scratch using memory-optimized Polars preprocessing. Finally, it combines all five submissions via weighted averaging and applies a time-dependent score shift to improve stability metrics. Readers should understand how to aggregate diverse baselines, evaluate model stability over time, and apply simple post-processing tricks to boost competition scores.",
+  "purpose": "ensemble",
+  "competition_flow": "Downloads and executes four external baseline notebooks to generate predictions, trains a custom LightGBM model with memory-efficient Polars preprocessing, combines all five submissions via weighted averaging, and applies a time-based score shift to produce the final submission.",
+  "data_reading": [
+    "Loads parquet files from the competition input directory using Polars (pl.scan_parquet with low_memory=True), with a fallback to local paths.",
+    "Reads the final test CSV for the time-shift trick."
+  ],
+  "data_processing": [
+    "Uses Polars for memory reduction by casting numeric types to smaller ranges based on min/max values.",
+    "Converts specific string columns to dates and categoricals.",
+    "Drops high-cardinality categorical features and datetime columns.",
+    "Replaces infinities with NaNs and converts to pandas for modeling."
+  ],
+  "features_engineering": [],
+  "models": [
+    "LightGBM",
+    "LightGBM/XGBoost/CatBoost ensemble",
+    "AutoGluon"
+  ],
+  "frameworks_used": [
+    "polars",
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn",
+    "papermill",
+    "autogluon",
+    "ray"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5, shuffle=False) grouped by WEEK_NUM",
+  "ensembling": "Weighted average of five submissions (0.4*sub_4 + 0.5*sub_3 + 0.1*(0.95*sub_2 + 0.05*(0.8*sub_0 + 0.2*sub_1))) followed by a time-dependent score shift (SHIFT=0.03) applied to earlier weeks to clip scores and improve stability.",
+  "insights": [
+    "Memory-efficient Polars type casting drastically reduces RAM usage for large tabular datasets.",
+    "Grouping by WEEK_NUM in cross-validation better simulates temporal stability than random splits.",
+    "A simple time-based score shift can improve stability metrics without changing model architecture."
+  ],
+  "critical_findings": [
+    "High-cardinality categorical columns must be dropped to prevent memory overflow and overfitting.",
+    "Temporal leakage is mitigated by using StratifiedGroupKFold with WEEK_NUM as the group variable."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/batprem/home-credit-risk-mode-utility-scripts",
+  "votes": 696
+}

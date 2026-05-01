@@ -1,0 +1,57 @@
+{
+  "summary": "The notebook provides a comprehensive exploratory data analysis of the Google Smartphone Decimeter Challenge dataset, examining both aggregated baseline locations and raw GNSS logs at the phone level. It demonstrates how to clean noisy GNSS measurements, compute derived pseudorange corrections, and aggregate satellite data into a tabular format suitable for machine learning. The author then builds and trains a Keras neural network with skip connections on a TPU to predict the residuals between baseline estimates and ground truth coordinates. Readers should take away practical techniques for handling geospatial time-series data, leveraging derived GNSS features, and implementing residual prediction pipelines for high-accuracy positioning.",
+  "purpose": "baseline",
+  "competition_flow": "Loads baseline location CSVs and GNSS log files, performs EDA and feature engineering on aggregated satellite and location data, trains a 5-fold Keras neural network on a TPU to predict coordinate residuals, and generates a submission file with smoothed predicted locations.",
+  "data_reading": [
+    "Reads baseline_locations_train.csv, baseline_locations_test.csv, and sample_submission.csv using pd.read_csv().",
+    "Parses raw GNSS logs from .txt files using a custom gnss_log_to_dataframes() function that splits sections by headers and converts columns to numeric types.",
+    "Reads ground_truth.csv and *_derived.csv files per phone/collection directory."
+  ],
+  "data_processing": [
+    "Converts millisSinceGpsEpoch to datetime using a 1980 GPS epoch offset.",
+    "Filters raw GNSS data based on 10 quality criteria (e.g., BiasUncertaintyNanos < 100, Cn0DbHz > 20, valid State codes).",
+    "Applies StandardScaler to features and labels, filling missing values with 0.",
+    "Applies Kalman smoothing (simdkalman) to predicted coordinates post-inference."
+  ],
+  "features_engineering": [
+    "Shifts previous latitude/longitude to create lag features (prev_lat, prev_lon).",
+    "Computes correctedPrM from raw pseudorange and correction terms (satClkBiasM, isrbM, ionoDelayM, tropoDelayM).",
+    "Pivots derived satellite data to create per-satellite pseudorange columns (svid_{x}) aggregated by epoch.",
+    "Calculates d_lat and d_lon as target residuals.",
+    "Creates sSinceGpsEpoch (seconds since GPS epoch)."
+  ],
+  "models": [
+    "Neural network with skip connections (4x128 Dense layers with ReLU, BatchNorm, Dropout)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "simdkalman",
+    "matplotlib",
+    "seaborn",
+    "folium",
+    "scipy"
+  ],
+  "loss_functions": [
+    "mean_squared_error"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42)",
+  "ensembling": "Averages predictions from 5 KFold models, then applies Kalman smoothing to the final coordinates before submission.",
+  "insights": [
+    "GNSS chipsets produce significantly noisier measurements than professional receivers, requiring strict quality filtering.",
+    "Aggregating derived satellite pseudorange corrections by epoch and satellite ID creates a stable, model-ready feature set.",
+    "Predicting residuals relative to a baseline estimator is more effective than predicting absolute coordinates directly.",
+    "Kalman smoothing significantly improves the final positioning accuracy after neural network inference."
+  ],
+  "critical_findings": [
+    "There is zero overlap between training and test phone IDs, making phone-level leakage impossible but requiring robust generalization.",
+    "Ground truth labels start exactly 1 second earlier than derived baseline data, causing initial NaN alignment issues that must be handled.",
+    "Multiple signal types per satellite per epoch yield different correctedPrM values, necessitating deduplication or aggregation strategies."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/jeongyoonlee/google-smartphone-decimeter-eda-keras-tpu",
+  "votes": 243
+}

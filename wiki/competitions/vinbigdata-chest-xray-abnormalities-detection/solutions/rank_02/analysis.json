@@ -1,0 +1,54 @@
+{
+  "summary": "The author details their approach to a medical imaging detection competition, focusing on optimizing MMDetection pipelines through a two-stage training strategy. They initially pre-trained on all data and then fine-tuned exclusively on rare radiologist cases combined with synthetic empty images to mitigate classifier bias. Key technical choices included extensive grid search over anchor-free detectors like GFL and Cascade RFP, strategic use of 1024x1024 and 2048x2048 input resolutions, and strict fold management to prevent data leakage. The solution achieved 2nd place by balancing model diversity, targeted data handling, and careful optimization scheduling.",
+  "extensive_summary": "## Grid Search and Model Selection\nThe author conducted an extensive grid search across multiple MMDetection architectures, initially testing ATSS, Cascade_RFP, GFL, RetinaNet, and UniverseNet. Based on validation and leaderboard scores, they narrowed down to four core models: `Cascade_RFP_R50`, `GFL_R101`, `GFL_X101`, and `RetinaNet_X101`.\n\n## Training Tricks and Data Handling\nA significant portion of the pipeline focused on augmentation and training stability. Validation augmentations included `ShiftScaleRotate`, `IAAAffine`, various blurs, `RandomBrightnessContrast`, and additive Gaussian noise. Input resolutions were standardized to 1024x1024, with `GFL_R101` and `GFL_X101` additionally tuned at 2048x2048 to capture small bounding boxes. The author leveraged FP16 mixed precision to boost batch sizes and speed up training, explicitly noting it was incompatible with `Cascade_RFP`. A crucial data strategy involved training with empty images to eliminate the classifier bias, carefully balancing the number of empty samples to match the average class frequency. Optimization was handled via CosineAnnealing with linear warm-up, replacing standard StepLR.\n\n## Two-Step Training Strategy\nBuilding on a prior insight, the author implemented a two-step training regime. The first step involved pre-training on the full dataset for 30 epochs, selecting the best checkpoint based on AP@0.4. The second step exclusively used data from rare radiologists (excluding R8, R9, R10) combined with approximately 50 empty images. To avoid data leakage, the rare and empty images were strictly drawn from the same folds as the first step. Training resumed from the first-step best weights using identical augmentations and optimizer settings, with the initial learning rate proving optimal. Instead of Weighted Box Fusion (WBF), they generated three image versions per sample with corresponding bbox sets, an idea credited to @sergeyzlobin.\n\n## Results and Final Additions\nThe final submission combined 5-fold ensembles of the tuned models. `GFL_X101` with 2-step training on 1024x1024 resolution achieved the strongest private score of 0.255. Late in the competition, `VFNet_X101` was added to the mix, yielding a private score of 0.252. The author emphasizes that careful fold management, targeted rare-class training, and resolution tuning were pivotal to the 2nd place result.",
+  "rank": 2,
+  "competition_flow": "Raw medical imaging data was processed through a two-stage MMDetection pipeline featuring grid-searched anchor-free detectors, FP16 mixed precision, rare-radiologist fine-tuning with synthetic empty images, and 5-fold ensembling to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Albumentations validation augmentations (ShiftScaleRotate, IAIAffine, various blurs, RandomBrightnessContrast, IAAAdditiveGaussianNoise/GaussNoise, HorizontalFlip)",
+    "Input resizing to 1024x1024 and 2048x2048 for specific models",
+    "Synthetic empty image injection to balance class distribution",
+    "ClassBalancedDataset patching with oversample_thr for bbox balancing"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MMDetection",
+    "ATSS",
+    "Cascade_RFP",
+    "GFL",
+    "RetinaNet",
+    "UniverseNet",
+    "Cascade_RFP_R50",
+    "GFL_R101",
+    "GFL_X101",
+    "RetinaNet_X101",
+    "VFNet_X101"
+  ],
+  "frameworks_used": [
+    "MMDetection",
+    "albumentations"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "The final submission combined 5-fold ensembles of multiple tuned MMDetection models, explicitly avoiding Weighted Box Fusion (WBF) in favor of generating multiple image versions with corresponding bounding box sets for inference.",
+  "insights": [
+    "Fine-tuning exclusively on rare radiologist cases significantly improves performance.",
+    "FP16 mixed precision is incompatible with Cascade_RFP and should be avoided for that architecture.",
+    "Using the initial learning rate from the first training step yields the best results during fine-tuning.",
+    "Strict fold management is critical to prevent data leakage between training stages.",
+    "Class imbalance in this domain stems from radiologist distribution rather than sample frequency, making standard balancing samplers ineffective."
+  ],
+  "critical_findings": [
+    "FP16 mixed precision fails with Cascade_RFP, requiring a fallback to standard precision to maintain batch size and speed.",
+    "Standard class-balanced sampling did not improve performance, indicating the imbalance was driven by radiologist distribution rather than bounding box counts.",
+    "Skipping Weighted Box Fusion in favor of generating multiple image versions with corresponding bounding box sets proved more effective for this task."
+  ],
+  "what_did_not_work": [
+    "Using a class-balanced sampler with oversample_thr did not boost performance.",
+    "Applying FP16 mixed precision to Cascade_RFP caused compatibility issues."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/discussion/229740"
+}

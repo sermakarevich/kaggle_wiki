@@ -1,0 +1,52 @@
+{
+  "summary": "The author trained a UNet to generate segmentation masks for sea lions in aerial imagery, using 256x256 patches with scale and rotation augmentations. Instead of relying solely on the masks for counting, they extracted hand-crafted features like output sums at various thresholds and blob counts from 240x240 patches of the predicted masks. These features fed into per-class regressors (an ensemble of sklearn ExtraTrees and XGBoost) to predict the final lion counts. For inference, test images were downscaled to 0.5 scale, and the final submission averaged models selected from both the leaderboard and local validation due to their poor correlation.",
+  "extensive_summary": "## Segmentation Pipeline\nThe core of the solution is a UNet architecture trained to predict segmentation masks for sea lions. The model uses batch normalization and upsampling layers instead of deconvolution. Training data consists of 256x256 patches sampled with scale augmentation (0.8 to 1.6) and rotation. To focus the network on relevant regions, 20% of the training patches are sampled close to a randomly selected sea lion. The network outputs a softmax distribution optimized with log loss.\n\n## Count Prediction Pipeline\nRather than using the raw segmentation masks directly for counting, the author extracts features from the predicted masks. Patches of approximately 240x240 are cropped from the predicted masks, and features are computed per class. These features primarily include the sum of mask outputs at several thresholds, as well as detected and counted blobs. Each class gets its own regressor, implemented as an ensemble of two sklearn ExtraTrees regressors and one XGBoost regressor.\n\n## Inference and Ensembling Strategy\nA key inference trick involved downsampling the test images by a factor of 2 and predicting at a 0.5 scale, a value determined through visual inspection of the test set. The author notes that local validation scores frequently failed to correlate with the public/private leaderboard scores. Consequently, no per-class leaderboard tuning was performed. Instead, the final submission averages predictions from multiple models, carefully selecting those that performed well on both the leaderboard and local validation. Training required 12-24 hours on a single GTX 1070, with prediction taking another 12 hours, plus 3 hours for the count prediction step.",
+  "rank": null,
+  "competition_flow": "Raw aerial images are split into augmented 256x256 patches to train a UNet for segmentation masks, from which 240x240 patches are cropped to extract sum and blob features, fed into per-class regressor ensembles to predict counts, with test images downscaled and final predictions averaged across selected models.",
+  "data_reading": [],
+  "data_processing": [
+    "256x256 training patches with scale (0.8--1.6) and rotation augmentation",
+    "20% probability of sampling patches close to a random sea lion",
+    "Test images downscaled 2x for inference",
+    "240x240 patches extracted from predicted masks for feature computation"
+  ],
+  "features_engineering": [
+    "Sum of mask outputs at several thresholds",
+    "Blob detection and counting from predicted mask patches",
+    "Features computed separately for each class"
+  ],
+  "models": [
+    "UNet",
+    "ExtraTrees regressors",
+    "XGBoost regressor"
+  ],
+  "frameworks_used": [
+    "sklearn",
+    "xgboost"
+  ],
+  "loss_functions": [
+    "log loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averaged predictions from multiple models selected based on both leaderboard and local validation performance.",
+  "insights": [
+    "Visual inspection of test images revealed that downscaling them to 0.5 scale yielded better predictions."
+  ],
+  "critical_findings": [
+    "Local validation scores frequently failed to correlate with leaderboard scores, making leaderboard tuning unreliable."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/lopuhin/kaggle-lions-2017",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lopuhin/kaggle-dstl",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/noaa-fisheries-steller-sea-lion-population-count/discussion/35422"
+}

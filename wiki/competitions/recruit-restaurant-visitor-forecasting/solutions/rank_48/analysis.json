@@ -1,0 +1,58 @@
+{
+  "summary": "The author participated in a time-series forecasting competition with only 7 days remaining, finishing 4th on the public leaderboard and 48th on the private. The core of the approach involved extensive feature engineering on visitor data, generating over 300 lagging and rolling statistics grouped by store and day of the week. A critical technical choice was generating feature sets separately for each of the 39 prediction days to strictly prevent data leakage from future unavailable information. The final submission combined XGBoost and a Neural Network with a 0.7-0.3 weight, though the author notes that missing holiday adjustments likely caused the public-private score gap.",
+  "extensive_summary": "## Approach Overview\nThe author entered the competition with only 7 days left, leveraging a public kernel as a starting point. The primary focus was on feature engineering derived from `air_visit_data.csv`, which contains store IDs, visit dates, and visitor counts. Over 300 features were created, including lagging visitor counts (1-14 days), lagging differences, lagging-difference-delta4, weighted moving averages, and rolling statistics (mean, median, min, max, percentiles, sum, count) over windows of 14, 28, 60, 90, 120, 180, and 364 days. These features were computed separately for each store and each day of the week.\n\n## Critical Technical Insight: Preventing Data Leakage\nA major insight was handling the time gap between training and the leaderboard (LB) period. Instead of creating a single static feature set, the author generated 39 distinct feature sets\u2014one for each day of the 39-day LB period. For predicting day `n`, only historical visitor data up to day `n-1` was used, and reservation data was filtered to ensure `reserve_visit_date - current_date >= n`. This strict temporal alignment prevented data leakage from future information that would be unavailable during inference.\n\n## Modeling & Ensembling\nThe author trained XGBoost, LightGBM, and a Neural Network separately for each of the 39 days. The best single XGBoost model achieved a public LB score of 0.470 and private LB of 0.516, while the NN scored 0.476/0.528. The final submission used a 0.7-0.3 weighted average of the XGBoost and NN predictions. \n\n## Lessons Learned\nThe author notes a significant public-private LB score gap, attributing it partly to limited time and specifically missing the \"golden week\" holiday effect. Applying a holiday adjustment trick later improved the private score to 0.508. The writeup emphasizes that careful temporal feature generation is essential for time-series forecasting competitions to avoid overfitting to the validation set.",
+  "rank": 48,
+  "competition_flow": "Raw CSV visitor and reservation data was processed into over 300 temporal features grouped by store and day of week, strictly split per prediction day to prevent leakage, then fed into separately trained XGBoost, LightGBM, and Neural Network models for each of the 39 LB days before being combined via a 0.7-0.3 weighted average for submission.",
+  "data_reading": [
+    "CSV files (air_visit_data.csv with columns air_store_id, visit_date, visitors; plus reservation data)"
+  ],
+  "data_processing": [
+    "Generated lagging, lagging-difference, lagging-difference-delta4, and weighted moving average features.",
+    "Computed rolling statistics (mean, median, min, max, percentiles 10/30/70/90, sum, count) over 14, 28, 60, 90, 120, 180, and 364-day windows.",
+    "Grouped features by air_store_id and dayOfWeek.",
+    "Generated 39 separate feature sets for the 39-day LB period, filtering reservation data by reserve_visit_date - current_date >= n to avoid future data leakage."
+  ],
+  "features_engineering": [
+    "300+ temporal features from air_visit_data.csv: lagging visitors (1-14), lagging-difference (1-13), lagging-difference-delta4 (1-10), WeightedMovingAverage, and rolling stats (mean/median/min/max/percentiles/sum/count) over multiple windows, grouped by store and day of week."
+  ],
+  "models": [
+    "XGBoost",
+    "LightGBM",
+    "Neural Network"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "lightgbm",
+    "neural network",
+    "h2o"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Used the last 6 weeks of the training set as validation, specifically 39 days starting from March 12, 2017 (Sunday), to closely match the leaderboard period.",
+  "ensembling": "0.7-0.3 weighted average of XGBoost and Neural Network predictions.",
+  "insights": [
+    "Generating feature sets separately for each prediction day is essential to prevent data leakage from unavailable future information.",
+    "Holiday/golden week effects significantly impact forecasting accuracy and should be explicitly modeled."
+  ],
+  "critical_findings": [
+    "Omitting the golden week holiday adjustment caused a substantial drop in the private leaderboard score, highlighting how unmodeled temporal events can break generalization.",
+    "Strict temporal filtering of reservation data (reserve_visit_date - current_date >= n) is critical to avoid overfitting during feature generation."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Holiday adjustment trick kernel",
+      "url": "https://www.kaggle.com/h4211819/holiday-trick"
+    },
+    {
+      "description": "Starting point kernel using neural networks",
+      "url": "https://www.kaggle.com/nitinsurya/surprise-me-2-neural-networks-keras"
+    },
+    {
+      "description": "Discussion thread mentioning the holiday trick",
+      "url": "https://www.kaggle.com/c/recruit-restaurant-visitor-forecasting/discussion/49100"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/recruit-restaurant-visitor-forecasting/discussion/49174"
+}

@@ -1,0 +1,59 @@
+{
+  "summary": "The author achieved 3rd place by ensembling a 3-channel color image model (RGB, YUV, Lab) and a DCT coefficient model using an MLP, followed by holdout stacking with LightGBM. Key technical choices included modifying EfficientNet architectures for DCT inputs (changing stride and dilation), using one-hot and positional encodings for DCT values, and leveraging multiple cycles of Cosine Annealing for training. The pipeline leveraged a stratified validation split and a large holdout set to train the final LightGBM model, demonstrating that combining heterogeneous feature spaces via MLP and t-SNE stacking significantly boosted performance.",
+  "extensive_summary": "## Validation Strategy\nThe author split file names randomly into 80% training and 20% validation, stratifying by quality factor. Despite a high percentage of cover images in the test set, the AUC-based metric was deemed robust enough to ignore class imbalance during validation.\n\n## Color Image Model\nThree separate models were trained on RGB, YUV, and Lab color spaces using `cv2` for loading and conversion. The architecture was EfficientNet-b5 with 4-class classification. Training utilized SGD with Cosine Annealing (4 cycles of 50 epochs each), which outperformed a single cycle of equivalent total epochs. Augmentations included Flip & Rotate90 (8 variants) and CutMix. The author noted that CutMix across different folders with identical filenames degraded accuracy.\n\n## DCT Coefficient Model\nTo differentiate from RGB-based approaches, a network was built to directly process DCT coefficients. Inputs consisted of one-hot encoded DCT values (range -16 to 16, excluding 0) and positional encodings derived from a quantization matrix divided by 50 and a cosine matrix. The model used EfficientNet-b2 with the first stride-2 layer changed to stride-1 and dilation set to 8 for specific Conv2d layers. Training used SGD with Cosine Annealing (1 cycle of 50 epochs) and Flip & Rotate90 augmentations. The author found that adjusting the stride provided a ~0.01 validation gain.\n\n## MLP Ensemble & Holdout Stacking\nBecause the DCT model's outputs differed significantly from the color models and were weaker individually, a simple average was ineffective. Instead, feature maps from all networks were average-pooled, normalized via BatchNorm to align scales, and concatenated into an MLP. To push performance further, the author created a massive holdout set (4.8M examples) and trained a LightGBM model using MLP predictions and t-SNE embeddings of the CNN feature maps as inputs. Hyperparameters were tuned via Optuna's LightGBMTunerCV with an internal 80/20 split per fold.",
+  "rank": 3,
+  "competition_flow": "Images are loaded via cv2 and converted to RGB/YUV/Lab or extracted as DCT coefficients, processed with specific augmentations and encodings, passed through modified EfficientNet-b5/b2 models, combined via an MLP ensemble, and finally stacked with t-SNE features in a LightGBM model trained on a large holdout set to produce the final submission.",
+  "data_reading": [
+    "Images loaded with cv2 and converted to RGB, YUV, and Lab color spaces; DCT coefficients extracted and processed directly."
+  ],
+  "data_processing": [
+    "Augmentations include Flip & Rotate90 (8 variants) and CutMix for color models. DCT inputs use one-hot encoding for values in [-16, -1] U [1, 16] and positional encodings from a quantization matrix / 50 and a cosine matrix. Feature maps are average-pooled and normalized via BatchNorm before MLP input."
+  ],
+  "features_engineering": [
+    "One-hot encoding of DCT coefficient values, positional encoding (quantization matrix / 50 and cosine matrix), t-SNE embeddings of CNN feature maps, and MLP predictions used as LightGBM features."
+  ],
+  "models": [
+    "EfficientNet-b5",
+    "EfficientNet-b2",
+    "MLP",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "cv2",
+    "torch",
+    "optuna",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Random 80/20 split stratified by quality factor; holdout set of 4.8M examples split into 5 folds for LightGBM training.",
+  "ensembling": "Combined feature maps from RGB, YUV, Lab, and DCT models via BatchNorm and an MLP, then stacked MLP predictions with t-SNE features in a LightGBM model trained on a large holdout set.",
+  "insights": [
+    "AUC-based metrics are robust to class imbalance, so no special validation handling was needed for the high cover image ratio.",
+    "Multiple cycles of Cosine Annealing yield larger performance gains than a single cycle of equivalent total epochs.",
+    "MLP ensembling effectively bridges scale and distribution differences between heterogeneous model outputs."
+  ],
+  "critical_findings": [
+    "CutMix applied to data in different folders sharing the same filename degraded accuracy.",
+    "Modifying EfficientNet-b2's first stride from 2 to 1 and setting dilation to 8 provided a measurable ~0.01 validation gain for the DCT model.",
+    "Simple averaging of DCT and color model outputs failed due to scale differences, necessitating BatchNorm and MLP combination."
+  ],
+  "what_did_not_work": [
+    "CutMix with data in different folders sharing the same filename reduced accuracy.",
+    "Simple averaging of the DCT and color model outputs did not work well due to scale differences."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pfnet-research/kaggle-alaska2-3rd-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "RegNet paper",
+      "url": "https://arxiv.org/abs/1905.13214",
+      "arxiv_id": "1905.13214"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/alaska2-image-steganalysis/discussion/168870"
+}

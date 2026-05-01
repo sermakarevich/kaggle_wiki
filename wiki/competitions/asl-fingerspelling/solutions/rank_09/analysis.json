@@ -1,0 +1,50 @@
+{
+  "summary": "The team developed a sequence modeling architecture combining Conv1D and Transformer blocks, trained end-to-end with CTC loss over 500+ epochs using heavy augmentations. They prioritized meeting strict deployment constraints (40MB model size, 5-hour inference limit, TFLite compatibility) over pure accuracy. Key strategies included strategic data augmentation, expanding model capacity by copying weights to new blocks instead of full retraining, and weight averaging across final epochs to boost validation and leaderboard scores.",
+  "extensive_summary": "## Architecture & Training Strategy\nThe solution centers on a custom sequence model composed of six Conv1D/Transformer blocks, trained end-to-end with CTC loss for over 500 epochs. The architecture processes 384 max frames of 320-dimensional input with 8 attention heads per transformer block, deliberately omitting a final MaxPooling layer. Training followed a two-phase approach: initial convergence (~150 epochs) without augmentations at a consistent learning rate, followed by heavy augmentation training until validation plateaued (200-400+ epochs). To maximize capacity without full retraining, the authors expanded the model by copying weights from previous checkpoints into newly added Conv1D/Transformer blocks, allowing rapid convergence while staying within inference limits.\n\n## Data & Preprocessing\nThe pipeline used the official training set as a base, supplemented by external datasets (ChicagoWild/Plus) during fine-tuning. Preprocessing standardized coordinates (x, y, z) for specific keypoints (RHAND, LHAND, LIP, POSE, REYE, LEYE) using per-point mean and standard deviation scaling. A hard limit of 356 frames was enforced; samples exceeding this underwent downsampling by removing frames with missing hands at even intervals, followed by resizing. This downsampling step was eventually integrated into the training pipeline after proving beneficial for inference.\n\n## Deployment Constraints & Postprocessing\nA major focus was satisfying strict competition constraints: a 40MB model size cap, a 5-hour submission inference limit, and full TFLite compatibility. Heavy augmentations (mirror/flip, random resampling/rotation/spatial-temporal masking, temporal cropping, noise, scaling) were critical to prevent overfitting during long training runs. Postprocessing addressed low-signal samples by replacing predictions for videos with fewer than 30 frames and phrases \u22646 characters with a fill word ('+w1- ea-or'). Instead of traditional ensembling, which proved difficult with CTC loss in TFLite, the team relied on model weight averaging across the final few epochs of training runs to improve both CV and LB scores.",
+  "rank": 9,
+  "competition_flow": "Raw keypoint sequences are standardized and downsampled to a fixed frame length, fed into a Conv1D/Transformer sequence model trained with CTC loss, then postprocessed with fill-word substitution and weight-averaged checkpoints to produce TFLite-compatible submissions within strict size and time limits.",
+  "data_reading": [],
+  "data_processing": [
+    "Standard scaling using mean/std per point",
+    "Coordinate extraction (x,y,z) for RHAND, LHAND, LIP, POSE, REYE, LEYE",
+    "Max frame length capped at 356",
+    "Downsampling non-hand frames at even intervals",
+    "Resizing examples exceeding limit post-downsampling",
+    "Heavy augmentations (mirror/flip, random resampling, random rotation, spatial/temporal masking, temporal cropping, noise, scaling)",
+    "External data (ChicagoWild/Plus) for fine-tuning"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Conv1D/Transformer blocks",
+    "EfficientNet",
+    "DebertaV2"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "CTC loss"
+  ],
+  "cv_strategy": "Single holdout validation set (one parquet file)",
+  "ensembling": "Traditional ensembling was abandoned due to TFLite/CTC compatibility issues; instead, the team used model weight averaging across the final few epochs of training runs to improve validation and leaderboard scores, combined with fill-word substitution for low-signal predictions.",
+  "insights": [
+    "Heavy augmentations are critical for training long without overfitting.",
+    "Expanding model capacity by copying weights to new blocks converges faster than full retraining.",
+    "Weight averaging across final training epochs significantly boosts both CV and LB scores.",
+    "Strong CV/LB correlation allows reliable public leaderboard selection over private leaderboard optimization."
+  ],
+  "critical_findings": [
+    "Downsampling frames with missing hands at even intervals improved inference performance and was later added to training.",
+    "Replacing predictions with a fill word for videos with <30 frames and phrases \u22646 characters handled low-signal examples better than model correction.",
+    "Cutmix only functioned effectively when applied across similar phrase types rather than randomly."
+  ],
+  "what_did_not_work": [
+    "Cutmix based on pseudo labels (required recreating tfrecords constantly)",
+    "Traditional ensembling with CTC loss in TFLite",
+    "Beam search",
+    "EfficientNet/Transformer hybrid approach",
+    "DebertaV2 replacement for transformer blocks"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/asl-fingerspelling/discussion/434871"
+}

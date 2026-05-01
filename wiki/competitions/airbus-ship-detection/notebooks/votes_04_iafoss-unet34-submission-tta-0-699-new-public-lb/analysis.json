@@ -1,0 +1,47 @@
+{
+  "summary": "This notebook demonstrates how to evaluate a pre-trained Unet34 segmentation model and generate a competition submission for the Airbus Ship Detection challenge. It details a custom evaluation pipeline that decodes RLE masks, splits connected components into individual ship masks, and computes a competition-specific score. The author implements Test-Time Augmentation (TTA) with geometric transforms to improve prediction quality and handles memory constraints by processing predictions batch-by-batch. A key takeaway is how to properly combine a segmentation model with a separate ship detection model to meet submission requirements while accurately estimating the final public leaderboard score.",
+  "purpose": "inference",
+  "competition_flow": "Loads pre-trained Unet34 weights, applies TTA to validation and test images, decodes RLE masks into individual ship predictions, filters results using a separate ship detection model, and exports a CSV submission file.",
+  "data_reading": [
+    "Reads image filenames via os.listdir.",
+    "Loads segmentation labels from a CSV file indexed by ImageId.",
+    "Parses RLE-encoded pixel strings into binary mask arrays using custom decoding functions."
+  ],
+  "data_processing": [
+    "Custom dataset class resizes images and masks to 768x768.",
+    "Implements TTA transforms (horizontal/vertical flips, rotations, transposes) with inverse decoding for masks.",
+    "Drops images without ships during training/val evaluation.",
+    "Uses connected component labeling (ndimage.label) to split merged masks into individual ship objects."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Unet34 (custom PyTorch implementation with ResNet34 backbone)"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "pytorch",
+    "pandas",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "tqdm",
+    "PIL"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5% holdout validation split",
+  "ensembling": "Averages predictions across multiple geometric transformations (flips, rotations, transposes) during Test-Time Augmentation and combines the segmentation output with a separate ship detection model to filter empty images.",
+  "insights": [
+    "TTA with geometric transforms improves mask quality without retraining.",
+    "Evaluating only on positive images overestimates the competition score; the true expected score depends on the detection model's accuracy and the ratio of empty images.",
+    "Memory constraints on large test sets require custom batched prediction loops instead of framework defaults.",
+    "Mask splitting via connected components is necessary to comply with the competition's requirement of submitting individual masks per ship."
+  ],
+  "critical_findings": [
+    "The competition scoring function heavily penalizes false positives, requiring a custom IoU-threshold matching logic rather than standard pixel-wise metrics.",
+    "There is a notable distribution shift in the fraction of empty images between training data and the public LB test set (~0.52), which impacts score estimation.",
+    "Standard fastai prediction utilities fail on large test sets due to memory limits, necessitating a custom batch-by-batch inference function."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/iafoss/unet34-submission-tta-0-699-new-public-lb",
+  "votes": 622
+}

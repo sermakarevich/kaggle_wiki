@@ -1,0 +1,53 @@
+{
+  "summary": "The author developed a single DenseNet201 model for camera model identification and manipulation detection, leveraging a dual-output fully connected head that feeds manipulation predictions into the main classifier. Key technical choices included using class-aware sampling, encoding relative crop locations to help the network learn lens characteristics, and equalizing test-time probabilities. Despite experimenting with Mixup and custom regularization losses, the author found them ineffective or impractical due to GPU constraints and data misalignment. Ultimately, the solution relied on a single model with extensive test-time augmentation and careful probability calibration rather than complex ensembling.",
+  "extensive_summary": "## Architecture & Model Design\nThe core of the solution is a single DenseNet201 feature extractor using average pooling, followed by two fully connected layers (512 and 256 units) with 0.3 dropout each. The network uses a dual-output head: it predicts both the manipulation type and the main class. The manipulation prediction is fed back into the main FC head to provide auxiliary supervision, under the assumption that knowing the manipulation type will aid the primary classifier.\n\n## Data Handling & Input Encoding\nImages are cropped to 512x512 pixels. To preserve alignment with CFA arrays, random crops are displaced in 2x multiples. A novel input feature is the relative location of the crop with respect to the canonical (vertically oriented) sensor resolution (e.g., center is 0,0; top left is -1,1). This positional encoding is fed directly into the main FC head to help the network learn spatial lens characteristics like focal length and chromatic aberration. The training data combines the Flickr CC dataset with an organization dataset.\n\n## Training Strategy & Loss\nTraining employs class-aware sampling, which the author notes outperformed weighted class weights. The classifier backbone is frozen while fine-tuning the FC layers. The loss function combines cross-entropy for the main class with 0.1 times the cross-entropy for the manipulation prediction. Hardware constraints (2x 1080 Ti, 1x 1070 Ti) limited the ability to test all proposed features.\n\n## Inference & Post-Processing\nTest-time augmentation uses 28 total augmentations, with fewer applied to manipulated images. Instead of standard hard class predictions, the author equalizes test probabilities to smooth the output distribution. \n\n## Failed Experiments & Lessons\nSeveral ideas were attempted but abandoned: Mixup failed because crops at different locations had mismatched manipulations, confusing the dual-output network. An experimental loss function attempting to force a flat target distribution via batch prediction variance regularization was theoretically appealing but lacked time for proper tuning. A complex 6-model ensemble with outlier rejection and distribution equalization introduced a bug and scored lower than the single model. Key takeaways emphasize the critical importance of validation set quality, the utility of adding samples and faux-labels, and the reality that resource constraints often outweigh the benefit of adding excessive features.",
+  "rank": null,
+  "competition_flow": "Raw images from the Flickr CC and organization datasets are cropped to 512x512 with relative location encoding, fed into a single DenseNet201 model with a dual-output FC head, trained with class-aware sampling and a combined cross-entropy loss, and inference uses 28 TTA augmentations with test probability equalization to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "512x512 crop size",
+    "random crops displaced in 2x multiples for CFA alignment",
+    "relative location encoding fed to FC head",
+    "28 TTA augmentations (fewer for manipulated images)",
+    "test probabilities equalization"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet201"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "cross-entropy of class + 0.1 * cross-entropy of manipulation"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The author attempted a 6-model ensemble with outlier rejection and target distribution equalization but introduced a bug that lowered the LB score, so they reverted to a single model submission.",
+  "insights": [
+    "Creating a good validation set is critical.",
+    "Adding extra samples works.",
+    "Faux-labels should have been used.",
+    "Resource constraints limit the ability to test many features.",
+    "Ensembles are highly effective for leaderboard scores.",
+    "PyTorch is faster than Keras."
+  ],
+  "critical_findings": [
+    "Feeding relative crop location to the FC head helped the network learn lens characteristics like focal length and chromatic aberration.",
+    "Mixup failed because random crops had different manipulations, confusing the dual-output network.",
+    "A custom variance-based regularization loss for flat target distribution was theoretically interesting but impractical without proper tuning."
+  ],
+  "what_did_not_work": [
+    "Mixup",
+    "Experimental loss function forcing a flat target distribution via batch prediction variance regularization",
+    "Complex 6-model ensemble with outlier rejection and target distribution equalization"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/antorsae/sp-society-camera-model-identification",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/sp-society-camera-model-identification/discussion/49314"
+}

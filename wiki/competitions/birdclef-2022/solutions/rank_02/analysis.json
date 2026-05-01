@@ -1,0 +1,86 @@
+{
+  "summary": "The author presents two distinct solutions for the BirdCLEF 2022 competition. The first is a custom audio classification pipeline that combines spectrogram extraction with tuned hyperparameters, extensive audio augmentations, CutMix/MixUp, and a combined BCE loss, followed by temporal smoothing during inference. The second, ultimately winning solution leverages the host's pre-trained BirdNET model by aligning its species list with the competition classes and applying post-processing, proving highly efficient and effective despite a notable public-to-private leaderboard drop.",
+  "extensive_summary": "## Solution 1: Custom Audio Pipeline (Private #7/8 Potential)\nThis approach blends elements from a public notebook and the previous year's second-place solution. The pipeline extracts spectrograms using tuned hyperparameters (`n_fft`, `n_mels`, `hop_length`) and applies a rigorous augmentation strategy during training. Train-time augmentations include `Gain`, `GainTransition`, `NoiseInjection`, `GaussianNoise`, `PinkNoise`, `AddGaussianNoise`, `AddGaussianSNR`, `AddBackgroundNoise`, and `Normalize`, wrapped in `OneOf` blocks with specific probabilities. The training also incorporates `CutMix` and `MixUp`. The model is optimized using a combined loss of `BCEWithLogits` and `BCEFocal2WayLoss`. During inference, temporal smoothing is applied: if a bird is detected in the \u00b15s window around the current timestamp, the probabilities are ranked and the top 5 species are added to the current detection. This solution scored approximately 0.79 on the private leaderboard.\n\n## Solution 2: Host's BirdNET Model (Public #1 Private #2)\nDiscovered via a host discussion post linking to the BirdNET project, this solution bypasses custom training entirely. The author identified the host's `BirdNET-Analyzer` repository and compared its checkpoint (`BirdNET_GLOBAL_2K_V2.1_Labels.txt`) against the competition's target classes, finding a 20/21 overlap. By modifying the `species_list.txt` file to match the competition's birds, the author ran inference directly on the pre-trained model. The host explicitly waived the non-commercial license restriction for the competition. This approach required minimal post-processing, ran on CPU in under 2 hours (compared to 8 hours on GPU for the custom model), and achieved the top public/private ranks. The author notes a significant public-to-private score drop (e.g., 0.91 \u2192 0.84), suggesting the model may have been trained on public leaderboard data rather than the private test set.",
+  "rank": 2,
+  "competition_flow": "Raw audio data is converted to spectrograms with tuned hyperparameters, augmented with gain/noise/background noise and CutMix/MixUp, trained with a combined BCE loss, and post-processed with temporal smoothing; alternatively, raw audio is passed through the host's BirdNET model with a modified species list for fast CPU inference and post-processing.",
+  "data_reading": [],
+  "data_processing": [
+    "Gain augmentation",
+    "GainTransition augmentation",
+    "NoiseInjection augmentation",
+    "GaussianNoise augmentation",
+    "PinkNoise augmentation",
+    "AddGaussianNoise augmentation",
+    "AddGaussianSNR augmentation",
+    "AddBackgroundNoise augmentation",
+    "Normalize",
+    "CutMix",
+    "MixUp",
+    "Temporal smoothing (\u00b15s window context aggregation)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "BirdNET_GLOBAL_2K_V2.1",
+    "BirdNET"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCEWithLogits",
+    "BCEFocal2WayLoss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The author notes that an ensemble of their custom model could also reach the gold zone, but the final submission relies on the host's BirdNET model with temporal smoothing post-processing.",
+  "insights": [
+    "Temporal smoothing over \u00b15s windows significantly boosts detection by leveraging adjacent audio context.",
+    "Pre-trained host models can be highly effective if license restrictions are waived and species lists are carefully aligned.",
+    "Large public-to-private leaderboard drops indicate potential distribution shifts or data leakage in the public evaluation."
+  ],
+  "critical_findings": [
+    "Modifying the host's `species_list.txt` to match competition classes revealed a 20/21 class overlap, enabling direct model usage.",
+    "The host's BirdNET model runs on CPU in under 2 hours, drastically outperforming the author's custom GPU pipeline which took 8 hours.",
+    "The significant public-to-private score drop suggests BirdNET was likely trained on public leaderboard data rather than the private test set."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/kahst/BirdNET-Lite",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/kahst/BirdNET-Demo",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/kahst/BirdNET-Analyzer",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public notebook referenced for pipeline inspiration",
+      "url": "https://www.kaggle.com/code/kaerunantoka/birdclef2022-use-2nd-label-f0"
+    },
+    {
+      "description": "Inference kernel for the custom solution",
+      "url": "https://www.kaggle.com/code/leonshangguan/private-7-8-final-of-submission"
+    },
+    {
+      "description": "Inference notebook for the BirdNET solution",
+      "url": "https://www.kaggle.com/code/leonshangguan/birdnet-inference"
+    },
+    {
+      "description": "Modified dataset/repo uploaded to Kaggle",
+      "url": "https://www.kaggle.com/datasets/leonshangguan/birdnet."
+    },
+    {
+      "description": "Host discussion thread revealing the model",
+      "url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/307941"
+    },
+    {
+      "description": "GitHub issue confirming license waiver",
+      "url": "https://github.com/kahst/BirdNET-Analyzer/issues/40"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/326950"
+}

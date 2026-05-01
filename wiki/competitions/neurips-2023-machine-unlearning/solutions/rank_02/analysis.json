@@ -1,0 +1,41 @@
+{
+  "summary": "The author secured 2nd place in a machine unlearning competition by implementing a two-stage training pipeline. The first stage applies a one-epoch forgetting phase that minimizes KL-divergence between model logits and a uniform distribution. The second stage runs an eight-epoch adversarial fine-tuning process using a custom instance-scale self-supervised contrastive learning loss to push forget samples away from retain samples, followed by standard cross-entropy fine-tuning. Key optimizations included a temperature coefficient of 1.15, CosineAnnealingLR scheduling, and leveraging mismatched dataloader steps for implicit ensembling.",
+  "extensive_summary": "## Overview\nThe solution addresses machine unlearning through a structured two-stage training approach designed to erase specific knowledge while preserving general model performance.\n\n### Stage 1: Initial Forgetting\nThe pipeline begins with a single epoch on the forget dataset. The objective is to erase information in the logits space by optimizing the KL-divergence between the model's output logits and a uniform pseudo-label distribution.\n\n### Stage 2: Adversarial Fine-Tuning\nThis stage spans eight epochs and alternates between forget and retain rounds. For the forget round, the author implements an instance-scale self-supervised contrastive learning (SCL) strategy. Instead of standard positive/negative pairs, the method treats all samples in the retain batch as negatives for a given forget sample. The contrastive loss is computed as the mean of `-log(softmax(outputs_forget @ outputs_retain.T / t))`, with a temperature coefficient `t=1.15`. The retain round simply applies standard cross-entropy loss to fine-tune the model on retained data.\n\n### Optimizations & Tricks\n- **Learning Rate Scheduling:** Applying CosineAnnealingLR during the forget rounds significantly boosted public leaderboard scores (from 0.084 to 0.091).\n- **Implicit Ensembling:** The forget and retain dataloaders have different step sizes, causing random shuffles at different checkpoints. The author notes this acts as a beneficial ensembling technique.\n- **Hyperparameter Tuning:** Testing revealed that 8 epochs with a retain batch size of 256 yielded the best results, outperforming attempts to increase epochs via larger batch sizes or learning rates.\n- **Loss Function Selection:** Two contrastive loss formulations were tested. The second formulation (using retain samples as equal-weight positives/negatives) outperformed the first and was selected for the final submission.\n\n### Unexplored Directions\nThe author notes that adding more forget rounds per epoch or replacing the initial KL-divergence stage with contrastive learning were promising but uninvestigated due to time constraints.",
+  "rank": 2,
+  "competition_flow": "Raw images are split into forget and retain sets, passed through a neural network, and trained via a two-stage pipeline combining KL-divergence minimization, custom contrastive learning, and cross-entropy fine-tuning to produce the final unlearned model weights.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "KL-divergence between logits and uniform pseudo label",
+    "instance-scale self-supervised contrastive learning (SCL)",
+    "cross-entropy loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Mismatched step sizes between the forget and retain dataloaders cause random shuffles at different checkpoints, which the author leverages as an implicit ensembling technique.",
+  "insights": [
+    "Applying CosineAnnealingLR during the forget rounds significantly improves unlearning performance.",
+    "Balancing the forget and retain rounds is critical, as eight epochs with a batch size of 256 yields optimal results.",
+    "Instance-scale SCL effectively enforces unlearning by pushing forget samples away from retain samples in feature space."
+  ],
+  "critical_findings": [
+    "Using the entire retain batch as negatives for forget samples in a contrastive setup successfully drives feature-space separation for unlearning.",
+    "Intentionally mismatching dataloader step sizes creates beneficial random shuffles that act as implicit ensembling without extra code."
+  ],
+  "what_did_not_work": [
+    "The first proposed contrastive loss formulation performed worse than the second and was discarded due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Evaluation notebook for understanding competition metrics",
+      "url": "https://www.kaggle.com/competitions/neurips-2023-machine-unlearning/discussion/454949"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/neurips-2023-machine-unlearning/discussion/458721"
+}

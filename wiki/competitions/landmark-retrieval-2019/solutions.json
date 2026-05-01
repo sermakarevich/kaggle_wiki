@@ -1,0 +1,121 @@
+{
+  "overall_summary": "The Landmark2019 competition focused on robust visual recognition and retrieval in a highly noisy, large-scale dataset where training labels contained significant inconsistencies. Winning approaches universally relied on metric learning backbones optimized with cosine-based or triplet losses, combined with rigorous data cleaning, multi-scale feature extraction, and advanced re-ranking techniques like DBA/QE and manifold diffusion. Success heavily depended on aligning training distributions with test data, leveraging spatial verification, and carefully aggregating multi-architecture features rather than relying on novel architectural modifications alone.",
+  "competition_flows": [
+    "Raw images were cleaned via descriptor-space neighbor verification and spatial validation, then used to train metric learning backbones with cosine softmax losses and specific training tricks; inference combined top-k similarity and spatial inliers for recognition, applied reranking for retrieval, and adjusted frequent landmark scores before submission.",
+    "The pipeline clusters test/index data to filter noise and augment training, trains multiple backbone/loss/aggregation combinations, extracts and concatenates the best features via automated search, applies DBA/QE and PCA/Whitening, and finally uses DELF-based graph diffusion for reranking.",
+    "CNN features are extracted using GeM pooling and L2 normalization, augmented with left-right flipping, processed through PCA and whitening, and then matched via nearest neighbor search before distances from multiple architectures are aggregated for the final submission.",
+    "Raw images are passed through multi-scale CNN feature extractors, PCA-whitened, concatenated, and re-ranked via iterative DBA/QE before final ranking is computed using manifold diffusion and submitted.",
+    "Models were trained on the first-stage training dataset, followed by feature extraction and retrieval using PyTorch-based image retrieval libraries and FAISS for nearest-neighbor search during inference.",
+    "Raw images are passed through two separate models (a raw image network and a DELF feature extractor), their outputs are concatenated into a single vector, indexed for retrieval, and refined using query expansion and geometric verification before final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Automated data cleaning using train labels, global descriptors, and spatial verification to filter noisy images",
+    "Aspect-preserving input resizing",
+    "Full-resolution finetuning on the last epoch with frozen batch normalization",
+    "Post-processing confidence score adjustment for landmarks appearing >30 times by multiplying frequency by -1",
+    "Clustering test/index datasets to filter noisy clusters and garbage images",
+    "Injecting virtual class IDs into training data to align with test distribution",
+    "L2-normalizing features before concatenation",
+    "PCA/Whitening (output dimension 1024)",
+    "DELF matching score graph construction",
+    "Feature diffusion",
+    "Left-right flipping augmentation applied to both index and query images",
+    "PCA and whitening applied to extracted features",
+    "Images resized so largest dimension is at most 1024 (900 for ResNet152)",
+    "Multi-scale descriptor extraction at scales 1, 1/sqrt(2), sqrt(2)",
+    "Sum-aggregation of descriptors",
+    "PCA whitening with shrinkage applied to multi-scale descriptors"
+  ],
+  "features_engineering": [
+    "PCA whitening with shrinkage applied to multi-scale descriptors",
+    "Concatenation of 4 model representations jointly PCA-reduced to 4096 dimensions"
+  ],
+  "models": [
+    "FishNet-150",
+    "ResNet-50",
+    "ResNet-101",
+    "ResNet-152",
+    "SEResNet-50",
+    "SEResNet-101",
+    "SEResNeXt-50",
+    "SEResNeXt-101",
+    "EfficientNet",
+    "DELF",
+    "GeM pooling",
+    "RMAC"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "cnnimageretrieval-pytorch",
+    "faiss",
+    "manifold-diffusion"
+  ],
+  "loss_functions": [
+    "ArcFace",
+    "CosFace",
+    "cosine-based softmax losses",
+    "xent+triplet",
+    "npair+angular",
+    "contrastive loss",
+    "triplet loss"
+  ],
+  "cv_strategies": [
+    "Validation was done on Revisited Oxford and Paris datasets."
+  ],
+  "ensembling": [
+    "The authors concatenated L2-normalized features from four distinct model configurations, then applied DBA/QE with 10-nearest neighbors, PCA/Whitening to 1024 dimensions, and DELF-based graph diffusion for final reranking.",
+    "Distances from nearest neighbor searches across multiple architectures are aggregated, with the minimum distance selected for left-right flipped query pairs to construct the final submission.",
+    "Concatenated descriptors from ResNet50-GeM, ResNet101-GeM, ResNet152-GeM, and ResNet101-RMAC, then jointly PCA-reduced to 4096 dimensions, followed by iterative DBA and QE re-ranking with weighted averaging."
+  ],
+  "insights": [
+    "Automated data cleaning using descriptor space neighbors and spatial verification is essential due to the high noise level in the original training set.",
+    "Accumulating top-k similarity in descriptor space combined with spatial inlier counts significantly boosts recognition performance.",
+    "Reranking using combined similarity metrics substantially improves retrieval scores in stage 2.",
+    "Treating frequently occurring landmarks as distractors and penalizing their confidence scores improves recognition accuracy.",
+    "Clustering test/index data and injecting virtual cluster IDs into training effectively biases the model toward the test distribution.",
+    "An automated feature concatenation search on a small validation subset reliably predicts public/private leaderboard performance.",
+    "Using DELF matching scores for graph construction enables effective feature diffusion, whereas simple top-100 reranking yields negligible gains.",
+    "High public leaderboard scores do not necessarily correlate with high private leaderboard scores.",
+    "Triplet loss outperforms contrastive loss when training for longer durations.",
+    "Multi-scale descriptor extraction combined with PCA whitening significantly boosts retrieval performance.",
+    "Iterative DBA/QE and manifold diffusion are highly effective for re-ranking in landmark retrieval tasks.",
+    "Hard negative re-mining each epoch is crucial for effective training.",
+    "Using squared cosine similarity for weighting in DBA/QE improves re-ranking quality.",
+    "Manifold diffusion with conjugate gradient method yields the best final ranking score."
+  ],
+  "critical_findings": [
+    "The original training dataset is too noisy to train networks properly without automated cleaning.",
+    "Advanced search/indexing methods like DBA, alpha-QE, Iterative DELF-QE, Diffusion, and Graph traversal work in stage 1 but fail in stage 2.",
+    "Clustering-based noise filtering and virtual class injection yielded only a ~0.01 mAP increase on stage1.",
+    "DELF reranking of top-100 candidates provided almost no gain (+0.00018 mAP), but using its matching scores for graph diffusion improved mAP by ~0.002.",
+    "EfficientNet was early-stopped due to time constraints, yet still contributed to the final ensemble.",
+    "Hard negative re-mining each epoch is crucial for effective training.",
+    "Using squared cosine similarity for weighting in DBA/QE improves re-ranking quality.",
+    "Manifold diffusion with conjugate gradient method yields the best final ranking score."
+  ],
+  "what_did_not_work": [
+    "AdaCos",
+    "Combination of Multiple Global Descriptors for Image Retrieval",
+    "Label smoothing",
+    "SPoC, MAC, R-MAC, Compact bilinear pooling",
+    "Data Augmentation from AutoAugment paper (imagenet setting)",
+    "Warmup learning rate scheduling",
+    "Under Sampling",
+    "Remove distractor by Places365 indoor/outdoor classification",
+    "Meta classifier",
+    "Gaussian SARE",
+    "Ensemble with features extracted from multi-resolution input images",
+    "Explore-Exploit Graph Traversal (EGT) due to slow implementation",
+    "Detect-to-Retrieve (D2R) where cropped regions from a landmark detector yielded worse results"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st/3rd place solution by Team smlyaka): Automated data cleaning using descriptor space neighbors and spatial verification is essential due to the high noise level in the original training set.",
+    "rank 1 (1st/3rd place solution by Team smlyaka): Treating frequently occurring landmarks as distractors and penalizing their confidence scores improves recognition accuracy.",
+    "rank 8 (8th Place Solution: Clova Vision, NAVER/LINE Corp.): Clustering test/index data and injecting virtual cluster IDs into training effectively biases the model toward the test distribution.",
+    "rank 8 (8th Place Solution: Clova Vision, NAVER/LINE Corp.): An automated feature concatenation search on a small validation subset reliably predicts public/private leaderboard performance.",
+    "rank 8 (8th Place Solution: Clova Vision, NAVER/LINE Corp.): High public leaderboard scores do not necessarily correlate with high private leaderboard scores.",
+    "rank 9 (9th Place Solution: VRG Prague): Triplet loss outperforms contrastive loss when training for longer durations.",
+    "rank 9 (9th Place Solution: VRG Prague): Hard negative re-mining each epoch is crucial for effective training."
+  ]
+}

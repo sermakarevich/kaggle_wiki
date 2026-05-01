@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook demonstrates a feature engineering technique called the \"magic\" feature, which is the frequency count of each value within a variable. By adding this feature, LightGBM can effectively make horizontal splits in value histograms, capturing patterns that standard threshold-based splits miss. The author trains 200 separate LightGBM models (one per variable) and combines their out-of-fold predictions using logistic regression to achieve a high validation AUC. A key takeaway is the importance of excluding synthetic/fake test samples when computing frequency features to prevent leakage. Readers learn how value frequency interacts with tree-based models and why ensembling weak, variable-specific models via logistic regression can outperform naive combination methods.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads Santander transaction data, identifies real vs fake test samples, computes value frequency counts for 200 variables, trains 200 separate LightGBM models with 5-fold CV, and ensembles their predictions using logistic regression to generate a submission.",
+  "data_reading": [
+    "Loads train.csv and test.csv via pd.read_csv with explicit dtypes (float32 for features, uint8 for target, object for ID)",
+    "Drops ID_code from test",
+    "Filters test rows to retain only 'real' samples based on cross-feature uniqueness"
+  ],
+  "data_processing": [
+    "Concatenates training data with real test samples to compute global frequency counts",
+    "Fills missing frequency values in test with 0",
+    "Casts frequency features to uint8 or uint16 based on maximum count",
+    "Samples 200k rows for training",
+    "Manually splits into 5 sequential folds of 40k rows each"
+  ],
+  "features_engineering": [
+    "Frequency count of each value per variable (var_X_FE) computed over combined train and real test data",
+    "Identification and exclusion of synthetic/fake test samples to prevent leakage during frequency calculation"
+  ],
+  "models": [
+    "LightGBM",
+    "Logistic Regression"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "scikit-learn",
+    "statsmodels",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "binary cross-entropy (via LightGBM objective='binary')"
+  ],
+  "cv_strategy": "Manual sequential 5-fold split (40,000 rows per fold on a 200,000-row sampled dataset)",
+  "ensembling": "Fits a logistic regression model on out-of-fold predictions from the 200 LightGBM models to learn optimal coefficients, then applies these coefficients to combine test predictions.",
+  "insights": [
+    "Tree models like LightGBM only make vertical splits in histograms, missing horizontal value-frequency patterns unless explicitly provided as a feature.",
+    "Frequency counts must be computed excluding synthetic test data to avoid leakage that degrades performance.",
+    "Ensembling many weak, variable-specific models via logistic regression yields better results than naive averaging or multiplication."
+  ],
+  "critical_findings": [
+    "Approximately half of the test dataset consists of synthetic/fake samples; including them in frequency count calculations causes data leakage and drops the LB score from ~0.910 to 0.900.",
+    "Using feature_fraction=0.05 with the magic feature prevents the model from selecting it, nullifying its benefit."
+  ],
+  "what_did_not_work": [
+    "Using feature_fraction=0.05 with the magic feature fails to improve CV/LB because the new feature is not selected.",
+    "Simple addition or multiplication of the 200 model predictions yields low AUC.",
+    "Using feature_fraction=1.0 introduces spurious original variable interactions that must be mitigated to reach peak performance."
+  ],
+  "source_url": "https://www.kaggle.com/code/cdeotte/200-magical-models-santander-0-920",
+  "votes": 745
+}

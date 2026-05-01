@@ -1,0 +1,58 @@
+{
+  "summary": "The author achieved 7th place by combining global image retrieval with a local geometric verification pipeline. They fine-tuned SEResNeXt101 and ResNeXt101-32x4d backbones using CosFace and Seesaw losses across two image scales, precomputing embeddings for fast inference. A local re-ranking step using SuperPoint, HRNetv2, and SuperGlue filtered and scored candidate matches based on keypoint inliers, significantly boosting the final score.",
+  "extensive_summary": "## Global Models\nThe solution leverages a two-stage approach starting with global feature retrieval. The team fine-tuned SEResNeXt101 and ResNeXt101-32x4d backbones on a large dataset of 3.2M images spanning 81k classes. The architecture follows a standard CNN + GEM + Linear + BN + CosFace pipeline. Training was split into two stages: 20 epochs at 512x512 resolution, followed by freezing batch normalization layers and fine-tuning for 2 epochs at 736x736. Loss functions included a modified focal smoothing loss for CosFace and the Seesaw loss. Precomputed embeddings for 1.6M training images were stored and filtered during inference for the 100k private test images.\n\n## Local Geometric Matching\nThe local stage refines global predictions through geometric verification. After retrieving top-k candidates, the pipeline uses SuperPoint and an ADE20k-pretrained HRNetv2 to filter keypoints for specific classes (sky, person, flowers, tree). SuperGlue then computes the number of inliers between image pairs, capped at max_num_inliers=200. The local score is calculated using the competition's formula and multiplied by the global score. This post-processing step provided a 4-6% public LB boost, though its marginal gain decreased as global model quality improved. The author notes that evaluating this local step locally is unreliable and warns against over-reliance on the public leaderboard.",
+  "rank": 7,
+  "competition_flow": "Precompute global embeddings from two fine-tuned CNN backbones on 512x512 and 736x736 images, retrieve top-k candidates, apply SuperPoint/HRNetv2/SuperGlue for local geometric inlier scoring, and multiply local and global scores for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Retrained on 3.2M images from 81k classes.",
+    "Two-stage training: 20 epochs at 512x512, then freeze BN and fine-tune for 2 epochs at 736x736.",
+    "Pre-computed 1.6M train embeddings for inference.",
+    "Filtered keypoints by class (sky/person/flowers/tree)."
+  ],
+  "features_engineering": [
+    "Pre-computed 1.6M global embeddings stored as external data and filtered for inference.",
+    "Local geometric inlier counts used as a scoring feature."
+  ],
+  "models": [
+    "SEResNeXt101",
+    "ResNeXt101-32x4d",
+    "HRNetv2",
+    "SuperPoint",
+    "SuperGlue"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Focal smoothing loss",
+    "Seesaw loss",
+    "CosFace"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Geometric mean of similarities from 4 models (2 backbones at 512x512 and 736x736) combined with local re-ranking via SuperPoint/SuperGlue inlier scoring.",
+  "insights": [
+    "Better global models yield diminishing returns from the local re-ranking step.",
+    "Evaluating local geometric matching improvements solely on the public leaderboard is highly unreliable.",
+    "Adding extra training data contributed the largest single boost (3%) compared to loss function changes or resolution increases."
+  ],
+  "critical_findings": [
+    "The local re-ranking boost (4-6% LB) was highly dependent on global model quality, providing less improvement when global models were already strong.",
+    "Retraining SuperPoint and SuperGlue on 200k clean training images failed to improve performance, suggesting pre-trained weights were already optimal."
+  ],
+  "what_did_not_work": [
+    "Retraining SuperPoint and SuperGlue on a subset of 200k clean training images yielded no positive improvement."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/CSAILVision/semantic-segmentation-pytorch",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion link for the retrieval challenge",
+      "url": "https://www.kaggle.com/c/landmark-retrieval-2020/discussion/176151"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2020/discussion/187894"
+}

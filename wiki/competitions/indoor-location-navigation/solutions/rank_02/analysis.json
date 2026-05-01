@@ -1,0 +1,76 @@
+{
+  "summary": "The team secured 2nd place by combining multiple absolute position and delta prediction models, followed by a custom uncertainty-weighted cost minimization and iterative corridor snapping. A key technical choice was constructing a validation set using strict masks derived from test set characteristics, ensuring strong CV-LB correlation. The final score was driven by a discrete optimization process that penalized path deviations using Dijkstra-based distances and employed a greedy chunking strategy over candidate grids.",
+  "extensive_summary": "## Validation Strategy\nThe author emphasized that standard validation schemes failed to correlate with the leaderboard. By analyzing test set conditions, they constructed 7 binary masks (e.g., OPPO brand only, timestamp difference > 60310, non-NaN sensor types) and multiplied them to filter the training set. From the filtered samples, exactly 548 paths were selected as the validation set, which consistently aligned with LB performance.\n\n## Model Ensemble & Post-Processing\nThe pipeline combined 5 absolute position models (Reza's WKNN with euclidean and correlation distances, Jack's floor-level multiclass classifier, Youri's Fingerprinting model, and Mamas's RNN) and 3 delta models (Youri's PDR, Christoffer's LSTM, Mamas's MLP). Delta predictions were weighted averaged, while absolute predictions were ensembled via weighted averaging after applying akio's cost minimization. Uncertainty from the absolute models was incorporated into the cost minimization weights.\n\n## Discrete Optimization\nThe core innovation was a discrete optimization step that snapped predictions to corridor grids. The map was pre-processed by eliminating stores containing grids. The optimization used 6 penalties, with gamma (penalizing unchosen grids) and a Dijkstra-based actual distance penalty proving most critical. Instead of beam search, the author used a greedy algorithm splitting paths into chunks of 7 and evaluating 8 closest grids per prediction. Iterative snap-to-corridor and cost minimization were applied 100 times, yielding the final submission.",
+  "rank": 2,
+  "competition_flow": "Raw sensor data is split into absolute and delta prediction models, ensembled via weighted averages, refined through uncertainty-weighted cost minimization and iterative corridor snapping, and finalized via greedy discrete optimization with Dijkstra-based path penalties.",
+  "data_reading": [],
+  "data_processing": [
+    "Constructed validation masks based on 7 test set conditions (floor type, device brand, timestamp diff, sensor NaN checks) and multiplied them to filter training paths.",
+    "Fixed incorrect maps by automatically eliminating stores containing grids to prevent snap-to-corridor artifacts."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Reza's WKNN model (euclid distance)",
+    "Reza's WKNN model (correlation distance)",
+    "Jack's floor-level multiclass classification model",
+    "Youri's Fingerprinting model",
+    "Mamas's RNN model",
+    "Youri's PDR model",
+    "Christoffer's LSTM",
+    "Mamas's MLP"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Custom mask-based validation set: applied 7 test-derived conditions as binary masks to training data, selected 548 paths, ensuring CV-LB correlation.",
+  "ensembling": "Weighted average of 5 absolute and 3 delta models, followed by uncertainty-weighted akio's cost minimization, iterative snap-to-corridor (100 iterations), and greedy discrete optimization over chunks of 7 paths with 8 candidate grids each.",
+  "insights": [
+    "Constructing a validation set that strictly mirrors test set characteristics is essential for reliable CV-LB correlation.",
+    "Using actual path distance via Dijkstra in optimization penalties significantly outperforms Manhattan distance for indoor navigation.",
+    "Hiding the LB score prevents score leakage and preserves competition integrity for all participants."
+  ],
+  "critical_findings": [
+    "Attempting to use start/end point leakage, raw timestamp leakage, or device leakage degraded or failed to improve scores because the floor and WiFi models were already highly effective.",
+    "Predictions before discrete optimization must lie on corridors, as unselected grids fall back to original predictions during the optimization process.",
+    "The gamma penalty (penalizing unchosen grids) was the most critical parameter in the discrete optimization, enabling strong performance without additional generated waypoints."
+  ],
+  "what_did_not_work": [
+    "Using start/end point leakage, raw timestamp leakage, and device leakage degraded or failed to improve scores."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Teammate Youri's solution details",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/239880"
+    },
+    {
+      "description": "Teammate Reza's solution details",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/240197"
+    },
+    {
+      "description": "Teammate Christoffer's solution details",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/240025"
+    },
+    {
+      "description": "Teammate Jack's solution details",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/240141"
+    },
+    {
+      "description": "Discrete optimization code (author's own)",
+      "url": "https://www.kaggle.com/mamasinkgs/discrete-optimization-in-2nd-place-solution"
+    },
+    {
+      "description": "Akio's cost minimization post-processing reference",
+      "url": "https://www.kaggle.com/saitodevel01/indoor-post-processing-by-cost-minimization"
+    },
+    {
+      "description": "Map fixing thread reference",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/230558"
+    },
+    {
+      "description": "Previous competition discussion reference",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/210113"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/indoor-location-navigation/discussion/240342"
+}

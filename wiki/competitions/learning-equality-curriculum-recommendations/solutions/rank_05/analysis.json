@@ -1,0 +1,64 @@
+{
+  "summary": "The author developed a two-stage retrieval and classification pipeline for a content recommendation task. Stage 1 trained multilingual and English-specific SBERT models using MegaBatchMarginLoss and weighted sampling to generate embeddings for topics and contents. Stage 2 retrieved the top 100 nearest content candidates per topic and engineered approximately 30 distance and text-similarity features. These features were fed into a LightGBM classifier, with final predictions obtained via MinMax-scaled probabilities and majority voting across five models.",
+  "extensive_summary": "## Validation Strategy\nThe author initially experimented with a 7Fold validation scheme designed to mimic the ~9% unseen channels in the test set, but found that a classic 5Fold scheme based on topic IDs yielded better public leaderboard scores due to train/test mixing. Evaluation metrics were computed exclusively on \"non source\" data.\n\n## Stage 1: Embedding Generation\nText inputs were constructed by concatenating metadata fields. Topic inputs combined language, channel, category, level, title, description, breadcrumbs, parent/children descriptions, and cousin/children titles. Content inputs combined language, kind, title, description, and body text. Two SBERT models were trained: `paraphrase-multilingual-mpnet-base-v2` (250 epochs per language) and `all-distilroberta-v1` (English-only, shorter training). The `MegaBatchMarginLoss` was used with batch sizes of 270-310. A `WeightedRandomSampler` oversampled \"non source\" instances (weight 0.65 vs 0.35) because they are harder to predict correctly. While the Lion optimizer provided strong out-of-the-box results, a carefully tuned AdamW ultimately achieved a higher F2 score despite requiring significantly longer training times.\n\n## Stage 2: Feature Engineering & Classification\nFor each topic, the top 100 nearest contents were retrieved in the corresponding language. Approximately 30 features were engineered from the neighbor search, including rank, distance statistics (min, max, std, range, jump, apart, max_change, forward/backward margins, MinMaxScaled distances, cumsum), topic metadata (language, level, title length), title similarity metrics (Jaro score, max/median Jaro, longest common substring length, case variants, max flag), and content null flags. A LightGBM binary classifier was trained on these features using only non-source data.\n\n## Prediction & Ensembling\nPredicted probabilities were MinMax-scaled per topic_id to enable threshold tuning independent of topic distribution. The final submission used majority voting across five models (four fold-specific models and one full-training-set model), where a content was recommended if it appeared in at least 3 out of 5 model outputs.",
+  "rank": 5,
+  "competition_flow": "Constructed composite text inputs for topics and contents, trained SBERT models to generate embeddings, retrieved top-100 nearest neighbors per topic, engineered distance and similarity features, trained a LightGBM classifier, and combined predictions via MinMax-scaled probabilities and majority voting.",
+  "data_reading": [],
+  "data_processing": [
+    "Text inputs constructed by concatenating metadata fields (language, channel, category, level, title, description, breadcrumbs, parent/children titles for topics; language, kind, title, description, text for contents).",
+    "WeightedRandomSampler used to oversample 'non source' data (0.65 weight) versus 'source' data (0.35 weight).",
+    "MinMaxScaling applied to predicted probabilities per topic_id for threshold tuning."
+  ],
+  "features_engineering": [
+    "Rank and distance statistics (min, max, std, range, jump, apart, max_change, forward/backward margins, MinMaxScaled distances, cumsum).",
+    "Topic metadata features (language, level, title length).",
+    "Title similarity metrics (Jaro score, max/median Jaro, longest common substring length, case variants, max flag).",
+    "Content null flags (description and text missing).",
+    "Content-level distance aggregations (min, max, diff)."
+  ],
+  "models": [
+    "paraphrase-multilingual-mpnet-base-v2",
+    "all-distilroberta-v1",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "sbert",
+    "lightgbm",
+    "pytorch"
+  ],
+  "loss_functions": [
+    "MegaBatchMarginLoss"
+  ],
+  "cv_strategy": "5Fold validation scheme based on topic IDs, with evaluation filtered for 'non source' data only.",
+  "ensembling": "Predicted probabilities were MinMax-scaled per topic_id to enable threshold tuning independent of topic id, then combined via majority voting (at least 3 out of 5 models) across fold-specific and full-training-set models.",
+  "insights": [
+    "Oversampling 'non source' data improves model performance because these instances are harder to predict correctly.",
+    "Scaling probabilities per topic allows for a universal threshold that adapts to different topic distributions.",
+    "Majority voting across multiple model variants provides a robust final prediction."
+  ],
+  "critical_findings": [
+    "Switching from a channel-based 7Fold to a topic-based 5Fold improved public LB scores because the train and test sets were mixed.",
+    "The Lion optimizer provided strong out-of-the-box results but ultimately underperformed compared to a carefully tuned AdamW on the final F2 score.",
+    "Training for 250 epochs was computationally prohibitive, preventing full fold coverage before the deadline."
+  ],
+  "what_did_not_work": [
+    "Lion optimizer lost to AdamW on the final F2 score despite strong initial results.",
+    "7Fold validation scheme was abandoned for a topic-based 5Fold after yielding worse public LB performance.",
+    "250-epoch training schedule was too slow to complete all folds before the competition deadline."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Lion",
+      "url": "https://arxiv.org/abs/2302.06675",
+      "arxiv_id": "2302.06675"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Inference code example notebook",
+      "url": "https://www.kaggle.com/code/churkinnikita/lecr-example-0-705-public"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/394827"
+}

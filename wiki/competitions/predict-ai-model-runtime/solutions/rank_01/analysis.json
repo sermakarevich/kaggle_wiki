@@ -1,0 +1,63 @@
+{
+  "summary": "The authors tackled the Google Fast or Slow competition by processing graph-structured AI model configurations to predict runtime. They optimized training efficiency through graph pruning, config deduplication, and feature compression. Key architectural choices included a custom graph neural network with SAGEConv layers, self-channel attention, and cross-config attention, alongside careful feature normalization and padding adjustments. Ensembling multiple models per collection yielded the final leaderboard score.",
+  "extensive_summary": "## Graph Optimization & Data Preparation\nThe authors addressed severe training inefficiencies by implementing graph pruning, which retained only configurable nodes and their direct neighbors, transforming large graphs into disconnected sub-graphs. They also removed duplicated layout configurations to stabilize training and compressed `node_config_feat` into base-7 integers to reduce RAM usage, allowing full in-memory loading and on-the-fly decompression during dataloading. A critical preprocessing step involved changing `node_feat` padding from 0 to -1, resolving axis index ambiguity and enabling a shared embedding matrix for `node_feat[134:]` and `node_config_feat`.\n\n## Feature Engineering & Preprocessing\nFeatures were split and processed differently: `node_feat[:134]` was normalized via `StandardScaler`, while `node_feat[134:]` and `node_config_feat` were mapped to a shared 4-channel learned embedding. `node_opcode` received a separate 16-channel embedding. For tile data, late fusion was used to integrate `config_feat`. During training, 64 or 128 configs were sampled on-the-fly per graph to form batches.\n\n## Network Architecture & Training\nThe model architecture consisted of a linear input projection to 256d, followed by two graph convolution blocks using `SAGEConv`. Each block applied `InstanceNorm`, `SelfChannelAttetion` (inspired by Squeeze-and-Excitation), `CrossConfigAttetion` (batch-plane attention), residual connections, `GELU`, and dropout. Global graph mean pooling aggregated node features before a final linear logit layer. The network was optimized using `PairwiseHingeLoss`. The authors noted that `SAGEConv` outperformed GAT variants because TPU graph connections are inherently meaningful, making edge attention redundant, whereas channel and cross-config attention provided significant gains.\n\n## Inference & Ensembling\nInference leveraged large batch sizes (128) and Test-Time Augmentation (TTA) by generating 10 permutations of configs, averaging predictions, and sorting them back. The final submission used a simple average of 5-10 models per collection to mitigate variance from low test sample counts in certain collections.",
+  "rank": 1,
+  "competition_flow": "Raw graph configuration data is pruned, deduplicated, and compressed; features are split and normalized/embedded; a custom GNN with attention blocks processes the graphs; predictions are generated via TTA and averaged across an ensemble of models per collection.",
+  "data_reading": [
+    "Custom dataloader loading all data into memory with on-the-fly config sampling (64 or 128 per graph) and on-the-fly decompression of node_config_feat."
+  ],
+  "data_processing": [
+    "Graph pruning (retain configurable nodes and neighbors)",
+    "Deduplication of layout configs",
+    "Compression of node_config_feat to base-7 integers",
+    "Padding change from 0 to -1 in node_feat",
+    "StandardScaler on node_feat[:134]",
+    "Learned embedding (4 channels) for node_feat[134:] and node_config_feat",
+    "Separate embedding (16 channels) for node_opcode",
+    "Late fusion for tile config_feat"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Custom GNN with SAGEConv, SelfChannelAttetion, CrossConfigAttetion, Global Mean Pooling"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "PairwiseHingeLoss"
+  ],
+  "cv_strategy": "Used provided train, val, test splits due to strong correlation with the leaderboard.",
+  "ensembling": "Simple average of 5-10 models per collection; TTA applied by generating 10 permutations of configs during inference and averaging predictions after sorting back to original order.",
+  "insights": [
+    "Graph pruning and deduplication drastically reduced VRAM usage and sped up training.",
+    "Changing padding from 0 to -1 resolved ambiguity with valid axis indices and allowed sharing an embedding matrix.",
+    "SAGEConv outperformed GAT variants because TPU graph connections are all meaningful, making edge attention unnecessary.",
+    "Cross-config attention explicitly comparing configs within a batch improved performance over implicit comparison via loss."
+  ],
+  "critical_findings": [
+    "Most layout configuration sets contain significant duplication, which varies in runtime and destabilizes training.",
+    "GAT variants failed because graph attention is unnecessary when all graph connections are meaningful, unlike noisy graphs in other applications.",
+    "Late fusion for tile config_feat was preferred over early fusion."
+  ],
+  "what_did_not_work": [
+    "Training together on both random and default data",
+    "2nd level stacking on top of model's embeddings/predictions",
+    "Pseudo labelling test set",
+    "Finetuning models for specific graphs in test set",
+    "Different ways to sample configs (e.g., annealing runtime spacing)",
+    "Other loss functions",
+    "Gradient accumulation and training with more than one graph at a time"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/thanhhau097/google_fast_or_slow",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public kernel used as a base/fork",
+      "url": "https://www.kaggle.com/code/werus23/tile-xla-end-to-end-train-infer"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/456343"
+}

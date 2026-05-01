@@ -1,0 +1,42 @@
+{
+  "summary": "The authors developed a modified ResNet architecture tailored for cellular image classification, specifically reducing the receptive field to focus on individual cells and their immediate neighbors. They employed ArcFace loss with a carefully tuned gamma parameter to ensure convergence and used a custom Adam optimizer schedule with linear warmup and step decay. A key strategy involved pseudo-labeling high-confidence public leaderboard predictions, which significantly boosted performance without iterative expansion. Post-processing included plate-level embedding centering, multi-site averaging, and label assignment via cosine similarity and LSA to address a known data leak.",
+  "extensive_summary": "## Input and Preprocessing\nThe pipeline processes 6-channel cellular images with per-image standardization (subtracting mean and dividing by standard deviation). Training augmentations include random cropping to 384x384, random flipping, and random rotations in 90-degree increments. Notably, all negative and positive controls, including those from test plates, were incorporated into the training set.\n\n## Model Architecture\nThe core model is a modified ResNet designed to restrict the receptive field, based on the insight that individual cells and their immediate neighbors hold the most discriminative features. Modifications include reducing the number of block chunks (down to 2), increasing 1x1 convolutional blocks, concatenating average pooling outputs from lower and higher blocks, removing the initial max-pooling layer, and replacing the 1x1 shortcut convolution with a 3x3 convolution. The network outputs 1139x4 logits.\n\n## Training Strategy\nTraining utilizes ArcFace loss with parameters `gamma = 0.2, m = 0.4, s = 32`. The gamma parameter was critical for initial convergence. Optimization uses Adam with a custom schedule: linear warmup to 3e-3 over 20 epochs, holding 3e-3 until epoch 60, then decaying to 9e-4, 3e-4, 3e-5, and finally 3e-6 by epoch 120.\n\n## Pseudo-labeling and Post-processing\nAn ensemble of 5 models generated high-confidence predictions (public LB > 0.990). Inconsistent examples were filtered out, and the remaining predictions were used as pseudo-labels to retrain the ensemble, yielding improved scores. Iterative pseudo-label expansion was tested but proved ineffective. Final predictions undergo plate-level embedding centering, averaging across imaging sites, and averaging siRNA embeddings per cell line. Cosine similarity is computed against training center embeddings, and Label Spreading Algorithm (LSA) is applied to resolve a known 277-class data leak.",
+  "rank": 2,
+  "competition_flow": "Raw 6-channel cellular images are standardized and augmented, fed into a modified ResNet trained with ArcFace loss and a custom Adam schedule, then refined via high-confidence pseudo-labeling and post-processed with plate centering, cosine similarity, and LSA for final label assignment.",
+  "data_reading": [],
+  "data_processing": [
+    "6 channel input",
+    "per image standardization (minus the mean and divide by the standard deviation)",
+    "random crop 384x384",
+    "random flip",
+    "random rotation multiple of 90 degrees",
+    "Used all negative and positive controls (including those in the test plates) as part of the training set"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Modified ResNet"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFace loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "An ensemble of 5 models was used for pseudo-labeling and final predictions, with post-processing involving plate-level embedding centering, multi-site averaging, cosine similarity computation, and LSA for label assignment.",
+  "insights": [
+    "Limiting the receptive field size is crucial because individual cells and their immediate neighbors contain the most discriminating information.",
+    "Tuning the gamma parameter in ArcFace loss is critical for model convergence.",
+    "Pseudo-labeling high-confidence predictions improves performance, but iteratively expanding the pseudo-label set does not yield further gains."
+  ],
+  "critical_findings": [
+    "Replacing the 1x1 shortcut convolution with a 3x3 convolution improved training smoothness but only marginally increased final test accuracy.",
+    "Iteratively adding more pseudo-labels (500, 700, 900) failed to improve the public leaderboard score despite initial success with a fixed threshold."
+  ],
+  "what_did_not_work": [
+    "Iteratively adding more pseudo-labels (500, 700, 900 per experiment) did not improve the public LB score.",
+    "Replacing the 1x1 convolution with a 3x3 convolution in the shortcut layer only slightly increased final testing accuracy."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110457"
+}

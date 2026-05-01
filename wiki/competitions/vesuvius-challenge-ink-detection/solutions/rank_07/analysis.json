@@ -1,0 +1,52 @@
+{
+  "summary": "The authors placed 7th by leveraging the nnU-Net framework and designing a custom 3D Encoder 2D Decoder U-Net architecture with Squeeze-and-Excitation (SE) blocks applied along the slice dimension to weight feature maps. They processed medical imaging fragments by selecting 32 slices around intensity midpoints, applying z-scoring and percentile clipping, and splitting data into five folds based on equal foreground area. Training utilized modified nnU-Net augmentations, and the final submission combined weights from two folds trained with different hyperparameters, followed by test-time augmentation and two post-processing strategies that ultimately only benefited the public leaderboard.",
+  "extensive_summary": "## Architecture & Core Design\nThe solution centers on a custom 3D Encoder 2D Decoder U-Net built within the nnU-Net framework. Instead of standard channel-wise SE blocks, the authors applied Squeeze-and-Excitation blocks along the x-dimension (slice dimension) at each skip connection level. This design weights slices in feature space before aggregation, allowing the network to dynamically prioritize informative slices from the 3D input volume. The encoder uses four convolutional stages, while the decoder uses two, mapping features to 2D across all levels.\n\n## Data Processing & Preprocessing\nRaw fragments were preprocessed by calculating intensity distributions to find the midpoint between minimum and maximum values. The authors cropped 32 slices around this central slice, applied z-scoring, and clipped intensities at the 0.5 and 99.5 percentiles to remove outliers. Each fragment was divided into 25 parts containing equal foreground area to create five training folds. This slice selection strategy enabled an extended patch size of 32x512x512.\n\n## Training & Augmentation\nTraining leveraged nnU-Net's out-of-the-box augmentations, modified to include in-plane rotations (y and z axes), scaling, Gaussian noise, Gaussian blur, brightness/contrast adjustments, low-resolution simulation, gamma transformation, and mirroring. Two models were trained with different hyperparameters: one with batch size 2 and weight decay 3e-5, and another with batch size 4 and weight decay 1e-4. Only folds 0 and 2 were selected for the final submission due to a substantial validation gap (~0.1 Dice score) compared to other folds.\n\n## Inference & Post-Processing\nTest-time augmentation applied mirroring across all axes and 90\u00b0 in-plane rotations, yielding eight predictions per patch. Two post-processing approaches were tested: (1) raising the softmax threshold to 0.6 and removing connected components with a 95th percentile softmax value below 0.8, and (2) feeding softmax outputs into an off-the-shelf 2D U-Net (2048x2048 patch, resized to 1024x1024 for inference) to capture finer structural details. Both post-processing methods improved the public test set but failed to translate to the final private leaderboard.",
+  "rank": 7,
+  "competition_flow": "Medical imaging fragments are intensity-normalized and sliced into 32-slice volumes, processed through a custom 3D-encoder/2D-decoder U-Net with slice-weighting SE blocks across five folds, ensembled, augmented at test time, and post-processed before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Cropped fragments into 25 parts with equal foreground area for 5 folds",
+    "Selected 32 slices around intensity midpoint",
+    "Applied z-scoring and clipped intensities at 0.5/99.5 percentiles",
+    "Normalized per fragment",
+    "Train augmentations: in-plane rotation, scaling, Gaussian noise/blur, brightness/contrast, low-res simulation, gamma transform, mirroring",
+    "TTA: mirroring across all axes and 90\u00b0 in-plane rotation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "3D Encoder 2D Decoder U-Net with Squeeze-and-Excitation blocks",
+    "off-the-shelf 2D U-Net"
+  ],
+  "frameworks_used": [
+    "nnU-Net"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation created by dividing each fragment into 25 parts with equal foreground area",
+  "ensembling": "Ensembled weights from fold 0 and fold 2 of two models trained with different batch sizes and weight decays, followed by TTA (8 predictions per patch) and two post-processing strategies (thresholding with connected component filtering, and a 2D U-Net refinement) that only improved the public leaderboard.",
+  "insights": [
+    "Applying Squeeze-and-Excitation blocks along the slice dimension rather than the channel dimension effectively weights slices in feature space for 3D-to-2D mapping.",
+    "Cropping fragments into parts with equal foreground area ensures balanced data distribution across training folds.",
+    "Post-processing techniques that boost public leaderboard scores may not generalize to the private test set."
+  ],
+  "critical_findings": [
+    "A ~0.1 Dice score gap on validation data between folds 0/2 and other folds was used to select the final ensemble, though the author later notes this validation gap was misleading.",
+    "Post-processing strategies (softmax thresholding + connected component analysis, and a 2D U-Net refinement) improved public test scores but slightly decreased or failed to improve the final private score."
+  ],
+  "what_did_not_work": [
+    "Post-processing techniques (thresholding + connected component analysis, and a 2D U-Net refinement) only improved the public test set but did not help the final private leaderboard.",
+    "Relying on a large validation gap (~0.1 Dice) to select folds 0 and 2 for the final ensemble proved misleading."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/MIC-DKFZ/nnUNet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/MIC-DKFZ/OverthINKingSegmenter",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417430"
+}

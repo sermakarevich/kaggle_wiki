@@ -1,0 +1,69 @@
+{
+  "summary": "The author competed solo on a large-scale ad fraud detection task, focusing almost exclusively on LightGBM due to hardware constraints. They prioritized rigorous feature engineering and a carefully constructed validation scheme that mirrored the public and private test distributions to prevent leaderboard overfitting. Key technical moves included exploiting a test data sorting leak, using matrix factorization (truncated SVD and custom libFM) to generate user-app embeddings, and applying weighted target encoding for sparse groups. The final submission averaged logit predictions from six closely tuned models, with the embedding features and validation strategy driving the majority of the performance gain.",
+  "extensive_summary": "## Validation Strategy\nThe author emphasized that a robust validation scheme is critical to avoid overfitting to the public leaderboard. They settled on training on days <= 8 and validating on day 9 across specific hours (4, 5, 9, 10, 13, 14) chosen to match the public and private test data distributions. To guard against overfitting to a single validation set, they used two validation sets simultaneously. For faster feature evaluation, they initially filtered features using only day 9 data (5% of hour 4 for validation, rest for training), later switching to the full day <= 8 training scheme. They also used public LB probing to retain features that improved both local and LB scores, though they acknowledged the risk of overfitting.\n\n## Feature Engineering\nFeatures were computed on the concatenation of train and test_supplement, sorted by click time then original order. The author focused on several families of features: categorical features (app, os, hour of day), user:ip/device/os triplets, and aggregates (count, unique count, delta with previous/next value, time to next click grouped by user, delta with previous app). They introduced \"China days\" (24 periods starting at 4 pm) to compute lag features based on previous day values. Target encoding was normalized using a weighted average with the overall target mean to handle sparse groups. Ratios like clicks per ip and clicks per app were also included.\n\nA major breakthrough came from capturing a test data leak. The author created a \"Not last\" feature and modified the target in the training data by sorting `is_attributed` within groups defined by user, app, and click time, yielding a ~0.0004-0.0005 boost. Additionally, they constructed sparse log click count matrices (ip x app, user x app, os x device x app) and applied matrix factorization. They used truncated SVD from sklearn for the first two matrices and implemented a custom libFM model in Keras for the three-factor matrix, extracting 3-5 latent factors. These embeddings provided a >0.0010 boost and were instrumental in reaching the top 10.\n\n## Model Training & Hyperparameters\nDue to hardware limitations (20-core Xeon, 64GB RAM), the author was forced to limit features to ~48-50, which they found beneficial for model quality. LightGBM was the sole model type. Hyperparameter tuning was minimal due to long experiment times. Key settings included scaling positive samples by ~400, setting an initial score to minimize expected loss under a constant target assumption, and adjusting `min_child_samples` to require at least one positive plus one negative example to avoid overfitting to single positives. They used 31 leaves and a depth of 8.\n\n## Ensembling & Takeaways\nThe final submission averaged the logit predictions of six LightGBM models. The author experimented with restacking (adding validation predictions as second-level features) but abandoned it because it hit the 50-feature limit, caused excessively long runtimes, and lacked sufficient model diversity. The core takeaway is that strict validation matching test distribution, strategic feature selection, and leveraging embeddings/leaks are more impactful than complex ensembling or extensive hyperparameter tuning in this setting.",
+  "rank": null,
+  "competition_flow": "Concatenated train and test_supplement data, engineered categorical, aggregate, lag, ratio, and matrix factorization features, trained LightGBM models with a strict day-based validation scheme, and submitted an ensemble of averaged logit predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Concatenated train and test_supplement datasets sorted by click time then original order",
+    "Stored engineered features in separate feather files for efficient assembly",
+    "Applied target encoding normalization using weighted averages with overall target mean for sparse groups"
+  ],
+  "features_engineering": [
+    "Categorical features (app, os, hour of day)",
+    "China days (24 periods starting at 4 pm) for lag features",
+    "User:ip/device/os triplets",
+    "Aggregates (count, unique count, delta with previous/next value, time to next click grouped by user, delta with previous app)",
+    "Lag features based on previous China days values and weighted target means",
+    "Ratios (clicks per ip, clicks per app)",
+    "Leak-capturing features (Not last flag and modified target sorted by user/app/click time)",
+    "Matrix factorization via truncated SVD (sklearn) and custom libFM in Keras on log click count matrices (ip x app, user x app, os x device x app) with 3-5 latent factors"
+  ],
+  "models": [
+    "LightGBM",
+    "libFM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "keras",
+    "sklearn"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Training on day <= 8, validating on day 9 hours 4, 5, 9, 10, 13, 14; used a two-validation-set approach to prevent overfitting; employed a faster filter using day 9 data (5% hour 4 for validation, rest for training); used public LB probing to retain features that improved both local and LB scores.",
+  "ensembling": "Averaged the logit predictions of 6 LightGBM models; attempted restacking but abandoned it due to feature limits and lack of model diversity.",
+  "insights": [
+    "A robust validation scheme matching test distribution is critical to avoid overfitting to the public leaderboard.",
+    "Hardware constraints forcing strict feature selection can paradoxically improve model quality.",
+    "Matrix factorization embeddings significantly boosted performance and were key to reaching the top 10.",
+    "Persistence pays off, as significant improvements often occur late in the competition regardless of public LB fluctuations."
+  ],
+  "critical_findings": [
+    "The test data was sorted by click time then target value, allowing a ~0.0004-0.0005 score boost by exploiting this leak.",
+    "Target encoding for sparse groups benefits from weighting toward the overall target mean to prevent overfitting.",
+    "Using two validation sets with hours aligned to public/private test data effectively prevented overfitting."
+  ],
+  "what_did_not_work": [
+    "Restacking validation predictions as second-level features hit the 50-feature limit, caused excessively long runtimes, and provided minimal gain due to insufficient model diversity."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link referenced for a feature engineering trick",
+      "url": "https://www.kaggle.com/c/talkingdata-adtracking-fraud-detection/discussion/55677"
+    },
+    {
+      "description": "Discussion link referenced for a parameter suggestion",
+      "url": "https://www.kaggle.com/c/talkingdata-adtracking-fraud-detection/discussion/56105"
+    },
+    {
+      "description": "Discussion link referenced regarding a submission issue",
+      "url": "https://www.kaggle.com/c/talkingdata-adtracking-fraud-detection/discussion/56234"
+    },
+    {
+      "description": "Discussion link referenced for a shared libFM implementation",
+      "url": "https://www.kaggle.com/c/talkingdata-adtracking-fraud-detection/discussion/56497"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/talkingdata-adtracking-fraud-detection/discussion/56283"
+}

@@ -1,0 +1,61 @@
+{
+  "summary": "The author achieved 20th place using a single SE-ResNext50 model trained on 92,740 classes with at least 10 samples each. The pipeline relied on 224x224 rectangular crops, a 1024-neuron bottleneck layer, and SGDR scheduling. A major focus was post-processing the test set by filtering out non-landmarks, portraits, cars, and random objects using pretrained detectors and classifiers. This test set cleaning significantly improved the public leaderboard score, though it slightly degraded the private score, highlighting a distribution shift between the splits.",
+  "extensive_summary": "## Model & Training Configuration\nThe solution centers on a single SE-ResNext50 model trained on a single fold. To handle the massive label space, the author restricted training to 92,740 classes that contained at least 10 samples each. Surprisingly, training on this expanded class count only increased training time by roughly 20% compared to smaller subsets. The architecture incorporates a 1024-neuron bottleneck layer, and training utilizes SGDR (Stochastic Gradient Descent with Warm Restarts) alongside rectangular crops for data augmentation.\n\n## Test Set Cleaning Pipeline\nRecognizing significant noise in the test set, the author implemented a three-stage filtering pipeline before submission:\n1. **Landmark Detection**: A pretrained \"No Landmark Detector\" was used to discard predictions where any of the top-3 outputs were \"not landmark\".\n2. **Object Filtering**: A pretrained Faster R-CNN from TorchVision filtered out images containing too many humans or cars (confidence > 0.5, total area > 0.4), addressing the prevalence of portraits and selfies.\n3. **ImageNet Classifier**: A pretrained ResNet50 classifier was applied to reject random images (e.g., dogs, helicopters, flowers) with a confidence threshold > 0.7.\n\n## Results & Observations\nThe initial model scored 0.128 on the public LB and 0.144 on the private LB. After applying the cleaning pipeline, the public LB score improved to 0.162, while the private LB score slightly worsened to 0.148. This discrepancy led the author to suspect that the public/private split was class-based, resulting in different data distributions between the two splits.",
+  "rank": 20,
+  "competition_flow": "Raw 256x256 images are cropped to 224x224 and filtered for classes with >=10 samples, then passed through a single SE-ResNext50 model; predictions are post-processed by filtering out non-landmarks, portraits, cars, and random objects using pretrained detectors and classifiers before final submission.",
+  "data_reading": [
+    "224x224 crops from 256x256 images"
+  ],
+  "data_processing": [
+    "Trained exclusively on classes with >=10 samples (92740 classes)",
+    "Applied rectangular crops during training",
+    "Filtered test set predictions using a No Landmark detector",
+    "Removed images with too many humans/cars using pretrained Faster R-CNN (confidence >0.5, area >0.4)",
+    "Rejected random objects using pretrained ImageNet ResNet50 classifier (confidence >0.7)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SE-ResNext50",
+    "ResNet50",
+    "Faster R-CNN",
+    "Mask R-CNN",
+    "No Landmark Detector"
+  ],
+  "frameworks_used": [
+    "TorchVision",
+    "Keras"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Single fold",
+  "ensembling": "Single model, single fold with no ensembling; post-processing involved threshold-based filtering of test set predictions using external pretrained models.",
+  "insights": [
+    "Training on 92,740 classes only increased training time by ~20% compared to smaller subsets.",
+    "Rectangular crops and SGDR scheduling were effective training strategies.",
+    "The public/private leaderboard split likely differs in class distribution, as test set cleaning improved public scores but slightly hurt private scores."
+  ],
+  "critical_findings": [
+    "The test set contained substantial noise (portraits, selfies, cars, random objects) that heavily impacted the public leaderboard score.",
+    "Cleaning the test set improved the public LB score but slightly degraded the private LB score, indicating a distribution shift between the public and private splits."
+  ],
+  "what_did_not_work": [
+    "Implementing KNN on top of SE-ResNext50 features worked well locally but performed terribly on the leaderboard, likely due to an undetected bug."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/artyompal/google_landmark_2019",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/pudae/kaggle-humpback",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "No Landmark Detector kernel",
+      "url": "https://www.kaggle.com/rsmits/keras-landmark-or-non-landmark-identification"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2019/discussion/94645"
+}

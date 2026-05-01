@@ -1,0 +1,62 @@
+{
+  "summary": "The team developed a 3rd place solution by blending five distinct object detection models with a custom tracking mechanism. They employed specialized augmentations like background-mix and cut&paste to improve generalization and adapted YOLOv5 to directly optimize the F2 score. A major insight was discovering a systematic discrepancy between training labels and public leaderboard data, where training boxes were consistently ~3px too large, leading them to experiment with higher resolution inference and manual box shrinking to align with the public LB metric.",
+  "extensive_summary": "## Model Architecture & Training\nThe solution blends five object detection models, all trained at a resolution of 1152x2048 using only images with bounding boxes. The team employed a mix of standard augmentations (flips, scale, shift, rotate, brightness, contrast, cutout, cutmix) alongside two custom techniques: background-mix (randomly mixing images with boxes and images without boxes to prevent distortion and generalize to unseen backgrounds) and cut&paste augmentation.\n\n- **CenterNet**: Adapted from the original architecture by substituting the backbone with HRNet (hrnet_w18 and hrnet_w32). The detection task was framed as keypoint estimation, predicting heatmaps for object centers, width, height, and center offsets using x4 downsampled labels (288x512). Trained for 10 epochs.\n- **FasterRCNN & FCOS**: Integrated into a pipeline supporting any timm backbone. NFNet models (eca_nfnet_l1 and dm_nfnet_f0) were chosen for generalizability and ease of training on small batches. FasterRCNN used 4 feature layers with 256 FPN out channels, while FCOS used 3 feature layers with the same FPN configuration. Both trained for 10 epochs.\n- **EfficientDet**: Utilized the efficientdetv2_dt backbone for a balance of complexity and runtime, trained for 20 epochs.\n- **YOLOv5**: Trained yolov5l-6 with rectangular training, adapted to directly optimize the F2 score. Used Adam optimizer for 40 epochs, with inference at training resolution without TTA.\n\n## Blending & Tracking\nPredictions were combined using average WBF blending, which naturally incorporates a voting mechanism to downweight boxes not consistently detected across models. For tracking, the team avoided Kalman filters due to difficulties in estimating width/height and poor performance with improved models. Instead, they used Euclidean distance on center points to establish tracks, retaining low-confidence boxes and boosting their confidence to the maximum confidence within the track. This approach yielded a local improvement of ~0.01. They also explored OpenCV's goodFeaturesToTrack() and calcOpticalFlowPyrLK() for optical flow estimation to predict diver/camera movement, but it only provided a 0.001 gain.\n\n## Label Discrepancy & Public LB Insights\nA major challenge was the gap between CV and Public LB scores. The team discovered that training labels were imprecise and inconsistent, appearing semi-automatic and averaging ~3px too large in all dimensions. Since the evaluation metric uses a strict 0.8 IOU threshold, box size heavily impacts scores. They found that higher resolution inference produced tighter boxes that aligned better with the Public LB, and manually shrinking boxes by fixed pixels also improved LB scores. Manual labeling of a small training subset and fine-tuning further boosted LB performance. Despite these findings, the strategy failed on the Private LB, highlighting a fundamental mismatch between public evaluation and private test data labeling.",
+  "rank": 3,
+  "competition_flow": "Raw video frames are processed through five blended object detection models with custom augmentations and a Euclidean-distance-based tracking system, followed by WBF blending and confidence adjustment to generate final bounding box submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "resize to 1152x2048 for training",
+    "random flips, scale, shift, rotate, brightness, contrast, cutout, cutmix",
+    "background-mix augmentation",
+    "cut&paste augmentation",
+    "rectangular training",
+    "higher resolution inference",
+    "manual pixel adjustment to shrink bounding boxes"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CenterNet",
+    "FasterRCNN",
+    "FCOS",
+    "EfficientDet",
+    "YOLOv5",
+    "HRNet",
+    "NFNet",
+    "EfficientDetv2_dt",
+    "yolov5l-6",
+    "eca_nfnet_l1",
+    "dm_nfnet_f0",
+    "hrnet_w18",
+    "hrnet_w32"
+  ],
+  "frameworks_used": [
+    "timm",
+    "OpenCV"
+  ],
+  "loss_functions": [
+    "F2 score"
+  ],
+  "cv_strategy": "5-folds based on subsequences with periodic checks on video-based splits",
+  "ensembling": "Predictions are combined using average WBF blending to downweight inconsistent boxes, followed by a tracking-based confidence adjustment that boosts low-confidence box scores to the maximum confidence within their respective tracks.",
+  "insights": [
+    "Custom background-mix augmentation prevents box distortion while improving generalization to unseen backgrounds.",
+    "Tracking via Euclidean distance on center points and boosting low-confidence box scores outperforms Kalman filter-based position estimation.",
+    "Higher resolution inference generates tighter bounding boxes that align better with strict IOU-based evaluation metrics.",
+    "Training labels were consistently ~3px too large, causing a significant gap between local CV and public leaderboard scores."
+  ],
+  "critical_findings": [
+    "Inference at higher resolution than training data surprisingly improved public leaderboard scores by producing tighter boxes.",
+    "Manually shrinking bounding boxes by fixed pixels aligned better with the public LB than upscaling, revealing a label discrepancy.",
+    "Training annotations were systematically ~3px too large, causing a misleading correlation between CV and public LB scores.",
+    "The public leaderboard's label distribution differed fundamentally from the private test set, rendering successful public LB strategies ineffective on private data."
+  ],
+  "what_did_not_work": [
+    "Kalman filter-based tracking failed to estimate width/height and performed poorly as models improved.",
+    "OpenCV optical flow estimation for diver/camera movement yielded negligible gains (0.001).",
+    "Strategies that successfully optimized public leaderboard scores (higher resolution inference, manual box shrinking) failed to generalize to the private leaderboard."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/discussion/307707"
+}

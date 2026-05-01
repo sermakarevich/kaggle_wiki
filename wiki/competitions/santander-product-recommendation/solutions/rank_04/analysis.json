@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved 4th place in their first competition by prioritizing data volume and a simple, well-tuned XGBoost model over complex pipelines. Key technical choices included using all available rows, engineering temporal features via exponential weighted averages (EWM) and income ratios, and implementing a custom multi:map objective to approximate LambdaRank without group-based overhead. The author relied exclusively on the public leaderboard due to cross-validation instability and applied a simple post-processing rule for the final submission.",
+  "extensive_summary": "## Data Strategy and Processing\nThe author prioritized data volume over complex preprocessing, scaling usage from 200K rows to 80% and ultimately 100% of the dataset. Missing values were simply assigned -1 to conserve memory. Initial attempts to clean reused user-IDs and historical age/income mismatches were abandoned after they actively degraded performance, highlighting that some data quirks should be left intact. Due to inconsistent cross-validation, the author relied entirely on the public leaderboard for model selection.\n\n## Feature Engineering\nThe core feature set focused on capturing temporal dynamics and economic context. The most prominent features were exponential weighted averages (EWM) of each product's presence per client using alphas of 0.5 and 0.1, chosen to hold temporal meaning while remaining robust to varying data lengths per client. Additional features included income-to-mean-income ratios stratified by city, age group, and join-channel, alongside month and year of the `fecha_dato` to capture distinct trends between 2015 and 2016. Lagged products, lagged categorical data, and categorical change flags were also included.\n\n## Model and Training\nThe final submission utilized XGBoost with a custom `multi:map` objective function. This was designed to approximate LambdaRank with a MAP objective while avoiding the overhead of group-based inputs and one-hot encoding required by XGBoost's native `rank:map`. The interface was modified to accept `row_num*n_classes` labels, allowing the model to mark each row-class pair as positive, negative, or don't-care. The best public-scoring model used 400 estimators, a 0.05 learning rate, and a depth of 6.\n\n## Ensembling and Compute\nPredictions were combined via simple summation across multiple models, yielding moderate public score improvements. A final post-processing step applied a `nomina => nom_pens` rule, assigning the `nomina` score to `nom_pens` when higher. The entire pipeline was executed on a MacBook Pro 15\" with 16GB RAM, supplemented by EC2 X1 instances during the final two weeks.",
+  "rank": 4,
+  "competition_flow": "Raw transactional data was processed using numpy and numba, enriched with temporal and ratio-based features, fed into a custom XGBoost model with a multi:map objective, and combined via simple summation ensembling before applying a nomina => nom_pens post-processing rule for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Scaled data usage from 200K rows to 80% and finally 100% of available rows.",
+    "Assigned -1 to missing values to save space.",
+    "Abandoned cleaning attempts for reused user-IDs and historical age/income mismatches after they hurt the score."
+  ],
+  "features_engineering": [
+    "Exponential weighted average (EWM) of product presence per client (alphas 0.5 and 0.1)",
+    "Income-to-mean-income ratios stratified by city, age group, and join-channel",
+    "Month and year of fecha_dato",
+    "Lagged products",
+    "Lagged categorical data",
+    "Categorical change flags"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "numpy",
+    "numba"
+  ],
+  "loss_functions": [
+    "multi:map (custom LambdaRank with MAP objective)"
+  ],
+  "cv_strategy": "Relied exclusively on the public leaderboard score due to an unreliable cross-validation strategy.",
+  "ensembling": "Combined predictions via simple summation across multiple models, then applied a nomina => nom_pens rule to assign the nomina score to nom_pens when higher.",
+  "insights": [
+    "EWM features effectively capture long-lasting temporal trends while remaining robust to varying data lengths per client.",
+    "Incorporating month and year features successfully allowed the model to distinguish between distinct temporal trends in 2015 versus 2016."
+  ],
+  "critical_findings": [
+    "Attempting to clean reused user-IDs and historical data mismatches (age/income belonging to old clients) actively degraded model performance.",
+    "Public leaderboard consistency was the only reliable metric due to cross-validation instability."
+  ],
+  "what_did_not_work": [
+    "Cleaning reused user-IDs and historical data mismatches (age/income belonging to old clients)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/yoniko/xgboost",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/santander-product-recommendation/discussion/26845"
+}

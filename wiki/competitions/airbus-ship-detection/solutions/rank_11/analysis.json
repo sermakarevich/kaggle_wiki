@@ -1,0 +1,50 @@
+{
+  "summary": "The author tackled a highly imbalanced ship segmentation task by implementing a two-stage pipeline: a preliminary classifier filters out false positives before a segmentation model processes only ship-containing images. To address the difficulty of separating close ships, custom labels were engineered as either full contours or separation lines, with contours ultimately proving more effective for training. The pipeline leverages heavy imgaug augmentations, crop-based training, and a Lovasz loss, followed by watershed post-processing and a simple ensemble of ResNet34 and SE-ResNeXt50 models. A key insight was that while SE-ResNeXt50 achieved higher local validation scores, it overfitted to the public leaderboard, making ResNet34 the more robust choice.",
+  "extensive_summary": "## Data & Label Engineering\nThe primary challenge was severe class imbalance and high variability in image quality and distance. The author filtered the training set to include only images containing ships and engineered two distinct label types: full ship contours and separation lines for close ships. Initially, training relied solely on split masks, but the scarcity of splitting cases degraded performance, leading to a final decision to use only contour labels.\n\n## Model Architecture & Training Strategy\nThe pipeline uses a two-phase approach. First, a simple classifier identifies ship/no-ship images to eliminate false positives (mostly clouds and waves) before segmentation. For segmentation, the author experimented with Resnet34 and se_resnext50 encoders paired with hypercolumn, scSE, and classification-based attention decoders. Training was conducted on 224x224 crops, mixing random crops around ship centers with completely random crops. The optimizer was Adam, and the loss function was Lovasz(elu+1). Training followed a two-step schedule: 30-60 epochs with a reduce-on-plateau scheduler, followed by 10-20 epochs of fine-tuning with a smaller learning rate.\n\n## Validation, Augmentation & Post-processing\nExtensive augmentations were applied via imgaug, including flips, PerspectiveTransform, CropAndPad, Affine transformations, contrast/color adjustments, and various blurs/noise/elastic distortions. Validation was performed on full-size images using a StratifiedKFold split by ship size and close ships. Post-processing utilized the watershed algorithm to split merged labels. Test-time augmentation (TTA) combined the original image with vertical and horizontal flips.\n\n## Ensembling & Key Insights\nThe final submission averaged predictions from three Resnet34-based models and one se_resnext50-based model. A critical finding was that se_resnext50 achieved superior local validation scores but overfitted on the public leaderboard, whereas Resnet34 proved more generalizable. The author notes that heavier encoders like DPN or DenseNet with stronger anti-overfitting augmentations could be promising future directions.",
+  "rank": 11,
+  "competition_flow": "Raw images are first filtered by a ship/no-ship classifier to remove false positives, then segmented using a U-Net-style architecture trained on 224x224 crops with custom contour labels, augmented heavily, validated on full-size images, post-processed with watershed, and finally combined via simple averaging.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered training set to only ship-containing images",
+    "Created custom labels: full ship contours vs. separation lines",
+    "Heavy imgaug augmentations (flips, perspective, affine, contrast/color, blurs, noise, elastic)",
+    "Trained on 224x224 crops (mix of center-anchored and random crops)",
+    "Validated on full-size images",
+    "Post-processed with watershed to split labels",
+    "TTA: original + vflip + hflip"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Resnet34",
+    "se_resnext50",
+    "hypercolumn decoder",
+    "scSE decoder",
+    "classification-based attention decoder"
+  ],
+  "frameworks_used": [
+    "keras",
+    "pytorch",
+    "imgaug"
+  ],
+  "loss_functions": [
+    "Lovasz(elu+1)"
+  ],
+  "cv_strategy": "StratifiedKFold split by ship size and close ships; 9/10 images for training, 1/10 for validation; validation performed on full-size images.",
+  "ensembling": "Simple average of 3 Resnet34-based models and 1 se_resnext50-based model, with TTA applied during inference.",
+  "insights": [
+    "Using a preliminary classifier to filter false positives significantly improved segmentation quality on imbalanced data.",
+    "SE-ResNeXt50 achieved better local validation scores but overfitted on the public leaderboard, making ResNet34 more robust.",
+    "Creating separate contour and split-line labels helped address the challenge of separating close ships."
+  ],
+  "critical_findings": [
+    "The encoder that performed best on local validation (se_resnext50) performed worse on the public leaderboard due to overfitting.",
+    "Using only split masks initially led to poor training due to insufficient examples, so contour labels were prioritized in the final models."
+  ],
+  "what_did_not_work": [
+    "Trying to make post-processed labels 'more rectangle' made the score worse."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/airbus-ship-detection/discussion/71659"
+}

@@ -1,0 +1,79 @@
+{
+  "summary": "The author implemented a two-stage pipeline for character detection and classification: first, a class-agnostic Faster R-CNN with a ResNet-152 backbone predicts bounding boxes, and second, a classification model processes large multi-character crops alongside out-of-fold detection boxes. They applied pseudolabeling on the test set to adapt the model to varying book styles and author handwriting, then trained a second-level LightGBM/XGBoost ensemble on top-3 classification predictions to finalize the submission. Key technical choices included using larger crops for contextual information, freezing early network layers to fit large WSL backbones on consumer GPUs, and preferring SGD with a cosine schedule over Adam for stable convergence.",
+  "extensive_summary": "## Segmentation Stage\nThe pipeline begins with class-agnostic character detection using a Faster R-CNN model with a ResNet-152 backbone trained via torchvision. The model was trained on 512x384 crops and evaluated on full pages during inference. To reduce false positives, the detection pipeline was modified to accept empty crops, and augmentations included scale, hue/saturation/value, and minor color adjustments via Albumentations. The author notes that while mmdetection, COCO pretraining, and TTA could further improve segmentation, the detection stage was already highly accurate (~0.99 F1), making classification the primary bottleneck.\n\n## Classification Stage\nClassification operates on large 512x768 crops containing multiple characters, combined with out-of-fold bounding boxes from the segmentation stage. Instead of single-character crops, the author deliberately used larger crops to preserve contextual information from nearby symbols. The architecture discards `layer4` of the ResNet base, extracts features via `roi_align` from `layer2` and `layer3`, concatenates them, and passes them through a classification head with two fully-connected layers and 0.5 dropout. The best performing backbone was `resnext101_32x8d_wsl`, which required mixed precision training (via Apex), freezing the first convolution and `layer1`, and bucketing target counts to fit on a single 2080Ti. Training heavily favored SGD with momentum and a cosine schedule over Adam, and TTA across 4 scales was applied during inference.\n\n## Pseudolabeling & Second-Level Modeling\nConfident test predictions (top 80% with >99% validation accuracy) were added to the training set to adapt the model to different books and author styles. Models were either fine-tuned for 5 epochs or trained from scratch on this augmented dataset. To finalize predictions, a second-level ensemble of LightGBM and XGBoost was trained on top-3 classification outputs, prediction scores, maximum bounding box overlap, and a `seg_fp` (segmentation false-positive) class. This hierarchical approach successfully corrected segmentation errors and boosted the public LB score to 0.949.\n\n## Key Technical Insights\n- Larger multi-character crops significantly outperformed single-character crops by providing necessary contextual cues.\n- Freezing early layers and using mixed precision are mandatory for training large WSL backbones on consumer hardware.\n- Hyperparameter sensitivity was unusually high; crop dimensions, batch size, and optimizer choice drastically impacted final scores.\n- Pseudolabeling confident test predictions effectively bridges domain gaps between training books and test books without complex writer adaptation pipelines.",
+  "rank": 2,
+  "competition_flow": "Raw pages are split into 5 folds by book, fed into a Faster R-CNN for class-agnostic bounding box detection, then large multi-character crops with out-of-fold detection boxes are passed to a ResNet-based classifier, followed by pseudolabeling on the test set and a second-level LightGBM/XGBoost ensemble to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "512x384 crops for segmentation training, full pages for inference",
+    "512x768 crops extracted from 2500-3000px high images for classification",
+    "Scale, hue/saturation/value, random brightness, contrast, and gamma augmentations via Albumentations",
+    "Pseudolabeling: top 80% most confident test predictions added to training set",
+    "TTA of 4 different scales applied during inference"
+  ],
+  "features_engineering": [
+    "Top-3 class predictions and scores from each classification model",
+    "Maximum overlap with other predicted bounding boxes",
+    "Binary candidate features indicating whether a top-3 class is the true class",
+    "Encoded `seg_fp` (segmentation false-positive) class as -1 to allow the classifier to correct segmentation errors"
+  ],
+  "models": [
+    "Faster R-CNN",
+    "ResNet-152",
+    "ResNet-50",
+    "ResNeXt-101-32x8d-WSL",
+    "LightGBM",
+    "XGBoost",
+    "bi-LSTM",
+    "kNN/metric learning"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "Albumentations",
+    "Apex",
+    "LightGBM",
+    "XGBoost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Dataset split into 5 folds by book, with out-of-fold predictions used for training the classification model and second-level ensemble.",
+  "ensembling": "A blend of ResNet-152 and ResNeXt-101-32x8d-WSL models across all folds was combined with a second-level LightGBM and XGBoost ensemble on top-3 predictions and scores, with TTA of 4 scales applied to classification models.",
+  "insights": [
+    "Using larger crops containing multiple symbols provides better contextual information than isolating single characters.",
+    "Freezing the first convolution and layer1 is necessary to fit large WSL backbones on consumer GPUs without excessive memory usage.",
+    "SGD with momentum and a cosine schedule significantly outperforms Adam for this specific classification task.",
+    "Pseudolabeling confident test predictions effectively adapts the model to varying book styles and author handwriting without complex domain adaptation."
+  ],
+  "critical_findings": [
+    "Architecture, backbone, and learning regime details mattered much more than usual, drastically impacting final scores.",
+    "The classification head required a specific bottleneck (13k -> 1024 -> classes) with two 0.5 dropout layers; adding layers or removing the bottleneck reduced quality.",
+    "Adjusting the `seg_fp` ratio boosted validation scores but failed to improve the public LB, highlighting a validation-public split discrepancy."
+  ],
+  "what_did_not_work": [
+    "A bi-LSTM language model achieved poor log loss (~4.5) compared to the image model (~0.5), providing negligible benefit.",
+    "kNN/metric learning on activations gave only a minor boost but suffered from high inference time and unclear blending mechanics.",
+    "Adding an LSTM on top of the image model to sequence symbols worked worse than standard classification."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/lopuhin/kaggle-kuzushiji-2019",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/facebookresearch/WSL-Images",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/open-mmlab/mmdetection",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Pavel Ostyakov's solution to Cdiscount\u2019s Image Classification Challenge",
+      "url": "https://www.kaggle.com/c/cdiscount-image-classification-challenge/discussion/45733"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/kuzushiji-recognition/discussion/112712"
+}

@@ -1,0 +1,75 @@
+{
+  "summary": "The team achieved 2nd place in a contrail detection competition by prioritizing pixel-level accuracy and mitigating noisy labels through soft label averaging. They customized U-shape segmentation networks with backbones like CoaT, NeXtViT, SAM-B, and EfficientNet v2, incorporating pixel shuffle up-scaling and input up-sampling (\u00d72 to \u00d74) to capture thin contrail boundaries. To handle temporal dynamics, they experimented with LSTM, Transformer, and 1D convolutional temporal mixing on intermediate feature maps, ultimately favoring LSTMs for stability and performance. The final submission combined 8 models with carefully weighted contributions, leveraging both single-frame and multi-frame setups alongside a modified Dice Lovasz loss to stabilize threshold selection.",
+  "extensive_summary": "## Problem & Data Handling\nThe competition required detecting thin contrails in satellite imagery, posing two main challenges: noisy labels and strict pixel-level accuracy requirements. The authors used \u201cash\u201d false color images (12 \u03bcm band, 12-11 \u03bcm diff, 11-8 \u03bcm diff) based on the organizer's publication. Input up-sampling was critical for boundary precision: \u00d72 bi-cubic interpolation for CoaT and NeXtViT, \u00d74 for SAM, and a stride-1 first convolution for EfficientNet. External data (\u201cContrails GOES16 Images May\u201d) was tiled into 256\u00d7256 patches with partial overlap for pseudo-label generation.\n\n## Model Architecture\nThe team explored a U-shape decoder with pixel shuffle up-sampling and factorized FPN, replacing BatchNorm with LayerNorm2d and ReLU with GELU to ensure convergence at low batch sizes. Backbones included CoaT (best single model), NeXtViT, SAM-B, and tf_efficientnetv2_s. CoaT and NeXtViT simultaneously addressed global pixel dependencies and local accuracy, while SAM-B and EfficientNet handled these aspects separately.\n\n## Temporal Mixing\nMulti-frame models provided a ~0.01 improvement. Due to large inter-frame cloud displacements (~10-30 pixels) exacerbated by up-sampling, the authors mixed features at low-resolution scales (res/32, res/16) rather than using early mixing or 3D convolutions. LSTMs (1 layer) and 1D temporal convolutions performed best, while Transformers showed lower performance and instability but were retained for ensemble diversity. Frame selection varied by backbone: first 5 frames for CoaT/NeXtViT, 2nd\u20135th for EfficientNet, and 1 before/after for SAM.\n\n## Training & Loss\nTraining utilized soft labels (averaged across annotators) to address label noise. The loss function combined BCE with a modified Dice Lovasz loss (ReLU replaced with 1+ELU, symmetric formulation, IoU replaced with Dice surrogate) to widen the threshold optimum and reduce leaderboard shakeup. Optimizers included Over9000 (Radam+LAMB+LookAhead) for CoaT/NeXtViT and AdamW for EfficientNet/SAM. Augmentations included ShiftRotateScale, RandomGamma, RandomBrightnessContrast, MotionBlur, and GaussianBlur; flips and 90-degree rotations were explicitly excluded.\n\n## Ensemble & Results\nThe final ensemble combined 8 models (CoaT, NeXtViT, EfficientNet variants, SAM-B) with weights tuned for approximately equal contributions. Pseudo-label pretraining improved single-frame models but reduced diversity, so it was applied cautiously. The best single model (CoaT) achieved 0.7179 private LB, while the ensemble reached 0.72304 private LB.",
+  "rank": 2,
+  "competition_flow": "Raw satellite imagery was processed into \u201cash\u201d false color channels and up-sampled, fed into customized U-shape segmentation models with temporal mixing modules, trained on soft labels with a modified Dice Lovasz loss, and combined via a weighted ensemble of 8 models for final contrail mask predictions.",
+  "data_reading": [
+    "ash false color images (12 \u03bcm band, 12-11 \u03bcm diff, 11-8 \u03bcm diff)"
+  ],
+  "data_processing": [
+    "Input up-sampling (\u00d72 bi-cubic for CoaT/NeXtViT, \u00d74 for SAM, stride-1 conv for EfficientNet)",
+    "256\u00d7256 tiling with partial overlap for external data",
+    "Soft labels (averaged annotator masks)",
+    "Augmentations: ShiftRotateScale, RandomGamma, RandomBrightnessContrast, MotionBlur, GaussianBlur",
+    "Explicit exclusion of flips and 90-degree rotations",
+    "Pseudo-label generation on external data for pretraining"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CoaT",
+    "NeXtViT",
+    "SAM-B",
+    "tf_efficientnetv2_s",
+    "U-Net decoder",
+    "pixel shuffle up-sampling",
+    "factorized FPN",
+    "LSTM",
+    "Transformer",
+    "1D temporal convolutions"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE + dice Lovasz loss (modified with 1+ELU, symmetric formulation, and Dice surrogate instead of IoU)"
+  ],
+  "cv_strategy": "5-6 folds trained on the entire train dataset with different random seeds, evaluated on the provided validation set to avoid overestimation from spatial tile overlaps.",
+  "ensembling": "The final submission combined 8 models with weights tuned to ensure approximately equal contributions from each component, with per-model thresholds selected to maximize cross-validation scores.",
+  "insights": [
+    "Pixel-level accuracy is critical for thin contrails, making input up-sampling and pixel shuffle up-scaling essential.",
+    "Training on soft labels (averaged annotator masks) effectively mitigates label noise without requiring complex noise-robust architectures.",
+    "Temporal mixing at low-resolution feature maps (res/32, res/16) is more effective than early mixing or 3D convolutions due to large inter-frame cloud displacements.",
+    "Using a modified Dice Lovasz loss with a Dice surrogate widens the threshold optimum, stabilizing performance across different threshold selections and reducing leaderboard shakeup."
+  ],
+  "critical_findings": [
+    "Flips and 90-degree rotation augmentations degraded performance because the ground truth masks were shifted by 0.5 pixels, making geometric transformations misalign the labels.",
+    "Pseudo-label pretraining on external data significantly boosted single-frame models but reduced model diversity, negating ensemble gains when applied to multi-frame setups.",
+    "The \"ash\" false color channel configuration outperformed using all bands or expanding with additional bands, likely because it matched the annotators' visual bias during labeling."
+  ],
+  "what_did_not_work": [
+    "3D convolutions and window attention (VideoSwin) for temporal mixing failed due to large cloud displacements (~10-30 pixels) deteriorated by up-sampling.",
+    "Explicit frame registration via optical flow was infeasible due to static Earth surfaces and multi-layer cloud movements.",
+    "Transformer-based temporal mixing yielded slightly lower performance and training instability compared to LSTMs, though it was retained for ensemble diversity.",
+    "Pretraining on unannotated competition frames alongside external data provided no benefit for single-frame model fine-tuning."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/mgrankin/over9000",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/DrHB/2nd-place-contrails",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/TheoViel/kaggle_contrails",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel",
+      "url": "https://www.kaggle.com/code/theoviel/contrails-inference-comb"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/discussion/430491"
+}

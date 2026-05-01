@@ -1,0 +1,53 @@
+{
+  "summary": "The author secured 2nd place by implementing a stacking architecture that combines multiple CNN base models with a secondary CNN and an XGBoost regressor. Rather than modeling label correlations with numerous models as done in previous competitions, they trained nine single CNNs and used their validation predictions as inputs to a dedicated stacking CNN designed to capture inter-model and inter-class dependencies. A fixed prediction threshold of 0.3 was applied across all classes, and the final submission was generated via a simple weighted ensemble of the stacking CNN and XGBoost. This approach effectively leveraged base model diversity and correlation learning without overcomplicating the pipeline.",
+  "extensive_summary": "## Base Model Architecture & Training\nThe solution relies on nine single CNN base models, including DenseNet201, InceptionV3, InceptionResNetV2, ResNet50, NASNet, and Xception. Each base model follows a consistent head structure: `GlobalMaxPooling2D` -> `Dense(2048, activation='relu')` -> `Dropout(0.5)` -> `Dense(2048, activation='relu')` -> `Dropout(0.5)` -> `Dense(NUMBER_OF_CLASSES, activation='sigmoid')`. During training, a comprehensive set of augmentations was applied to mitigate overfitting, including Flip, rotate, AddToHueAndSaturation, GaussianBlur, ContrastNormalization, Sharpen, Emboss, and Crop via the `imgaug` library.\n\n## Stacking Strategy & Correlation Learning\nThe core innovation lies in the stacking mechanism. Instead of building separate models for each of the 228 classes to capture label correlations, the authors concatenated and reshaped the predictions from the nine base models on the validation set into a `[number of models, number of classes]` format. This served as input to a custom stacking CNN with the architecture: `Input(shape=(number of models,number of classes,1))` -> `Conv2D(filters=8, kernel_size=(3, 1))` -> `Conv2D(16, (3, 1))` -> `Conv2D(32, (3, 1))` -> `Conv2D(64, (3, 1))` -> `Flatten()` -> `Dense(1024)` -> `Dense(NUMBER_OF_CLASSES, activation='sigmoid')`. The `(3,1)` kernel window was specifically chosen to learn correlations between the predictions of different base models, while the final Dense layer captures correlations across the 228 output labels.\n\n## Validation, Ensembling & Lessons Learned\nBoth the stacking CNN and an XGBoost model (along with sklearn's MultiOutputRegressor) were trained using 5-fold cross-validation on the validation set. The stacking CNN achieved a public LB score of ~0.714x, while XGBoost reached ~0.703x. The final submission combined these via a simple weighted ensemble, yielding ~0.719x. The authors note that using a fixed threshold of 0.3 for all classes worked well without needing F1 optimization. Crucially, they found that excessive augmentation during inference actually degraded performance, and applying problem transformation techniques via `skmultilearn` was ineffective for this task.",
+  "rank": 2,
+  "competition_flow": "Raw satellite images are processed through nine diverse CNN base models with training augmentations, whose validation predictions are concatenated and fed into a custom stacking CNN and an XGBoost model trained via 5-fold CV, before being combined via a simple weighted ensemble for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Training augmentations: Flip, rotate, AddToHueAndSaturation, GaussianBlur, ContrastNormalization, Sharpen, Emboss, Crop via imgaug",
+    "Testing augmentation: flip only",
+    "Fixed prediction threshold of 0.3 applied across all classes"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet201",
+    "InceptionV3",
+    "InceptionResNetV2",
+    "ResNet50",
+    "NASNet",
+    "Xception",
+    "Stacking CNN",
+    "XGBoost",
+    "MultiOutputRegressor"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "sklearn",
+    "imgaug"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Kfold (k=5) on the validation set",
+  "ensembling": "A simple weighted ensemble of the stacking CNN and XGBoost models produced the final submission.",
+  "insights": [
+    "Correlation between labels is crucial, but it can be effectively captured by a single stacking CNN rather than training many models per class.",
+    "Using a (3,1) kernel window in the stacking CNN allows it to learn correlations between base model predictions, while the final Dense layer captures correlations across the 228 output classes."
+  ],
+  "critical_findings": [
+    "Excessive augmentation during testing time negatively impacts the final score.",
+    "Applying problem transformation techniques via skmultilearn yielded poor results for this specific multi-label setup."
+  ],
+  "what_did_not_work": [
+    "Too much augmentation on testing time reduces our score.",
+    "Problem Transformation, Adapted Algorithm supported by skmultilearn give poor result in this competition."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/aleju/imgaug",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/imaterialist-challenge-fashion-2018/discussion/57934"
+}

@@ -1,0 +1,65 @@
+{
+  "overall_summary": "This Jane Street market prediction competition required forecasting multi-label trading actions from highly volatile financial time-series data under strict inference constraints. Winning approaches predominantly blended deep learning architectures (such as supervised autoencoders and mixture density networks) with tree-based models like XGBoost, emphasizing purged time-series cross-validation to prevent data leakage. Key success factors included forward-filling missing values, weighting samples by absolute response magnitude, and engineering robust drift parameters or thresholding rules to maximize utility while avoiding overfitting.",
+  "competition_flows": [
+    "Raw time-series data is cleaned via forward-filling and temporal filtering, targets are converted to multi-label actions with absolute-mean sample weights, features are augmented via a jointly trained supervised autoencoder, and predictions are blended with XGBoost for the final submission.",
+    "The pipeline involves forward-filling missing values, training sequential or tree-based models (XGBoost, Transformer, NN) using purged time-series CV, optimizing inference speed via fast utility scoring and FFill functions, and tuning decision thresholds on validation predictions before submission.",
+    "Raw response data is used to fit GBM parameters via MLE in PyTorch, which are then combined with 130 input features to train a Mixture Density Network predicting a multivariate normal distribution, with final decisions made by thresholding the predicted mean vector."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Remove first 85 days for training since they have different feature variance",
+    "Forward-fill the missing values",
+    "Transfer all resp targets (resp, resp_1, resp_2, resp_3, resp_4) to action for multi-label classification",
+    "Use the mean of the absolute values of all resp targets as sample weights for training so that the model can focus on capturing samples with large absolute resp",
+    "Forward-filling (FFill) for NaN values (first NaN filled with zeros, later NaNs filled with latest valid value)",
+    "Optimized fast Fillna function for inference speed"
+  ],
+  "features_engineering": [
+    "Use autoencoder to create new features, concatenating with the original features as the input to the downstream MLP model",
+    "drift parameter derived via MLE on resp_1 to resp_4 under a Geometric Brownian Motion assumption",
+    "expected return calculated from fitted drift and horizons",
+    "probability that resp is greater than 0 computed using error function"
+  ],
+  "models": [
+    "Supervised Autoencoder MLP",
+    "MLP",
+    "XGBoost",
+    "Transformer",
+    "Neural Network",
+    "Deep Q-Network (DQN)",
+    "RNNs",
+    "Mixture Density Network",
+    "feed-forward neural network"
+  ],
+  "frameworks_used": [
+    "Hyperopt",
+    "PyTorch",
+    "SciPy",
+    "NumPy"
+  ],
+  "loss_functions": [
+    "BCE Loss",
+    "Negative Log Likelihood"
+  ],
+  "cv_strategies": [
+    "5-fold 31-gap purged group time-series split",
+    "Purged Time Series Group KFold cross-validation; explicitly warns against GroupCV due to time leakage.",
+    "k-fold purged cross validation"
+  ],
+  "ensembling": [
+    "The final submission blends the supervised autoencoder MLP with teammates' XGBoost models, while predictions across three random seeds per fold are averaged to reduce variance.",
+    "Seed blending was attempted.",
+    "Models from different CV folds were ensembled; final predictions used a simple threshold on the MDN's mean output vector (trade if positive, hold if negative) rather than Monte Carlo sampling."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (Yirun's Solution (1st place): Training Supervised Autoencoder with MLP): Pre-training the supervised autoencoder on the full dataset before cross-validation introduces label leakage that overfits the validation set, necessitating joint training within each fold.",
+    "rank 1 (Yirun's Solution (1st place): Training Supervised Autoencoder with MLP): Using the mean of the absolute values of all resp targets as sample weights effectively forces the model to focus on samples with large absolute responses.",
+    "rank null (Summary of My Experiments): Standard GroupCV is dangerous for time-series data because it incurs time leakage, breaking CV-LB correlation.",
+    "rank null (Summary of My Experiments): Fast utility score and Fillna functions are critical for meeting inference time constraints and enabling effective threshold tuning.",
+    "rank 10 (10th Place Solution: Geometric Brownian Motion and Mixture Density Networks): MDN training is highly prone to NaNs due to matrix inversions, requiring precise dropout calibration.",
+    "rank 10 (10th Place Solution: Geometric Brownian Motion and Mixture Density Networks): Monte Carlo simulation from the fitted GBM process performed worse than a simple mean-thresholding strategy."
+  ]
+}

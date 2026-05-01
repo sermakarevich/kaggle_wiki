@@ -1,0 +1,90 @@
+{
+  "summary": "The team achieved 2nd place by focusing on rigorous feature engineering and selection rather than complex modeling. They joined train and test data, applied custom noise removal, and brute-forced over 7,000 features including aggregations, lags, ratios, and temporal normalization tricks. After multi-stage feature selection reduced the set to ~2,500 features, they trained DART LightGBM models with a high min_data_in_leaf to align CV with LB. Final submissions used a power rank blend with specialized handling for clients with few statements, while explicitly avoiding stacking, massive blending, and focal loss which degraded performance.",
+  "extensive_summary": "## Infrastructure and Preprocessing\nThe team prioritized unified infrastructure and data stability over speed. They joined train and test sets to prevent leakage, removed noise using a custom \"isle\" identification algorithm, unified customer IDs, and created an internal subset feature based on the last statement month. Columns were separated by type to minimize memory usage, and a unified kfold/holdout split was established early to align all experiments.\n\n## Feature Engineering and Selection\nFeature engineering was driven by brute-force exploration, yielding ~7,000 features. They applied standard aggregations (last, mean, std, median, min, max, nunique), diffs, ratios, lags (1,2,3,6,11), and special transforms (ewm, count_month_enc, monotonic_increase, diff_mean, major_class, normalization, top/bottom outlier). PCA and horizontal combinations were also tested. A key innovation was a temporal normalization trick: computing mean/std by dt_month and subset, removing the last statement per client to avoid leakage, and merging labels to effectively double training rows. Feature selection involved five stages: dropping zero-importance features, stepped hierarchical permutation importance, stepped permutation importance, forward feature selection (>0.0003 threshold), and time-series CV for doubtful features, ultimately retaining ~2,500 features.\n\n## Modeling and Ensembling\nThe core models were DART LightGBM, GBDT LightGBM, and Catboost. The best single model used DART with cross_entropy objective, AUC metric, subsample 0.8, learning_rate 0.01, num_leaves 64, min_data_in_leaf 2048, feature_fraction 0.2, feature_fraction_bynode 0.3, and 17,001 estimators. The high min_data_in_leaf was critical for aligning CV with LB. For clients with <=2 statements, a separate 300-feature model was used, with predictions resorted within their initial ranking group to preserve the final ranking. The final submission was a power (2) rank blend of the three model types. Training on all data without folds and stopping 1,000 rounds past CV also proved effective.\n\n## Lessons Learned\nComplex models, stacking, massive blending, focal loss, neural networks, pseudo-labeling, and clusterization all failed to improve the score. Manual tuning outperformed automated methods like Optuna. The team emphasized that simple models with carefully selected features and high regularization often outperform complex architectures in this specific tabular domain.",
+  "rank": 2,
+  "competition_flow": "Raw data was joined train/test, cleaned with custom noise removal, expanded via brute-force feature engineering (~7k features), reduced to ~2.5k features through multi-stage permutation and forward selection, trained on DART LightGBM with a temporal normalization trick, and submitted via a power rank blend with client-statement-specific post-processing.",
+  "data_reading": [],
+  "data_processing": [
+    "Joined train and test to prevent leakage",
+    "Removed noise via a custom \"isle\" identification algorithm",
+    "Unified customer IDs",
+    "Created an internal subset feature based on the last statement month",
+    "Established a unified kfold/holdout split",
+    "Separated columns by type to minimize memory usage",
+    "Applied temporal normalization by computing mean/std by dt_month and subset, removing the last statement per client to avoid leakage while effectively doubling training rows"
+  ],
+  "features_engineering": [
+    "Brute-force aggregations (last, mean, std, median, min, max, nunique)",
+    "Diffs, ratios, and lags (1,2,3,6,11)",
+    "Special transforms (ewm, count_month_enc, monotonic_increase, diff_mean, major_class, normalization, top/bottom outlier)",
+    "PCA (horizontal/vertical) and horizontal combinations",
+    "Temporal normalization features",
+    "Final subset contained ~2,500 features"
+  ],
+  "models": [
+    "DART LightGBM",
+    "GBDT LightGBM",
+    "Catboost"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "catboost"
+  ],
+  "loss_functions": [
+    "cross_entropy"
+  ],
+  "cv_strategy": "Standard 5-fold CV split by client ID with a unified presplit to align team members, plus a 20% holdout group for blending tests. Time-series CV was used for doubtful features (train on first 6 months, validate on last 6).",
+  "ensembling": "Power (2) rank blend of DART LightGBM, GBDT LightGBM, and Catboost models, with a separate 300-feature model exclusively for clients with <=2 statements whose predictions were resorted within their initial ranking group to preserve the final ranking.",
+  "insights": [
+    "High min_data_in_leaf was critical for aligning CV with LB.",
+    "Temporal normalization with a shifted target effectively handled data drift and improved generalization.",
+    "Simple models with fewer features often outperformed complex ones in this competition.",
+    "Brute-forcing feature engineering and selection was necessary due to overlapping feature importance."
+  ],
+  "critical_findings": [
+    "The temporal normalization trick (removing the last statement per client, applying the same transformation, and merging labels) effectively doubled training data and improved generalization to unknown future data.",
+    "Clients with very few statements did not benefit from the full 2k+ feature set, requiring a separate specialized model.",
+    "Stacking and massive blending consistently degraded the public leaderboard score despite working well on local holdout sets."
+  ],
+  "what_did_not_work": [
+    "Stacking by any method",
+    "Massive blending of different models/types",
+    "Focal loss",
+    "Neural networks",
+    "Pseudo-labeling",
+    "Clusterization",
+    "Feature pairs/triples combinations",
+    "NaN filling",
+    "Removing absolute values to keep only diffs/ratios",
+    "Using Optuna for tuning"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Noise removal discussion",
+      "url": "https://www.kaggle.com/competitions/amex-default-prediction/discussion/328514"
+    },
+    {
+      "description": "Noise removal discussion",
+      "url": "https://www.kaggle.com/competitions/amex-default-prediction/discussion/327649"
+    },
+    {
+      "description": "Noise removal discussion",
+      "url": "https://www.kaggle.com/competitions/amex-default-prediction/discussion/327651"
+    },
+    {
+      "description": "Data distribution/NaN analysis",
+      "url": "https://www.kaggle.com/competitions/amex-default-prediction/discussion/327926"
+    },
+    {
+      "description": "Adversarial validation example",
+      "url": "https://www.kaggle.com/code/carlmcbrideellis/what-is-adversarial-validation/notebook"
+    },
+    {
+      "description": "Metric implementations",
+      "url": "https://www.kaggle.com/code/rohanrao/amex-competition-metric-implementations"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/amex-default-prediction/discussion/347637"
+}

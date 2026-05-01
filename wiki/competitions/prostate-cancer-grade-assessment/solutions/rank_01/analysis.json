@@ -1,0 +1,57 @@
+{
+  "summary": "The author achieved 1st place in the PANDA competition by implementing a straightforward label-denoising pipeline to address noisy ground truth labels. The core technique involved training initial k-fold models, predicting hold-out sets, and filtering out training samples where the absolute difference between the ground truth ISUP grade and the model's prediction exceeded a threshold. This cleaned dataset was then used to retrain models, with thresholds dynamically adjusted per ISUP grade and data provider. The final submission combined ensembled predictions from ResNeXt50 and EfficientNet models, leveraging stratified k-fold splits grouped by image hash similarity to prevent data leakage during denoising.",
+  "extensive_summary": "## Proposed Denoising Method\nThe competition centered on handling noisy labels, prompting the team to develop a straightforward label-denoising approach. They trained k-fold models (starting with EffNet-B1) and generated predictions on hold-out sets. The denoising step calculated the absolute disparity between the ground truth ISUP grade and the raw predictions. Samples with a disparity greater than 1.6 were removed, and the model was retrained on the remaining cleaned labels. This simple filtering strategy surprisingly boosted the public leaderboard score.\n\n## Model Architecture & Training Details\nThe final submission consisted of two main model groups. The first group used a ResNeXt50_32x4d with a custom head (3 regression heads + 1 softmax head). The second group combined EffNet-B0 and EffNet-B1 with a GeM pooling layer, predicting both ISUP grade and the first Gleason score (10-dimensional bin). Both models utilized the iafoss tile method for data augmentation, splitting images into 64 tiles of size 256 or 192.\n\n## Validation & Denoising Refinements\nA critical insight was the validation split strategy. They used stratified k-folds grouped by Gleason score and image hash similarity (threshold 0.90) to ensure duplicate images stayed within the same fold, which was deemed essential for the denoising method to function correctly. The denoising threshold was further refined by applying different cutoffs per ISUP grade and data provider (Radboud vs. Karolinska), significantly improving label cleaning.\n\n## Ensembling & Results\nThe final submission was a simple average of the ResNeXt50 model and the combined EffNet-B0/B1 models. Despite experimenting with various weight patterns, the private leaderboard score remained stable at 0.940. The team also documented several failed attempts, including CleanLab, confident-learning, Cycle GAN augmentation, AdaBN, and CutMix/Mixup, highlighting that simpler, targeted label cleaning outperformed more complex augmentation or denoising techniques.",
+  "rank": 1,
+  "competition_flow": "Train initial k-fold models to predict hold-out sets, filter training labels based on prediction-to-ground-truth disparity thresholds, retrain on cleaned labels, and ensemble predictions from ResNeXt50 and EfficientNet models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Tiled images using the iafoss tile method (64 tiles of size 256 or 192)",
+    "Filtered training labels by removing samples where the absolute difference between ground truth ISUP grade and model prediction exceeded grade/provider-specific thresholds",
+    "Grouped duplicate images by image hash similarity (threshold 0.90) during validation splits to prevent leakage"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50_32x4d",
+    "EffNet-B0",
+    "EffNet-B1 + GeM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Stratified k-fold splits grouped by Gleason score and image hash similarity (threshold 0.90) to keep duplicate images within the same fold.",
+  "ensembling": "Simple average of a ResNeXt50_32x4d model and an ensemble of EffNet-B0 and EffNet-B1 models, with no additional post-processing mentioned.",
+  "insights": [
+    "Grouping duplicate images by image hash similarity during CV split is essential for the denoising method to function correctly.",
+    "Simple disparity-based label cleaning outperformed more complex denoising frameworks like CleanLab.",
+    "Adjusting denoising thresholds per ISUP grade and data provider significantly improves label cleaning effectiveness."
+  ],
+  "critical_findings": [
+    "Even with several different weight patterns, the private leaderboard score remained stable at 0.940.",
+    "The absolute difference threshold for label removal can be effectively customized per ISUP grade and data provider rather than using a single global threshold."
+  ],
+  "what_did_not_work": [
+    "CleanLab",
+    "confident-learning",
+    "Cycle GAN augmentation (karolinska <-> radboud)",
+    "test with AdaBN & Freezing BN at train",
+    "CutMix",
+    "Mixup (before denoising)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/kentaroy47/Kaggle-PANDA-1st-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kernel for imagehash grouping",
+      "url": "https://www.kaggle.com/appian/panda-imagehash-to-detect-duplicate-images"
+    },
+    {
+      "description": "Kernel for imagehash grouping",
+      "url": "https://www.kaggle.com/yukkyo/imagehash-to-detect-duplicate-images-and-grouping"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/prostate-cancer-grade-assessment/discussion/169143"
+}

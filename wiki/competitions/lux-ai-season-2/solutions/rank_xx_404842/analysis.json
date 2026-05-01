@@ -1,0 +1,54 @@
+{
+  "summary": "The authors approached a simulation competition by training a supervised learning model to imitate the behavior of agents from team Deimos. They simplified Deimos\u2019 action space by removing action queues and restricting heavy robots, casting the play phase as a multiclass classification problem. A ResNet processed a 48x48xN map-based input representation to output per-tile action probabilities, which were then filtered through post-processing rules for validity and collision avoidance. The writeup emphasizes the importance of domain understanding, monitoring model behavior for quirks like aimless wandering, and leveraging the simulation leaderboard for accurate performance feedback.",
+  "extensive_summary": "## Approach Overview\nThe authors opted for a traditional machine learning pipeline rather than reinforcement learning, specifically training a supervised model to imitate agents from team Deimos. They selected Deimos\u2019 agents due to their high performance, simple action space (exclusively heavy robots without action queues), and RL-based nature, which offered a chance to observe and replicate potentially \u201cinhuman\u201d strategies.\n\n## Bid and Factory Placement\nThe bid phase was handled with a naive zero-bid strategy. Factory placement relied on a simple heuristic evaluating the proximity of ice and ore tiles alongside the distribution of low rubble tiles. The authors note in hindsight that this phase was underdeveloped, as initial conditions heavily influence the imitated play phase strategy.\n\n## Play Phase and Data Simplification\nAfter filtering for episodes where Deimos won, they curated approximately 3,000 distinct episodes. They collapsed Deimos\u2019 action space into 9 actionable classes plus a no-op by assuming transfers always target the closest factory and that robots dump all cargo. They also assumed all actions repeat indefinitely, covering roughly 95% of Deimos\u2019 actual actions.\n\n## Model Architecture and Training\nGame states were parsed into a `48x48xN_FEATURE` map-based representation. This included spatial boards for ice, ore, rubble, and lichen, alongside unit and factory metadata. Global features like timestep, a day/night boolean, and unit/factory counts were projected onto the `48x48` grid. This tensor fed into a deep convolutional neural network with a ResNet architecture, which output a `48x48xN_ACTIONS` map of logit values for every tile. Training utilized cross-entropy loss, computed exclusively on tiles occupied by friendly units or factories.\n\n## Inference and Post-Processing\nDuring gameplay, the model performs a single forward pass to predict actions for all tiles. Predictions are constrained via post-processing: invalid actions are masked with `-infinity` logits, action queue overwrites are prevented if the predicted action matches the queued one, and friendly robot collisions are blocked.\n\n## Key Lessons\nThe authors stress that simulation competitions require deep domain knowledge rather than blind cloning. They highlight the necessity of understanding model inputs/outputs, noting that filtering out units exhibiting aimless map-edge wandering during training significantly improved learning. Finally, they argue that the simulation leaderboard is the most reliable metric for ranking due to game-theoretic dynamics, warning against over-reliance on local cross-validation.",
+  "rank": null,
+  "competition_flow": "Raw episodes from team Deimos are filtered and simplified into a 48x48xN map-based feature tensor, fed into a ResNet trained with cross-entropy loss to predict per-tile action logits, which are then masked and constrained via post-processing rules before execution.",
+  "data_reading": [],
+  "data_processing": [
+    "Discarded episodes where Deimos was not the winning team",
+    "Simplified action space to 9 actions + no-op by assuming transfers target closest factory and full cargo dump",
+    "Assumed all actions repeat indefinitely",
+    "Filtered out units exhibiting aimless wandering behavior at map edges during training"
+  ],
+  "features_engineering": [
+    "ice board",
+    "ore board",
+    "rubble board",
+    "lichen board",
+    "unit information",
+    "factory information",
+    "time step",
+    "day/night boolean",
+    "number of units/factories owned projected onto 48x48"
+  ],
+  "models": [
+    "ResNet"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "cross-entropy loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Understanding the domain and game mechanics is critical before attempting to clone existing agent behavior.",
+    "Monitoring model inputs and outputs helps identify and mitigate unintended behaviors like aimless wandering.",
+    "In simulation competitions, the leaderboard is the most reliable metric for gauging relative performance due to game-theoretic dynamics, making local cross-validation insufficient."
+  ],
+  "critical_findings": [
+    "Deimos\u2019 agents exhibited aimless wandering at map edges, a shared quirk that negatively impacted training until those units were filtered out.",
+    "Mismatched initial conditions between the author's naive factory placement heuristic and Deimos' optimized starting positions likely degraded the imitated play phase strategy."
+  ],
+  "what_did_not_work": [
+    "Naive zero-bid strategy and simple heuristic for factory placement, which created distribution mismatches for the imitated play phase."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kernel discussing factory placement heuristics",
+      "url": "https://www.kaggle.com/code/istinetz/picking-a-good-starting-location"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-season-2/discussion/404842"
+}

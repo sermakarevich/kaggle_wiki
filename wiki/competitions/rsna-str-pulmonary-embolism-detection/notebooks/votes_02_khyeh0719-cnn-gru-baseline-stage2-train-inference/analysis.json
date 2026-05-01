@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook implements a two-stage baseline for the RSNA Str Pulmonary Embolism Detection competition, combining a CNN feature extractor with a sequence model to predict both image-level and exam-level labels. It loads DICOM CT slices, applies multi-window channeling, and feeds them into EfficientNet-B0 to extract per-slice features. These features, along with Z-location differences, are processed by a bidirectional GRU to capture spatial continuity across slices. The pipeline uses a custom weighted loss, logical post-processing to enforce label consistency, and GroupKFold validation. Readers learn how to structure a CNN-RNN hybrid for multi-label medical imaging, handle DICOM metadata, and implement competition-specific scoring rules.",
+  "purpose": "training",
+  "competition_flow": "Loads DICOM CT slices per patient, extracts CNN features, processes them through a GRU with custom weighted BCE loss, validates via GroupKFold, and generates a formatted Kaggle submission with image and exam-level predictions.",
+  "data_reading": [
+    "Reads DICOM files using pydicom, extracts pixel arrays, applies RescaleSlope/Intercept for Hounsfield unit conversion, and loads metadata (Study/Series/SOPInstanceUID, Z-location)."
+  ],
+  "data_processing": [
+    "Applies three-channel windowing (Lung, PE, Mediastinal), resizes to 256x256 via scipy.ndimage.zoom, sorts slices by Z-location, subsamples up to 200 images per exam, and applies Albumentations ToTensorV2 (augmentations commented out)."
+  ],
+  "features_engineering": [
+    "Z-location differences between consecutive slices, image-level CNN embeddings from EfficientNet-B0, average and max pooling over GRU sequence for exam-level features."
+  ],
+  "models": [
+    "EfficientNet-B0",
+    "2-layer bidirectional GRU",
+    "Linear heads"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "albumentations",
+    "efficientnet-pytorch",
+    "pydicom",
+    "scikit-learn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "Custom weighted BCEWithLogitsLoss with padding mask handling and label-specific weights"
+  ],
+  "cv_strategy": "Custom GroupKFold via precomputed fold CSV (20 folds, 5 used for validation)",
+  "ensembling": "",
+  "insights": [
+    "CNN features from pre-trained EfficientNet-B0 effectively capture slice-level pathology for downstream sequence modeling.",
+    "Sorting slices by Z-location and using a bidirectional GRU preserves spatial continuity for exam-level diagnosis.",
+    "Custom weighted loss and logical post-processing are necessary to handle Kaggle's multi-label scoring rules and label dependencies."
+  ],
+  "critical_findings": [
+    "Raw model outputs often violate medical labeling logic, requiring strict logical post-processing to enforce mutually exclusive PE types and negative exam constraints.",
+    "Padding masks must be explicitly handled in the loss to prevent unannotated slices from skewing gradients."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/khyeh0719/cnn-gru-baseline-stage2-train-inference",
+  "votes": 566
+}

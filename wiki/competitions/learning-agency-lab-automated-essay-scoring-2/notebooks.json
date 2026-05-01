@@ -1,0 +1,123 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily establish strong baselines for the Automated Essay Scoring 2 competition by focusing on ordinal regression techniques and custom evaluation metrics. They extensively explore hybrid pipelines that combine transformer-based text embeddings (particularly DeBERTa-v3) with hand-crafted linguistic features and gradient boosting models like LightGBM and XGBoost. Key themes include direct optimization of the quadratic weighted kappa metric, strategic threshold tuning, and efficient GPU-accelerated training workflows.",
+  "common_purposes": [
+    "baseline",
+    "training",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Loading precomputed features/targets from pickle files",
+    "Loading raw CSV data and splitting by score",
+    "Custom tokenization with padding/truncation and Hugging Face Trainer fine-tuning",
+    "Extracting structural, lexical, and statistical features alongside TF-IDF/CountVectorizer",
+    "Appending transformer out-of-fold (OOF) predictions as meta-features",
+    "Training gradient boosting models with custom QWK objectives across stratified folds",
+    "Extracting concatenated frozen embeddings from multiple transformer models",
+    "Training RAPIDS cuML SVR on GPU-accelerated pipelines",
+    "Optimizing discretization thresholds to map continuous outputs to discrete labels",
+    "Averaging fold predictions and clipping/rounding to valid score ranges for submission"
+  ],
+  "data_reading": [
+    "Loading preprocessed feature matrices, target variables, and feature selection masks from .pickle files",
+    "pd.read_csv() from Kaggle input paths for train, test, and sample submission files",
+    "pd.read_csv to load train.csv and test.csv from the Kaggle dataset path",
+    "polars.read_csv() for train/test datasets",
+    "glob and joblib.load for pre-trained model checkpoints and OOF features"
+  ],
+  "data_processing": [
+    "float32 casting of features/labels",
+    "clipping predictions to [1, 6] and rounding to integers",
+    "tokenization with padding/truncation (max_length 512 or 1024)",
+    "custom token addition for newlines and double spaces",
+    "mixed precision (fp16/mixed_float16) training",
+    "text cleaning (lowercasing, HTML/URL/digit/@ removal, whitespace/punctuation normalization)",
+    "paragraph/sentence/word splitting and aggregation",
+    "spaCy lemmatization and spelling error counting",
+    "TF-IDF and CountVectorizer n-gram extraction",
+    "mean pooling over attention masks for sentence embeddings",
+    "L2 normalization of embeddings",
+    "grid search threshold optimization for label mapping",
+    "tf.data pipeline optimization (caching, prefetching, batching)"
+  ],
+  "features_engineering": [
+    "Paragraph, sentence, and word-level statistics (lengths, counts, min/max/mean/sum/quantiles/kurtosis)",
+    "Threshold-based length counts",
+    "Spelling error counts via spaCy",
+    "TF-IDF and CountVectorizer n-gram features (various n-gram ranges)",
+    "DeBERTa out-of-fold (OOF) predictions used as meta-features",
+    "Concatenated frozen embeddings from six transformer models (DeBERTa, Longformer, BigBird)",
+    "LightGBM importance-based feature selection",
+    "Sublinear TF and custom passthrough tokenization"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "DeBERTa-v3-small",
+    "DeBERTa-v3-large",
+    "RAPIDS cuML SVR"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "scikit-learn",
+    "numpy",
+    "transformers",
+    "datasets",
+    "pandas",
+    "torch",
+    "matplotlib",
+    "keras",
+    "keras_nlp",
+    "tensorflow",
+    "jax",
+    "optuna",
+    "polars",
+    "spacy",
+    "scipy",
+    "pytorch",
+    "nltk",
+    "cuml"
+  ],
+  "loss_functions": [
+    "Custom quadratic weighted kappa objective (qwk_obj)",
+    "BinaryCrossentropy"
+  ],
+  "cv_strategies": [
+    "StratifiedKFold with 5, 15, or 16 splits (shuffle=True, varying random_state)",
+    "Stratified holdout split (80% train, 20% validation)",
+    "KFold with 5 splits (shuffle=True)"
+  ],
+  "ensembling": [
+    "Fixed weighted averaging of LightGBM and XGBoost predictions",
+    "Simple mean averaging across stratified folds",
+    "Averaging softmax probabilities from multiple DeBERTa models for meta-features",
+    "Applying learned thresholds (via pd.cut or grid search) to map continuous outputs to discrete scores",
+    "Clipping predictions to [1, 6] and rounding to integers for submission"
+  ],
+  "insights": [
+    "Optimizing directly with a custom quadratic weighted kappa objective can outperform standard regression losses for ordinal classification tasks.",
+    "GPU acceleration paired with early stopping significantly reduces training time while maintaining metric performance.",
+    "Fixed-weight ensembling of tree-based models provides a robust baseline without requiring complex hyperparameter optimization or stacking.",
+    "Preserving whitespace tokens like newlines and double spaces is critical for automated essay scoring.",
+    "Disabling dropout layers improves performance when adapting classification models for regression.",
+    "Ordinal regression is more appropriate than standard classification or regression for essay scoring because it preserves the inherent ranking of the target variable.",
+    "Combining transformer embeddings with hand-crafted text statistics and n-gram features yields better ordinal regression performance than either alone."
+  ],
+  "critical_findings": [
+    "The default DeBERTa tokenizer strips newlines and double spaces, which are actually valuable signals for essay scoring.",
+    "Applying standard classification dropout to regression tasks negatively impacts performance in this setup.",
+    "Fitting vectorizers on the entire training set before splitting may cause leakage and overly optimistic CV scores."
+  ],
+  "what_did_not_work": [
+    "HashingVectorizer was explicitly tried but abandoned as it did not improve performance.",
+    "The expandContractions function was implemented and tested but commented out/excluded from the final preprocessing pipeline."
+  ],
+  "notable_individual_insights": [
+    "votes 886 (DeBERTa-v3-SMALL Starter - [CV 0.820 LB 0.800]): Preserving whitespace tokens like newlines and double spaces is critical for automated essay scoring, as default tokenizers often strip them.",
+    "votes 599 (\u26bd (0.818) Deberta-v3-large + LGBM Baseline \u26bd): Fitting vectorizers on the entire training set before splitting may cause leakage and overly optimistic CV scores.",
+    "votes 504 (RAPIDS SVR Starter - [CV 0.830 LB 0.804]): L2 normalization of concatenated frozen LLM embeddings approximates standardization, which significantly benefits SVR performance.",
+    "votes 479 (AES2: add thresholds): Coordinate descent threshold optimization is an effective post-processing step for ordinal classification tasks, boosting QWK without altering model architecture.",
+    "votes 726 (AES 2.0: KerasNLP Starter): Keras 3's backend-agnostic architecture allows seamless switching between JAX, TensorFlow, and PyTorch, with JAX recommended for optimal performance.",
+    "votes 983 (AES2: modeling with FB scoring): GPU acceleration paired with early stopping significantly reduces training time while maintaining metric performance."
+  ]
+}

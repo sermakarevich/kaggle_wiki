@@ -1,0 +1,43 @@
+{
+  "summary": "The author developed a RoBERTa-large based question answering model that diverged significantly from the original BERT-joint implementation. Key technical choices included processing long answer candidates individually with context padding, hard negative mining via TF-IDF similarity, and conditioning end-token prediction on the start-token representation. The pipeline combined a long answer answerability classifier with a short answer span predictor, optimized using AdamW with varied learning rate schedules. Ensembling three differently trained models improved dev performance but was constrained by inference time limits, highlighting the importance of candidate filtering strategies.",
+  "extensive_summary": "## Preprocessing & Data Strategy\nInstead of using a sliding window over Wikipedia articles, the author processed each top-level long answer candidate individually. Candidates were either kept as single examples or split based on length, with surrounding context added to short candidates. This yielded ~152k positive and >12M negative examples. Negatives were downsampled to 160k using hard negative mining based on TF-IDF similarity between questions and candidates, with non-overlapping negative subsets cycled across epochs to increase diversity.\n\n## Model Architecture\nThe core model is RoBERTa-large (via the Transformers library) with custom output heads. It employs a binary classifier for long answer answerability and a token-level span predictor for short answers. A key architectural tweak borrowed from XLNet conditions the end-token prediction on the start-token representation by concatenating the start token's final encoder layer output to all token representations before the end predictor. YES/NO answers were excluded to avoid score degradation. Inference uses thresholded answerability and span scores, tuned on the official NQ dev set.\n\n## Training & Ensembling\nTraining utilized AdamW with 0.01 weight decay, linear LR decay with warmup, and mixed precision on V100 GPUs. Three models were trained with varying epochs (2, 3, 5), batch sizes (15, 24, 48), and max LRs (3e-5, 2e-5). The final submission ensembled these three models by summing their output logits. To meet submission time limits, the author attempted to restrict the number of long answer candidates per question to the first N, but chose N too small due to deadline pressure, which likely hurt performance. A better approach would be scoring all candidates with one model and using the others only for top candidates.\n\n## Lessons & Failed Attempts\nSQuAD2.0 pretraining initially helped but ultimately harmed final performance, likely due to implementation bugs in the custom output layer code. Adding an extra binary classifier for short answer presence showed no initial improvement but later proved slightly beneficial on the private test set. Time management during the final submission window critically impacted the ensemble's effectiveness.",
+  "rank": 8,
+  "competition_flow": "Raw NQ/Wikipedia data is split into long answer candidates, processed with context padding and TF-IDF-based hard negative sampling, fed into a RoBERTa-large model with answerability and span prediction heads, trained with AdamW and varied schedules, and ensembled via logit summation with dev-set threshold tuning.",
+  "data_reading": [],
+  "data_processing": [
+    "Candidate-based processing instead of sliding window",
+    "Length-based splitting and context padding for short candidates",
+    "Hard negative mining using TF-IDF similarity between questions and candidates",
+    "Random downsampling of negatives to 160k with non-overlapping subsets per epoch",
+    "Threshold tuning on official NQ dev set"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-large"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "Transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Official NQ dev set used for hyperparameter selection and threshold tuning.",
+  "ensembling": "Summed output logits of three RoBERTa-large models trained with different epoch counts, batch sizes, and learning rates; post-processing involved threshold tuning on the dev set and a time-constrained candidate limiting strategy that ultimately hurt performance.",
+  "insights": [
+    "Conditioning end token prediction on the start token representation significantly improves span prediction quality.",
+    "Hard negative mining using TF-IDF similarity increases training data diversity and model effectiveness.",
+    "Ensembling multiple models with varied training schedules boosts performance but requires careful time management during inference."
+  ],
+  "critical_findings": [
+    "SQuAD2.0 pretraining, while beneficial in early experiments, ultimately harmed final model performance, likely due to implementation bugs in the custom output layer.",
+    "Adding an extra binary classifier for short answer presence initially showed no improvement but later proved slightly beneficial on the private test set."
+  ],
+  "what_did_not_work": [
+    "SQuAD2.0 pretraining harmed final performance due to likely bugs in the custom output layer code.",
+    "Adding a short answer presence classifier initially provided no improvement on the dev set.",
+    "Limiting long answer candidates per question to a fixed N due to time constraints resulted in a suboptimal N value that harmed ensemble performance."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/discussion/127545"
+}

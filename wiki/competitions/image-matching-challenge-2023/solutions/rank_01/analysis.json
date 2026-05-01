@@ -1,0 +1,56 @@
+{
+  "summary": "The authors developed a coarse-to-fine Structure-from-Motion (SfM) pipeline for the Image Matching Challenge 2023 to address the multi-view inconsistency inherent in detector-free matchers. They combined sparse (SPSG) and dense (LoFTR/DKMv3) matching, applied confidence-guided non-maximum suppression to merge matches into consistent points, and reconstructed a coarse SfM model using COLMAP. The pipeline was further improved through an iterative refinement process alternating between a transformer-based multi-view matching module and joint geometry optimization. Key technical choices included handling image rotations via 4-way augmentation, dynamically enabling parallelized bundle adjustment only after sufficient scene registration, and fixing COLMAP's multi-threading to eliminate randomness.",
+  "extensive_summary": "## Overview & Motivation\nThe solution tackles the multi-view inconsistency problem of detector-free matchers, where feature locations depend on the paired image, leading to fragmentary tracks and slow incremental mapping. To solve this, the team proposes a coarse-to-fine SfM framework that prioritizes consistency over raw matching accuracy in the initial phase.\n\n## Coarse SfM Construction\nImage pairs are constructed using NetVLad retrieval. To handle rotated scenes, query images are rotated across [0, \u03c0/2, \u03c0, 3\u03c0/2] and matched separately. Overlap regions are estimated via a first-round match, resized, and aligned for a second, more focused matching pass. The final matching stage ensembles a sparse method (SPSG) with a dense method (LoFTR or DKMv3). To resolve multi-view inconsistency, matches are aggregated per image and merged using confidence-guided NMS (window size 5), retaining only the top 10,000 points per image. These merged points feed into COLMAP for coarse reconstruction. Notably, parallelized bundle adjustment (PBA) is disabled initially and only enabled after >40 images are registered to prevent poor initialization from its inexact PCG solver.\n\n## Iterative Refinement\nThe coarse model undergoes iterative refinement alternating between a transformer-based multi-view matching module (trained on MegaDepth) and a geometry refinement phase. The geometry phase jointly optimizes camera poses and point clouds while adjusting track topology (completing, merging, and filtering tracks). This pipeline significantly boosts pose accuracy and point cloud density.\n\n## Practical Insights & Lessons\nThe authors emphasize that COLMAP's RANSAC and multi-threading introduce randomness; fixing the RANSAC seed and setting threads to 1 ensures deterministic results. They also note that evaluation machine performance fluctuates near deadlines, impacting time quotas. While visual localization with a specialized LoFTR variant showed promise (~3% gain), it was excluded from the final submission due to runtime constraints.",
+  "rank": 1,
+  "competition_flow": "Raw images are paired via NetVLad retrieval, processed through rotation/overlap detection, matched with sparse+dense ensembles, merged via confidence-guided NMS, reconstructed coarsely with COLMAP, and refined iteratively via multi-view matching and geometry optimization before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Rotation augmentation across [0, \u03c0/2, \u03c0, 3\u03c0/2] for query images.",
+    "Overlap region estimation via initial matching with resizing/alignment of cropped regions.",
+    "Confidence-guided NMS merging (window size 5) to resolve multi-view inconsistency.",
+    "Top-10,000 point selection per image after merging."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SPSG",
+    "LoFTR",
+    "DKMv3",
+    "SuperPoint",
+    "SuperGlue",
+    "Silk",
+    "Matchformer",
+    "AspanFormer",
+    "NetVLad",
+    "Cosplace",
+    "transformer-based multi-view refinement module"
+  ],
+  "frameworks_used": [
+    "COLMAP",
+    "pycolmap",
+    "HLoc"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combines sparse (SPSG) and dense (LoFTR/DKMv3) matchers, applies confidence-guided NMS merging, and iteratively refines tracks and geometry; no explicit threshold tuning or calibration mentioned.",
+  "insights": [
+    "Detector-free matchers produce pair-dependent features, making direct SfM application difficult without consistency merging.",
+    "Parallelized bundle adjustment (PBA) should only be enabled after sufficient scene registration (>40 images) to avoid poor initialization.",
+    "COLMAP's multi-threading and RANSAC introduce randomness; single-threading and fixed seeds ensure reproducibility.",
+    "Evaluation server performance can degrade near deadlines, affecting time quotas and requiring careful submission timing."
+  ],
+  "critical_findings": [
+    "Merging matches via confidence-guided NMS sacrifices some accuracy but drastically improves multi-view consistency and SfM speed.",
+    "PBA's inexact PCG solver is acceptable for later reconstruction stages but detrimental to early scene initialization.",
+    "COLMAP's randomness stems from multi-threading and RANSAC; fixing threads to 1 eliminates non-determinism."
+  ],
+  "what_did_not_work": [
+    "Cosplace and SIFT+NN for retrieval provided no improvement over NetVLad.",
+    "Silk + NN sparse matcher underperformed compared to SuperPoint + SuperGlue.",
+    "Matchformer was on par with LoFTR but too slow; AspanFormer performed worse.",
+    "Visual localization with a specialized LoFTR variant showed promise but was excluded due to time quota constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/417407"
+}

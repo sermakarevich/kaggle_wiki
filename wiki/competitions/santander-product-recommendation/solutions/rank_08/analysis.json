@@ -1,0 +1,43 @@
+{
+  "summary": "The author constructed an ensemble of 12 neural networks and 8 LightGBM models for the Santander Product Recommendation competition. Key technical choices include using a 17-class multinomial approach for gradient boosting to group rare products into a 'no addition' class, and training multi-target neural networks to predict product presence rather than just new additions. The pipeline incorporates temporal feature engineering, weighted duplicate rows for multiple product additions, and a post-processing stage that scores predictions across multiple target dates, zeros out existing product scores, and calibrates outputs to the public leaderboard before combining them via a weighted average.",
+  "extensive_summary": "## Feature Engineering\nThe solution relies on temporal and historical aggregations, including lags of products, time since presence, average of products, and time since last purchase. Novel features introduced include time since change and lags for non-product attributes: `segmento`, `ind_actividad_cliente`, `cod_prov`, `canal_entrada`, `indrel_1mes`, and `tiprel_1mes`. Historical averages of products segmented by combinations of `canal_entrada`, `segmento`, and `cod_prov` were also engineered; while they degraded individual submodel performance, they proved valuable in the final ensemble.\n\n## Gradient Boosting Models\nThe GBM submodels utilize a 17-class multinomial approach, targeting the 16 most popular product additions while grouping the remaining eight products plus no additions into a single 17th class. This 'no addition' class substantially expands the training dataset, with the largest submodel reaching approximately 10 million rows spanning Jun-15 to May-16. Multiple product additions are handled by creating duplicate rows with different targets, weighted by the reciprocal of the number of added products. Submodels vary primarily by training time frames and feature combinations, built efficiently using LightGBM.\n\n## Neural Network Models\nThe neural networks take a different approach by targeting the presence of a product in a given month rather than just new additions, making them agnostic to whether a product is new or carried over. They are multi-target models predicting a length 16 vector for the most popular products, trained on all customers regardless of purchase history. Each network follows a consistent architecture: an input layer, two hidden layers of 512 nodes, and a 16-node output layer. Like the GBMs, the 12 NN submodels differ by time frames, features, and random seeds, and were constructed using Keras.\n\n## Post-Processing and Ensembling\nPredictions are post-processed by scoring each submodel across three target dates (Jun-16, Jun-15, Dec-15) by converting `fecha_dato` to a numeric scale of 1 to 18. The default Jun-16 scores are retained except for `reca` (replaced by Jun-15) and `cco` (replaced by Dec-15). Scores are zeroed out if the customer already held the product in the previous month. Finally, individual product scores are baselined to the public leaderboard level by multiplying by the ratio of the average product score to the leaderboard value, before combining all submodels into a weighted average ensemble calibrated via leaderboard feedback.",
+  "rank": 8,
+  "competition_flow": "Raw data is processed with temporal and historical feature engineering, then fed into 8 LightGBM multinomial models and 12 multi-target Keras neural networks across varying timeframes, followed by multi-date scoring, existing-product score zeroing, and public leaderboard calibration before combining into a weighted ensemble.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "Lags of products, time since presence, average of products, time since last purchase",
+    "Time since change and lags for non-product attributes (`segmento`, `ind_actividad_cliente`, `cod_prov`, `canal_entrada`, `indrel_1mes`, `tiprel_1mes`)",
+    "Historical averages of products segmented by combinations of `canal_entrada`, `segmento`, and `cod_prov`"
+  ],
+  "models": [
+    "LightGBM (17-class multinomial)",
+    "Neural Networks (input layer, two hidden layers of 512 nodes, 16 node output layer)"
+  ],
+  "frameworks_used": [
+    "LightGBM",
+    "Keras"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission is a weighted average of the 12 neural nets and 8 GBMs, with weights derived from leaderboard feedback and post-processed via multi-date scoring, existing-product score zeroing, and public leaderboard baseline calibration.",
+  "insights": [
+    "Grouping rare product additions into a single 'no addition' class significantly expands training data for gradient boosting models.",
+    "Features that degrade individual model performance can still contribute positively when combined in an ensemble.",
+    "Scoring predictions across multiple target dates and selectively replacing scores for specific products improves final performance."
+  ],
+  "critical_findings": [
+    "Historical averages of products segmented by `canal_entrada`, `segmento`, and `cod_prov` hurt individual submodels but improved the overall ensemble.",
+    "Replacing the default Jun-16 predictions with Jun-15 scores for `reca` and Dec-15 scores for `cco` yielded better results than keeping the original target date predictions."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/yaxinus/santander-product-recommendation-8th-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/santander-product-recommendation/discussion/26835"
+}

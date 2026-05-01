@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook provides a baseline pipeline for the 2023 March Machine Learning Mania competition by combining historical men's and women's NCAA basketball game and seed data. It engineers team-level aggregations (win ratios, average score gaps) and pairwise matchup features, then trains a Gradient Boosting Classifier optimized via Optuna. The author demonstrates a season-based temporal validation strategy to prevent data leakage and applies min-max scaling fitted per fold. Readers should learn how simple tabular features and temporal CV can form a strong baseline, and how Optuna streamlines hyperparameter tuning for probabilistic sports prediction.",
+  "purpose": "baseline",
+  "competition_flow": "Loads combined men's and women's historical game and seed CSVs, engineers team-level aggregations and pairwise differences, optimizes a Gradient Boosting Classifier via Optuna using season-based temporal validation, and outputs a CSV submission with predicted win probabilities.",
+  "data_reading": [
+    "Reads CSV files from `/kaggle/input/march-machine-learning-mania-2023/` using `pd.read_csv()`.",
+    "Concatenates men's and women's datasets (seeds, regular season results, tournament results) with `ignore_index=True`."
+  ],
+  "data_processing": [
+    "Drops `NumOT` and `WLoc` columns.",
+    "Filters data to `Season >= 2016`.",
+    "Parses seed strings to integers via regex.",
+    "Merges team features for both teams in each matchup.",
+    "Rescales features using min-max scaling computed on training folds.",
+    "Clips predictions to [0, 1] and normalizes regression predictions for the test set."
+  ],
+  "features_engineering": [
+    "Computes per-team per-season aggregations: `NumWins`, `NumLosses`, `GapWins` (mean score gap when winning), `GapLosses` (mean score gap when losing), `WinRatio`, and `GapAvg` (weighted score gap).",
+    "Creates pairwise features: `SeedDiff`, `WinRatioDiff`, `GapAvgDiff`.",
+    "Merges these features for both teams in each matchup."
+  ],
+  "models": [
+    "GradientBoostingClassifier"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "optuna",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "brier_score_loss"
+  ],
+  "cv_strategy": "Season-based temporal holdout (train on all seasons before `season`, validate on `season`); `KFold(n_splits=5, shuffle=True)` used inside Optuna's objective function.",
+  "ensembling": "Averages predictions across seasonal folds (`np.mean(pred_tests, 0)`) before saving to submission. No model ensembling.",
+  "insights": [
+    "Simple aggregated team statistics combined with seed differences are sufficient for a competitive baseline.",
+    "Temporal validation (season-by-season) is crucial for sports prediction to avoid data leakage.",
+    "Optuna efficiently automates hyperparameter tuning and provides useful visualization for parameter importance.",
+    "Min-max scaling should be fit on training folds only to prevent leakage."
+  ],
+  "critical_findings": [
+    "The notebook notes that `ScoreDiff` is normally distributed with few blowouts, which implies a tight distribution of outcomes.",
+    "Seed parsing requires regex to strip non-numeric characters.",
+    "The competition metric changed from log loss to Brier score, requiring probability calibration/clipping."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/benjenkins96/march-mania-finding-the-signal-before-the-buzzer",
+  "votes": 95
+}

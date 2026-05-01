@@ -1,0 +1,58 @@
+{
+  "summary": "This notebook provides a comprehensive exploratory data analysis and a PyTorch baseline for the RSNA Breast Cancer Detection competition. It investigates the distribution of clinical metadata (age, laterality, view, implant status) and visualizes mammogram samples across different categories to understand data characteristics. The author then implements a hybrid deep learning architecture that combines a pretrained CNN (ResNet-50 or EfficientNet-B2) with a small MLP to process tabular patient metadata before classification. Key takeaways include the severe class imbalance (~2% positive), the necessity of patient-level grouping to prevent data leakage, and the visual ambiguity of implants and difficult negatives. Readers learn how to structure a multimodal baseline pipeline for medical imaging with tabular covariates and track experiments using W&B.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads train CSV and constructs DICOM paths, performs EDA and metadata preprocessing, trains a hybrid CNN-MLP model using GroupKFold by patient ID, and saves the best fold models based on validation ROC AUC.",
+  "data_reading": [
+    "Reads train.csv to construct file paths by concatenating patient_id, image_id, and .dcm extension.",
+    "Uses pydicom.dcmread() to extract pixel_array from each .dcm file."
+  ],
+  "data_processing": [
+    "Label encodes laterality and view columns using sklearn.preprocessing.LabelEncoder.",
+    "Imputes missing age values with the dataset mean (58).",
+    "Applies RandomResizedCrop(224x224), ShiftScaleRotate, HorizontalFlip, and VerticalFlip during training.",
+    "Converts single-channel DICOM images to 3-channel by repeating the channel for pretrained model compatibility.",
+    "Normalizes metadata inputs before passing to the MLP branch."
+  ],
+  "features_engineering": [
+    "Passes raw tabular metadata (laterality, view, age, implant) as a dense vector to a parallel MLP branch for fusion with image features."
+  ],
+  "models": [
+    "ResNet-50",
+    "EfficientNet-B2"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "efficientnet_pytorch",
+    "pydicom",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "albumentations",
+    "wandb",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=3) split by patient_id with early stopping (patience=3) based on validation ROC AUC and ReduceLROnPlateau scheduler.",
+  "ensembling": "",
+  "insights": [
+    "Severe class imbalance (~2% positive) makes ROC AUC a more reliable metric than accuracy for this task.",
+    "GroupKFold by patient ID is critical to prevent data leakage since each patient contributes multiple scans.",
+    "EfficientNet's compound scaling provides better parameter efficiency than manually scaling ResNet depth or width.",
+    "The difficult_negative_case flag indicates inherent label ambiguity in the training set."
+  ],
+  "critical_findings": [
+    "Only 2% of images are cancer-positive, highlighting extreme class imbalance.",
+    "The difficult_negative_case variable is present in training but missing in test, warning of potential label noise or distribution shift.",
+    "Breast implants are rare (~1477 images) and inconsistently visible across different scan modalities.",
+    "The age column contains 37 missing values requiring mean imputation."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/andradaolteanu/rsna-breast-cancer-eda-pytorch-baseline",
+  "votes": 588
+}

@@ -1,0 +1,68 @@
+{
+  "summary": "The team developed a dual-branch pipeline to handle conventional and transparent/reflective scenes separately in the Image Matching Challenge 2024. For conventional scenes, they introduced a coarse-to-fine SfM approach using a Minimum Spanning Tree (MST) for initial data association, followed by iterative optimization with full feature matches. For transparent scenes, they leveraged a novel global descriptor combining ALIKED and DINO features to infer circumferential camera trajectories. This split strategy, combined with a local feature ensemble and post-processing via PixSfM and HLoc relocalization, secured the 2nd place.",
+  "extensive_summary": "## Pipeline Overview\nThe solution splits the problem into two distinct branches based on scene type: conventional scenes and transparent/reflective scenes. The pipeline begins with preprocessing steps including rotation detection and transparency classification. If image dimensions are uniform, shared camera intrinsics are applied.\n\n## Conventional Scene Strategy\nFor standard scenes, the core innovation is an MST-Aided Coarse-to-Fine SfM scheme. Instead of relying on direct SfM, the authors construct a similarity graph from global features and compute a Minimum Spanning Tree to establish a globally optimal, sparse data association. This MST serves as a skeleton for the first SfM pass, effectively pruning incorrect matches in repetitive textures. In the second stage, full data associations are reintroduced, using the coarse model to provide initial pose priors for geometric verification. This iterative optimization balances recall and precision, significantly improving coarse-grained accuracy while recovering fine-grained details.\n\n## Transparent Scene Strategy\nTransparent and reflective scenes proved difficult for standard local features. The team hypothesized a circumferential camera capture pattern and designed a custom global descriptor to recover the shooting sequence. This descriptor fuses point features (ALIKED) and patch features (DINO) by establishing spatial correspondences, then applies clustering and the VLAD algorithm to generate robust global descriptors. The resulting feature space exhibits a highly ordered 2D plan layout for cylindrical objects, enabling min-cost path calculation to arrange cameras in a closed loop.\n\n## Feature Ensemble & Post-Processing\nLocal feature matching relies on an ensemble of Dedode v2 + Dual Softmax, DISK + LightGlue, and SIFT + Nearest Neighbor. The pipeline builds upon the open-source IMC-2023 7th place solution (RMD-3DV), integrating PixSfM for bundle adjustment and an HLoc-based relocalization module for unregistered images.",
+  "rank": 2,
+  "competition_flow": "Raw images undergo rotation and transparency detection, followed by branch-specific processing (MST-Aided coarse-to-fine SfM for conventional scenes or global descriptor-based trajectory inference for transparent scenes), local feature ensemble matching, and final optimization via PixSfM and HLoc relocalization to produce camera poses.",
+  "data_reading": [],
+  "data_processing": [
+    "Rotation detection and correction using a dedicated model (fallback to original if <10% predicted rotated)",
+    "Shared camera intrinsics applied when all image dimensions are identical",
+    "Transparency detection via average inter-image difference"
+  ],
+  "features_engineering": [
+    "Custom global descriptor fusing ALIKED point features and DINO patch features via spatial correspondence, clustering, and VLAD encoding",
+    "Min-cost path calculation on global feature similarity graphs to infer circumferential camera trajectories for transparent scenes"
+  ],
+  "models": [
+    "ALIKED",
+    "DINO",
+    "NetVLAD",
+    "AnyLoc",
+    "SALAD",
+    "Dedode v2",
+    "DISK",
+    "SIFT",
+    "PixSfM",
+    "HLoc",
+    "Dust3R",
+    "LoFTR",
+    "EfficientLoFTR",
+    "DKMV3",
+    "LightGlue"
+  ],
+  "frameworks_used": [
+    "colmap",
+    "pixsfm",
+    "Kornia"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Local feature matches are ensembled across three configurations (Dedode v2 + Dual Softmax, DISK + LightGlue, and SIFT + Nearest Neighbor), followed by bundle adjustment via PixSfM and HLoc-based relocalization for unregistered images.",
+  "insights": [
+    "Splitting the pipeline into conventional and transparent/reflective branches is essential, as a unified approach struggles to handle both effectively.",
+    "Using a Minimum Spanning Tree for initial data association effectively prunes incorrect matches in repetitive textures while preserving global connectivity.",
+    "Global feature embeddings of transparent/cylindrical objects form highly ordered 2D layouts, enabling accurate camera trajectory inference via min-cost path calculation.",
+    "Ensembling multiple local feature detectors (Dedode v2, DISK, SIFT) consistently outperforms single-detector configurations."
+  ],
+  "critical_findings": [
+    "Adding redundant edges to the MST skeleton improved private scores but degraded public scores, highlighting a generalization gap in the validation split.",
+    "Transparent scenes can be bypassed by inferring circumferential camera trajectories from global feature geometry rather than relying on traditional local feature matching.",
+    "Dense matchers like LoFTR and DKMV3 yielded no improvements on conventional scenes, suggesting sparse feature ensembles remain superior for this task."
+  ],
+  "what_did_not_work": [
+    "Enhanced MST first phase with redundant edges overfitted to private data.",
+    "Kornia's LightGlue matcher underperformed compared to Dual Softmax for Dedode features.",
+    "Brightness-based day/night classification triggered unknown exceptions.",
+    "Dense matchers (LoFTR, EfficientLoFTR, DKMV3) provided no score gains.",
+    "Neural network-based SfM (Dust3R) and dense optical flow failed to outperform the proposed global descriptor for transparent scenes."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "IMC-2023 7th place baseline solution",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/427143"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2024/discussion/510499"
+}

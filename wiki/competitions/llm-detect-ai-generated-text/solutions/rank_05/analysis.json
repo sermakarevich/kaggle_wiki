@@ -1,0 +1,104 @@
+{
+  "summary": "The author achieved 5th place by fine-tuning deberta-v3-large and mamba-790m on a custom dataset mixture heavily weighted toward uncopyrighted Pile completions. A core innovation was a test-time domain adaptation pipeline where a long-context teacher ensemble generates soft labels for short, randomly sampled chunks of test documents, which are then used to train lightweight short-context student models. These student models make final predictions via overlapping chunk inference, effectively learning dataset-specific wording quirks correlated with the teacher's broader context analysis. The approach prioritized high-quality synthetic data generation, careful data mixing, and stability-focused training tricks over architectural complexity.",
+  "extensive_summary": "## Overview & Data Generation\nThe solution centers on fine-tuning `deberta-v3-large` and `mamba-790m` on a custom dataset mixture dominated by uncopyrighted Pile completions (62-99% depending on the model). To generate training data, the author used `vLLM` with 4-bit AWQ quantization across 14+ LLMs, applying randomized sampling temperatures, top-K, top-P, and frequency penalties. The dataset also included PERSUADE essays (generated via basic prompting, student imitation fine-tuning, and adversarial strategies), SlimPajama completions, and a \"Tricky Crawl\" subset of human text misclassified by victim models to reduce false positives.\n\n## Domain Adaptation Strategy\nThe core technical contribution is a test-time domain adaptation pipeline. First, a teacher ensemble (1 DeBERTa + 2 Mamba models with 1024-token context) generates soft labels for the test set. These labels are then used to train two short-context student DeBERTa models (128 and 256 character contexts) on randomly sampled chunks of the test documents. During inference, the student models predict on overlapping chunks with a half-context stride, and final document scores are weighted averages of these chunk predictions. This mimics techniques like Noisy Student Training and SimCLR, allowing the short-context models to learn dataset-specific wording quirks.\n\n## Training Details & Findings\nTraining utilized a linear warm-up and decay schedule, with notably longer warmup (30%) during domain adaptation for stability. Dropout was entirely disabled for both DeBERTa and Mamba, as DeBERTa's `StableDropout` layers appeared to rely on training-time noise for normalization. The author found that Mamba-790m was efficient but suffered from instability and suboptimal learning rate handling during rushed training, ultimately hurting the final score compared to DeBERTa. Data augmentation included buggy spell checking via `jamspell`, blacklisted character removal, and systematic typo injection to combat corrupted competition data.",
+  "rank": 5,
+  "competition_flow": "The pipeline generates synthetic training data using quantized LLMs via vLLM, fine-tunes long-context teacher models on a curated dataset mixture, applies test-time domain adaptation to train short-context student models on teacher-generated soft labels, and produces final predictions via overlapping chunk inference from the student ensemble.",
+  "data_reading": [],
+  "data_processing": [
+    "Generated synthetic training data using vLLM with 4-bit AWQ quantization and randomized sampling parameters (temperature, top-K, top-P, frequency penalty).",
+    "Filtered out copyrighted, medical, and code subsets from The Pile and SlimPajama.",
+    "Applied train-time augmentations including buggy spell checking via jamspell, blacklisted character removal, and systematic typo injection/capitalization flips.",
+    "Undersampled non-Pile datasets during training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "deberta-v3-large",
+    "mamba-790m",
+    "MambaLMHeadModel",
+    "1D conv ResNets"
+  ],
+  "frameworks_used": [
+    "vLLM",
+    "jamspell",
+    "typo",
+    "huggingface transformers",
+    "mamba-ssm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Final predictions are weighted averages from a teacher ensemble (1 DeBERTa + 2 Mamba models, 90% weight to DeBERTa) and a student ensemble (two short-context DeBERTa models, 60% weight to the 128-character context model and 40% to the 256-character context model).",
+  "insights": [
+    "Short-context student models effectively learn dataset-specific wording quirks by imitating long-context teacher predictions on sampled chunks.",
+    "Extending the learning rate warmup to 30% during test-time domain adaptation significantly improves training stability.",
+    "DeBERTa's StableDropout layers rely on training-time noise for internal normalization, making dropout disabled at inference time necessary for optimal accuracy.",
+    "Mamba-790m offers strong efficiency but requires careful logit extraction to avoid padding artifacts and stable learning rate scheduling to prevent divergence.",
+    "Prioritizing high-quality, uncopyrighted synthetic data over diverse but lower-quality datasets yields better generalization."
+  ],
+  "critical_findings": [
+    "Switching the synthetic data generation temperature from a uniform to a Gaussian distribution centered at 1.0 significantly improved model performance on the hardest samples.",
+    "DeBERTa models trained with dropout actually performed better at inference when dropout was left enabled, due to the model learning to rely on StableDropout's internal normalization.",
+    "Mamba's performance remained stable from public to private leaderboards while DeBERTa models improved by ~0.01, revealing a generalization gap despite similar public LB scores.",
+    "Iterative pseudolabeling strategies produced highly unstable scores dependent on data shuffling, making them unreliable compared to direct domain adaptation."
+  ],
+  "what_did_not_work": [
+    "1D conv ResNets scored poorly (<=0.87) despite being extremely fast.",
+    "Training exclusively on PERSUADE data failed to generalize to the leaderboard.",
+    "Ensembling DeBERTa with tf-idf performed well on the public LB but collapsed during the private LB shakeup.",
+    "Iterative pseudolabeling caused unpredictable score variations dependent on data shuffling.",
+    "Rushed Mamba training with improper logit extraction and unstable learning rates dragged down the final ensemble score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jday96314/AiContentDetection",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/bakwc/JamSpell",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ranvijaykumar/typo",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/state-spaces/mamba",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "SimCLR",
+      "url": "https://arxiv.org/abs/2002.05709",
+      "arxiv_id": "2002.05709"
+    },
+    {
+      "title": "Noisy Student Training",
+      "url": "https://arxiv.org/abs/1911.04252",
+      "arxiv_id": "1911.04252"
+    },
+    {
+      "title": "UDA",
+      "url": "https://arxiv.org/abs/1904.12848",
+      "arxiv_id": "1904.12848"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread by @deltawi regarding buggy spell check implementation",
+      "url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/456142"
+    },
+    {
+      "description": "Discussion thread by @nbroad regarding blacklisted character removal",
+      "url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/452172"
+    },
+    {
+      "description": "Discussion thread by @asalhi regarding iterative pseudolabeling strategy",
+      "url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/470148"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/470093"
+}

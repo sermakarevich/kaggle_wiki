@@ -1,0 +1,67 @@
+{
+  "summary": "This notebook demonstrates a feature engineering and model blending workflow for the Earthquakes regression competition, where the goal is to predict the time until the next seismic event. The author splits a continuous acoustic signal into fixed-length segments and computes a comprehensive suite of statistical, temporal, and signal-processing features per segment. Multiple regression models are trained and evaluated, revealing that simple averaging (blending) outperforms both stacking and aggressive feature selection. The notebook also highlights practical pitfalls, such as the negative impact of random data sampling and threshold-based heuristics.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Splits continuous seismic acoustic data into 150k-row segments, extracts hundreds of statistical and signal-processing features, trains LightGBM, XGBoost, CatBoost, NuSVR, and KernelRidge models via 5-fold CV, and generates a submission by averaging their predictions.",
+  "data_reading": [
+    "Training data loaded via pd.read_csv with explicit dtypes (np.int16 for acoustic_data, np.float32 for time_to_failure).",
+    "Test data loaded individually per segment ID from CSV files in the test directory."
+  ],
+  "data_processing": [
+    "Training data segmented into fixed 150,000-row chunks.",
+    "Handling of -inf and NaN values by replacing them with column-wise means.",
+    "Feature standardization using sklearn's StandardScaler.",
+    "Explicit rejection of random data sampling for augmentation due to score degradation."
+  ],
+  "features_engineering": [
+    "Segment-level aggregations: mean, std, min, max, sum, mad, kurtosis, skew, median, and trimmed mean.",
+    "Quantile features (0.01, 0.05, 0.95, 0.99, 0.999) on raw and absolute values.",
+    "Change rate calculations and linear trend slopes.",
+    "Features computed on first/last 10k and 50k rows (mean, std, min, max).",
+    "Max-to-min ratios, difference, and count of values exceeding threshold 500.",
+    "Hilbert transform mean and Hann window convolution mean.",
+    "Classic STA/LTA (Short-Term Average/Long-Term Average) ratios with varied window sizes.",
+    "Rolling mean and std statistics across windows 10, 100, 1000 with their own quantiles and change rates.",
+    "Exponential moving averages (spans 300, 3000, 30000).",
+    "Bollinger band high/low features derived from rolling means and stds."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)",
+    "XGBoost (xgb.train)",
+    "CatBoost (CatBoostRegressor)",
+    "NuSVR (two instances with different hyperparameters)",
+    "KernelRidge (RBF kernel)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "catboost",
+    "scikit-learn",
+    "scipy"
+  ],
+  "loss_functions": [
+    "Huber (LightGBM objective)",
+    "reg:linear (XGBoost objective)",
+    "MAE (CatBoost loss_function)",
+    "MAE (evaluation metric for all models)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=11)",
+  "ensembling": "Simple averaging (blending) of predictions from LightGBM, XGBoost, two NuSVR variants, CatBoost, and KernelRidge; stacking was tested but abandoned due to worse leaderboard performance.",
+  "insights": [
+    "Acoustic signals exhibit cyclical patterns with large fluctuations that often precede failures.",
+    "Random sampling for data augmentation negatively impacts model performance on this dataset.",
+    "Retaining all engineered features yields better results than selecting only the top-ranked ones.",
+    "Simple model blending outperforms complex stacking ensembles on this specific competition."
+  ],
+  "critical_findings": [
+    "Visual inspection suggests failures can be predicted as cases when huge fluctuations in the signal are followed by small signal values.",
+    "Comparing max values of the signal to arbitrary thresholds (1000 or 2000) proved ineffective.",
+    "Randomly sampling 150k rows up to 10k times to augment training data severely decreased the validation score."
+  ],
+  "what_did_not_work": [
+    "Randomly sampling 150,000 rows 1k-10k times to augment the dataset severely decreased the score.",
+    "Stacking the base models performed worse than simple blending on the leaderboard.",
+    "Restricting the feature set to only the top 50 most important features decreased the score."
+  ],
+  "source_url": "https://www.kaggle.com/code/artgor/earthquakes-fe-more-features-and-samples",
+  "votes": 1328
+}

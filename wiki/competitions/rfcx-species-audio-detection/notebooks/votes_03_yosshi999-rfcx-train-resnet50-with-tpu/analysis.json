@@ -1,0 +1,47 @@
+{
+  "summary": "This notebook demonstrates a complete training pipeline for the RFCX audio species detection competition using TensorFlow 2 and TPUs. It converts raw audio recordings into mel-spectrograms, feeds them into a pretrained ResNet50 backbone, and trains a multi-label classifier using Sigmoid Focal Loss. The author emphasizes practical training tricks like clipping audio around annotations, using only true-positive samples, and applying spectral augmentation. Readers should learn how to efficiently parse TFRecords on TPUs, implement multi-label stratified cross-validation, and use Grad-CAM to verify model attention aligns with annotated regions.",
+  "purpose": "training",
+  "competition_flow": "Parses raw audio from TFRecords into mel-spectrograms, trains a multi-label ResNet50 model across 5 stratified folds on TPUs, and generates a submission by summing per-fold prediction probabilities.",
+  "data_reading": [
+    "Loads data from Kaggle GCS TFRecords using tf.data.TFRecordDataset",
+    "parses binary audio and label strings with tf.io.parse_single_example",
+    "decodes mono WAV files with tf.audio.decode_wav",
+    "splits label strings by ; and , to extract species IDs, timestamps, and frequency bounds."
+  ],
+  "data_processing": [
+    "Crops audio to 6-second windows centered on annotations (training) or randomly (validation)",
+    "computes log-mel spectrograms (224 mel bins, 40-24kHz range)",
+    "resizes to 224x512",
+    "applies per-image standardization, Gaussian noise (\u03c3=0.3), random brightness, and SpecAugment (time/frequency masking)",
+    "uses tf.keras.applications.resnet50.preprocess_input for final normalization."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet50"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow_addons",
+    "numpy",
+    "pandas",
+    "librosa",
+    "matplotlib",
+    "seaborn",
+    "opencv",
+    "iterstrat"
+  ],
+  "loss_functions": [
+    "SigmoidFocalCrossEntropy"
+  ],
+  "cv_strategy": "MultilabelStratifiedKFold(n_splits=5, shuffle=True, random_state=0) at the recording level",
+  "ensembling": "Sums prediction probabilities across all 5 folds per recording before generating the final submission CSV.",
+  "insights": [
+    "Filtering to only true-positive samples during training reduces label noise and simplifies the multi-label objective.",
+    "Initializing the classifier bias with the log-odds of the prior class probability stabilizes early training for imbalanced multi-label tasks.",
+    "Grad-CAM visualization serves as a practical diagnostic tool to verify that the model attends to annotated acoustic regions rather than background artifacts."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/yosshi999/rfcx-train-resnet50-with-tpu",
+  "votes": 354
+}

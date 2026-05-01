@@ -1,0 +1,61 @@
+{
+  "summary": "The author began the competition experimenting with custom CNNs in Keras but switched to PyTorch to leverage pretrained models, achieving a ~0.9315 score with an ensemble of ResNets and DenseNets. After teaming up, they adopted a structured approach featuring 5-fold cross-validation, semi-supervised pseudo-labeling on test data, and XGBoosted test-time augmentation (TTA) to combine multiple transformations. Weighted voting across these improved models yielded a final public score of 0.93340. The key drivers were moving away from manual learning rate scheduling to cross-validation, leveraging pseudo-labeling for regularization, and using a stacking classifier to optimally combine TTA outputs instead of simple averaging.",
+  "extensive_summary": "## Initial Attempts and Framework Switch\nThe author began the competition experimenting with custom convolutional neural networks inspired by VGG-like architectures, constrained by a GTX1060 GPU. After reviewing Heng CherKeng's repository, they implemented custom DenseNets and ResNets in Keras, but scores plateaued around 0.927. Switching to PyTorch proved transformative due to the availability of pretrained models. An initial ensemble of ResNets (34, 50, 101, 152) and DenseNets (121, 163, 169, 201) achieved ~0.9315 using SGD with momentum and weight decay. Training involved manually scheduled learning rates, arbitrary rotations, flipping, translation, zooming, and occasional blurring/distortion. Models were fine-tuned by removing the final layer and adding a fully connected layer with sigmoids, deliberately avoiding softmax combinations to prioritize recall for the F2-score. Block-wise learning rates were used, with ResNets progressively unfrozen every two epochs.\n\n## Teaming Up and Structured Validation\nApproximately a month before the deadline, the author teamed up with Cpruce and Chris Chross. Chris introduced 5-fold cross-validation and replaced final fully connected layers with three layers containing dropout, raising the ensemble score to ~0.9325. Combining models via weighted voting pushed the score to ~0.9330. The team then formalized their approach with 5-fold CV, which initially only marginally improved scores (~0.93050-0.93100) when simply averaged with existing models.\n\n## Semi-Supervised Learning and XGBoosted TTA\nTo combat overfitting, the team implemented pseudo-labeling based on Sander Dielemans' competition reports. They added a portion of the test data to training, initializing labels with the best submission and updating them via a running average of network outputs. This significantly boosted ResNet-50 and ResNet-101 performance. The most impactful innovation was XGBoosted TTA: instead of averaging 8-14 transformations, they trained an XGBoost classifier to optimally combine TTA outputs using 5-fold CV stacking. This yielded substantial gains, particularly for smaller models. Final ensembling used weighted voting based on leaderboard F2-scores, removing older models to achieve a public score of 0.93340 and private score of 0.93220. An attempt to apply XGBoost to ensembling all TTA outputs across all models failed, yielding 0.900.",
+  "rank": 9,
+  "competition_flow": "Raw JPG images were loaded and augmented (rotations, flips, zooming), fed into pretrained ResNet and DenseNet architectures in PyTorch with block-wise fine-tuning, then combined via pseudo-labeling on test data, XGBoost-optimized test-time augmentation, and weighted voting to produce final hard labels.",
+  "data_reading": [],
+  "data_processing": [
+    "arbitrary rotations",
+    "flipping",
+    "translation",
+    "zooming",
+    "blurring",
+    "distortion",
+    "8-14 different transformations for test-time-augmentation (TTA)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-34",
+    "ResNet-50",
+    "ResNet-101",
+    "ResNet-152",
+    "DenseNet-121",
+    "DenseNet-163",
+    "DenseNet-169",
+    "DenseNet-201",
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "keras",
+    "pytorch",
+    "xgboost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "Models were combined using weighted voting based on leaderboard F2-scores, with TTA outputs stacked via XGBoost classifiers, and final hard labels were generated using an F2-score optimizer from Kaggle kernels.",
+  "insights": [
+    "Switching to PyTorch unlocked access to pretrained models, which were key to improving scores.",
+    "Using sigmoids instead of softmax combinations prioritized recall for the F2-score, mitigating risks from potential test set misslabeling.",
+    "Cross-validation and pseudo-labeling effectively mitigated overfitting compared to manual learning rate scheduling.",
+    "XGBoost stacking for TTA combination outperformed simple averaging and was the most important part of the final approach."
+  ],
+  "critical_findings": [
+    "No performance difference was observed between 90\u00b0 rotations and arbitrary rotations during training.",
+    "Avoiding sigmoid+softmax combinations and using only sigmoids was a deliberate choice to tolerate potential test set misslabeling and prioritize recall for the F2-score.",
+    "Attempting to use XGBoost to ensemble all TTA outputs across all models simultaneously resulted in a severe score drop to 0.900."
+  ],
+  "what_did_not_work": [
+    "Blurring and distortion augmentations did not change performance.",
+    "Attempting to use XGBoost to ensemble all TTA outputs across all models simultaneously resulted in a severe score drop to 0.900.",
+    "Initial manual learning rate scheduling and training on the full dataset without cross-validation likely led to hard overfitting on the public leaderboard."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Mctigger/KagglePlanetPytorch",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/planet-understanding-the-amazon-from-space/discussion/36887"
+}

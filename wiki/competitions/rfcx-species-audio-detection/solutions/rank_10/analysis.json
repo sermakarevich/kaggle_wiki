@@ -1,0 +1,66 @@
+{
+  "summary": "The author secured 10th place in an audio classification competition by implementing a semi-supervised learning pipeline that leverages both True Positive (TP) and False Positive (FP) labels. The core innovation is an \"agnostic loss\" that masks unlabelled classes during backpropagation to prevent false negative penalties, combined with an iterative pseudo-labeling loop to gradually expand training data diversity. The pipeline processes audio into fixed 5-second windows, extracts 3-channel mel-spectrograms with delta features, and trains ResNeSt and SED architecture models. Final predictions are generated via weighted ensembling across multiple model variants.",
+  "extensive_summary": "## Overview & Data Windowing\nThe solution addresses the challenge of utilizing unlabelled False Positive (FP) data alongside True Positives (TPs) in a semi-supervised framework. The author implemented a fixed-window approach: a 5-second window centered on each TP/FP for training, and overlapping 2.5-second step windows for test inference. Predictions across these windows are aggregated by taking the maximum value per class (or averaging the top 3), ensuring identical train/test preprocessing.\n\n## Agnostic Loss & Pseudo-Labeling\nThe central technical contribution is the \"agnostic loss,\" designed to handle multi-label spectrograms where unlabelled classes could otherwise penalize true positives. In the target tensor, TPs are 1, FPs are 0, and unlabelled classes are 0.5. During loss calculation, predictions corresponding to the 0.5 targets are zeroed out before passing to `BCEWithLogitsLoss`, making the loss constant for unlabelled classes and preventing false negative gradients. This is paired with an iterative pseudo-labeling loop: the author conservatively thresholds high/low probability frames across an ensemble to generate new TP/FP values, repeating the process to grow data diversity and improve generalization.\n\n## Models & Architecture\nResNeSt variants (ResNeSt-50, ResNeSt-101) outperformed EfficientNet, which the author found surprisingly poor as a standalone model. The author also integrated a SED architecture with ResNeSt as the encoder, noting promising training metrics despite limited convergence time. Input features consist of a 3-channel `librosa` mel-spectrogram combining power 1, power 2, and delta functions to capture temporal dynamics.\n\n## Augmentations & Post-Processing\nAugmentations were carefully selected to avoid masking narrow frequency/time distributions: `GaussianNoiseSNR()`, `PinkNoiseSNR()`, `TimeShift()`, `VolumeControl()`, audio vector half-swapping, random constant addition before normalization, and time window jittering (\u00b11s). The final submission used weighted averaging of model predictions proportional to individual performance. A minor but impactful finding was that zeroing out predictions for the extremely rare species 19 consistently improved the LB score.",
+  "rank": 10,
+  "competition_flow": "Audio recordings are processed into fixed 5-second windows, converted to 3-channel mel-spectrograms with delta features, and fed into ResNeSt/SED models trained with a custom agnostic loss; pseudo-labels are iteratively generated to expand the dataset, and final predictions are weighted-averaged across an ensemble.",
+  "data_reading": [],
+  "data_processing": [
+    "Fixed 5-second windows centered on TP/FP (train) and overlapping 2.5s step windows (test)",
+    "Max value aggregation across windows per class",
+    "3-channel mel-spectrogram extraction using librosa (power 1, power 2, delta)",
+    "GaussianNoiseSNR, PinkNoiseSNR, TimeShift, VolumeControl augmentations",
+    "Audio vector half-swapping, random constant addition before normalization, time window jittering (\u00b11s)",
+    "Iterative pseudo-labeling with conservative probability thresholds"
+  ],
+  "features_engineering": [
+    "delta features from mel-spectrogram"
+  ],
+  "models": [
+    "ResNeSt-50",
+    "ResNeSt-101",
+    "EfficientNet-b1",
+    "EfficientNet-b3",
+    "SED architecture"
+  ],
+  "frameworks_used": [
+    "torch",
+    "librosa"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions from ResNeSt-50, ResNeSt-101, EfficientNet-b1, and the SED architecture are combined via weighted averaging roughly proportional to individual model performance, with optional averaging of the top 3 window predictions.",
+  "insights": [
+    "Using both TP and FP labels with an agnostic loss prevents false negative penalties and substantially improves LB scores.",
+    "Identical fixed-window preprocessing for train and test data ensures consistent input distributions.",
+    "Iteratively filtering and adding pseudo-labels gradually increases data diversity and model generalization.",
+    "Augmentations that blank time/frequency bands can be harmful for sounds with narrow spectral or temporal distributions."
+  ],
+  "critical_findings": [
+    "Species 19 was so rare that zeroing its predictions consistently improved the LB score by 0.001.",
+    "Larger models like ResNeSt101 and EfficientNet b3 did not improve scores despite higher capacity.",
+    "EfficientNet performed poorly alone but contributed positively when included in an ensemble.",
+    "The 0.5 target value for unlabelled classes works because it keeps the loss constant, but in-place masking breaks backprop if nn.Sigmoid is used."
+  ],
+  "what_did_not_work": [
+    "Using separate models for different frequency ranges",
+    "TP-only training",
+    "Models processing all windows for a single clip",
+    "SpecAugment and augmentations that blank out time windows or frequency bands"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/zhanghang1989/ResNeSt",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Audio augmentation kernel",
+      "url": "https://www.kaggle.com/hidehisaarai1213/rfcx-audio-data-augmentation-japanese-english"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220319"
+}

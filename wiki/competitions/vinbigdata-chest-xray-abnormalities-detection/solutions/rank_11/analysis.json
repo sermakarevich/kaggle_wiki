@@ -1,0 +1,57 @@
+{
+  "summary": "The author combined a 2-class chest X-ray classifier with multiple object detection models to achieve an 11th place finish. They trained efficientnetB6 for classification and leveraged YOLOv5 variants, VFNet, and EfficientD6 for detection, applying specific augmentations and input resolutions for each. A mean teacher consistency regularization strategy was applied to YOLOv5, and a custom Weighted Box Fusion (WBF) post-processing step was used to refine predictions before ensembling. The solution highlights the trade-offs between validation performance, leaderboard scores, and hardware constraints.",
+  "extensive_summary": "## Classification and Detection Architecture\nThe pipeline splits into a 2-class classifier and an object detection branch. The classifier uses efficientnetB6 at a 768x768 resolution, adapted from a community notebook, achieving high AUC and AP scores. For detection, the author deployed a diverse set of models: YOLOv5 (yolov5x, yolov5l, yolov5-p6, and yolov5x + ASFF head), VFNet (resnet101 backbone from mmdetection), and EfficientD6. Each detection model was tuned to specific input resolutions (640 for YOLOv5, 512x512 for EfficientD6) to balance performance and VRAM constraints.\n\n## Training Strategy and Augmentations\nYOLOv5 models were trained for 60 epochs with custom mosaic augmentations (mosaic2, mosaic3, and mosaic4). VFNet received additional augmentations like Noise and RandomBrightnessContrast. A key technical choice was applying a mean teacher consistency regularization approach to YOLOv5. The consistency loss weight (`alpha`) was ramped up exponentially using a sigmoid function derived from a 2016 semi-supervised learning paper. This strategy improved cross-validation scores by approximately 0.02 mAP.\n\n## Post-Processing and Ensembling\nPredictions were refined using Weighted Box Fusion (WBF) with an IoU threshold of 0.7. The author implemented a customized WBF variant that specifically boosted the leaderboard score by 0.015 mAP. All models were ultimately ensembled, though the author noted that while mean teacher improved CV, it did not contribute significant diversity to the final ensemble. The solution underscores the importance of tailored post-processing and the practical limits of GPU memory when scaling image resolutions.",
+  "rank": 11,
+  "competition_flow": "Raw medical images are processed through a 2-class classifier and multiple detection models, refined with custom WBF post-processing, and ensembled for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resizing to 768 (classifier), 640 (YOLOv5), and 512x512 (EfficientD6)",
+    "Augmentations: mosaic2/3/4 for YOLOv5, Noise and RandomBrightnessContrast for VFNet",
+    "Custom WBF post-processing with IoU=0.7"
+  ],
+  "features_engineering": [],
+  "models": [
+    "efficientnetB6",
+    "YOLOv5 (yolov5x, yolov5l, yolov5x + ASFF head, yolov5-p6)",
+    "VFNet (resnet101)",
+    "EfficientD6"
+  ],
+  "frameworks_used": [
+    "mmdetection",
+    "yolov5"
+  ],
+  "loss_functions": [
+    "yolov5_loss + alpha*consistency_losses"
+  ],
+  "cv_strategy": "",
+  "ensembling": "All detection and classification models were ensembled, with predictions post-processed using Weighted Box Fusion (IoU=0.7) and a custom WBF variant that improved the LB score by 0.015 mAP.",
+  "insights": [
+    "Mean teacher consistency regularization improved CV by ~0.02 mAP but did not add meaningful diversity for ensembling.",
+    "Custom WBF post-processing yielded a measurable 0.015 mAP improvement on the LB.",
+    "Larger image sizes for EfficientD6 were constrained by limited GPU VRAM."
+  ],
+  "critical_findings": [
+    "Mean teacher improved CV but didn't add diversity for ensembling.",
+    "EfficientD6 at 512x512 gave better CV but lower LB score.",
+    "A minor customization to the standard WBF post-processing algorithm directly improved the LB by 0.015 mAP."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ultralytics/yolov5",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Community notebook for 2-class EfficientNet training",
+      "url": "https://www.kaggle.com/solosquad1999/vinbigdata-train-efficientnet-2-classes"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/discussion/229615"
+}

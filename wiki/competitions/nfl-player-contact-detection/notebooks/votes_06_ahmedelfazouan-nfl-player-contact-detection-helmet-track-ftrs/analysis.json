@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates a baseline approach for the NFL Player Contact Detection competition using tabular features derived from player tracking and helmet bounding box data. It filters the training set by excluding player pairs with a distance greater than 2, drastically reducing data size while maintaining high recall. The author engineers features by merging tracking coordinates, computing inter-player distances, and aggregating helmet bounding box metrics across clustered time steps. A GroupKFold cross-validation strategy is applied to train an XGBoost classifier, with post-processing threshold optimization based on Matthews Correlation Coefficient. Readers should learn how to align asynchronous tracking and helmet data, handle missing detections for ground players, and leverage GPU-accelerated data processing and tree training for efficiency.",
+  "purpose": "baseline",
+  "competition_flow": "Loads player tracking and helmet bounding box CSVs, engineers spatial and temporal features, filters training data by distance threshold, trains a 5-fold GroupKFold XGBoost model, optimizes a classification threshold via Matthews Correlation Coefficient, and generates a submission CSV.",
+  "data_reading": [
+    "Reads train_player_tracking.csv, test_player_tracking.csv, train_labels.csv, and helmet CSVs using pandas or cudf (conditional on GPU availability), parsing datetime columns."
+  ],
+  "data_processing": [
+    "Filters training rows where inter-player distance > 2; aligns helmet bounding box frames to tracking steps using clustered step_pct buckets; handles missing helmet detections for ground players by copying player 1's features and zeroing dimensions; computes absolute differences and products between player 1 and 2 features."
+  ],
+  "features_engineering": [
+    "Inter-player Euclidean distance; boolean flag for ground player; clustered time-step percentages; mean helmet bounding box coordinates per cluster/view/player; absolute difference and product features between player attributes."
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "torch",
+    "cudf",
+    "cuml",
+    "scikit-learn",
+    "numpy",
+    "pandas",
+    "scipy"
+  ],
+  "loss_functions": [
+    "binary:logistic"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by game_play",
+  "ensembling": "Optimizes classification threshold via Nelder-Mead minimization of Matthews Correlation Coefficient on OOF predictions.",
+  "insights": [
+    "Filtering training data by a distance threshold significantly reduces compute while preserving recall.",
+    "Aligning asynchronous helmet detection frames to tracking steps via clustered time buckets improves feature alignment.",
+    "Ground players lack helmet detections, requiring manual feature copying and dimension zeroing to prevent NaN leakage.",
+    "GPU-accelerated data loading and tree training streamline the pipeline."
+  ],
+  "critical_findings": [
+    "Inter-player distance > 2 strongly correlates with negative contact labels, justifying a hard filter.",
+    "Helmet bounding box data contains missing detections for ground players, which must be explicitly handled to avoid NaN propagation.",
+    "Frame-to-step alignment is non-trivial due to differing sampling rates, addressed via step percentage clustering."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/ahmedelfazouan/nfl-player-contact-detection-helmet-track-ftrs",
+  "votes": 264
+}

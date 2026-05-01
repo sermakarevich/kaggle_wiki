@@ -1,0 +1,71 @@
+{
+  "summary": "The authors achieved 6th place in the NeurIPS 2023 Machine Unlearning competition by implementing a three-phase unlearning pipeline that operates without requiring the forget set. Their method selectively resets the first and last layers of a pretrained model to disrupt initial hidden representations and output distributions, followed by a warm-up phase using knowledge distillation (KL divergence) on the validation set, and concludes with fine-tuning on the retain set using a combination of standard cross-entropy, soft cross-entropy, and KL divergence losses. Empirical analysis on CIFAR-10 revealed that resetting these specific layers aligns with the negative cosine similarity observed between full and retain-set trained weights. A key strategic insight was filtering the validation set to only include classes 0 and 1 for the warm-up phase, which significantly improved the private leaderboard score.",
+  "extensive_summary": "## Approach Overview\nThe solution tackles machine unlearning without explicitly using the forget set. The pipeline consists of three main stages: parameter reset, warm-up, and fine-tuning. The authors reset the first and last layers of the original pretrained model. Resetting the first layer disrupts initial hidden representations, while resetting the last layer allows the model to diverge from its original output patterns, approximating a new distribution aligned with the retain set.\n\n## Warm-up and Fine-tuning\nAfter resetting, a rapid warm-up phase minimizes the Kullback-Leibler (KL) divergence between the original model (teacher) and the reinitialized model (student) using the validation set. The final phase fine-tunes the student model on the retain set with a combined loss function: standard cross-entropy for hard labels, soft cross-entropy for softened teacher predictions, and KL divergence to facilitate rapid knowledge transfer. Training is optimized with a cosine annealing scheduler.\n\n## Key Insights and Experiments\nLocal experiments on CIFAR-10 demonstrated that the first and last layers exhibit mostly negative cosine similarity between weights trained on the full dataset versus the retain set. Activation distribution analysis further confirmed significant divergence post-maxpooling and avgpooling layers. The authors tested multiple baseline unlearning algorithms (eu-k, cf-k, bad teaching, SCRUB) and found none outperformed simple fine-tuning.\n\n## Submission Variations\nTwo final submissions were made: one using the entire validation set for warm-up, and another using only samples from classes 0 and 1. Since the forget set exclusively contained samples from these two classes, filtering the warm-up data to match this distribution yielded a notably higher private score (0.07831 vs 0.07219) despite similar public scores.",
+  "rank": 6,
+  "competition_flow": "Follows the starter notebook's data pipeline, resets the first and last layers of a pretrained model, runs a KL-divergence warm-up phase on a filtered validation set, fine-tunes on the retain set with combined cross-entropy and KL losses using cosine annealing, and submits two variations based on warm-up data selection.",
+  "data_reading": [
+    "Follows the data processing pipeline provided in the starter notebook; uses a custom `HiddenDataset` and `DataLoader` to filter validation samples by class label."
+  ],
+  "data_processing": [
+    "No additional data augmentations applied.",
+    "Validation set filtered to include only classes 0 and 1 for one submission variant."
+  ],
+  "features_engineering": [],
+  "models": [
+    "pretrained model",
+    "student model",
+    "teacher model"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Kullback-Leibler (KL) divergence",
+    "standard cross-entropy loss",
+    "soft cross-entropy loss"
+  ],
+  "cv_strategy": "Holdout validation set used for warm-up and fine-tuning; no cross-validation or grouping key specified.",
+  "ensembling": "No formal ensembling was used; instead, two separate pipeline variations were submitted (full validation set vs. classes 0/1 only) with no post-processing or threshold tuning.",
+  "insights": [
+    "Resetting the first and last layers effectively disrupts hidden representations and output distributions, facilitating unlearning without requiring the forget set.",
+    "Empirical weight similarity analysis on CIFAR-10 shows negative cosine similarity between full and retain-set models specifically in the first and last layers.",
+    "Filtering the warm-up phase to match the forget set's class distribution (classes 0 and 1) significantly improves private leaderboard performance."
+  ],
+  "critical_findings": [
+    "Baseline unlearning algorithms (eu-k, cf-k, bad teaching, SCRUB) failed to outperform simple fine-tuning.",
+    "Starting retraining from an ImageNet pretrained model resulted in low scores or exploding gradients, making it unsuitable for this pipeline."
+  ],
+  "what_did_not_work": [
+    "Use of class weights",
+    "Algorithms that did not employ resetting resulted lower scores",
+    "Variants of retraining (Starting from pretrained model on ImageNet resulted to low scores or threw exception probably due to exploding gradients"
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Towards adversarial evaluations for inexact machine unlearning",
+      "url": "https://arxiv.org/abs/2201.06640",
+      "arxiv_id": "2201.06640"
+    },
+    {
+      "title": "Eternal sunshine of the spotless net: Selective forgetting in deep networks",
+      "url": "https://openaccess.thecvf.com/content/CVPR2020/html/Golatkar_Eternal_Sunshine_of_the_Spotless_Net_CVPR_2020_paper.html",
+      "arxiv_id": null
+    },
+    {
+      "title": "Can bad teaching induce forgetting? Unlearning in deep networks using an incompetent teacher.",
+      "url": "https://ojs.aaai.org/index.php/AAAI/article/view/11656",
+      "arxiv_id": null
+    },
+    {
+      "title": "Towards Unbounded Machine Unlearning",
+      "url": "https://arxiv.org/abs/2302.09880",
+      "arxiv_id": "2302.09880"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "7th place solution code",
+      "url": "https://www.kaggle.com/code/stathiskaripidis/unlearning-by-resetting-layers-7th-on-private-lb"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/neurips-2023-machine-unlearning/discussion/458740"
+}

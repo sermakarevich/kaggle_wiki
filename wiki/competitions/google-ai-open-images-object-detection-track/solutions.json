@@ -1,0 +1,105 @@
+{
+  "overall_summary": "The Open Images Object Detection Challenge 2018 demanded robust handling of severe class imbalance, hierarchical annotation gaps, and massive dataset scales. Winning approaches consistently bypassed monolithic training by splitting data into frequency or hierarchy-based subsets, leveraging custom data generators, and applying targeted post-processing like hierarchical label expansion and Soft-NMS. Success hinged on meticulous dataset curation, dynamic learning rate strategies, and ensemble techniques that prioritized rare classes over dominant ones.",
+  "competition_flows": [
+    "Hierarchy/frequency-based data splitting with custom Keras generators and class-balanced sampling",
+    "Multi-stage training (full dataset followed by down-sampled frequent classes)",
+    "Custom dataset curation to emulate COCO conditions with dynamic learning rate schedules",
+    "Annotation conversion to YOLO format with gradient accumulation and learning rate finders",
+    "Hierarchical label expansion and Soft-NMS post-processing pipelines",
+    "Explicit decision to skip ensembling due to time constraints"
+  ],
+  "data_reading": [
+    "Custom Keras generator for Open Images Dataset (OID) with modifications to support negative samples and class-balanced batch sampling"
+  ],
+  "data_processing": [
+    "Split classes by hierarchy or frequency levels",
+    "Pseudo-labeling for rare classes",
+    "Overlap Soft Sampling for sample reweighting",
+    "Custom dataset curation to emulate COCO conditions",
+    "Class representation balancing (oversampling rare/subsampling popular)",
+    "Annotation format conversion (to YOLOv3)",
+    "Down-sampling training data by class frequency thresholds",
+    "Filtering images containing only common objects",
+    "Targeted augmentations (channel intensity, scale, color distortion, brightness, black patches, Gaussian noise)",
+    "Image size scaling (600-1024px)",
+    "Inference threshold tuning (0.01-0.05)",
+    "Max box count adjustment",
+    "Post-prediction hierarchical class expansion",
+    "Soft-NMS application"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RetinaNet (ResNet152/101)",
+    "Faster R-CNN (ResNet-101, ResNet50-FPN)",
+    "Inception v2",
+    "Inception ResNet v2",
+    "NasNet Large",
+    "Single Shot Multibox Detector (SSD)",
+    "YOLOv3 (with SPP/Darknet-53)"
+  ],
+  "frameworks_used": [
+    "Keras (v2.2+)",
+    "Keras-RetinaNet",
+    "TensorFlow (models/v1)",
+    "Chainer"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Custom holdout validation set (~6.5K images, ~25 per class) for faster iteration",
+    "Organizers' official validation set (noting consistent ~0.13 gap to public LB)"
+  ],
+  "ensembling": [
+    "Custom weighted box merging heuristic with standard NMS and TTA",
+    "Performance-based per-class ensembling with confidence rescaling by class AP and model count",
+    "Hierarchical label expansion combined with NMS for merged predictions",
+    "Horizontal flip TTA integration",
+    "Explicit decision to skip ensembling due to time constraints"
+  ],
+  "insights": [
+    "Splitting classes by hierarchy level prevents model confusion caused by missing lower-level annotations.",
+    "Validation metrics can be misleading due to distribution shifts between the validation set and the test set.",
+    "Outputting a higher number of boxes with lower confidence scores improves the final mAP score due to the metric's nature.",
+    "Severe class imbalance means top classes dominate training data but all classes equally impact mAP.",
+    "Hierarchical class structures cause model confusion between similar classes and noisy meta-classes.",
+    "Missing annotations create false negatives that degrade training signals.",
+    "Overlap Soft Sampling introduces high variance across classes, making it highly valuable for ensembling despite modest average gains.",
+    "Appropriate makeup of the training set is key to achieving a good result.",
+    "Handling the label hierarchy reasonably could grant further improvement in performance.",
+    "Increasing the model capacity would likely achieve better results on the Open Images dataset.",
+    "Training on a down-sampled subset of frequent classes in the second stage helps the model learn rare classes more effectively.",
+    "Expanding predictions according to a label hierarchy during inference captures related categories that the model might have missed.",
+    "Expanding object classes based on their hierarchy after prediction, rather than before training, is a valuable post-processing step.",
+    "Dynamically adjusting the learning rate\u2014increasing it when loss plateaus and linearly decreasing it otherwise\u2014helps stabilize training.",
+    "Filtering out images with only very common objects during data balancing effectively improves model focus."
+  ],
+  "critical_findings": [
+    "Training on images marked only with higher-level classes for lower-level classes confuses the model, necessitating their exclusion for Level 1 training.",
+    "The Kaggle CSV submission limit (~2GB) physically restricted the ability to submit more low-confidence boxes, impacting potential score gains.",
+    "Validation mAP consistently underperformed compared to the LB score, likely due to test distribution differences and the metric's equal weighting of rare classes.",
+    "Public LB scores are consistently ~0.13 lower than validation scores, a gap that remains unchangeable across submissions.",
+    "Overlap Soft Sampling caused some classes to drop up to 50% AP while others improved up to 50% AP, revealing its utility for targeted ensembling rather than uniform boosting.",
+    "A simple coordinate ordering bug (xmin/ymin) can cause catastrophic score drops, emphasizing the need for careful validation of output formats.",
+    "Training speed directly limits the ability to tune models and study results, making architecture choice critical for rapid iteration."
+  ],
+  "what_did_not_work": [
+    "Soft NMS performed similarly to default NMS and worse than the custom ensemble approach.",
+    "Training on all 500 classes simultaneously caused model confusion due to missing hierarchical annotations.",
+    "Classifying image classes to suppress false positives.",
+    "Splitting prediction head into classification and regression.",
+    "Using RMSProp/Adam instead of SGD with momentum.",
+    "Applying Dropout.",
+    "Using ImageLevel annotations during training.",
+    "Applying augmentations (Random Distort Color, Random Adjust Brightness, Random Black Patches, Random Gaussian Noise).",
+    "Training on a subset of labels and files tailored for the VRD track did not yield good results, likely due to being the wrong approach and running out of time.",
+    "Faster R-CNN was too slow to train (~600ms per image), preventing sufficient experimentation and hyperparameter tuning."
+  ],
+  "notable_individual_insights": [
+    "rank 15 (15th place solution [0.45 private LB]): Splitting classes by hierarchy level prevents model confusion caused by missing lower-level annotations.",
+    "rank 8 (8th place solution [0.49 on private LB]): Overlap Soft Sampling introduces high variance across classes, making it highly valuable for targeted ensembling rather than uniform boosting.",
+    "rank 17 (17th place solution): Training on a down-sampled subset of frequent classes in a second stage helps the model learn rare classes more effectively.",
+    "rank 26 (26th place solution [0.38 private LB]): Expanding object classes based on their hierarchy after prediction, rather than before training, is a valuable post-processing step.",
+    "rank 26 (26th place solution [0.38 private LB]): A simple coordinate ordering bug can cause catastrophic score drops, emphasizing the need for careful validation of output formats.",
+    "rank 19 (19th place solution overview [and trained weights]): Appropriate makeup of the training set is key to achieving a good result, with label hierarchy handling offering further improvement.",
+    "rank 86 (86th place solution, with full source code of keras-yolo3): Gradient accumulation and cyclic learning rates are critical practical optimizations when constrained by limited GPU resources."
+  ]
+}

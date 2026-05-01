@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved 5th place using a single LightGBM ranking model driven by a custom candidate generation pipeline. Key technical choices included building frequency-normalized co-visit matrices between article IDs across different action types, extracting session-based features via Numba and Polars, and training a unified ranking model with action-specific gain labels. The pipeline leveraged Optuna for inference parameter tuning and Treelite for fast inference, ultimately matching ensemble performance with a single model.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a strict two-stage pipeline: candidate generation followed by feature creation and ranking. The entire workflow is optimized for speed using Numba and Polars, with inference accelerated via Treelite.\n\n## Candidate Generation\nThe author constructed co-visit matrices by categorizing user actions within sessions (e.g., click-to-cart, cart-to-order, order-to-order). Weights were normalized by the frequency of the source item and the number of intermediate items visited. To manage memory, only the top `k * 100` candidates were retained. During inference, Optuna was used to tune parameters like matrix weights, item recency, and normalized frequency to select the top `k` candidates. The author found that 80 candidates were optimal, increasing to 120 only at the very end for a marginal gain, while 200 candidates provided no benefit.\n\n## Feature Engineering\nFeatures were heavily derived from the co-visit matrices and session statistics. These included item frequency, click-to-cart ratios, recency, and various distance metrics between items (average hop distance, timestamp difference, immediate neighborhood relationships, and last-week-only relationships). A critical feature was the stage 1 ranking score itself, which served as a strong signal for the ranking model.\n\n## Ranking Model & Training\nA single LightGBM model was trained on ~400 features using 5% negative sampling. Instead of separate models per action type, the author unified clicks, carts, and orders into one model but assigned distinct gain labels (Orders: 6, Carts: 3, Clicks: 1). Training on the last two weeks of data, including the second-to-last week, provided a measurable score boost. The final submission was a single model that performed nearly identically to an ensemble.",
+  "rank": 5,
+  "competition_flow": "Raw session data is processed into frequency-normalized co-visit matrices using Numba and Polars to generate top-k candidates, which are then enriched with session-based features and fed into a unified LightGBM ranking model with action-specific gain labels, finally accelerated via Treelite for inference.",
+  "data_reading": [],
+  "data_processing": [
+    "Frequency normalization of co-visit weights by source item frequency and intermediate hop count",
+    "Retention of top-k candidates to limit memory usage",
+    "5% negative sampling during training",
+    "Inclusion of second-to-last week data alongside the last two weeks",
+    "Grouping data into sessions"
+  ],
+  "features_engineering": [
+    "Co-visit matrix weights across action types (click-to-cart, cart-to-order, etc.)",
+    "Item frequency and click-to-cart ratio",
+    "Item recency",
+    "Hop distance and timestamp difference between items",
+    "Immediate neighborhood relationships and last-week-only relationship filters",
+    "Stage 1 ranking score as a stage 2 feature"
+  ],
+  "models": [
+    "LightGBM",
+    "Treelite"
+  ],
+  "frameworks_used": [
+    "Numba",
+    "Polars",
+    "LightGBM",
+    "Treelite",
+    "Optuna"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The author submitted a single model that scored nearly identically to an ensemble, with no explicit ensembling or post-processing described.",
+  "insights": [
+    "A strong candidate generation method is foundational to the overall ranking performance.",
+    "Unifying clicks, carts, and orders into a single model with distinct gain labels outperforms training separate models per action type.",
+    "The stage 1 ranking score serves as a highly predictive feature for the stage 2 ranking model."
+  ],
+  "critical_findings": [
+    "Increasing candidates from 80 to 120 yielded a ~0.001 LB boost, but testing 200 candidates provided no additional score improvement.",
+    "Adding the second-to-last week of training data improved the score by ~0.0005.",
+    "Using separate gain labels for clicks, carts, and orders boosted the score by ~0.0005 compared to binary labels."
+  ],
+  "what_did_not_work": [
+    "Testing 200 candidates per session did not improve the score."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/otto-recommender-system/discussion/382802"
+}

@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook introduces a novel framework for evaluating NFL defenders by decomposing traditional tackle counts into tackle opportunities and conversion rates. It trains an XGBoost classifier to predict the probability of a tackle occurring within the next second, leveraging kinematic and spatial features to capture defensive positioning and congestion. The model is applied to tracking data to identify 'missed tackle opportunities,' a previously unquantified class of defensive mistakes. Readers should learn how to derive spatial metrics like Voronoi areas and Gaussian influence maps, and how to use probabilistic modeling to create more nuanced player evaluation metrics beyond traditional box scores.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads NFL tracking and tackle data, engineers kinematic and spatial features, trains an XGBoost model to predict tackle probability, runs inference across plays to compute new defensive metrics, and evaluates player performance using the derived rates.",
+  "data_reading": [
+    "Uses confirmed made and missed tackles from weeks 1-8 as training labels, with all input features derived from tracking data exactly 1 second prior.",
+    "Missed tackles are aligned to the specific frame where the separation between the ball carrier and potential tackler is at a minimum."
+  ],
+  "data_processing": [
+    "Excludes plays with penalties, erroneous, or missing tracking data.",
+    "Aligns missed tackle labels to the minimum separation frame.",
+    "Compensates for class imbalance (8000 made vs 1583 missed tackles) using scale_pos_weight=0.20 and applies L2 regularization (reg_lambda=150) to mitigate overfitting."
+  ],
+  "features_engineering": [
+    "Euclidean distance between tackler and ball carrier",
+    "Ball carrier speed",
+    "Relative X and |Relative Y| speed between tackler and ball carrier",
+    "Angle of attack",
+    "Forward Voronoi area (truncated behind ball carrier)",
+    "Team influence (Gaussian-based spatial congestion metric)",
+    "Blocker influence (Gaussian-based metric at defender location)",
+    "Play type (pass or run)"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "shap"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Five-fold cross-validation on the training dataset with random search for hyperparameter tuning.",
+  "ensembling": "",
+  "insights": [
+    "Total tackle count should be decomposed into opportunity rate and conversion rate to provide a clearer, more actionable picture of defender performance.",
+    "Missed tackle opportunities represent a distinct class of defensive mistake that traditional metrics completely overlook.",
+    "Spatial metrics like Voronoi area and Gaussian influence maps effectively quantify defensive congestion and blocker protection, aligning closely with human scouting intuition.",
+    "SHAP analysis confirms the model learns intuitive spatial dependencies rather than relying on superficial features like play type."
+  ],
+  "critical_findings": [
+    "Out-of-bounds tackling dynamics differ significantly from middle-of-the-field plays, causing neural networks to generalize worse than tree-based models.",
+    "Ball carrier speed shows counterintuitive SHAP values because tackles within a 1-second window often occur when a fast ball carrier reaches a defender already positioned in front of them.",
+    "Play type (pass vs. run) has negligible impact on tackle probability in the final second, indicating the model focuses on spatial/kinematic proximity rather than play context."
+  ],
+  "what_did_not_work": [
+    "Relative weight, relative orientation, and defender age features provided minimal performance gains and were removed from the final model.",
+    "A multilayer perceptron (MLP) failed to generalize to out-of-bounds tackling compared to XGBoost, likely due to the distinct spatial dynamics of edge plays."
+  ],
+  "source_url": "https://www.kaggle.com/code/matthewpchang/uncovering-missed-tackle-opportunities",
+  "votes": 86
+}

@@ -1,0 +1,68 @@
+{
+  "summary": "The author placed 9th in an MLB social media engagement prediction competition by abandoning lagged target variables in favor of exclusively lagging known game, box score, and standings features. Their final submission is an ensemble of a GRU and a Transformer, both processing embedded categorical features and lagged numerical sequences through three convolutional layers before a linear head. Key technical decisions include training on 100% of available data with frequent checkpointing, using a straightforward time-series validation split, and leveraging Optuna for hyperparameter tuning. The author emphasizes that the MAE metric appropriately rewards focusing on controllable game-level factors while ignoring unpredictable exogenous noise.",
+  "extensive_summary": "## High-Level Strategy & Feature Philosophy\nThe competition centered on predicting MLB social media engagement, where lagged features proved critical. Initially, the author relied heavily on lagged target variables but abandoned this approach due to uncertainty about the gap between the ground truth and the inference period. Instead, the final solution relies exclusively on lags of known features, including box scores, standings, and game statistics, all lagged by two weeks. The author also experimented with rescaling targets based on minimum increments but found it unhelpful.\n\n## Model Architecture & Training\nThe final submission is an ensemble of a GRU and a Transformer, both processing sequences of embedded categorical features (playerId, teamId, position, status) and lagged numerical features. The sequence is passed through the backbone, followed by three convolutional layers, and finally a set of linear layers forming a unique head for each target. The GRU performed best individually (~1.25 MAE), while the Transformer (~1.27) provided valuable ensemble diversity. Both models were trained in PyTorch using PyTorch Lightning, with heavy use of TensorBoard for monitoring. Training curves were notably bumpy, prompting the author to train on 100% of available data and save checkpoints every 200 epochs starting from step 1500. Hyperparameter tuning was handled via Optuna.\n\n## Validation & Submission Strategy\nValidation employed a straightforward time-series split, using July/August 2020 and April 2021 initially, then August 2020 and June/July 2021 after data updates. The author made two final submissions: one leveraging models trained on the full dataset with frequent checkpointing and seed ensembling, and a second, more conservative submission using only the last 30 days of data as validation. The author also notes that the MAE metric was well-suited for this problem, as it avoids over-penalizing unpredictable exogenous factors that the MLB cannot control, unlike MSE would.",
+  "rank": 9,
+  "competition_flow": "Raw MLB game, box score, standings, and transactional data are lagged by two weeks and combined with embedded categorical features, fed into GRU/Transformer backbones with convolutional heads, trained via PyTorch Lightning with Optuna tuning, and ensembled across seeds and checkpoints for final MAE-optimized submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "Lagged features set to look back 2 weeks",
+    "Rescaling target features based on minimum increment (attempted but discarded)",
+    "Using example roster/game/box score data as default values for nulls"
+  ],
+  "features_engineering": [
+    "Mean/median/std/min/max of each target from the previous month",
+    "Embeddings of playerId, teamId, player position, and player status",
+    "Player box score lags (gamesPlayedBatting, hits, doubles, triples, runsScored, homeRuns, hitByPitch, totalBases, rbi, stolenBases, assists, gamesPlayedPitching, completeGamesPitching, shutoutsPitching, earnedRuns, winsPitching, strikeOutsPitching, hitsPitching, saveOpportunities, saves, holds, inningsPitched)",
+    "Lagged game features (gameTimeUTC hour, wasSigned, wasTraded, teamWins, teamLosses, teamScore, isHome, teamWon, scoreDiff)",
+    "Lagged standings features (wins, losses, pct, xWinLossPct, divisionRank, lastTenWins, lastTenLosses)",
+    "Lagged cumulative features (all box score features summed up by season)",
+    "Lagged transactional features (flag for traded or released)",
+    "Player followers, team followers"
+  ],
+  "models": [
+    "GRU",
+    "Transformer",
+    "LightGBM",
+    "CatBoost",
+    "1D CNN",
+    "Denoising autoencoders",
+    "DeepAR",
+    "Temporal Fusion Transformer"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "PyTorch Lightning",
+    "Optuna"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Simple time series split (July/August 2020 and April 2021 initially; August 2020 and June/July 2021 after data update).",
+  "ensembling": "Ensemble of a GRU and a Transformer combined across multiple random seeds and frequent model checkpoints saved during training on 100% of the data.",
+  "insights": [
+    "Relying exclusively on lagged known features rather than lagged target variables is more robust when inference timing is uncertain.",
+    "Training on 100% of available data with frequent checkpointing helps overcome bumpy training curves and improves final performance.",
+    "The MAE metric is well-suited for this domain because it avoids over-penalizing unpredictable exogenous factors that teams cannot control."
+  ],
+  "critical_findings": [
+    "Dropping out the n most recent days of target lags for robustness severely killed model performance.",
+    "Rescaling target features based on their minimum increment to actual values provided no performance benefit.",
+    "Using only the hour of the game time for lagged game features was effective because digital engagement timing differs between day and night games."
+  ],
+  "what_did_not_work": [
+    "Denoising autoencoders",
+    "LightGBM",
+    "CatBoost",
+    "1D CNN",
+    "Time series models on lagged targets (GRU, Transformer, DeepAR, Temporal Fusion Transformer)",
+    "Rescaling targets by minimum increment",
+    "Dropping out recent target lags"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "MoA competition discussion referenced for 1D CNN architecture",
+      "url": "https://www.kaggle.com/c/lish-moa/discussion/202256"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/mlb-player-digital-engagement-forecasting/discussion/256658"
+}

@@ -1,0 +1,72 @@
+{
+  "summary": "The author achieved a public 4th place by implementing a multi-stage pipeline for video event classification that decouples frame selection, region-of-interest extraction, and action recognition. Key technical choices include using an EfficientNetV2-L classifier with peak detection for high-recall candidate frame selection, training a UNet to generate heatmaps for robust ROI cropping, and applying a CSN model for final event classification. The approach prioritizes computational efficiency by processing only odd frames and subsampling background data during training. The final submission leverages an ensemble of the CSN and initial frame classification scores to squeeze out a marginal improvement.",
+  "extensive_summary": "## Pipeline Overview\nThe solution decomposes the video event classification task into four sequential blocks: Frame Extraction, Candidate Frame Selection, Event Area Detection, and Event Classification. This modular design was driven by the need to balance accuracy with strict computational limits.\n\n## Frame Extraction & Candidate Frame Selection\nVideos are processed using FFmpeg, extracting only odd frames and downsizing them to 960x540 to minimize disk I/O. Each frame is passed through an EfficientNetV2-L classifier (via timm) resized to 512x512 to predict four classes. Rather than relying on absolute probability thresholds, the author prioritizes high recall by applying `scipy.signal.find_peaks` to the classification scores, treating relative peaks as candidate frames.\n\n## Event Area Detection\nRecognizing that using full frames yields poor results and that ball detection is unreliable due to occlusion, blur, and resolution limits, the author trained a UNet with an EfficientNetB5 backbone to output a heatmap of the event area. This model was trained on hand-labeled xy coordinates marking the center of the event (typically the involved player). The peak of the heatmap dictates the center of a 224x224 ROI.\n\n## Event Classification\nCandidate frames are cropped to the ROI and combined with \u00b18 frames to form a 16-frame clip (representing 32 frames of actual time). These clips are fed into a 3D Channel-Separated Network (CSN) with a ResNet152 backbone. To address severe class imbalance (~10x more background frames), the training loop randomly subsamples ~10% of background frames every 5 epochs. The final submission uses either the CSN probabilities alone or an ensemble of the CSN and the initial frame classification scores, with the ensemble providing a slight +0.01 improvement.",
+  "rank": 4,
+  "competition_flow": "Raw videos are processed through FFmpeg frame extraction, filtered by an EfficientNetV2-L classifier using peak detection, cropped via a UNet-generated heatmap ROI, classified by a CSN model, and finally submitted as an ensemble of the CSN and initial classifier scores.",
+  "data_reading": [
+    "FFmpeg extracts odd frames from videos, downscaled to 960x540; frames are resized to 512x512 for classification models and 224x224 for ROI extraction."
+  ],
+  "data_processing": [
+    "Downsampling to odd frames only",
+    "resizing frames to 512x512 and ROIs to 224x224",
+    "peak detection on classification scores for candidate selection",
+    "heatmap-based ROI cropping",
+    "epoch-based background frame subsampling (~10% every 5 epochs) to handle class imbalance"
+  ],
+  "features_engineering": [
+    "Hand-labeled xy coordinates for event area centers used to train the UNet heatmap",
+    "relative peak detection on classification scores to identify candidate frames"
+  ],
+  "models": [
+    "EfficientNetV2-L",
+    "UNet",
+    "EfficientNetB5",
+    "CSN (3D Channel-Separated Networks)",
+    "ResNet152"
+  ],
+  "frameworks_used": [
+    "timm",
+    "scipy",
+    "FFmpeg"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission uses an ensemble of the CSN event classification probabilities and the initial candidate frame selection scores, which provided a slight +0.01 improvement over using CSN alone.",
+  "insights": [
+    "Prioritizing high recall via relative peak detection is more effective than absolute probability thresholds for candidate frame selection.",
+    "Detecting the event area (player) is more robust than detecting the ball due to frequent occlusion and motion blur.",
+    "Epoch-based subsampling effectively mitigates severe class imbalance during training."
+  ],
+  "critical_findings": [
+    "Ball detection is frequently unreliable in this dataset due to background color matching, low resolution, and motion blur, making event area detection a superior alternative.",
+    "Processing only odd frames significantly reduces disk I/O and computation time without severely impacting performance."
+  ],
+  "what_did_not_work": [
+    "Naively using entire frames for event classification proved difficult to scale to competitive scores.",
+    "Direct ball detection was abandoned due to visibility and resolution constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Video Classification With Channel-Separated Convolutional Networks",
+      "url": "https://openaccess.thecvf.com/content_ICCV_2019/html/Tran_Video_Classification_With_Channel-Separated_Convolutional_Networks_ICCV_2019_paper.html",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion on ball detection challenges",
+      "url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/342948"
+    },
+    {
+      "description": "Kaggle discussion on event detection approaches",
+      "url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/343652"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/360573"
+}

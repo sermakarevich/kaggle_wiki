@@ -1,0 +1,84 @@
+{
+  "summary": "The author secured 2nd place in the PKU-Baidu Autonomous Driving competition by building a 6D vehicle pose estimation system based on a modified 6D-VNet pipeline. Key innovations included designing a 3-stage Hybrid Task Cascade (HTC) detector with an HRNet backbone, creating custom task heads for car classification/quaternion regression and translation regression, and incorporating post-processing that treats the predicted `z` coordinate as an oracle to correct `x` and `y` predictions. The pipeline was further enhanced by training on the ApolloScape dataset, applying Neural Mesh Renderer (NMR) for geometric consistency, and using a weighted average ensemble of multiple models with IoU-based confidence scoring.",
+  "extensive_summary": "## Approach & Architecture\nThe solution builds upon the 6D-VNet pipeline but deliberately avoids CenterNet as the primary detector. Instead, it employs a 3-stage Hybrid Task Cascade (HTC) detector paired with an ImageNet-pretrained High-Resolution Network (HRNet) backbone. The architecture features two custom task heads: one for car class classification and quaternion regression using ROIAlign features, and another for translation regression using bounding box center, height, and width. This configuration initially yielded a public/private LB of 0.102/0.094.\n\n## Data & Training Strategy\nTo address limited Kaggle training data (~4,000 images), the team incorporated cleaned training images from the ApolloScape dataset, resulting in 6,691 images and ~79,000 cars. They held out 400 Kaggle images for validation. A notable challenge was the large discrepancy between local validation mAP (~0.4) and public LB (~0.110), which the authors note remains unexplained.\n\n## Post-processing & Geometric Refinement\nVisual inspection revealed that while bounding box and mask predictions were strong, the generated mesh from rotation and translation poorly overlapped with the mask. To fix this, they treated the predicted `z` coordinate as an oracle to correct the `x` and `y` predictions, boosting scores to 0.128/0.122. They also integrated a Neural Mesh Renderer (NMR) to enforce geometric consistency between the predicted mesh and mask, yielding a modest mAP improvement.\n\n## Ensembling & Final Pipeline\nThe final submission relied on a multi-model ensemble. They trained three base models: one regressing translation directly, one regressing sigmoid-transformed translation, and one with 0.5 image flipping. Due to the simultaneous mask and mesh outputs, models were merged using non-maximum suppression where IoU between predicted mesh and mask served as the confidence score. A weighted average strategy across 6 models ultimately produced the final submission, achieving 0.151 public LB. Test-time filtering of provided ignore masks (removing predictions with >20% overlap) added a final 0.002 mAP boost.",
+  "rank": 2,
+  "competition_flow": "Raw RGB images are processed through an HTC+HRNet detector to generate bounding boxes, masks, and pose parameters, which are then geometrically refined using `z`-as-oracle correction and NMR, merged via IoU-based confidence scoring across a 6-model weighted ensemble, and filtered against test-time ignore masks before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Integration of cleaned ApolloScape dataset annotations",
+    "Held out 400 Kaggle images for validation",
+    "Pixel-level image augmentation via Albumentations",
+    "0.5 image flip augmentation",
+    "Filtering test-time ignore masks with >20% overlap"
+  ],
+  "features_engineering": [],
+  "models": [
+    "6D-VNet",
+    "Hybrid Task Cascade (HTC)",
+    "High-Resolution Network (HRNet)",
+    "Neural Mesh Renderer (NMR)"
+  ],
+  "frameworks_used": [
+    "MMDetection",
+    "Albumentations",
+    "Open3D"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Random holdout of 400 Kaggle training images for validation.",
+  "ensembling": "The final submission uses a weighted average ensemble of 6 models (regressing direct translation, sigmoid-transformed translation, and flipped variants), merged via non-maximum suppression where IoU between predicted mesh and mask serves as confidence, followed by filtering predictions overlapping test ignore masks by >20%.",
+  "insights": [
+    "Treating the predicted `z` coordinate as an oracle to correct `x` and `y` predictions provides a significant geometric boost.",
+    "Using IoU between predicted mesh and mask as a confidence score enables effective model merging via non-maximum suppression.",
+    "Incorporating external datasets like ApolloScape with careful annotation cleaning is crucial when competition data is limited.",
+    "The discrepancy between local validation mAP and public LB can be substantial and may remain unexplained."
+  ],
+  "critical_findings": [
+    "There was a large, unexplained discrepancy between local validation mAP (~0.4) and public LB (~0.110) despite careful validation setup.",
+    "Using NMR for geometric consistency yielded only a small overall mAP improvement, contrary to expectations of a major boost.",
+    "The team deliberately avoided the widely adopted CenterNet architecture, relying instead on HTC+HRNet, which still secured 2nd place."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/open-mmlab/mmdetection",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/albumentations-team/albumentations",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "6D-VNet: End-To-End 6-DoF Vehicle Pose Estimation From Monocular RGB Images",
+      "url": "https://openaccess.thecvf.com/content_CVPRW_2019/html/W11/Wu_6D-VNet_End-To-End_6-DoF_Vehicle_Pose_Estimation_From_Monocular_RGB_Images_CVPRW_2019_paper.html"
+    },
+    {
+      "title": "Hybrid task cascade for instance segmentation",
+      "url": "https://openaccess.thecvf.com/content_CVPR_2019/html/Chen_Hybrid_Task_Cascade_for_Instance_Segmentation_CVPR_2019_paper.html"
+    },
+    {
+      "title": "Deep High-Resolution Representation Learning for Human Pose Estimation",
+      "url": "https://openaccess.thecvf.com/content_CVPR_2019/html/Sun_Deep_High-Resolution_Representation_Learning_for_Human_Pose_Estimation_CVPR_2019_paper.html"
+    },
+    {
+      "title": "Neural 3D Mesh Renderer",
+      "url": "https://openaccess.thecvf.com/content_CVPR_2018/html/Kato_Neural_3D_Mesh_Renderer_CVPR_2018_paper.html"
+    },
+    {
+      "title": "Objects as Points",
+      "url": "https://openaccess.thecvf.com/content_CVPR_2019/html/Zhou_Objects_as_Points_CVPR_2019_paper.html"
+    },
+    {
+      "title": "3D-RCNN: Instance-level 3D Object Reconstruction via Render-and-Compare",
+      "url": "https://openaccess.thecvf.com/content_CVPR_2018/html/Kundu_3D-RCNN_Instance-level_3D_Object_Reconstruction_via_Render-and-Compare_CVPR_2018_paper.html"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion on allocentric vs egocentric representation",
+      "url": "https://www.kaggle.com/c/pku-autonomous-driving/discussion/127052"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pku-autonomous-driving/discussion/127099"
+}

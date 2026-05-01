@@ -1,0 +1,40 @@
+{
+  "summary": "This notebook implements a single-task test-time fine-tuning (TTFT) pipeline for the ARC-AGI 2024 competition. It adapts a Qwen2.5-0.5B model individually for each test task using LoRA adapters and a custom grid encoder, rather than fine-tuning jointly across all tasks. The pipeline generates 96 candidate solutions per task via VLLM inference, applies voting to select outputs, and ensembles them with a legacy 2020 program-search solution. Readers should understand how per-task adaptation works in practice, why disk/memory management is critical during fine-tuning, and how voting combined with legacy methods boosts final accuracy.",
+  "purpose": "training",
+  "competition_flow": "Loads ARC test tasks from JSON, creates single-task training datasets, fine-tunes a Qwen2.5-0.5B model with LoRA per task, generates 96 predictions per task via VLLM, applies voting, and combines the results with a 2020 program-search submission to produce the final output.",
+  "data_reading": [
+    "Reads JSON files containing ARC challenge tasks, parses them into Python dictionaries, and splits them into individual task-specific JSON files for processing."
+  ],
+  "data_processing": [
+    "Creates single-task training datasets using a custom create_n-1_dataset.py script.",
+    "Aggressively cleans fine-tuning checkpoints to manage Kaggle's disk space constraints.",
+    "Sorts dataset files by size to optimize memory usage during processing."
+  ],
+  "features_engineering": [
+    "Custom grid encoder pipeline: GridShapeEncoder(RowNumberEncoder(MinimalGridEncoder()))."
+  ],
+  "models": [
+    "Qwen2.5-0.5B-Instruct (with LoRA adapters)"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "vllm",
+    "tensorboard"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combines 96 VLLM-generated predictions per task via voting, then merges the voting output with a 2020 program-search submission using a custom combine script that prioritizes the second submission on the second attempt.",
+  "insights": [
+    "Adapting a base model individually per test task (single-task TTFT) can yield better performance than joint fine-tuning.",
+    "Voting over multiple generated solutions per task significantly improves accuracy.",
+    "Legacy program-search solutions remain valuable when combined with modern fine-tuned models."
+  ],
+  "critical_findings": [
+    "Kaggle's disk space is tightly constrained (~57.6GiB), requiring aggressive checkpoint cleanup during fine-tuning.",
+    "VLLM inference can occasionally timeout or hang, necessitating explicit timeout handling and retries.",
+    "Using a sequence length of 5120 may cause issues with certain LoRA configurations."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/ironbar/single-task-test-time-fine-tuning-for-arc24",
+  "votes": 248
+}

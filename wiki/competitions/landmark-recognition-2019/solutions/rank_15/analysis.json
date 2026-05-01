@@ -1,0 +1,42 @@
+{
+  "summary": "The author addressed a large-scale landmark recognition task with 200K classes and 4M images by abandoning direct classification in favor of a retrieval-based recommendation pipeline. They fine-tuned ResNet152 and DenseNet161 on the top 10K landmarks to extract 512-dimensional bottleneck features, then used RAPIDS cuML to efficiently find the 5 nearest training neighbors for each test image. These neighbors were aggregated across 10 model checkpoints to form candidate pairs, which were scored using 15 hand-crafted features. Finally, predictions from an XGBoost model and a neural network were averaged to select the highest probability class for each test image.",
+  "extensive_summary": "## Challenge & Core Idea\nThe competition featured 4 million images and 200K classes with an extremely uneven distribution, making direct classification ineffective (maxing out at 0.04 GAP). The author pivoted to a retrieval-based recommendation approach to bypass this limitation.\n\n## Feature Extraction & Retrieval\nResNet152 and DenseNet161 were fine-tuned on the most popular 10K landmarks, achieving ~0.3 validation accuracy. The author extracted 512-dimensional bottleneck layers from these models and applied KNN (K=5) to find the nearest training images for each test image based on feature similarity. By repeating this across 10 saved checkpoints from both CNNs, each test image yielded 50 candidate training images (with duplicates).\n\n## Pair Scoring & Ensembling\nThe problem was reformulated as predicting a binary match for a (test image, candidate train class) pair. The author engineered 15 pair-level features, including minimum distance to class images and class popularity. An XGBoost model and a neural network were trained on these features, and their predictions were averaged. The highest probability class was selected per test image.\n\n## Key Technical Choice\nRAPIDS cuML's KNN implementation was highlighted as a critical enabler, reducing the nearest neighbor search for 110K test images against 4M training images to under 5 minutes.",
+  "rank": 15,
+  "competition_flow": "Raw images were fine-tuned on top 10K classes to extract 512-dim bottleneck features, which were used with RAPIDS cuML KNN to retrieve nearest neighbors, aggregated into candidate pairs with 15 hand-crafted features, scored via XGBoost and a neural network, and averaged to select the top class.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "15 pair features including minimum distance to class images and class popularity"
+  ],
+  "models": [
+    "ResNet152",
+    "DenseNet161",
+    "XGBoost",
+    "Neural Network"
+  ],
+  "frameworks_used": [
+    "RAPIDS cuML"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averaged predictions from an XGBoost model and a neural network trained on pair features, then selected the highest probability class per test image.",
+  "insights": [
+    "Direct classification struggles with highly imbalanced, large-scale datasets; shifting to a retrieval-based recommendation pipeline yields significantly better results.",
+    "RAPIDS cuML's KNN implementation is exceptionally fast for large-scale nearest neighbor search."
+  ],
+  "critical_findings": [
+    "A simple classification model only achieved 0.04 GAP compared to 0.19+ with the retrieval pipeline, highlighting the limitation of direct classification for this data distribution."
+  ],
+  "what_did_not_work": [
+    "A simple classification model only yielded 0.04 GAP, far less than the 0.19+ achieved with the proposed pipeline."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rapidsai/notebooks/blob/branch-0.8/cuml/knn_demo.ipynb",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-recognition-2019/discussion/94308"
+}

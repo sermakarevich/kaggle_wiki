@@ -1,0 +1,43 @@
+{
+  "summary": "The author engineered a custom segmentation strategy based on inter-earthquake intervals to construct a private-set-like training dataset. They extracted 32 hand-crafted statistical, spectral, and trend features explicitly designed to be robust against mean drift over time. These features were fed into a CatBoost regressor trained on randomly sampled 150,000-length chunks without a separate validation set. A failed attempt to predict time since failure and stitch it with time to failure was also documented.",
+  "extensive_summary": "## Data Segmentation Strategy\nThe solution begins by manually partitioning the training data into segments based on inter-earthquake times to create a \"private-set-like\" dataset. The author carefully constructs 8 segments, counting the first segment twice and shifting the final segment by 2 seconds while truncating its last 4.5 seconds to align with public/private boundaries. A 11.5-second threshold is noted as a critical boundary in the segmentation logic.\n\n## Feature Engineering\nFrom these segments, 32 features are engineered to capture signal characteristics while explicitly avoiding direct dependence on the drifting mean. Key features include:\n- **Statistical**: `std`, `std_nopeak` (standard deviation excluding peaks), and `kurtosis_truncated` (kurtosis computed only on values within 20 units of the mean).\n- **Peak-based**: 7 peak counts across height thresholds (50 to 200), with peak height defined as `(max - min)/2`.\n- **Distributional**: 5 percentile differences (95-5, 80-20, 70-30, 60-40) chosen specifically to mitigate mean drift.\n- **Trend & Fit**: `trend` (slope of robust linear regression on 30 sub-chunks of `std_truncated`) and `trend_error` (absolute difference between RANSAC and Huber fit slopes).\n- **Spectral**: Power spectrum derived by FFT-ing the data and averaging the absolute value across 15 bins.\n\n## Modeling & Training\nThe author bypasses traditional cross-validation entirely. Instead, they randomly sample 2,000 chunks of length 150,000 from the private-like set (equivalent to 1,000 times the number of independent/non-overlapping chunks) and train a CatBoost regressor on the entire collection. The author notes that `std_truncated` performs nearly as well as `std_nopeak`, simplifying feature selection. An alternative approach attempting to predict time since failure and stitch it with time to failure was explicitly tried but abandoned due to lack of success.",
+  "rank": 2,
+  "competition_flow": "Raw training segments are manually partitioned based on inter-earthquake intervals to form a private-set-like dataset, from which 32 drift-robust statistical and spectral features are extracted and fed directly into a CatBoost regressor trained on randomly sampled 150,000-length chunks without cross-validation.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual segmentation of training data based on inter-earthquake intervals to create a private-set-like dataset",
+    "Shifting and truncating segments to align with public/private boundaries",
+    "Random sampling of 2000x1000 chunks of length 150,000 for training"
+  ],
+  "features_engineering": [
+    "32 hand-crafted features including std, std_nopeak, kurtosis_truncated, 7 peak counts (height > 50 to 200), 5 percentile differences (95-5, 80-20, 70-30, 60-40), trend (slope of robust linear regression on 30 sub-chunks), trend_error (abs difference between RANSAC and Huber fit slopes), and power spectrum (FFT absolute value averaged in 15 bins). Designed to avoid direct dependence on the drifting mean."
+  ],
+  "models": [
+    "CatBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "No cross-validation; all sampled chunks were used as the training set.",
+  "ensembling": "",
+  "insights": [
+    "Using percentile differences (e.g., 95th minus 5th) instead of raw values avoids direct dependence on the mean, which drifts over time.",
+    "Defining peak height as (max - min)/2 and using truncated statistics helps focus on relevant signal ranges.",
+    "The std_truncated feature performs nearly as well as std_nopeak, simplifying feature selection."
+  ],
+  "critical_findings": [
+    "The mean of the signal drifts significantly over time, necessitating drift-robust feature combinations like percentile ranges.",
+    "Stitching a predicted 'time since failure' with 'time to failure' failed to improve results, indicating the direct time-to-failure prediction with engineered features was more effective."
+  ],
+  "what_did_not_work": [
+    "Predicting time since failure using the entire training set and attempting to stitch it together with time to failure did not succeed."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link referenced for private-set-like data construction",
+      "url": "https://www.kaggle.com/c/LANL-Earthquake-Prediction/discussion/90664#latest-535844"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/LANL-Earthquake-Prediction/discussion/94369"
+}

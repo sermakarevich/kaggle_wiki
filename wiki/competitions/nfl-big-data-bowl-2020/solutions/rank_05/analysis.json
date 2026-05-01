@@ -1,0 +1,45 @@
+{
+  "summary": "The author developed a 5th place solution for a football play prediction competition by designing a custom transformer-based architecture that explicitly models player interactions. The pipeline processes raw play data through three main blocks: a player-player interaction block using Mini-Transformers split by team role, a player block with another Mini-Transformer, and a global game block. Key insights included masking inaccessible yards during training to stabilize learning, leaving distance features unscaled, and splitting interactions by offense/defense/rusher roles. The final submission ensembled multiple architectures trained for up to 12 epochs, keeping the two best epochs per model.",
+  "extensive_summary": "## Architecture Design\nThe solution centers on a custom transformer-based model designed to capture the spatial and dynamic relationships between players on the field. The architecture is divided into three distinct blocks: a **player-player interaction block**, a **player block**, and a **global game block**. The interaction block takes a tensor of shape `(batch_size, num_players, num_players, num_features)` containing relative distances, velocities, accelerations, and team roles. Instead of a single transformer, the author splits this into three separate Mini-Transformers (2-3 blocks each) for offense, defense, and rusher players. Outputs are concatenated and mean-pooled over the player dimension.\n\n## Feature Processing & Model Flow\nThe pooled interaction features are concatenated with raw player features (position, distance to rusher, velocity) and passed through another Mini-Transformer (typically 2 blocks). The output at index 0 (rusher position) is then combined with global play features (e.g., distance to yardline) and fed into a prediction head of 2-5 linear layers. The model outputs a cumulative probability distribution over 199 possible yard outcomes. A crucial technical detail is the application of a mask before the sigmoid activation to force predictions to 0 or 1 for inaccessible yards based on the current yardline, which stabilized training and improved the score.\n\n## Training Strategy & Insights\nTraining utilized time-based 5-fold splits with an MSE loss, batch size of 32, and a starting learning rate of 5e-4 with decay. The author introduced a 5% swap dropout after epoch 4 and monitored long-run vs. short-run MSE separately due to validation loss variance across folds. Key technical choices included leaving distance features unscaled in the interaction block and splitting interactions by team role, both of which boosted performance. The final submission ensembled 3-4 different model architectures, training each for up to 12 epochs and retaining the two best epochs per model for inference.",
+  "rank": 5,
+  "competition_flow": "Raw play data is preprocessed and normalized, fed through a custom three-block transformer architecture modeling player interactions and global play context, masked for inaccessible yards, and ensembled across multiple architectures and epochs to predict a cumulative yardage distribution.",
+  "data_reading": [],
+  "data_processing": [
+    "Plays rotated so direction is right",
+    "Ordinal features scaled with StandardScaler",
+    "Distance features in interaction block left unscaled",
+    "Data cleaning applied to 2017 games",
+    "5% swap dropout applied to certain features after epoch 4"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Mini-Transformer",
+    "linear layers"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "MSE loss"
+  ],
+  "cv_strategy": "Time-based 5-fold splits with separate MSE monitoring for long runs (Yards >= 15) and short runs (Yards < 15).",
+  "ensembling": "The final submission ensembles predictions from 3 to 4 different model architectures, retaining the two best epochs per model for inference.",
+  "insights": [
+    "Leaving distance features unscaled in the player-player interaction block is critical.",
+    "Splitting player interactions by team role (offense, defense, rusher) improves performance.",
+    "Masking inaccessible yards before the sigmoid activation stabilizes training and boosts the score.",
+    "Geometrical/spatial features dominate predictive power, causing other engineered features to fade out."
+  ],
+  "critical_findings": [
+    "Validation loss variance across folds is driven by the differing proportion of long runs rather than model instability.",
+    "Adding complex features like last-play history or aggregated rusher stats provides no advantage over raw geometrical data."
+  ],
+  "what_did_not_work": [
+    "Incorporating last-play features",
+    "Using aggregated rusher information",
+    "Adding other meaningful-looking features",
+    "Experimenting with weighted loss functions for long vs. short runs"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/discussion/119357"
+}

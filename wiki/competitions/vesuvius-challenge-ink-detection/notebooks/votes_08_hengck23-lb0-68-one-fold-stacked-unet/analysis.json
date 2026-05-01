@@ -1,0 +1,40 @@
+{
+  "summary": "This notebook demonstrates a sliding-window inference pipeline for 3D volumetric ink detection using a custom stacked UNet architecture. It loads multi-slice TIFF volumes, processes them through a cascaded encoder-decoder network (ResNet34D -> UNet -> ResNet10T -> UNet), and applies test-time augmentation with rotational flips. The author shows how to handle overlapping crops with fade masks, compute threshold-based metrics (Dice, F-beta), and generate RLE-encoded submissions. Readers should understand how to adapt 2D segmentation models to 3D archival data using depth-wise feature weighting and cascaded decoding.",
+  "purpose": "baseline",
+  "competition_flow": "Loads 3D volumetric TIFF slices and masks, processes them through a stacked UNet with sliding-window inference and TTA, computes thresholded metrics, and exports RLE-encoded ink predictions to a CSV submission file.",
+  "data_reading": [
+    "Reads .tif files from surface_volume/{z:02d}.tif, applies bit-shift >> 8 to convert 16-bit to 8-bit, stacks slices into a (H, W, D) numpy array.",
+    "Loads mask.png, ir.png, and inklabels.png via OpenCV, binarizing masks/labels with a 0.5 threshold.",
+    "Handles special fragment IDs (2a, 2b) by slicing the base volume at a fixed y-coordinate."
+  ],
+  "data_processing": [
+    "Sliding window cropping with stride 192, zero-padding to match stride, applying a fade/inference mask to overlap regions, and normalizing crop values by 255.",
+    "Applies 4-way rotational test-time augmentation during inference and multiplies final probability maps by the ground truth mask before thresholding."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-34D (custom depth input)",
+    "ResNet-10T",
+    "Cascaded UNet (custom)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "segmentation-models-pytorch",
+    "timm",
+    "einops",
+    "opencv"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions across multiple loaded checkpoints and applies 4-way rotational test-time augmentation (0\u00b0, 90\u00b0, 180\u00b0, 270\u00b0) with inverse rotation alignment.",
+  "insights": [
+    "Cascading two UNet decoders enables iterative refinement of ink boundaries by feeding the first stage's output into the second stage.",
+    "Rotational TTA effectively handles orientation-invariant ink strokes common in fragmented archival surfaces.",
+    "Fade masks eliminate stitching artifacts in overlapping sliding-window crops by weighting center regions higher than edges.",
+    "Mask multiplication restricts inference to valid surface regions, significantly reducing background false positives."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/hengck23/lb0-68-one-fold-stacked-unet",
+  "votes": 351
+}

@@ -1,0 +1,140 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on fine-tuning and deploying vision-language models like Donut and Pix2Struct (DePlot) for extracting structured chart data from images. A strong emphasis is placed on robust post-processing pipelines, including regex-based cleaning, coordinate parsing, and handling edge cases like grayscale inputs. Additionally, several notebooks provide foundational EDA, metric implementations, and practical training recipes to bridge generative model outputs with competition submission formats.",
+  "common_purposes": [
+    "inference",
+    "training",
+    "eda",
+    "utility",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Loads test images, processes them through a pretrained Donut model to generate raw chart descriptions, applies regex-based cleaning and parsing to extract chart types and numerical coordinates, and formats the output into a competition submission CSV.",
+    "Loads chart images and JSON annotations, converts them into a custom tokenized text format with special tokens, trains a Donut model using PyTorch Lightning with a custom collate function and generation-based validation, and saves the trained model.",
+    "Loads test images, passes them through a pretrained Donut model with tuned generation hyperparameters, cleans and parses the text outputs into chart types and coordinate lists, and exports the results to a Kaggle submission CSV.",
+    "Implements and demonstrates the Benetech competition evaluation metric, showing how to compute a unified score from ground truth and prediction DataFrames with strict type and index validation.",
+    "Loads training images and JSON annotations, visualizes their structure and coordinate systems across five chart types, and implements the official evaluation metric to demonstrate how predictions are scored.",
+    "Loads preprocessed JSON data containing graph images and labels, fine-tunes a Pix2Struct base model with custom graph-element tokens and AMP, and saves the best checkpoint based on validation loss.",
+    "The notebook clones the EasyOCR repository, structures the competition's graph images and text labels into EasyOCR's expected format, and guides users through resolving version compatibility issues to fine-tune the OCR model.",
+    "Loads sample chart images from the competition dataset, passes them through a pre-trained DePlot model to generate raw text, and parses the output into structured tables for visual inspection.",
+    "Loads test images, classifies each chart type using a ResNet-50 model, extracts underlying data tables using the DePlot (Pix2Struct) model, formats the extracted coordinates into semicolon-separated strings, and saves the results as a competition submission CSV.",
+    "Loads test images, runs inference with a tuned Donut model to generate chart type and coordinate strings, cleans the raw outputs with regex, and exports the parsed data to a CSV submission file."
+  ],
+  "data_reading": [
+    "Reads image paths from the test directory, converts them to a Hugging Face Dataset with a custom Image column, and uses a custom preprocessing function to convert numpy/PIL arrays to tensor pixel values.",
+    "Reads images from a directory and loads JSON annotation files using json.load().",
+    "Uses datasets.Dataset.from_generator() and datasets.Image to load images.",
+    "Reads test images from a local directory, constructs a HuggingFace Dataset with image paths and IDs, casts columns to image type, and uses a custom preprocessing function to convert images to pixel tensors.",
+    "Images are loaded via PIL.Image.open() from /kaggle/input/benetech-making-graphs-accessible/train/images/ and /test/images/.",
+    "Annotations are parsed from JSON files in /kaggle/input/benetech-making-graphs-accessible/train/annotations/ using json.load().",
+    "Reads a preprocessed JSON file containing image paths and text labels, then loads images using OpenCV.",
+    "Images are placed in a train/__results___files/ directory.",
+    "A labels.csv file is created to map each image filename to its corresponding text ground truth.",
+    "Reads image files directly from the local Kaggle input path using PIL's Image.open.",
+    "Reads test images from `/kaggle/input/benetech-making-graphs-accessible/test/images` using `cv2.imread` and `PIL.Image.open`.",
+    "Reads image paths from a local directory, creates a Hugging Face Dataset with a ds_img() column type, and uses DonutProcessor to extract pixel values."
+  ],
+  "data_processing": [
+    "Converts grayscale images to 3-channel RGB, applies random padding during preprocessing, and implements a custom regex-based cleaning function to strip invalid characters from Donut's generative output, ensuring x/y values can be cast to floats/ints. Truncates mismatched x/y lists to the minimum length.",
+    "Rounds float values, filters NaNs, adds special tokens (<x_start>, <y_start>, chart type tokens), handles tokenizer unknowns by adding <one> and replacing UNK tokens for '1', resizes images to 560x560, tokenizes text with DonutProcessor, and creates pixel values with random padding.",
+    "Converts grayscale images to 3-channel RGB, applies random padding via the DonutProcessor, and implements extensive post-processing including regex-based cleaning of predicted coordinates to fix invalid floats, handle multiple periods/negative signs/scientific notation, and replace empty/failed predictions with placeholder values.",
+    "Resizes images to 256x256, normalizes pixel values to [0, 1], and applies ToTensorV2. Uses Hugging Face's AutoProcessor to convert images into flattened patches and attention masks while tokenizing text labels with padding/truncation to a max length of 256.",
+    "No data augmentations are applied; the author explicitly kept preprocessing minimal to ensure the guide remains accessible to beginners.",
+    "Replaces <0x0A> with newlines and | with tabs in the raw model output, then splits the string to extract a title and table data for CSV parsing.",
+    "Resizes images to 500x300, converts BGR to RGB, normalizes pixel values to [0,1], and applies standard normalization (mean=0.5, std=0.5). Replaces NaN values with 0, converts categorical strings to floats where possible, and formats extracted x/y coordinates as semicolon-separated strings.",
+    "Converts grayscale images to 3-channel format, applies DonutProcessor with random_padding=True, and uses a custom regex-based cleaning function to handle malformed numbers (e.g., multiple periods, negative signs, scientific notation, whitespace) and strip invalid characters from predictions."
+  ],
+  "features_engineering": [
+    "Adds custom special tokens for graph components (e.g., <line>, <scatter>, <x_start>, <y_end>) and resizes the model's token embedding matrix to accommodate them."
+  ],
+  "models": [
+    "Donut (VisionEncoderDecoderModel)",
+    "Donut (Swin encoder + BART decoder)",
+    "naver-clova-ix/donut-base",
+    "Pix2Struct-base",
+    "EasyOCR",
+    "Pix2StructForConditionalGeneration (DePlot)",
+    "ResNet-50"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "PyTorch",
+    "datasets",
+    "numpy",
+    "pandas",
+    "PIL",
+    "PyTorch Lightning",
+    "polyleven",
+    "Weights & Biases",
+    "scikit-learn",
+    "matplotlib",
+    "rapidfuzz",
+    "albumentations",
+    "EasyOCR",
+    "torchvision",
+    "OpenCV"
+  ],
+  "loss_functions": [
+    "Cross-entropy loss (via VisionEncoderDecoderModel, with padding masked by -100)",
+    "Cross-entropy loss (implicit via Pix2StructForConditionalGeneration when labels are passed)"
+  ],
+  "cv_strategies": [
+    "StratifiedKFold(n_splits=4) stratified by chart_type, with validation restricted to 'extracted' source data and training combining 'extracted' (other folds) and 'generated' data.",
+    "Naive 90/10 train/validation split"
+  ],
+  "ensembling": [
+    "Single model inference with top_k=1 generation; post-processing includes regex cleaning of numerical values, handling of missing/invalid predictions via placeholders, and formatting x/y coordinates into a flattened submission CSV."
+  ],
+  "insights": [
+    "Donut's generative output often contains non-numeric characters for numerical data series, requiring aggressive regex cleaning.",
+    "Grayscale test images may lack a channel dimension, necessitating explicit stacking to avoid preprocessing failures.",
+    "Restricting predictions to chart types the model performs well on and using top_k=1 generation can substantially boost leaderboard scores.",
+    "Donut can generate chart data directly from images without OCR.",
+    "The default Donut tokenizer lacks the token for '1', requiring custom token addition and UNK replacement.",
+    "Using generation-based validation metrics (RMSE/Levenshtein) is necessary because the task requires structured text output rather than standard classification/regression.",
+    "Separating 'extracted' and 'generated' data sources helps prevent data leakage and improves validation reliability.",
+    "Generative vision-language models often output formatting artifacts that require robust regex-based post-processing to extract valid numeric coordinates.",
+    "Explicitly handling grayscale images during preprocessing prevents silent failures or errors during inference.",
+    "Using fallback placeholders ensures submission format compliance when parsing or generation fails on edge cases.",
+    "The sigmoid transformation effectively normalizes disparate error metrics onto a shared similarity scale optimized for competition scoring.",
+    "Mismatched chart types between predictions and ground truth are strictly penalized with a score of 0.0, emphasizing structural accuracy over numerical precision.",
+    "The metric handles both continuous and categorical data series using type-specific scoring functions to maintain consistent evaluation standards.",
+    "The dataset contains approximately 65,000 images with five chart types, but horizontal_bar is severely underrepresented with only 73 examples.",
+    "Annotation coordinates use screen space with an inverted Y-axis, requiring explicit conversion to Cartesian coordinates for standard plotting.",
+    "Categorical data series correspond directly to tick labels, while numerical series require interpolation from tick values.",
+    "The evaluation metric applies a hard exact-match penalty for incorrect chart types or sequence length, immediately scoring those series as 0.",
+    "Scatter plot data points are defined relative to the graph's bounding box rather than the image canvas, necessitating coordinate rescaling for accurate visualization.",
+    "Fine-tuning vision-language models like Pix2Struct for structured graph extraction is viable with minimal code changes.",
+    "Adding domain-specific tokens for chart elements helps the model learn to generate structured graph representations.",
+    "Automatic Mixed Precision (AMP) is essential for training large multimodal models on limited GPU memory.",
+    "Weights & Biases provides effective experiment tracking for hyperparameter tuning and loss monitoring.",
+    "Fine-tuning a pre-trained OCR model on domain-specific graph data improves extraction accuracy over using generic pre-trained weights.",
+    "Simplifying the data pipeline and omitting augmentations can make the fine-tuning process more approachable for educational purposes.",
+    "Adapting open-source OCR repositories often requires manual debugging to resolve dependency and version compatibility issues.",
+    "DePlot effectively extracts data tables from vertical bar charts, horizontal bar charts, histograms, and line plots with high accuracy.",
+    "Performance degrades on dot plots and scatter plots, suggesting the model may need fine-tuning or prompt adjustments for those chart types.",
+    "The raw model output requires custom string manipulation to convert into a usable tabular format.",
+    "Tweaking decoding parameters like temperature, top_k, top_p, and typical_p significantly impacts the stability and accuracy of Donut's generative predictions.",
+    "Raw outputs from generative models often contain formatting artifacts that require robust regex-based post-processing to convert into valid numeric coordinates."
+  ],
+  "critical_findings": [
+    "The model struggles to distinguish between numerical and categorical data series, leading to non-numeric predictions for numerical axes.",
+    "Grayscale images in the test set are stored as 2D arrays instead of 3D, which breaks standard image processors if not explicitly handled.",
+    "The default Donut tokenizer misses the token for '1', causing many unknown tokens in ground truth strings; this is fixed by adding '<one>' and mapping UNK tokens to it.",
+    "Validation using model generation is computationally slow, so the author recommends running it outside a notebook or using a small validation subset.",
+    "horizontal_bar charts have only 73 training examples, indicating a severe class imbalance that could impact model generalization.",
+    "The evaluation metric's exact-match requirement for chart type and sequence length means structural prediction errors are heavily penalized.",
+    "Annotation coordinates are in screen space (origin at top-left, Y increases downward), which can cause inverted plotting if not explicitly converted.",
+    "The validation loss remains high primarily due to GPU memory constraints forcing a small batch size (2), which limits hyperparameter tuning and gradient stability."
+  ],
+  "what_did_not_work": [
+    "Initial predictions for vertical bar charts failed, prompting a shift to only predicting line charts where the model succeeded."
+  ],
+  "notable_individual_insights": [
+    "votes 463 (\ud83c\udf69 donut-infer (LB 0.44) [benetech]): Donut's generative output often contains non-numeric characters for numerical data series, requiring aggressive regex cleaning.",
+    "votes 415 (\ud83c\udf69 donut-train [benetech]): The default Donut tokenizer misses the token for '1', causing many unknown tokens in ground truth strings; this is fixed by adding '<one>' and mapping UNK tokens to it.",
+    "votes 201 ([EDA] \ud83d\udccaMGA ~ Graphs with interactive annotations): horizontal_bar charts have only 73 training examples, indicating a severe class imbalance that could impact model generalization.",
+    "votes 180 ([training] Pix2Struct PyTorch + AMP + W&B): Automatic Mixed Precision (AMP) is essential for training large multimodal models on limited GPU memory.",
+    "votes 130 (DePlot - Trying Out): DePlot effectively extracts data tables from vertical bar charts, horizontal bar charts, histograms, and line plots with high accuracy, but performance degrades on dot plots and scatter plots.",
+    "votes 91 (Change Parameters Work): Tweaking decoding parameters like temperature, top_k, top_p, and typical_p significantly impacts the stability and accuracy of Donut's generative predictions."
+  ]
+}

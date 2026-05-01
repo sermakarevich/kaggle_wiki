@@ -1,0 +1,54 @@
+{
+  "summary": "The authors achieved 4th place by combining four instance segmentation models (CascadeRCNN, MaskRCNN, HybridTaskCascade) and one object detection model (YOLOv6m). They emphasized dataset distribution differences between ds1 and ds2, leading to a strict train-validation split using only ds1 for validation. Key technical choices included excluding the \"glomerulus\" class from training to improve \"blood_vessel\" performance, using Weighted Boxes Fusion (WBF) for box ensembling, and refining instance scores by multiplying bounding box scores with the mean mask score.",
+  "extensive_summary": "## Dataset Strategy and Validation Split\nThe solution leverages a combined training set of 1,549 images from two sources (ds1 and ds2), with 84 images from ds1 reserved exclusively for validation. The authors identified significant distribution and label assignment differences between ds1 and ds2, as well as variations across Whole Slide Images (WSI). To align closely with the private test set (which is exclusively ds1), they abandoned K-fold CV in favor of a strict ds1-only validation split. This decision was driven by the scarcity of ds1 images in training and the need to prevent distribution shift from degrading validation reliability.\n\n## Model Selection and Training Configuration\nThe pipeline combines two-stage instance segmentation models (CascadeRCNN with ResNeXt/Regnet, MaskRCNN with Swin-T, and HybridTaskCascade with Re2Net) with a one-stage detector, YOLOv6m. The authors noted that default MMDet configurations caused convergence issues with MaskRCNN-R50, prompting them to reduce augmentations, retain only multiscale training, switch to AdamW, and use larger backbones. YOLOv6m was included to boost Mean Average Recall (MAR), achieving 55.1 compared to ~44.x for the two-stage models. Training was conducted in two stages: Stage 1 used all 1,549 images for two classes, while Stage 2 fine-tuned on the 338 ds1 images.\n\n## Class Handling and Post-Processing\nA critical insight involved class selection: the \"glomerulus\" class was excluded from training because its large size skewed performance, and the organizers confirmed glomerulus labels could be used to filter false positives during testing. Removing glomerulus labels improved \"blood_vessel\" scores. During inference, bounding boxes were ensembled using Weighted Boxes Fusion (WBF) with equal weights. Masks were combined via a mean average approach. Final post-processing filtered instances smaller than 80 pixels and refined instance scores using the formula `score_instance = score_bbox * mean(mask[mask > 0.5])`. The team maintained strict trust in the ds1 validation score, only submitting when local improvements were significant.",
+  "rank": 4,
+  "competition_flow": "Raw images from ds1 and ds2 are split with ds1 reserved for validation, trained on two-stage segmentation and one-stage detection models with reduced augmentation and multi-scale inputs, then ensembled via WBF and mean mask averaging, followed by area filtering and score refinement before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed ~4.5% of duplicate annotations",
+    "Reduced augmentations to retain only multiscale training",
+    "Multi-scale training sizes: 512x512, 640x640, 768x768, 896x896, 1024x1024",
+    "Excluded glomerulus class labels from training data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CascadeRCNN",
+    "MaskRCNN",
+    "HybridTaskCascade",
+    "YOLOv6m",
+    "ResNeXt-101",
+    "Swin-T",
+    "Re2Net"
+  ],
+  "frameworks_used": [
+    "mmdet"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Abandoned K-fold CV in favor of a strict train-validation split using 20% of dataset1 exclusively for validation to align with private test distribution.",
+  "ensembling": "Bounding boxes are ensembled using Weighted Boxes Fusion (WBF) with equal model weights, masks are combined via mean averaging, and final predictions are filtered by area (<80 pixels) and refined using `score_instance = score_bbox * mean(mask[mask > 0.5])`.",
+  "insights": [
+    "Aligning the validation set distribution strictly with the private test set is critical for reliable score correlation.",
+    "Excluding the large 'glomerulus' class from training improves performance on the target 'blood_vessel' class.",
+    "YOLO series models significantly boost Mean Average Recall compared to two-stage detectors.",
+    "Strict trust in the local validation score prevents overfitting to the public leaderboard."
+  ],
+  "critical_findings": [
+    "Training on the 'glomerulus' class is unnecessary and actually harms 'blood_vessel' performance, as organizers provide those labels for FP filtering during testing.",
+    "YOLOv6m achieves a substantially higher Mean Average Recall (55.1) than two-stage segmentation models (~44.x), making it valuable for recall-heavy tasks.",
+    "Reducing augmentation to only multiscale training resolved convergence issues that default configurations caused with MaskRCNN-R50."
+  ],
+  "what_did_not_work": [
+    "K-fold cross-validation was abandoned due to distribution shifts between ds1 and ds2.",
+    "Default MMDet configurations caused convergence issues with MaskRCNN-R50, requiring reduced augmentation and optimizer changes.",
+    "Training with the 'glomerulus' class was dropped as it provided no benefit and was unnecessary for the final pipeline."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/amirassov/kaggle-imaterialist",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/428994"
+}

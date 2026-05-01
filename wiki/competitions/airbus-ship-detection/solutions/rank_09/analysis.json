@@ -1,0 +1,67 @@
+{
+  "summary": "The team tackled the Airbus Ship Detection competition by adapting a 2018 DSB winning solution into a two-stage pipeline: a binary classifier to detect ship presence followed by a U-Net segmentation model. They addressed image overlap by grouping training images via a friend-circle algorithm to ensure distribution-aligned train/val splits. A key insight was that the test set masks were tighter than training masks, necessitating higher pixelwise thresholds during inference. Post-processing with erosion, watershed, and bounding box rectification further refined predictions, ultimately securing 9th place.",
+  "extensive_summary": "## Pipeline & Data Splitting\nThe authors implemented a two-stage approach: a binary classifier first determines whether an image contains ships, routing it to a segmentation model if the threshold is exceeded. To handle overlapping images in the training set, they implemented a friend-circle algorithm to identify 57,877 groups of images from the same acquisition. This allowed them to create a train/val split with 2,920 groups (10,442 images) while preserving the distribution of ship counts per image. Later, they switched to a balanced 4-fold split aligned closer to the test distribution.\n\n## Models & Training\nThe binary classifier was an ensemble of fastai ResNet-34 and ResNeXt-50 models. The segmentation stage used a U-Net with a DenseNet-169 backbone, implemented in Keras, though they also experimented with ResNet-152, ResNet-101, Inception-ResNet v2, and Mask R-CNN. Training employed standard techniques including data augmentation, cyclic learning rates, and test-time augmentation (TTA). Input resolutions of 512 and 768 were used.\n\n## Loss Functions & Labels\nLabels were structured into three channels: ship, contour (divider), and background. The contour layer was generated using code from the 2018 DSB competition to help the model separate closely spaced ships. The ship layer used a double-head loss (50% binary cross-entropy, 50% Dice loss), while the contour layer relied solely on Dice loss due to extreme pixel imbalance.\n\n## Thresholding & Post-processing\nA major discovery was the discrepancy between training and test label standards: test masks were significantly tighter. Consequently, the optimal pixelwise threshold shifted from ~0.5 on local validation to 0.6\u20130.8 on the public leaderboard. Post-processing heavily utilized skimage, applying erosion with axis-aligned rectangular structuring elements followed by watershed to separate weakly connected masks. Additional steps included cutting corners and \"rectanglizing\" outputs via minimal bounding boxes.\n\n## Ensembling & Lessons\nThe final submission combined the best local validation model and the best public LB model. Attempts to ensemble by averaging probability matrices or routing images based on ship count/size either failed or overfitted to the public LB. Mask R-CNN underperformed compared to U-Net, and adding predictions across models proved too complex.",
+  "rank": 9,
+  "competition_flow": "A binary classifier filters images for ship presence, which are then passed to a U-Net segmentation model with custom contour labels, followed by threshold tuning and skimage-based post-processing to generate final ship masks.",
+  "data_reading": [],
+  "data_processing": [
+    "Train/val split based on overlapping image groups to preserve ship count distribution, later switched to a balanced 4-fold split",
+    "Data augmentation, cyclic learning rates, and TTA",
+    "Input resizing to 512 and 768"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-34",
+    "ResNeXt-50",
+    "U-Net with DenseNet-169 backbone",
+    "ResNet-152",
+    "ResNet-101",
+    "Inception-ResNet v2",
+    "Mask R-CNN"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "Keras",
+    "skimage"
+  ],
+  "loss_functions": [
+    "Double head loss (50% binary cross-entropy, 50% Dice loss)",
+    "Dice loss"
+  ],
+  "cv_strategy": "Group-based train/val split preserving ship count distribution (2920 groups), later switched to a balanced 4-fold split aligned with test distribution.",
+  "ensembling": "An ensemble of fastai ResNet-34 and ResNeXt-50 models was used for classification, with the final submission combining the best local validation and best public LB models; averaging probability matrices and routing by ship metrics were tested but abandoned.",
+  "insights": [
+    "Overlapping images indicate shared acquisition and should be grouped to prevent data leakage.",
+    "Test set masks are tighter than training masks, requiring higher inference thresholds.",
+    "Post-processing with erosion and watershed effectively separates weakly connected ship boundaries."
+  ],
+  "critical_findings": [
+    "The optimal pixelwise threshold on local validation (~0.5) consistently underperformed on the public LB due to tighter test labels, requiring a shift to 0.6\u20130.8.",
+    "Mask R-CNN performed significantly worse than U-Net.",
+    "Averaging predicted probability matrices for ensembling failed to improve results."
+  ],
+  "what_did_not_work": [
+    "Averaging predicted probability matrices across models yielded no improvement.",
+    "Combining models based on ship count/size risked overfitting to the public LB.",
+    "Mask R-CNN underperformed compared to U-Net.",
+    "Adding ships predicted in one model to another proved too complicated."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/selimsef/dsb2018_topcoders",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel for fine-tuning ResNet34 on ship detection",
+      "url": "https://www.kaggle.com/iafoss/fine-tuning-resnet34-on-ship-detection/notebook"
+    },
+    {
+      "description": "Kaggle competition discussion thread",
+      "url": "https://www.kaggle.com/c/airbus-ship-detection/discussion/70221"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/airbus-ship-detection/discussion/71595"
+}

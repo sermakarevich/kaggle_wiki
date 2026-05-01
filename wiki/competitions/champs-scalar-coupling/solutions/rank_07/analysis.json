@@ -1,0 +1,58 @@
+{
+  "summary": "The author initially built a LightGBM pipeline using graph-based molecular features like bond path angles, dihedral angles, and path counts, achieving a 2.1 LB score. After teaming, the approach shifted to neural networks trained with logcosh loss, with LightGBM repurposed to model residuals using huber loss and a decaying learning rate. A key architectural insight involved breaking circular symmetry in relative atom positioning by adding distances to middle atoms, which significantly boosted performance. Final results were obtained by bagging 13 neural network models, applying residual post-processing, and blending across team members to reach a -3.032 LB score.",
+  "extensive_summary": "## Initial LightGBM Approach and Feature Engineering\nThe author began by developing a core set of features based on molecular graphs computed via Open Babel. Key features included angles for 2-bond paths, dihedral angles for 3-bond paths, and counts of 1, 2, and 3 bond paths originating from each atom. These were aggregated by bond type, angle averages, and distance averages, resulting in 500 to 2000 features per molecule type. A separate LightGBM model was trained for each bond type, initially achieving a 2.0 LB score with a single fold and 2.1 after training on all folds.\n\n## Symmetry Handling and Row Duplication\nTo address physical symmetries in scalar coupling, the author duplicated train and test rows for 2JHH and 3JHH types by swapping the two atoms before feature engineering, then averaged the predictions back. Similarly, for 3Jxx bond types where multiple 3-bond paths exist between atoms, rows were duplicated per path and predictions were averaged. This duplication strategy provided a consistent but modest score improvement of approximately 0.002.\n\n## Neural Network Transition and Loss Functions\nUpon teaming, the author shifted to a neural network approach. The team adopted logcosh as the primary loss function and expanded the model size, achieving a -2.64 LB score with a single 4-fold CV run. LightGBM was retained as a post-processing step to predict the residuals of the neural network. Tuning LightGBM with huber loss and a decaying learning rate yielded a substantial -0.15 LB boost, pushing the score past -2.8 when combined with bagging.\n\n## Resolving Circular Symmetry and Final Ensembling\nA critical architectural insight involved the relative positioning features. While many approaches used distances and angles between two target atoms, this creates a circular symmetry that fails to uniquely identify atom positions. The author suggested incorporating middle atoms (am, am0/am1) to break this symmetry, and Outrunner added distances to these middle atoms, which significantly boosted performance. The final pipeline bagged 13 neural network models, applied LightGBM residual post-processing, and blended results across team members, ultimately reaching a -3.032 LB score.",
+  "rank": 7,
+  "competition_flow": "Raw molecular structures were parsed via Open Babel to extract bond graphs and geometric features, which initially fed into LightGBM models before being replaced by neural networks trained with logcosh loss, post-processed with residual LightGBM models using huber loss, and combined via bagging and blending to produce final submissions.",
+  "data_reading": [
+    "Molecular structures parsed via Open Babel to extract bond graphs."
+  ],
+  "data_processing": [
+    "Duplicated train/test rows for symmetric bond types (2JHH, 3JHH) by swapping atoms before feature engineering.",
+    "Duplicated rows for multiple 3-bond paths between atoms.",
+    "Averaged predictions back for final output after row expansion."
+  ],
+  "features_engineering": [
+    "Angles for 2-bond paths",
+    "Dihedral angle for 3-bond paths",
+    "Number of 1, 2, 3 bond paths starting on every atom",
+    "Aggregates by bond type, angle averages, distance averages",
+    "Distances to middle atoms (am, am0/am1) to resolve circular symmetry",
+    "Atom and bond type, Mulliken charge, and dihedral angle (initial NN features)"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Networks",
+    "Graph NN"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "keras"
+  ],
+  "loss_functions": [
+    "logcosh",
+    "huber loss"
+  ],
+  "cv_strategy": "Single 4-fold CV run initially; later a single train/validation split with ~3% validation data.",
+  "ensembling": "Bagged multiple runs of 13 neural network models and blended them with LightGBM residual predictions and cross-team blends, applying average adjustments for symmetric row expansions.",
+  "insights": [
+    "Using a decaying learning rate in LightGBM is effective for residual modeling.",
+    "Capturing relative atom positions requires resolving circular symmetry by incorporating middle-atom distances.",
+    "LightGBM residuals can significantly boost neural network performance even with limited validation data."
+  ],
+  "critical_findings": [
+    "Duplicating rows for symmetric couplings and multiple 3-bond paths yields a small but consistent score improvement.",
+    "Relying on only distance and angle between two atoms creates circular symmetry that obscures unique atom positions, which is fixed by adding middle-atom distances."
+  ],
+  "what_did_not_work": [
+    "The author's initial attempt to build a Graph NN from scratch in Keras only reached -2.08 LB and was abandoned when teaming with more experienced developers."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Ahmet's NN description",
+      "url": "https://www.kaggle.com/c/champs-scalar-coupling/discussion/106421#611963"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/champs-scalar-coupling/discussion/106421"
+}

@@ -1,0 +1,62 @@
+{
+  "summary": "The authors developed a 2nd place solution for an audio classification competition using an ensemble of CNNs processing mel spectrograms of 30-second audio crops. Key technical choices included GPU-based mel spectrogram computation, mixup with background noise augmentation, and a novel percentile-based thresholding strategy for post-processing to handle class imbalance and model shifts. They also incorporated a binary bird/no-bird classifier for post-processing and weighted samples by recording quality ratings during training.",
+  "extensive_summary": "## Validation Strategy\nThe authors faced a challenging validation setup due to test data containing unseen species and two additional sites without validation labels. They evaluated on train soundscapes but removed three full songs without calls (CV-3) to prevent overestimation. To emulate the public/private test split, they implemented a bootstrapping procedure: sampling 80% of remaining songs 10 times for public emulation, then sampling 65% of the remainder 50 times for private emulation, reporting average, median, min, max, and std across 500 subsets.\n\n## Data Pipeline & Augmentation\nMel spectrograms were computed on the GPU using torchaudio to avoid CPU bottlenecks and maintain hyperparameter flexibility. Training crops were 30 seconds long, reshaped into 6x 5-second segments before the backbone, and concatenated back afterward. Augmentations included mixup (both between recordings and within 5-second segments) and background noise from no-call parts of the validation set and past years. Samples were weighted by recording rating to down-weight lower-quality/noisy annotations, and label smoothing was applied to handle noisy annotations and unlucky crops.\n\n## Model Architecture & Training\nThe bird classifier used a simple one-layer head after time/frequency pooling, trained with BCE loss, Adam optimizer, and cosine annealing. Backbones included resnet34, tf_efficientnetv2_s_in21k, tf_efficientnetv2_m_in21k, and eca_nfnet_l0. A separate binary bird/no-bird classifier was trained on external datasets (freefield1010, warblrb10k, BirdVox-DCASE-20k) using seresnext26t_32x4d and tf_efficientnet_b0_ns.\n\n## Post-Processing & Ensembling\nInstead of hard thresholding, the authors adopted percentile-based thresholding to maintain stability across model blends. They flattened predictions, calculated thresholds based on fixed percentiles (0.9987 on CV-3, ~0.9981 on LB), and adjusted for test nocall/call proportions. Ensembling was a simple mean of 9 models (each with 6 seeds), followed by percentile thresholding, binary classifier refinement, and metadata-based spatial/temporal filtering.",
+  "rank": 2,
+  "competition_flow": "Raw audio wav files are converted to mel spectrograms on the GPU, fed into CNN backbones, and aggregated via a simple mean before being refined with a binary classifier and percentile-based thresholding for submission.",
+  "data_reading": [
+    "torchaudio for GPU-based mel spectrogram transformation; raw audio loading format not explicitly stated."
+  ],
+  "data_processing": [
+    "GPU-based mel spectrogram transformation",
+    "Mixup augmentation (between recordings and within 5-sec segments)",
+    "Background noise augmentation (mix of no-call validation parts and past years)",
+    "Label smoothing",
+    "Rating-based sample weighting",
+    "Reshaping 30-sec crops into 6x 5-sec parts for training",
+    "Direct 5-sec snippet feeding for inference",
+    "Metadata-based spatial/temporal filtering"
+  ],
+  "features_engineering": [],
+  "models": [
+    "seresnext26t_32x4d",
+    "tf_efficientnet_b0_ns",
+    "resnet34",
+    "tf_efficientnetv2_s_in21k",
+    "tf_efficientnetv2_m_in21k",
+    "eca_nfnet_l0"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchaudio",
+    "timm",
+    "neptune.ai"
+  ],
+  "loss_functions": [
+    "BCE loss"
+  ],
+  "cv_strategy": "Bootstrapped validation on train soundscapes (CV-3), removing 3 nocall songs, sampling 80% (k=10) for public emulation and 65% (j=50) for private emulation, reporting stats across 500 subsets.",
+  "ensembling": "Simple mean of predictions from 9 models (each trained with 6 seeds), followed by percentile-based thresholding and binary classifier refinement.",
+  "insights": [
+    "Percentile-based thresholding is more stable than hard thresholds when blending models.",
+    "Evaluating on full soundscapes overestimates CV due to nocall songs; removing them tightens validation.",
+    "Weighting samples by recording rating improves training by down-weighting noisy annotations."
+  ],
+  "critical_findings": [
+    "Test and validation sets have different nocall/call proportions, making validation threshold optimization unreliable for LB.",
+    "TTA with mel spectrograms is not straightforward and failed to improve results.",
+    "Pseudo-tagging also failed to improve blends."
+  ],
+  "what_did_not_work": [
+    "TTA with mel spectrograms",
+    "pseudo-tagging"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243463"
+}

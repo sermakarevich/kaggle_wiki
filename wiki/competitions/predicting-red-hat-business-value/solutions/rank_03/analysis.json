@@ -1,0 +1,45 @@
+{
+  "summary": "The author achieved 3rd place by relying on a simple XGBoost model but driving performance through extensive data-centric insights and post-processing. They expanded on a \"group_1 and date trick\" by assigning confidence-based pseudo-scores derived from train/test date overlaps and outcome consistency within groups. Additional feature engineering included a modified leave-one-out encoding for the high-cardinality `char_10` variable, treating `group_1` as continuous, and applying a group-level post-processing step that heavily weights the most extreme prediction per group. These targeted data manipulations and structural adjustments proved more impactful than model complexity.",
+  "extensive_summary": "## Core Modeling Approach\nThe solution relies on a straightforward XGBoost classifier. Rather than tuning complex architectures or hyperparameters, the author emphasizes that the competitive edge came entirely from data manipulation, feature engineering, and post-processing strategies.\n\n## The Group/Date Trick & Confidence Scoring\nBuilding on a kernel by Loiso, the author expanded the `group_1` and `date` alignment technique. Since AUC only cares about prediction ordering, they assigned arbitrary confidence scores based on how closely train and test dates matched and whether outcomes were consistent within each group. Scores ranged from perfect 0/1 (exact date match) down to 0.025/0.975 or 0.075/0.925 (based on outcome flips in surrounding dates), with 0.5 used for ambiguous cases and 0.497 for test groups absent from training.\n\n## Process Switch & Leak Mimicry\nInitially, the author weighted these confidence scores using XGBoost predictions. However, performance jumped significantly after reversing the workflow: they mimicked a data leak by looping through every training sample, calculating what that sample's group/date score would be if it were in the test set, and then feeding that calculated score directly as a predictor into XGBoost.\n\n## Feature Engineering & Post-Processing\nThe `char_10` variable was handled with a modified leave-one-out technique that excluded entire persons rather than individual rows to prevent overfitting from its high cardinality. `group_1` was kept continuous, as lower values strongly correlated with positive outcomes. Finally, because activities within the same group share outcomes, the author applied a group-level adjustment: taking the most extreme prediction (farthest from 0.5) in each group and blending it with the raw activity-level prediction using a 90/10 weight split. Rule-based overrides were also applied to correct known model shortcomings.",
+  "rank": 3,
+  "competition_flow": "Raw data is processed to align train/test dates and groupings, generating confidence-based pseudo-scores and modified leave-one-out encodings; these features feed into a simple XGBoost model, followed by a group-level post-processing step that heavily weights the most extreme prediction per group, with final rule-based overrides applied before submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "Confidence-based pseudo-scores derived from group_1 and date alignment (0/1, 0.05/0.95, 0.1/0.9, 0.025/0.975, 0.075/0.925, 0.5, 0.497)",
+    "Modified leave-one-out encoding for char_10 that excludes entire persons to calculate average outcomes",
+    "group_1 treated as a continuous feature",
+    "Group-level extreme prediction aggregation (90% weight to most extreme group prediction, 10% to raw activity prediction)"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "AUC only cares about the order of predictions, so arbitrary scores can be assigned based on confidence as long as they maintain correct relative ordering.",
+    "Mimicking a data leak by calculating what each training sample's group/date score would be if it were in the test set significantly improved XGBoost performance.",
+    "char_10 requires a modified leave-one-out technique that excludes entire persons to prevent overfitting from its high cardinality.",
+    "group_1 performs better as a continuous feature, with lower values strongly correlating with a positive outcome.",
+    "Predictions should be adjusted at the group level rather than just the activity level, as activities within the same group share outcomes."
+  ],
+  "critical_findings": [
+    "The outcome is impossible to vary within a group_1 and date combination in the training data, allowing for perfect 0/1 scores when train/test dates match exactly.",
+    "Low values of group_1 are significantly more likely to result in an outcome of 1.",
+    "Activities within the same group are highly likely to share the same outcome, making group-level post-processing more effective than activity-level predictions alone."
+  ],
+  "what_did_not_work": [
+    "Initially weighting the confidence scores with an XGBoost prediction before switching the process around to use the scores as predictors directly."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference to radar's kernel/post discussing rule-based overrides and XGBoost on sparse matrices",
+      "url": "https://www.kaggle.com/c/predicting-red-hat-business-value/forums/t/23786/long-story-of-1-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/predicting-red-hat-business-value/discussion/23803"
+}

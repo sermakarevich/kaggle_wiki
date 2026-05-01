@@ -1,0 +1,38 @@
+{
+  "summary": "The author built upon a baseline kernel using bert-large-cased, adding a Conv1d layer and SelfAttentiveSpanExtractor blocks. A key architectural insight was discovering that intermediate BERT encoder layers (specifically [-5] and [-6]) yielded superior representations for this setup. Initial attempts to incorporate manual features provided minimal gains, but leveraging external datasets (winobias, winogender, dpr, ontonotes) to initialize the classification head proved crucial for finding better minima. The final pipeline combined a frozen-head fine-tuning strategy with an ensemble of four model variants, averaging predictions with clipping at 1e-2.",
+  "extensive_summary": "The solution began with Ceshine Lee's kernel, which used bert-large-cased as the backbone. The author modified the architecture by inserting a Conv1d layer (kernel=1) followed by three SelfAttentiveSpanExtractor(64) blocks, a BatchNorm1d, and fully connected layers. A pivotal discovery was that intermediate BERT encoder layers ([-5] and [-6]) contained better task-specific representations than the final layer, consistently improving scores to ~0.41 depending on the seed.\n\nFaced with diminishing returns from manual features like syntactic and token distances, the author pivoted to external data. After converting winobias, winogender, dpr, and ontonotes into gap-format, initial attempts to merge all external datasets and fine-tune both BERT and the head failed. The breakthrough came from training only the classification head for two epochs without updating BERT, which improved initialization and led to better minima. Using winobias as validation data further helped mitigate gender bias. The final training regimen involved training the head, freezing it, and fine-tuning only the selected BERT layer with a very small learning rate.\n\nThe competition concluded with an ensemble of four models: bert-large-cased[-5], bert-large-uncased[-5], bert-large-cased[-6], and bert-large-cased[-6]. Predictions were averaged across all four variants and clipped at 1e-2 to produce the final submission.",
+  "rank": 3,
+  "competition_flow": "Raw GAP data is passed through a BERT encoder, followed by a Conv1d layer and three SelfAttentiveSpanExtractor blocks, then processed through fully connected layers incorporating manual features, with final predictions averaged across four model variants and clipped at 1e-2.",
+  "data_reading": [],
+  "data_processing": [
+    "Converted external datasets (winobias, winogender, dpr, ontonotes) into gap-format for initialization purposes."
+  ],
+  "features_engineering": [
+    "Syntactic distance between mentions, token distance, and other manually crafted features appended to the final fully connected layer."
+  ],
+  "models": [
+    "bert-large-cased",
+    "bert-large-uncased"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation on the ~2400 GAP datapoints.",
+  "ensembling": "Averaged predictions from four models (bert-large-cased/uncased with [-5] and [-6] layers) with output clipping at 1e-2.",
+  "insights": [
+    "Intermediate BERT encoder layers ([-5] and [-6]) provide better representations for this specific architecture.",
+    "Better initialization of the classification head weights leads to finding better minima.",
+    "Using winobias as validation data helps minimize gender bias."
+  ],
+  "critical_findings": [
+    "More data is not always better performance.",
+    "Fine-tuning both BERT and the head on a merged external dataset made scores worse, whereas training only the head for 2 epochs without updating BERT improved results.",
+    "Freezing the head and fine-tuning only one BERT layer with a very small learning rate yielded positive effects."
+  ],
+  "what_did_not_work": [
+    "Putting all external datasets into one big dataset and fine-tuning both the BERT encoder and the classification head on it."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/gendered-pronoun-resolution/discussion/90424"
+}

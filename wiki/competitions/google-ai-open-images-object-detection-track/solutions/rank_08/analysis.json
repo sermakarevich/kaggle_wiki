@@ -1,0 +1,57 @@
+{
+  "summary": "The author achieved 8th place by splitting the highly unbalanced Open Image Dataset into six frequency-based subsets and training separate Faster R-CNN models on each. They addressed missing annotations and class hierarchy issues by applying pseudo-labeling to rare classes and using Overlap Soft Sampling to reweight training samples. A per-class performance-based ensembling strategy with confidence rescaling was combined with post-processing steps like expanding bounding boxes to superclasses and applying Soft-NMS. These targeted data handling and ensemble strategies drove the final 0.49 mAP score.",
+  "extensive_summary": "## Data and Metric Analysis\nThe solution begins by analyzing the Open Image Dataset's severe class imbalance, where the top 50 classes account for nearly 88% of bounding boxes, while the bottom 50 have less than 1%. The authors note the hierarchical class structure causes confusion between similar classes (e.g., Girl vs. Woman) and noisy meta-classes. They also identify missing annotations as a source of false negatives and observe a consistent ~0.13 gap between validation and public leaderboard scores.\n\n## Detection Architecture and Dataset Split\nStarting with a frozen Faster R-CNN + Inception ResNet v2 model from the TF Model Zoo, the team refroze it without thresholds to boost the public LB score to 0.36. After testing various backbones (Inception v2, Inception ResNet v2, NasNet Large), they settled on Faster R-CNN with a ResNet-101 backbone. To tackle the imbalance, they split the training data into six frequency-based subsets and trained a separate model on each, yielding a ~0.12 mAP improvement over a single model.\n\n## Handling Missing Annotations\nTo mitigate noisy signals from unlabeled objects, the authors applied pseudo-labeling exclusively to the rarest subset (bottom 0-100 classes) with a threshold > 0.5, gaining 1% mAP. They also implemented Overlap Soft Sampling (OSS) to reweight samples based on maximum IOU with ground truth, which provided a modest average gain but introduced high variance across classes\u2014making it highly valuable for ensembling.\n\n## Ensembling and Post-Processing\nThe final pipeline uses a performance-based ensembling strategy where multiple models contribute predictions per class. Predictions are rescaled using class average precision and the number of contributing models. Post-processing includes expanding predicted bounding boxes to superclasses and applying Soft-NMS instead of standard NMS, which alone improved mAP by ~2.5%. Additional tweaks like increasing RPN output size to 500 and using ImageLevel annotations were tested but yielded minimal or no gains.",
+  "rank": 8,
+  "competition_flow": "The pipeline splits the imbalanced training data into six frequency-based subsets, trains separate Faster R-CNN + ResNet-101 models on each subset, applies per-class performance-based ensembling with confidence rescaling, and post-processes predictions by expanding boxes to superclasses and applying Soft-NMS.",
+  "data_reading": [],
+  "data_processing": [
+    "Split training data into 6 frequency-based subsets",
+    "Pseudo-labeling for bottom 0-100 classes (threshold > 0.5)",
+    "Overlap Soft Sampling to reweight samples by max IOU",
+    "Expanded predicted bounding boxes to superclasses",
+    "Applied Soft-NMS instead of standard NMS",
+    "Tested augmentations (Random Distort Color, Random Adjust Brightness, Random Black Patches, Random Gaussian Noise) but found they did not improve performance"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Faster R-CNN",
+    "Inception v2",
+    "Inception ResNet v2",
+    "NasNet Large",
+    "ResNet-101",
+    "Single Shot Multibox Detector"
+  ],
+  "frameworks_used": [
+    "tensorflow/models"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Validation set proposed by organizers (consistent ~0.13 gap to public LB)",
+  "ensembling": "Performance-based ensembling where multiple models contribute per-class predictions with confidences rescaled by class average precision and model count, followed by expanding bounding boxes to superclasses and applying Soft-NMS.",
+  "insights": [
+    "Severe class imbalance means top classes dominate training data but all classes equally impact mAP.",
+    "Hierarchical class structures cause model confusion between similar classes and noisy meta-classes.",
+    "Missing annotations create false negatives that degrade training signals.",
+    "Overlap Soft Sampling introduces high variance across classes, making it highly valuable for ensembling despite modest average gains."
+  ],
+  "critical_findings": [
+    "Public LB scores are consistently ~0.13 lower than validation scores, a gap that remains unchangeable across submissions.",
+    "Overlap Soft Sampling caused some classes to drop up to 50% AP while others improved up to 50% AP, revealing its utility for targeted ensembling rather than uniform boosting."
+  ],
+  "what_did_not_work": [
+    "Classifying image classes to suppress false positives",
+    "Splitting prediction head into classification and regression",
+    "Using RMSProp/Adam instead of SGD with momentum",
+    "Applying Dropout",
+    "Using ImageLevel annotations during training",
+    "Applying augmentations (Random Distort Color, Random Adjust Brightness, Random Black Patches, Random Gaussian Noise)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tensorflow/models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-ai-open-images-object-detection-track/discussion/65120"
+}

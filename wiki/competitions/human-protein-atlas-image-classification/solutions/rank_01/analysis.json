@@ -1,0 +1,89 @@
+{
+  "summary": "The author secured 1st place in the HPA v18 competition by combining a standard CNN classifier with a metric learning approach to handle extreme class imbalance and distribution shifts. They trained a DenseNet121 with Focal and Lovasz losses, using careful validation strategies that fixed class ratios to match the training set and leveraged the public LB as a stable validation signal. Post-training, they employed a ResNet50-based metric learning model trained on antibody-ID splits to find nearest neighbors in the training data, replacing a subset of test predictions with these neighbors to boost the score. The solution emphasizes simplicity, avoiding complex architectures or oversampling, and instead focuses on robust validation, loss selection, and label ratio calibration.",
+  "extensive_summary": "**Overview & Challenges**\nThe competition featured extreme class imbalance, inconsistent data distributions across train/test/external sets, and a need to balance model efficiency with accuracy. The author prioritized a stable validation strategy over complex model architectures.\n\n**Validation & Loss Strategy**\nInstead of relying on F1 score, which is threshold-sensitive, the author used Focal Loss on the validation set as a proxy for model capability. They stabilized validation by fixing the predicted class ratios to match the training set, effectively using the public LB as a secondary validation set. For the metric learning component, validation was split by antibody-ID to prevent data leakage, using top-1 accuracy as the metric.\n\n**CNN Classifier Training**\nThe primary model was a DenseNet121 with a custom head (AdaptiveConcatPool2d, BatchNorm, Dropout, Linear layers). Training used the Adam optimizer with a step-wise learning rate scheduler. The loss function combined Focal Loss and Lovasz Loss to handle imbalance and balance precision/recall, explicitly avoiding macro F1 soft loss due to small batch sizes. Training augmentations included 90-degree rotations, flips, and random cropping (512x512 from 768x768 or 1024x1024 from 1536x1536). No oversampling was used.\n\n**Prediction & Post-Processing**\nTest predictions were generated using 4 seeds with random cropping augmentations, taking the maximum probability across seeds. Post-processing involved calibrating label ratios: one submission matched the public test set ratio (with rare classes set to training ratios), and another matched the average of train and test ratios.\n\n**Metric Learning Component**\nRecognizing that CNN features were insufficient for nearest-neighbor search, the author trained a ResNet50 metric learning model using ArcFace Loss. The dataset was split by antibody-ID (one sample per ID in validation, rest in training). The model achieved >0.9 top-1 accuracy on validation. A threshold was applied to replace labels in the test set with nearest neighbor labels from the training/V18 data, improving the score by over 0.03. The author notes this method also aids in label noise detection and model interpretability.\n\n**Ensembling & Final Notes**\nThe author explicitly avoided complex ensembling, stating that a single model/fold combined with the metric learning correction was sufficient for 1st place. They emphasized hard work and practical problem-solving over competition-specific tricks.",
+  "rank": 1,
+  "competition_flow": "Raw images were cleaned of duplicates and normalized using train+test statistics, then fed into a DenseNet121 classifier trained with Focal and Lovasz losses; test predictions were augmented and calibrated via label ratio adjustments, followed by a ResNet50 metric learning model that replaced a thresholded subset of test labels with nearest neighbors from the training data to finalize the submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed ~6000 duplicates from v18 external data using a hash method",
+    "Calculated mean and std using train+test data for normalization",
+    "Training augmentations included 90-degree rotations, flips, and random cropping (512x512 from 768x768 or 1024x1024 from 1536x1536)",
+    "Prediction augmentations used 4 seeds with random cropping and took max probabilities",
+    "Post-processing adjusted label ratios to match public test set or average of train/test ratios"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet121",
+    "ResNet50"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "FocalLoss",
+    "Lovasz Loss",
+    "ArcFaceLoss",
+    "CrossEntropyLoss"
+  ],
+  "cv_strategy": "Validation split per a Kaggle discussion link; class ratios fixed to match training set for stable evaluation; public LB used as secondary validation; metric learning validation split by antibody-ID (one sample per ID in val, rest in train) with top-1 accuracy as metric.",
+  "ensembling": "No complex ensembling was used; the author relied on a single model/fold combined with metric learning correction and label ratio post-processing to achieve the final score.",
+  "insights": [
+    "Focal Loss is a more reliable validation metric than F1 for imbalanced medical imaging tasks.",
+    "Fixing predicted class ratios to match the training set stabilizes validation and allows the public LB to serve as a trustworthy validation signal.",
+    "Metric learning can effectively correct rare class predictions and improve scores when standard CNN features are insufficient.",
+    "Label ratio calibration is critical when train/test distributions differ."
+  ],
+  "critical_findings": [
+    "Macro F1 soft loss performs poorly with small batch sizes and rare classes.",
+    "Complex multi-label classification architectures did not outperform a simple DenseNet121.",
+    "Replacing only ~1000-1300 test samples via metric learning thresholding yielded a massive 0.03+ score improvement.",
+    "CNN features alone are inadequate for nearest-neighbor search in this domain."
+  ],
+  "what_did_not_work": [
+    "Tried all kinds of network structures from multi-label classification papers without improvement.",
+    "Attempted to adjust rare class counts by 2-5 samples for LB gains, which proved dangerous and unstable.",
+    "Initially tried using raw CNN features for nearest-neighbor search, but found them insufficient."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "ArcFace: Additive Angular Margin Loss for Deep Face Recognition",
+      "url": "https://arxiv.org/pdf/1801.07698v1.pdf",
+      "arxiv_id": "1801.07698"
+    },
+    {
+      "title": "Deep Face Recognition: A Survey",
+      "url": "https://arxiv.org/pdf/1804.06655.pdf",
+      "arxiv_id": "1804.06655"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Validation split reference",
+      "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/67819"
+    },
+    {
+      "description": "Model head reference",
+      "url": "https://www.kaggle.com/iafoss/pretrained-resnet34-with-rgby-0-460-public-lb"
+    },
+    {
+      "description": "Past competition reference",
+      "url": "https://www.kaggle.com/c/landmark-recognition-challenge"
+    },
+    {
+      "description": "Past competition reference",
+      "url": "https://www.kaggle.com/c/talkingdata"
+    },
+    {
+      "description": "Past competition reference",
+      "url": "https://www.kaggle.com/c/whale-identification-challenge"
+    },
+    {
+      "description": "Past competition reference",
+      "url": "https://www.kaggle.com/c/track-ml"
+    },
+    {
+      "description": "Past competition reference",
+      "url": "https://www.kaggle.com/c/quick-draw"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/discussion/78109"
+}

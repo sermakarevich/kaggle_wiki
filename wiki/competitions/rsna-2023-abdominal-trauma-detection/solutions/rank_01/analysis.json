@@ -1,0 +1,71 @@
+{
+  "summary": "The team won 1st place in the RSNA 2023 competition by implementing a multi-stage pipeline that combines 3D segmentation for organ masking/cropping with a 2.5D CNN-RNN architecture for multi-organ classification. They introduced a novel soft-labeling strategy that scales binary targets by slice-wise organ visibility, and stabilized training by adding auxiliary segmentation losses (Dice loss) alongside the primary classification loss. The final submission relied on an ensemble of CoaT Lite and EfficientNet V2 models with GRUs, trained on 4-fold GroupKFold splits, with slice-level predictions aggregated via maximum pooling for study-level outputs.",
+  "extensive_summary": "## Pipeline Overview\nThe solution is structured into three main stages: a 3D segmentation model for generating masks and crops, followed by two 2D CNN + RNN approaches for organ classification (Kidney, Liver, Spleen, Bowel) and Bowel + Extravasation. The entire workflow processes DICOM data through rescaling and soft-tissue windowing, leveraging preprocessing techniques from @TheoVeol.\n\n## Data Preprocessing & Soft Labeling\nA critical innovation in this solution is the soft-labeling strategy. After running a 3D segmentation model to obtain slice-level masks, the authors compute organ visibility per slice by normalizing positive pixels to a 0-1 range. These visibility scores are then multiplied by the patient-level binary target to create continuous soft labels for each slice in the sequence. This approach ensures that the model learns not just the presence of an injury, but also how organ visibility modulates the target across the slice sequence. Volumes are constructed using equi-distant 96 slices, reshaped to (32, 3, image_size, image_size) in a 2.5D manner, where 3 channels are formed from adjacent slices. All models are trained on 384x384 images with input shape (2, 32, 3, height, width).\n\n## Stage 2 Architecture & Training\nThe core classification models combine 2D CNN backbones with GRU sequence modeling. Training utilizes AdamW optimizer, cosine annealing with warmup scheduler, and learning rates between 1e-4 and 4e-4. The models are trained in a multi-task fashion, predicting both slice-level masks and sigmoid classification scores across 32 sequences. Simple maximum aggregation is applied to sigmoid predictions to derive study-level predictions for submission.\n\n## Auxiliary Segmentation Loss\nA major driver of performance improvement was the introduction of auxiliary segmentation losses. The encoder is shared between classification and segmentation decoders. Two segmentation heads are employed: a U-Net based decoder and a custom 2D-CNN head that processes feature maps from the last and second-to-last backbone blocks. Dice loss is applied to these predicted masks against true masks, yielding a +0.01 to +0.03 score boost. The combined loss function weights the classification BCE loss and the auxiliary Dice losses (multiplied by 0.125).\n\n## Ensembling & Post-processing\nThe final submission aggregates multiple Coat Lite Medium, Coat Lite Small, and EfficientNet V2 Small models with GRUs, trained across 4 folds or on full data. Slice-level ensembling is performed within folds, while cross-architecture and cross-preprocessing ensembles are combined after maximum aggregation. Post-processing is minimal, limited to tuning scaling factors based on cross-validation scores.",
+  "rank": 1,
+  "competition_flow": "Raw DICOM data is rescaled and soft-tissue windowed, processed through a 3D segmentation model to generate organ masks and crops, converted into 2.5D volumes with adjacent-slice channels, fed into multi-task 2D CNN + GRU models trained with auxiliary segmentation losses, and finally aggregated via slice-level maximum pooling and model ensembling to produce study-level predictions.",
+  "data_reading": [
+    "DICOM files rescaled and soft-tissue windowed",
+    "Volumes constructed from equi-distant 96 slices per study, reshaped to (32, 3, image_size, image_size) in a 2.5D manner with 3 channels from adjacent slices"
+  ],
+  "data_processing": [
+    "3D segmentation for mask/crop generation",
+    "Study-level cropping based on organ boundaries",
+    "Soft-label generation by multiplying patient-level targets with slice-wise organ visibility scores",
+    "Resizing to 384x384",
+    "Train-time augmentations: Perspective, HorizontalFlip, VerticalFlip, Rotate",
+    "Post-processing scaling factor tuning based on CV scores"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CoaT Lite Medium w/ GRU",
+    "CoaT Lite Small w/ GRU",
+    "EfficientNet V2s w/ GRU",
+    "U-Net based decoder",
+    "2D-CNN based head"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "segmenter model pack (smp)",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCE Loss",
+    "Dice Loss"
+  ],
+  "cv_strategy": "4 Fold GroupKFold (Patient Level)",
+  "ensembling": "Multiple Coat Lite Medium, Coat Lite Small, and EfficientNet V2s models with GRUs are ensembled across 4 folds and full data; slice-level predictions are aggregated within folds, cross-architecture ensembles are combined after maximum aggregation, and scaling factors are tuned based on CV scores.",
+  "insights": [
+    "Using auxiliary segmentation losses with Dice loss on shared encoder feature maps significantly stabilized training and improved scores by 0.01-0.03.",
+    "Multiplying patient-level binary targets by slice-wise organ visibility scores creates effective soft labels that guide the model through varying visibility across slices.",
+    "Maximum aggregation of slice-level sigmoid predictions effectively converts sequence outputs to study-level targets."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/Nischaydnk/RSNA-2023-1st-place-solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/mlpc-ucsd/CoaT",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Demo Inference notebook",
+      "url": "https://www.kaggle.com/nischaydnk/rsna-super-mega-lb-ensemble"
+    },
+    {
+      "description": "3D segmentation training code",
+      "url": "https://www.kaggle.com/code/haqishen/rsna-solution-train-3d-seg/notebook"
+    },
+    {
+      "description": "Reference to past solution discussion",
+      "url": "https://www.kaggle.com/c/siim-covid19-detection/discussion/266571"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion/447449"
+}

@@ -1,0 +1,107 @@
+{
+  "overall_summary": "The top-voted notebooks primarily focus on implementing inference and baseline pipelines for span-based question answering, heavily leveraging pre-trained BERT architectures adapted for TensorFlow 2 and PyTorch. They detail strategies for handling long documents through sliding windows and TFRecord batching, alongside robust post-processing routines to convert raw logits into valid token spans. A notable minority explores non-neural approaches using hand-crafted text similarity features and provides foundational exploratory data analysis on the dataset's severe class imbalance and token-index matching requirements.",
+  "common_purposes": [
+    "inference",
+    "baseline"
+  ],
+  "competition_flows": [
+    "JSONL loading with TFRecord conversion and BERT inference for span/type logits",
+    "JSONL loading with TFRecord conversion and BERT/RoBERTa inference with sliding window crops",
+    "Pre-extracted feature loading with LightGBM training and fold averaging",
+    "JSONL parsing with long answer expansion for binary classification preparation",
+    "Training data chunking with mixed precision/gradient accumulation for BERT training and validation F1 computation",
+    "JSONL conversion to TFRecords with BERT/DistilBERT inference and validation F1 computation"
+  ],
+  "data_reading": [
+    "JSONL loading via custom readers or pd.read_json",
+    "TFRecord loading via tf.data.TFRecordDataset with custom parsing",
+    "Pre-extracted CSV feature loading",
+    "JSONL parsing with candidate caching"
+  ],
+  "data_processing": [
+    "FullTokenizer/WordPiece/BertTokenizer/RobertaTokenizer with lowercasing",
+    "Fixed-length sequence padding/truncation (max lengths: 384, 512)",
+    "TFRecord serialization for efficient batching",
+    "Sliding window chunking of long documents (128-token stride)",
+    "Custom post-processing filters (score thresholds, candidate nesting, duplicate removal)",
+    "HTML tag stripping and stop-word removal",
+    "Row expansion for long answer candidates",
+    "Binary target conversion via exact match/span containment",
+    "Custom special token injection for document structure",
+    "Dynamic padding/mask generation in collate functions",
+    "Casting int64 to int32 for TPU compatibility",
+    "Skipping nested contexts and dropping yes/no questions during preprocessing"
+  ],
+  "features_engineering": [
+    "Pairwise text similarity features (cosine, Euclidean, Levenshtein, Jaro, Jaro-Winkler, TF-IDF)",
+    "Rank-based features (distance ranks and minimum distance indicators)",
+    "Question text, candidate document spans, and start/end token indices",
+    "Binary target labels via exact match or span containment logic"
+  ],
+  "models": [
+    "BERT (joint/custom implementations)",
+    "LightGBM",
+    "TFBertForNaturalQuestionAnswering",
+    "TFRobertaForNaturalQuestionAnswering",
+    "BERT-base-uncased",
+    "distilbert-base-uncased-distilled-squad",
+    "TFBertForNQ",
+    "TFDistilBertForNQ"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "pytorch",
+    "transformers",
+    "lightgbm",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "apex",
+    "seaborn",
+    "matplotlib",
+    "plotly",
+    "bokeh",
+    "sacremoses",
+    "absl-py"
+  ],
+  "loss_functions": [
+    "binary_logloss",
+    "CrossEntropyLoss (applied separately to start/end positions and class labels)"
+  ],
+  "cv_strategies": [
+    "GroupKFold(n_splits=4) grouped by example_id",
+    "Holdout validation chunk from training file"
+  ],
+  "ensembling": [
+    "Averages prediction probabilities across LightGBM folds and selects the highest-scoring candidate per example"
+  ],
+  "insights": [
+    "Adapting standard BERT for multi-task QA by splitting sequence outputs for span prediction and pooled outputs for classification",
+    "BERT confidence scores range from 1.0 to 2.0, but the competition metric does not utilize them",
+    "Subtracting the [CLS] token score from the short span score effectively prioritizes actual text spans over the default classification token",
+    "GroupKFold is necessary to prevent data leakage since multiple candidates belong to the same question/example",
+    "98.7% of short answers are empty/None, making class imbalance a major consideration",
+    "Custom enumeration of document structure tags (<P>, <Table>) significantly improves long answer localization by giving the model explicit positional cues",
+    "Gradient accumulation and Apex mixed precision (O1) are necessary to fit the model within Kaggle's time/memory constraints"
+  ],
+  "critical_findings": [
+    "The BERT model outputs confidence scores between 1.0 and 2.0, but the competition metric does not utilize these scores",
+    "The provided baseline code relies on TensorFlow 1.x compatibility layers and is explicitly noted as ineligible for TF2.0 prizes",
+    "98.7% of short answers are empty/None, making class imbalance a major consideration",
+    "The competition's micro F1 metric combines long and short answers into a single score, diverging from the original metric's separate scoring",
+    "Training data URLs cannot be used for indexing because the HTML content may not match the document_text field",
+    "Yes/no questions are explicitly skipped during preprocessing as they do not fit the span extraction format",
+    "Only the first 10 occurrences of <P> and <Table> are enumerated because they cover ~91.9% of long answers, making further enumeration unnecessary",
+    "The author explicitly notes that span logits minus the cls logits seems to be close to the best for selecting the optimal answer span",
+    "Training data is filtered to exclude unknown class examples, randomly sampling only from annotated spans to ensure valid supervision"
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 980 (bert joint baseline notebook): Adapting standard BERT for multi-task QA by splitting sequence outputs for span prediction and pooled outputs for classification",
+    "votes 945 (Using Tensorflow 2.0 w/ Bert on NQ): BERT confidence scores range from 1.0 to 2.0, but the competition metric does not utilize them",
+    "votes 641 (TensorFlow 2.0 - Bert YES/NO Answers): Subtracting the [CLS] token score from the short span score effectively prioritizes actual text spans over the default classification token",
+    "votes 379 (TF2.0 QA - Binary Classification Baseline): GroupKFold is necessary to prevent data leakage since multiple candidates belong to the same question/example",
+    "votes 284 (Exploratory data analysis and baseline): 98.7% of short answers are empty/None, making class imbalance a major consideration",
+    "votes 276 (submit_full): Custom enumeration of document structure tags (<P>, <Table>) significantly improves long answer localization by giving the model explicit positional cues"
+  ]
+}

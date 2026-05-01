@@ -1,0 +1,50 @@
+{
+  "summary": "The author tackled the DSTL satellite image segmentation challenge by training separate UNet models for each land cover class to mitigate severe class imbalance. Key strategies included applying white balance via image collages, correcting channel misalignment, and using custom sampling to balance positive and negative instances during training. For water segmentation, they decoupled pixel-level segmentation from high-level classification using contour size and distance metrics, and employed multi-scale training to expand the dataset. Final submissions involved simplifying polygon geometries with Shapely while preserving topology, and averaging predictions from up to 15 models for vehicles using cross-seed CV and inter-model cleaning.",
+  "extensive_summary": "## Preprocessing & Data Handling\nThe author addressed poor white balance in RGB satellite images by applying white balance to collages of images sharing a prefix (e.g., all starting with \"6010\") rather than processing them individually. Channel misalignment across satellite bands was corrected via simple translations. To expand the training set, multi-scale training was implemented using scales of 1:1, 1/2, 1/4, and 1/8.\n\n## Model Architecture & Training Strategy\nSeparate UNet models were trained for each class to handle the great imbalance between classes. Input channels were adapted per class: all satellite bands were used generally, but structures and vehicles relied only on RGB and P bands. Training employed cross-validation with 3 and 5 folds. Custom sampling was implemented to control class frequency by selecting batches with mixed positive and negative instances. For the structure class, an extra cost of 2 or 4 on white pixels was applied to prevent the model from collapsing to all-black predictions.\n\n## Water Segmentation Pipeline\nA two-stage approach was used for water. First, a UNet predicted water pixels. Then, a high-level classifier separated lakes from rivers using contour size thresholds and distance to large rivers. Collages of predicted water contours were fed into this classifier to provide contextual information missing in single images. The water model was also used to clean outputs for other classes.\n\n## Post-processing & Submission\nPolygon simplification was performed using Shapely. Initial attempts ignored topology, which badly hurt scores, so topology preservation was enforced. Final submissions used a tolerance of ~8e-6 (~4 pixels). For vehicles, up to 15 models were averaged, trained with different random seeds via CV, and cleaned using predictions from water, building, and tree models.",
+  "rank": null,
+  "competition_flow": "Raw satellite images were preprocessed with collage-based white balancing and channel alignment, fed into class-specific UNet models trained with custom sampling and multi-scale augmentation, post-processed with topology-preserving polygon simplification and inter-model cleaning, and averaged across multiple seeds for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "White balance applied to image collages per satellite channel",
+    "Channel misalignment corrected via simple translations",
+    "Multi-scale training (1:1, 1/2, 1/4, 1/8)",
+    "Custom sampling of positive/negative instances per epoch",
+    "Polygon simplification with Shapely preserving topology (tolerance ~8e-6)",
+    "Inter-model prediction cleaning",
+    "Resizing and window size adjustments per class"
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "Opencv",
+    "Shapely",
+    "python"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Cross-validation with 3 and 5 folds; different random seeds for model averaging",
+  "ensembling": "Final vehicle predictions were averaged across up to 15 models trained with different random seeds via cross-validation, with outputs cleaned using predictions from water, building, and tree models, followed by topology-preserving polygon simplification.",
+  "insights": [
+    "Training separate models per class effectively mitigates severe class imbalance in multi-class segmentation.",
+    "Decoupling pixel-level segmentation from high-level classification improves performance for objects with highly variable shapes and sizes.",
+    "Contextual information can be recovered by processing predicted contours in collages rather than isolated images.",
+    "Visualizing intermediate pipeline steps is crucial for debugging scoring issues like topology violations in polygon simplification."
+  ],
+  "critical_findings": [
+    "Applying white balance to collages of images sharing a prefix yields better results than processing individual images.",
+    "A high-level classifier using contour size and distance metrics successfully separates lakes from rivers after initial pixel-wise water segmentation.",
+    "Forcing the model to learn white pixels via extra cost prevents the structure class from collapsing to all-black predictions.",
+    "Ignoring topology during polygon simplification severely hurts scores, highlighting the need for geometric validation in submission pipelines."
+  ],
+  "what_did_not_work": [
+    "Training a single model to predict all classes simultaneously proved too difficult due to class imbalance.",
+    "Initial attempts to separate rivers and lakes via a single pixel-wise segmentation model failed due to the difficulty of combining pixel-level segmentation with high-level abstraction.",
+    "Initial polygon simplification without preserving topology badly hurt scores."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/dstl-satellite-imagery-feature-detection/discussion/29790"
+}

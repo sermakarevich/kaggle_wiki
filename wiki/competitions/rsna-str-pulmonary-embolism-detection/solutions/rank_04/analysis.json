@@ -1,0 +1,54 @@
+{
+  "summary": "The author achieved 4th place by implementing a two-stage pipeline that first extracts image embeddings using a CNN backbone and then models relationships across multiple images within a study using a BiLSTM. In Stage 1, they trained multiple ResNet-200 models on full-size JPEG images preprocessed with Ian Pan\u2019s windowing technique, using focal loss to address severe class imbalance. Stage 2 aggregates these embeddings into variable-length sequences, pads them to a maximum length, and feeds them into a dual-branch BiLSTM architecture to predict both image-level and exam-level pulmonary embolism labels. The final submission relies on averaging predictions across multiple models trained with different loss functions.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a two-stage approach: first training a CNN backbone to extract image embeddings, then training LSTMs on those embeddings to capture relationships across multiple images per study.\n\n## Stage 1: CNN Backbone Training\nThe author split the data into 3 folds and trained CNNs to predict the `pe_present_on_image` label. After testing several backbones, `rexnet200` was selected because `Efficientnet-b4` and `b5` produced NaN losses with mixed precision. Full-size (512x512) JPEG images were preprocessed using Ian Pan\u2019s windowing technique. Augmentations included horizontal flips, ShiftScaleRotate, and alternating Cutout or GridDropout. Due to the severe class imbalance (low ratio of PE present on image), focal loss was employed alongside standard BCE. Six models were trained in total: three folds with BCE and three with focal loss.\n\n## Stage 2: Sequence Modeling with LSTMs\nExtracted embeddings were dumped to disk, sorted by z-axis order, and loaded as variable-length sequences. Since studies contain different numbers of images, sequences were padded to the maximum training length (1083), with invalid padded regions masked during loss calculation. The embeddings were fed into a stacked `BiLSTMx2`. The network splits into two branches: one for `pe_present_on_image` (outputs from both LSTMs are added and passed through a `Linear Layer`) and one for the exam-level label (features aggregated via an `attention layer` before a `Linear Layer`). This stage used simple BCE loss.\n\n## Inference & Ensembling\nFor inference, the backbone and LSTMs were connected directly without disk dumping, processing one study at a time (batch_size=1). TTA was not applied due to time constraints. The final submission used a 6-model average ensemble combining the BCE and focal loss models, which achieved a public LB of 0.159 and private LB of 0.152. A secondary 3-model ensemble using only the BCE models also performed competitively.",
+  "rank": 4,
+  "competition_flow": "Raw 512x512 JPEG images are preprocessed with windowing, passed through a rexnet200 backbone to extract embeddings, which are then sorted by z-axis, padded to variable lengths, and fed into a dual-branch BiLSTM to predict image-level and exam-level pulmonary embolism labels before averaging across multiple models for submission.",
+  "data_reading": [
+    "Full-size (512x512) JPEG images preprocessed with Ian Pan\u2019s windowing technique."
+  ],
+  "data_processing": [
+    "Train-time augmentations: horizontal flips, ShiftScaleRotate, and alternating Cutout/GridDropout.",
+    "Embeddings sorted by z-axis order and padded to a maximum sequence length of 1083, with invalid padded regions masked during loss calculation."
+  ],
+  "features_engineering": [],
+  "models": [
+    "rexnet200",
+    "Efficientnet-b4",
+    "b5",
+    "BiLSTMx2",
+    "Linear Layer",
+    "attention layer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "focal loss",
+    "BCE"
+  ],
+  "cv_strategy": "3-fold cross-validation",
+  "ensembling": "Predictions were averaged across a 6-model ensemble (3-fold BCE + 3-fold focal loss) and a secondary 3-model BCE ensemble, with no threshold tuning or TTA applied.",
+  "insights": [
+    "Focal loss is necessary to handle the severe class imbalance where PE present on image is rare.",
+    "Variable-length sequence padding with masked loss calculation enables efficient mini-batch training across studies with differing image counts.",
+    "Directly connecting the backbone and LSTMs during inference avoids disk I/O bottlenecks and simplifies the pipeline."
+  ],
+  "critical_findings": [
+    "EfficientNet-b4 and b5 produced NaN losses when trained with mixed precision, forcing a switch to ResNet-200."
+  ],
+  "what_did_not_work": [
+    "EfficientNet-b4 and b5 were abandoned due to NaN losses when using mixed precision training."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/piwafp0720/RSNA-STR-Pulmonary-Embolism-Detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "inference kernel",
+      "url": "https://www.kaggle.com/kazumax0720/rsna-str-pulmonary-embolism-detection-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/193970"
+}

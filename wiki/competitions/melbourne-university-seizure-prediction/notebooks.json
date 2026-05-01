@@ -1,0 +1,95 @@
+{
+  "overall_summary": "The top-voted notebooks collectively focus on establishing robust baselines, extracting domain-specific EEG features, and rigorously addressing data leakage through custom cross-validation strategies. They emphasize efficient parsing of MATLAB `.mat` files, combining simple statistical aggregations with advanced spectral and non-linear dynamic features for gradient boosting models. Additionally, the community highlights critical evaluation nuances, particularly regarding AUC metric aggregation and patient-level sequence splitting to ensure temporal integrity.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "feature_engineering",
+    "utility",
+    "other"
+  ],
+  "competition_flows": [
+    "Converts raw `.mat` signal files into aggregated tabular features, trains a 5-fold XGBoost classifier split by sequence ID, and outputs a CSV submission with averaged fold predictions.",
+    "Loads raw .mat iEEG files, segments them into 1-minute epochs, computes spectral, statistical, and correlation-based features per epoch, and returns a flattened feature vector ready for model input.",
+    "Loads MATLAB-formatted iEEG `.mat` files, segments them into 1-minute epochs, computes ~15 types of signal processing features per channel, normalizes the resulting feature matrix, and outputs a structured dataset ready for classification.",
+    "Loads a single IEEG `.mat` file, extracts channel data, computes entropy and FFT frequency magnitudes, and visualizes the raw signal with its standard deviation and binned mean for exploratory analysis.",
+    "Loads raw .mat EEG files, computes per-channel mean and absolute mean features, trains an XGBoost model with 5-fold cross-validation, and outputs a CSV submission for seizure prediction.",
+    "Loads a `.mat` file from the input directory, extracts its nested structure and raw data array, and converts it into a pandas DataFrame for downstream use.",
+    "Synthesizes prediction probabilities using beta distributions, calculates AUC scores using three different aggregation methods, and compares the results to analyze metric behavior.",
+    "Loads paired .mat files containing 16-channel physiological signals, converts them to pandas DataFrames, and generates side-by-side time-series and spectrogram plots for visual class comparison.",
+    "Reads per-patient feature CSVs, groups data by hour sequences to prevent leakage, applies stratified k-fold cross-validation on these sequences, trains a Logistic Regression model per fold, and aggregates out-of-fold predictions with AUC scores."
+  ],
+  "data_reading": [
+    "Loads `.mat` files via `scipy.io.loadmat`, parses nested structures into pandas DataFrames, and concatenates them into CSVs; also reads pre-saved CSVs for train/test sets.",
+    "Reads MATLAB .mat files using scipy.io.loadmat, parses the nested dataStruct dictionary, and extracts the iEEG time-series and sampling rate arrays.",
+    "Uses `scipy.io.loadmat` to parse `.mat` files into dictionaries, extracting the `data` matrix (time samples x electrodes), `iEEGsamplingRate`, and `sequence` metadata, while implementing try/except handling to skip corrupted files.",
+    "Loads `.mat` files using `scipy.io.loadmat`, parses the nested `dataStruct` dictionary to extract the `data` array and `channelIndices`, and converts extracted arrays to pandas DataFrames or raw numpy arrays for inspection.",
+    "Reads .mat files from input directories using scipy.io.loadmat, extracts the dataStruct and channelIndices fields, and converts them into pandas DataFrames.",
+    "Uses `scipy.io.loadmat` to load the `.mat` file, accesses the `dataStruct` field and iterates over its dtype names to extract metadata and raw data arrays, and extracts column headers from the `channelIndices` field for DataFrame construction.",
+    "Generates synthetic prediction probabilities in-memory using `scipy.stats.beta.rvs` without loading external data.",
+    "Uses scipy.io.loadmat to read .mat files, extracts the dataStruct field, and constructs a pandas DataFrame using ndata['data'] and ndata['channelIndices'][0].",
+    "Loads per-patient feature data from CSV files named train_{patientNo}_features.csv into pandas DataFrames."
+  ],
+  "data_processing": [
+    "Computes mean values across 16 channels per file, adds file size as a feature, filters out files with size \u2264 55000, shuffles training rows, and splits data by sequence_id to prevent leakage.",
+    "Segments raw iEEG signals into fixed 1-minute epochs, computes FFT power spectra, normalizes spectral power by dividing by its sum, replaces NaN/Inf values in correlation matrices with zeros, and calculates finite differences for temporal derivatives.",
+    "Segments 10-minute clips into 60-second epochs, replaces zero-value runs with NaN and imputes with mean values, removes DC component from FFT and normalizes amplitudes by sum, and applies MinMaxScaler per channel.",
+    "Ravels signals for entropy calculation, computes FFT via np.fft.fft2 and takes absolute values, applies log transformation to frequency magnitudes, calculates per-channel standard deviation, and splits standard deviation arrays into 100 equal bins to compute their mean.",
+    "Converts raw MATLAB EEG recordings into tabular format by computing per-channel mean and absolute mean statistics, handles potentially corrupt files with try-except blocks, and combines patient and file identifiers into a single numeric ID.",
+    "Applies quantile normalization to individual prediction arrays to align their distributions before concatenation.",
+    "Slices raw signals to the first 5,000 samples for time-series plots and 80,000 samples for spectrogram generation, then computes spectrograms using a sampling rate of 400 Hz, FFT size of 1024, and 512-sample overlap.",
+    "Sorts data by outcome and segment, creates a sequence grouping identifier based on the 6th clip per hour, drops the original sequence column, and splits data into train/test sets based on sequence membership."
+  ],
+  "features_engineering": [
+    "Channel-wise means (avg_0 to avg_15), file size, sequence ID, and patient ID.",
+    "Shannon entropy of spectral bands, spectral edge frequency, eigenvalues of inter-channel and inter-frequency correlation matrices, Shannon entropy of dyadic frequency bands, eigenvalues of dyadic channel correlations, Hjorth parameters (activity, mobility, complexity), skewness, and kurtosis.",
+    "FFT power spectra with DC removal and amplitude normalization, Shannon spectral entropy and spectral edge frequency, Pearson cross-correlation eigenvalues (channels and frequency bands), Hjorth parameters (activity, mobility, complexity), five fractal dimensions (Petrosian, Hjorth, Hurst, Katz, Higuchi), skewness and kurtosis, dyadic frequency band entropy and cross-correlation, and temporal indexing via 'Minutes to Seizure'.",
+    "Sample entropy based on the probability distribution of discrete signal values, FFT frequency magnitudes for spectral analysis, per-channel standard deviation as a variability metric, and the mean of the signal split into 100 equal bins to capture local trends.",
+    "Per-channel mean and absolute mean across time steps for 16 channels, patient ID, file size, and a composite file ID."
+  ],
+  "models": [
+    "XGBoost",
+    "LogisticRegression"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "pandas",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "binary:logistic"
+  ],
+  "cv_strategies": [
+    "KFold(n_splits=5) on unique sequence_id values",
+    "StratifiedKFold(n_splits=5) applied on unique sequence-outcome pairs to ensure all 6 clips per hour remain together in either the train or test set."
+  ],
+  "ensembling": [
+    "Averages predictions across 5 XGBoost folds to produce the final test predictions."
+  ],
+  "insights": [
+    "Splitting validation by sequence_id prevents data leakage from overlapping temporal segments.",
+    "Multi-domain feature extraction (spectral, statistical, and correlation-based) captures complementary EEG dynamics for downstream modeling.",
+    "Fractal dimensions quantify signal complexity and irregularity, which may better distinguish preictal from interictal states than simple statistical moments.",
+    "Splitting a signal into bins and computing local statistics (like mean) can help capture non-stationary characteristics.",
+    "XGBoost with a low learning rate (0.02) and early stopping prevents overfitting while maintaining high AUC performance.",
+    "For most combinations of class probabilities and model accuracies, the combined AUC score is strictly greater than the quantile-normalized combined AUC, which in turn is greater than the average AUC.",
+    "Hierarchical or sequential data requires custom CV splitting to prevent temporal leakage across folds."
+  ],
+  "critical_findings": [
+    "Files with file_size \u2264 55000 are filtered out as they likely contain no useful signal or are corrupted.",
+    "A warning about `sequence_from_mat != 6` suggests potential inconsistencies in the raw data structure that require monitoring.",
+    "For most combinations of class probabilities and model accuracies, the combined AUC score is strictly greater than the quantile-normalized combined AUC, which in turn is greater than the average AUC."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 138 (Seizure Boost (~0.6 LB)): Splitting validation by sequence_id prevents data leakage from overlapping temporal segments.",
+    "votes 93 (Feature Extractor Matlab2python translated): Multi-domain feature extraction (spectral, statistical, and correlation-based) captures complementary EEG dynamics for downstream modeling.",
+    "votes 62 (Feature Extractor Matlab2python translated): Fractal dimensions quantify signal complexity and irregularity, which may better distinguish preictal from interictal states than simple statistical moments.",
+    "votes 49 (Single EEG + FFT + Entropy): Splitting a signal into bins and computing local statistics (like mean) can help capture non-stationary characteristics.",
+    "votes 42 (Seizure Boosting ++): XGBoost with a low learning rate (0.02) and early stopping prevents overfitting while maintaining high AUC performance.",
+    "votes 19 (Let's put the AUC score issue to rest): For most combinations of class probabilities and model accuracies, the combined AUC score is strictly greater than the quantile-normalized combined AUC, which in turn is greater than the average AUC."
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "summary": "The authors achieved 3rd place by blending two distinct model families: a Gradient Boosted Tree (GBT) ensemble built on public essay-level features and a DeBERTa ensemble fine-tuned on reconstructed essay text. A key insight was that DeBERTa models performed better on cross-validation but suffered from a domain shift on the leaderboard, whereas GBT models showed the opposite trend, leading to a 40/60 weighting strategy. They significantly improved DeBERTa performance by MLM-pretraining on the Persuade corpus with obscured essays, replacing the competition's obscurification character `q` with `i` or `X` for better tokenization, and training a custom tokenizer. The final submission combined these components using Ridge Regression for blending weights and manual ratio tuning.",
+  "extensive_summary": "## Overview & Core Strategy\nThe solution achieves 3rd place by blending two complementary model families: a Gradient Boosted Tree (GBT) ensemble and a DeBERTa ensemble. The authors observed a critical discrepancy in validation behavior: DeBERTa models excelled on cross-validation (CV) but underperished on the leaderboard (LB), while GBT models showed the inverse pattern. This suggested a domain shift between the training set and the LB, likely due to topic or student year splits. Consequently, they weighted the GBT and DeBERTa ensembles at a 40/60 ratio to balance CV trust and LB performance.\n\n## Data Preprocessing & Tokenization\nThe pipeline reconstructs the final essay text from keystroke data. A major technical contribution was modifying the obscurification character `q` to `i` or `X` before feeding text to DeBERTa. This change aligned better with the tokenizer's pretraining vocabulary (e.g., explicit tokens for `i`, `ii`, `iii`, `X`, `XX`, `XXX`), resulting in shorter token sequences and improved model performance. They also trained a custom SentencePiece tokenizer, which provided a marginal but consistent boost to the ensemble.\n\n## Model Architecture & Training\nThe GBT ensemble leverages 165 public essay-level features and combines LightGBM, XGBoost, CatBoost, LightAutoML, and a shallow neural network, with hyperparameters tuned via Optuna. The DeBERTa ensemble focuses on MLM pretraining followed by fine-tuning. They pretrain DeBERTa models on the Persuade corpus using a masked language modeling objective, obscuring the corpus essays to mimic the competition's train set distribution. During fine-tuning, they incorporate cursor position and other keystroke features, appending a Squeezeformer layer to extract semantic representations. They note that adding more keystroke features or Squeezeformer layers was detrimental without heavy dropout/augmentation.\n\n## Ensembling & Postprocessing\nBlending weights within each ensemble are determined via positive Ridge Regression on out-of-fold (OOF) predictions. The final submission uses a 50/50 kernel and a 40/60 kernel, with manual weight selection reflecting confidence in CV versus LB. Prediction clipping at [0.5, 6.0] was tested but found unnecessary.",
+  "rank": 3,
+  "competition_flow": "Raw keystroke data is reconstructed into obscured essay text, which is processed through a custom tokenizer and fed into a blended ensemble of GBT models (on public features) and MLM-pretrained DeBERTa models (with modified obscurification characters and Squeezeformer layers), with weights determined via Ridge regression on OOF predictions and manual ratio tuning.",
+  "data_reading": [],
+  "data_processing": [
+    "Reconstructed final essay text from keystroke data",
+    "Replaced obscurification character `q` with `i` or `X` for better tokenization",
+    "Trained a custom SentencePiece tokenizer",
+    "Applied heavy dropout and augmentation to added keystroke features",
+    "Clipped predictions at [0.5, 6.0]"
+  ],
+  "features_engineering": [
+    "165 public essay-level features from @awqatak kernel",
+    "Cursor position",
+    "Additional keystroke features"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "CatBoost",
+    "LightAutoML",
+    "Shallow Neural Network",
+    "DeBERTa-v3-base",
+    "DeBERTa-v3-large",
+    "Squeezeformer"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "Hugging Face",
+    "Optuna",
+    "Neptune.ai"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "8-fold cross validation",
+  "ensembling": "Blending weights within each ensemble were determined using positive Ridge Regression on out-of-fold predictions, with the final GBT-to-DeBERTa ratio manually set to 40/60 (or 50/50 for one kernel), and predictions were optionally clipped at [0.5, 6.0].",
+  "insights": [
+    "GBT models exhibit a better LB/CV ratio than DeBERTa, indicating a domain shift between the training set and leaderboard likely caused by topic or student year splits.",
+    "Replacing the obscurification character `q` with `i` or `X` aligns better with DeBERTa's pretraining vocabulary, yielding shorter token sequences and improved performance.",
+    "MLM pretraining on the Persuade corpus with obscured essays significantly boosts both CV and LB scores.",
+    "Adding more keystroke features or Squeezeformer layers to the DeBERTa model is detrimental without heavy dropout and augmentation."
+  ],
+  "critical_findings": [
+    "DeBERTa models overfit to CV but underperform on LB, while GBT models show the inverse trend, revealing a non-obvious domain shift between train and leaderboard data.",
+    "Replacing the competition's obscurification character `q` with `i` or `X` drastically improves tokenization efficiency and model performance by leveraging pre-existing vocabulary tokens.",
+    "MLM pretraining on an external corpus (Persuade) with masked essays mimicking the competition's obscurification strategy yields significant score improvements."
+  ],
+  "what_did_not_work": [
+    "Using the deleted text",
+    "Stacking",
+    "Adding more keystroke features to the DeBERTa-based model",
+    "Adding more Squeezeformer layers"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/darraghdog/kaggle-linking-writing-3rd-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Essay constructor kernel used for text reconstruction",
+      "url": "https://www.kaggle.com/code/kawaiicoderuwu/essay-contructor"
+    },
+    {
+      "description": "Public kernel providing 165 essay-level features",
+      "url": "https://www.kaggle.com/code/awqatak/silver-bullet-single-model-165-features"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/discussion/466906"
+}

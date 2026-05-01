@@ -1,0 +1,59 @@
+{
+  "summary": "The author secured 1st place in the U.S. Patent Phrase to Phrase Matching competition by combining a carefully engineered target construction strategy with a weighted ensemble of transformer models and an LSTM head. Key innovations included freezing the transformer embedding layer, using a Pearson loss function, and grouping targets by anchor and sector context to inject diversity into the ensemble. The pipeline leveraged multiple backbones (DeBERTa-v3-large, Electra, BERT-for-Patents, SimCSE, Funnel-Transformer) with tailored learning rates and linear attention pooling, ultimately achieving a strong alignment between cross-validation and private leaderboard scores.",
+  "extensive_summary": "## Model Architecture & Training Strategy\nThe solution centers on a DeBERTa-v3-large backbone with a frozen embedding layer and a Bi-LSTM header on top, followed by linear attention pooling before the final fully connected layer. The author found that freezing the embedding layer was beneficial because the task involves simple short-word similarity, reducing the need for extensive fine-tuning. A Pearson loss function was selected as the optimal objective, and training was limited to 5 epochs with AWP (Adversarial Weight Perturbation) starting from the 2nd epoch. Different learning rates were applied: 2e-5 for the DeBERTa backbone and 1e-3 for other components, with a linear scheduler.\n\n## Data Engineering & Target Construction\nA major technical insight was constructing auxiliary targets by grouping by `['anchor', 'context']` and `['anchor', 'context[0]']` (where `context[0]` represents the sector, e.g., F21 -> F). These grouped targets were appended to the input sequence as `anchor[SEP]target[SEP]CPC_TEXT[SEP]targets`. The author also randomly shuffled targets during each training step, which notably improved the leaderboard score. Current targets were explicitly excluded from the grouped targets to prevent data leakage.\n\n## Ensembling & Final Pipeline\nThe final submission used a weighted ensemble of multiple models across 5 folds plus a full training set model. Weights were assigned based on cross-validation performance, with the full training model receiving double weight. Outputs were min-max scaled before ensembling, and a weighted average was preferred over a simple mean to account for the superior performance of DeBERTa-v3-large. The ensemble was further refined by adding models grouped by sector context, which improved diversity and pushed the private leaderboard score to 8782. The author emphasized that the combination of the LSTM head, target grouping, and careful learning rate tuning was critical for winning on the private leaderboard.",
+  "rank": 1,
+  "competition_flow": "Raw patent phrase pairs are processed into sequences with auxiliary grouped targets, fed into frozen-embedding transformer backbones with Bi-LSTM heads trained using Pearson loss and AWP, then min-max scaled and weighted-averaged across 5 folds and full-training models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Targets are grouped by anchor and context (and sector/context[0]) to create auxiliary targets, which are appended to the input sequence as anchor[SEP]target[SEP]CPC_TEXT[SEP]targets.",
+    "Current targets are explicitly excluded from grouped targets to prevent leakage.",
+    "Targets are randomly shuffled during each training step.",
+    "Model outputs are min-max scaled before ensembling."
+  ],
+  "features_engineering": [],
+  "models": [
+    "microsoft/deberta-v3-large",
+    "anferico/bert-for-patents",
+    "ahotrod/electra_large_discriminator_squad2_512",
+    "Yanhao/simcse-bert-for-patent",
+    "funnel-transformer/large",
+    "Bi-LSTM",
+    "linear attention pooling"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Pearson loss"
+  ],
+  "cv_strategy": "Groupby anchor and stratify by score, ensuring words occurring in both anchor and target are placed in the same fold. Uses 5 folds plus a full training set model.",
+  "ensembling": "The author uses a weighted ensemble of 5-fold and full-training models per backbone, applying min-max scaling to outputs and assigning higher weights to stronger models (like DeBERTa-v3-large) and double weight to the full-training model, with manual weight tuning based on local CV to maximize LB/PB scores.",
+  "insights": [
+    "Freezing the BERT embedding layer is beneficial for short-word similarity tasks as it reduces the need for extensive fine-tuning.",
+    "Adding a Bi-LSTM header on top of frozen transformers significantly improves single-model performance and is critical for winning on the private leaderboard.",
+    "Grouping targets by anchor and sector context introduces valuable model diversity that boosts ensemble performance more than changing loss functions or pooling methods.",
+    "Using different learning rates for the transformer backbone (2e-5) and other components (1e-3) is crucial, especially when incorporating an LSTM head."
+  ],
+  "critical_findings": [
+    "AWP (Adversarial Weight Perturbation) starting from the 2nd epoch consistently improved performance across multiple NLP contests.",
+    "Simple mean averaging hurt the leaderboard score, proving that weighted ensembling is necessary when model performance varies significantly.",
+    "Weak models like BERT-for-Patents and SimCSE benefit more from wider RNN output dimensions (doubling the dimension) to compensate for their lower capacity."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/chenghuige/U.S.-Patent-Phrase-to-Phrase-Matching",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "inference code",
+      "url": "https://www.kaggle.com/code/goldenlock/usp-base"
+    },
+    {
+      "description": "dataset",
+      "url": "https://www.kaggle.com/datasets/goldenlock/usppmatch"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332243"
+}

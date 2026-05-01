@@ -1,0 +1,41 @@
+{
+  "summary": "This notebook provides a starter pipeline for the AMEX default prediction competition using a time-series GRU model in TensorFlow. It demonstrates how to efficiently process massive CSV datasets into fixed-length 3D sequences using GPU-accelerated RAPIDS libraries, pad sequences to a uniform length, and train a multi-fold GRU model. The author shows how to partition GPU memory between data processing and model training, implement a step-decay learning rate schedule, and evaluate using the competition's specific metric. Readers should learn how to handle large-scale tabular time-series data, construct a basic RNN architecture with categorical embeddings, and generate a submission via model averaging.",
+  "purpose": "baseline",
+  "competition_flow": "Loads and preprocesses massive train/test CSVs into chunked 3D NumPy arrays using RAPIDS, trains a 5-fold GRU model with categorical embeddings and a step-decay learning rate, averages the fold predictions, and generates a competition submission.",
+  "data_reading": [
+    "Reads train/test CSVs in chunks using cudf.read_csv to avoid memory errors, loads customer hashes via cudf.read_parquet or pd.read_csv, and loads targets from a separate CSV. Data is split into 10 train chunks and 20 test chunks."
+  ],
+  "data_processing": [
+    "Pads each customer's sequence to exactly 13 rows using -1 for numerical and 0 for categorical values, fills numerical NaNs with -0.5, reduces dtypes (int64\u2192int32, float64\u2192float32), rearranges columns (categorical first), and reshapes into (num_customers, 13, 188) arrays saved as multiple NumPy files."
+  ],
+  "features_engineering": [
+    "Label encodes 11 categorical columns with custom mappings and offsets, converts datetime column S_2 into year/month/day features, and pads sequences to a fixed length to enable batch processing."
+  ],
+  "models": [
+    "GRU (128 units) with 11 categorical embeddings (10x4), followed by Dense(64, relu), Dense(32, relu), and Dense(1, sigmoid) output."
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "cupy",
+    "cudf",
+    "pandas",
+    "numpy",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy"
+  ],
+  "cv_strategy": "Custom 5-fold split using pre-saved data chunks (validation folds 2&3, 4&5, 6&7, 8&9, 10 for each respective training fold).",
+  "ensembling": "Averages predictions from 5 independently trained fold models (p /= 5.0) before saving the submission.",
+  "insights": [
+    "Using all historical time-series data per customer captures more temporal context than relying solely on the last observation.",
+    "GPU-accelerated RAPIDS libraries significantly speed up preprocessing and reduce memory overhead for large CSVs.",
+    "Padding sequences to a fixed length enables efficient batch training with standard RNN architectures.",
+    "Categorical columns can be efficiently encoded and stored as int8 with custom offset mappings to handle NaNs and padding."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cdeotte/tensorflow-gru-starter-0-790",
+  "votes": 659
+}

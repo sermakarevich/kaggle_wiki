@@ -1,0 +1,56 @@
+{
+  "summary": "The authors secured 1st place by addressing severe public/private leaderboard discrepancies and time-trend leakage in acoustic signal data. They manipulated raw signals by injecting Gaussian noise and subtracting segment medians to stabilize statistical features, then carefully subsampled training earthquakes to align their feature distributions with the test set. Their final submission combined LightGBM, SVR, and a multi-task neural network via hill-climbing, leveraging targeted feature engineering and distribution alignment to achieve robust predictions.",
+  "extensive_summary": "## Signal Manipulation & Feature Engineering\nThe team identified a problematic time-trend in the acoustic signals that heavily skewed mean and quantile-based features. To mitigate this, they added Gaussian noise (`np.random.normal(0, 0.5, 150_000)`) to each 150k segment and subtracted the segment's median. On this manipulated signal, they engineered a highly curated feature set, ultimately relying on four uncorrelated features: the number of peaks (support \u2265 2) on the denoised signal, the 20th percentile of the rolling window standard deviation (window size 50), and the means of the 4th and 18th Mel-frequency cepstral coefficients (MFCCs). They strictly filtered features using a KS statistic p-value threshold > 0.05 to ensure train/test distribution compatibility.\n\n## Train-Test Distribution Alignment\nRecognizing that standard feature calculations still diverged between train and test, the authors developed a novel subsampling strategy. Instead of manual upsampling, they sampled 10 full earthquakes multiple times from the training set and compared the average KS statistic of the sampled features against the full test distribution. This revealed an optimal KS range of 6.2\u20136.5, leading them to select specific earthquake cycles ([2, 7, 0, 4, 11, 13, 9, 1, 14, 10]) to form a training subset that statistically mirrored the test set.\n\n## Modeling & Ensembling\nThe final pipeline used a shuffled 3-fold cross-validation on the aligned training data. The submission was a hill-climbing blend of LightGBM (using a fair loss), SVR, and a neural network. The NN employed multi-task learning, adding a binary logloss for targets < 0.5 and an MAE loss for time-since-failure to stabilize predictions and correct end-of-earthquake spikes. While the NN achieved the best single MAE, the hill-climber blend of all three models optimized the CV score, and a simpler LGB-NN blend actually yielded the strongest private LB performance.",
+  "rank": 1,
+  "competition_flow": "Raw acoustic signals were denoised and median-subtracted, then processed into a curated set of statistical and spectral features; training data was subsampled to match test feature distributions, and a hill-climber blend of LightGBM, SVR, and a multi-task neural network was trained on a shuffled 3-fold CV to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Added Gaussian noise to each 150k segment and subtracted the segment median",
+    "Subsampled training earthquakes to align feature distributions with test data",
+    "Filtered features using KS statistic p-value > 0.05"
+  ],
+  "features_engineering": [
+    "Number of peaks (support \u2265 2) on denoised signal",
+    "20th percentile of rolling window standard deviation (window size 50)",
+    "Mean of 4th and 18th Mel-frequency cepstral coefficients (MFCCs)"
+  ],
+  "models": [
+    "LightGBM",
+    "SVR",
+    "Neural Network"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Fair loss",
+    "Binary logloss",
+    "MAE loss"
+  ],
+  "cv_strategy": "Shuffled 3-fold cross-validation on subsampled training data",
+  "ensembling": "Hill-climbing blend of LightGBM, SVR, and a neural network; a simpler geometric mean blend of LGB and NN also performed strongly on the private leaderboard.",
+  "insights": [
+    "Ignoring the public leaderboard was essential due to its misleading feedback for the private leaderboard.",
+    "Aligning training and test feature distributions via targeted earthquake subsampling was more effective than manual upsampling.",
+    "Multi-task learning in the neural network significantly improved prediction stability, particularly for end-of-earthquake spikes."
+  ],
+  "critical_findings": [
+    "The acoustic signal contained a time-trend that heavily biased mean and quantile features, requiring noise injection and median subtraction.",
+    "Subsampling specific earthquake cycles to match test KS statistics (6.2\u20136.5) outperformed manual upsampling attempts.",
+    "Blending only LGB and NN actually produced the best private LB score, while adding SVR primarily improved the CV score."
+  ],
+  "what_did_not_work": [
+    "Manually upsampling certain areas of the training data proved ineffective and was abandoned after a few attempts."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "LGB model implementation scoring 1st place",
+      "url": "https://www.kaggle.com/ilu000/1-private-lb-kernel-lanl-lgbm/"
+    },
+    {
+      "description": "Geomean blend of NN and LGBM scoring 2.25993 on private LB",
+      "url": "https://www.kaggle.com/dkaraflos/1-geomean-nn-and-6featlgbm-2-259-private-lb"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/LANL-Earthquake-Prediction/discussion/94390"
+}

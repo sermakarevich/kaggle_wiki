@@ -1,0 +1,58 @@
+{
+  "summary": "The authors achieved 4th place by combining a multi-stage retrieval pipeline with a DeBERTa v3 Large model. They cleaned and indexed Wikipedia data via Elasticsearch, then generated three distinct context versions using keyword scores, edit distance, and semantic embeddings. Key technical choices included extending the model's token limit, packing context after the prompt and choices, and ensembling predictions across the different context types during inference.",
+  "extensive_summary": "## Retrieval Pipeline\nThe solution hinges on a high-quality retrieval system to provide context for the language model. Wikipedia data was cleaned using the cirrussearch dump and processed with Wikiextractor. The data was divided into sentences and indexed in a local Elasticsearch server. Retrieval operates in two stages: initial sentence-wise keyword retrieval followed by scoring. Three context versions were generated: v3 (sorted by Elasticsearch score), v5 (sorted by edit distance with the question), and v7 (sorted by semantic search using sentence-transformers). Embeddings for prompt-Wikipedia matching used `msmarco-bert-base-dot-v5`, while option-Wikipedia matching used `all-mpnet-base-v2`. Contexts were formed by concatenating surrounding and consecutive sentences.\n\n## Modeling & Training\nThe core model was DeBERTa v3 Large. Training utilized the 60k and 40k datasets. A critical improvement came from extending the token limit from 512 to 768 and 1280. To maximize context usage, the architecture was modified to place the prompt and choices first, then pack the remaining tokens with retrieved context.\n\n## Validation & Ensembling\nValidation was conducted on a randomly sampled 2,000-instance subset from an open dataset, deliberately avoiding the raw `train.csv` which proved too easy and led to poor generalization. During inference, the authors ensembled predictions across the three context types (v3, v5, v7) for a single model, leveraging retriever diversity to boost final scores. A practical optimization involved bypassing unstable `/kaggle/temp` I/O by symbolically linking Elasticsearch read-only files to `/kaggle/input`.",
+  "rank": 4,
+  "competition_flow": "Cleaned Wikipedia data is indexed in Elasticsearch, retrieved sentence-by-sentence using keyword and semantic methods, packed with prompt/choices into extended tokens, and fed into a DeBERTa v3 Large model before ensembling context predictions for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Cleaned Wikipedia via Wikiextractor/cirrussearch dump and split into sentences.",
+    "Removed duplicates and stop words from prompt/options.",
+    "Generated three context variants (v3, v5, v7) by concatenating surrounding and consecutive sentences.",
+    "Extended token length from 512 to 768 and 1280."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa v3 Large"
+  ],
+  "frameworks_used": [
+    "Elasticsearch",
+    "sentence-transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Randomly extracted 2,000 instances as validation data from an open dataset without limiting to a specific domain, deliberately ignoring the raw train.csv to avoid overfitting.",
+  "ensembling": "Ensembled predictions across the three context types (v3, v5, v7) during inference to leverage retriever diversity and improve final scores.",
+  "insights": [
+    "High-quality retrieval and context incorporation are the most critical factors for success.",
+    "Extending the token limit significantly improves model accuracy.",
+    "Context ensembling during inference outperforms using a single context type, even if one context trains better.",
+    "Validation data must be domain-agnostic to prevent overfitting to the training distribution."
+  ],
+  "critical_findings": [
+    "The raw train.csv was too easy for validation and became useless in later stages.",
+    "Elasticsearch I/O on /kaggle/temp was unstable, requiring a symbolic link workaround to /kaggle/input.",
+    "While v7 context performed best during training, ensembling multiple contexts during inference yielded the highest scores."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/attardi/wikiextractor",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Retrieval example code",
+      "url": "https://www.kaggle.com/code/linshokaku/4th-elasticsearch-retrieval-example"
+    },
+    {
+      "description": "Validation dataset discussion",
+      "url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/discussion/436383"
+    },
+    {
+      "description": "I/O speed optimization discussion",
+      "url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/discussion/444742"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/discussion/446307"
+}

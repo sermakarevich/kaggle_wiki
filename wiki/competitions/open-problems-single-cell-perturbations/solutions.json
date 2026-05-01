@@ -1,0 +1,106 @@
+{
+  "overall_summary": "This regression competition focused on predicting single-cell perturbation responses using sparse biological and chemical inputs. Winning approaches consistently enriched raw keyword features with domain-specific embeddings and statistical aggregations, leveraging custom neural architectures like LSTMs, GRUs, CNNs, and Transformers. Success hinged on cell-type-aware validation strategies, extensive data augmentation, and carefully weighted ensembles of diverse models trained on full datasets with pseudolabels.",
+  "competition_flows": [
+    "Enriching raw keyword pairs with ChemBERTa embeddings and statistical target aggregations, feeding them into PyTorch-based GRU/LSTM/1D-CNN models trained with hybrid loss and noise augmentation, then linearly ensembling for final predictions.",
+    "Preprocessing tabular data with target encoding and standard deviation features, splitting via K-Means clustering, feeding into weighted custom transformer models trained with Lion optimizer and Huber loss, and combining into a final ensemble.",
+    "Optimizing a neural network with embedding layers and truncated SVD via Optuna on a custom cell-type-aware CV to generate pseudolabels, then retraining a diverse ensemble of 20 models on the full dataset plus pseudolabels, averaging median predictions and clipping to column-wise bounds."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Statistical aggregation of target expressions per cell type and small molecule (mean, std, percentiles)",
+    "Noise-based augmentation by randomly zeroing input features",
+    "One-hot encoding for categorical labels",
+    "Target encoding (mean and standard deviation) for cell type and SM name",
+    "K-Means clustering on target values for train/val partitioning",
+    "Validation percentage set to 0.1",
+    "Replacing sm_name with SMILES sequences",
+    "Clipping predictions to column-wise min and max",
+    "Adding Gaussian noise to labels for robustness testing"
+  ],
+  "features_engineering": [
+    "ChemBERTa embeddings of SMILES chemical structures",
+    "One-hot encodings of cell type and small molecule name pairs",
+    "Statistical aggregations (mean, standard deviation, percentiles) of differential expressions per cell type and small molecule",
+    "Target encoding (mean and standard deviation) for cell type and SM name",
+    "Concatenating standard deviation values into dedicated feature vectors",
+    "Truncated SVD for dimensionality reduction"
+  ],
+  "models": [
+    "LSTM",
+    "GRU",
+    "1D-CNN",
+    "CustomTransformer_v3",
+    "Neural Network"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "scikit-learn",
+    "Lion-PyTorch",
+    "Optuna"
+  ],
+  "loss_functions": [
+    "MSE",
+    "MAE",
+    "LogCosh",
+    "BCE",
+    "Huber Loss",
+    "MRRMSE"
+  ],
+  "cv_strategies": [
+    "5-fold cross-validation with a fixed seed",
+    "K-fold cross-validation with varying seeds and cluster-based train/val split using K-Means on target values",
+    "Custom cell-type-aware 4-fold cross-validation with repeated folds to prevent overfitting"
+  ],
+  "ensembling": [
+    "Linear combination of model outputs with fixed weights",
+    "Weighted sum of multiple transformer models trained with different sampling/encoding strategies",
+    "Optuna-optimized linear combination and median averaging of a diverse ensemble of models trained on full data plus pseudolabels, with outputs clipped to column-wise bounds"
+  ],
+  "insights": [
+    "Enriching input features with domain-specific embeddings (ChemBERTa on SMILES) is crucial when raw inputs are just short keywords.",
+    "Validation fold performance heavily depends on the distribution of cell types, with certain types being inherently easier to predict than others.",
+    "Using BCE loss alongside regression losses provides stronger gradient signals for targets near zero, which is beneficial when the target distribution is Gaussian with mean 0.",
+    "Noise-based data augmentation (masking 30% of features) improves model robustness and generalization by simulating incomplete biological or chemical information.",
+    "Including uncommon columns significantly improved the training of encoding layers for mean and standard deviation feature vectors.",
+    "Adding standard deviation as a dedicated feature enriched the model's performance.",
+    "K-Means clustering on target values provides a more representative and stratified data split than random sampling.",
+    "Using nn.Linear instead of nn.Embedding for sparse features saves GPU memory without sacrificing performance.",
+    "Cell-type-aware cross-validation closely matching the test distribution is critical for reliable metric estimation.",
+    "Training on the full dataset with minimal validation data yields better performance than strict holdout splits.",
+    "Increasing training data size significantly improves model performance, especially when combined with dimensionality reduction.",
+    "Adding a small amount of Gaussian noise to labels can surprisingly improve model robustness and performance."
+  ],
+  "critical_findings": [
+    "Wikipedia-derived text embeddings and BioWordVec initially seemed promising but degraded performance due to noise and mismatched pretraining objectives.",
+    "Validation MRRMSE varied drastically across folds solely due to shifts in predominant cell type distributions rather than model instability.",
+    "BCE loss outperformed MSE for near-zero Gaussian targets because it penalizes small absolute errors more severely, forcing the optimizer to correct minor deviations.",
+    "Truncated SVD on target variables consistently underperformed compared to using full targets regression.",
+    "The fourth ensemble model, despite lower individual scores, acted as an amplifier with discernible impact, potentially on labels with alternating signs.",
+    "Adding noise to inputs failed completely because nominal/categorical values started behaving like continuous values, which is detrimental.",
+    "The optimal validation split size is model-dependent, and theoretically reducing it to one example mimics full-dataset training, which proved most effective.",
+    "Replacing one-hot encoding with an embedding layer and switching from MAE to MRRMSE loss were pivotal score-moving changes."
+  ],
+  "what_did_not_work": [
+    "Gradient boosting models, MLP, and 2D CNN",
+    "Wikipedia-derived text embeddings for cell types and small molecules",
+    "Fine-tuning BioWordVec embeddings on natural language descriptions",
+    "Truncated SVD on target variables fell short of replicating full targets regression performance.",
+    "Using nn.Embedding for sparse features was abandoned due to computational constraints on laptop GPU.",
+    "label normalization",
+    "standardization",
+    "chained regression",
+    "denoising dataset",
+    "removal of outliers",
+    "adding noise to labels",
+    "training on selected easy / hard to predict columns",
+    "huber loss"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution Writeup for Open Problems \u2013 Single-Cell Perturbations): BCE loss outperformed MSE for near-zero Gaussian targets because it penalizes small absolute errors more severely, forcing the optimizer to correct minor deviations.",
+    "rank 1 (1st Place Solution Writeup for Open Problems \u2013 Single-Cell Perturbations): Validation fold performance heavily depends on the distribution of cell types, with certain types being inherently easier to predict than others.",
+    "rank 2 (2nd Place Solution for the Open Problems \u2013 Single-Cell Perturbations): K-Means clustering on target values provides a more representative and stratified data split than random sampling.",
+    "rank 2 (2nd Place Solution for the Open Problems \u2013 Single-Cell Perturbations): Using nn.Linear instead of nn.Embedding for sparse features saves GPU memory without sacrificing performance.",
+    "rank 3 (3rd Place Solution for the Open Problems \u2013 Single-Cell Perturbations): Cell-type-aware cross-validation closely matching the test distribution is critical for reliable metric estimation.",
+    "rank 3 (3rd Place Solution for the Open Problems \u2013 Single-Cell Perturbations): Training on the full dataset with minimal validation data yields better performance than strict holdout splits."
+  ]
+}

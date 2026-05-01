@@ -1,0 +1,54 @@
+{
+  "summary": "The author improved a Shopee product matching solution by replacing static cosine distance thresholds with a piecewise linear decision boundary calibrated via cross-validation. They further refined the pipeline by applying graph-based analysis to filter false positives, implementing a fallback threshold strategy for products with zero matches, and training a stage 2 stacking model to dynamically adjust thresholds based on product type. Explicit unit compatibility checks were also added to eliminate false positives.",
+  "extensive_summary": "## RAPIDS TfidfVectorizer and Image Models\nThe solution builds upon a public notebook that leverages RAPIDS TfidfVectorizer for text embeddings and EfficientNetB0 (384x384) for image embeddings. The author later ensembles this with XLM-RoBERTa for multilingual text pretraining and EfficientNetB3 (512x512) for image features.\n\n## Dynamic Decision Boundary\nA core insight is moving away from simple constant thresholds (e.g., image cosine distance < 0.3 or text cosine distance < 0.17) toward a piecewise linear decision boundary. By analyzing cross-validation results, the author calculates the probability of a match based on combined image and text cosine distances. This allows the model to consider pairs as matches even when neither distance individually falls below the static thresholds (e.g., image similarity = 0.4 and text similarity = 0.4).\n\n## Graph Analysis and Threshold Tuning\nTo further reduce false positives and false negatives, the author applies several post-processing techniques. These include graph analysis to filter matches that don't appear frequently in neighbors' neighbors, cluster-based inclusion/exclusion for products sharing identical images or text, and a fallback mechanism that slowly increases the decision boundary for products initially returning zero matches. Additionally, a stage 2 stacking model is trained to dynamically adjust the threshold up or down depending on the specific product type. Unit mismatches (e.g., 50 ml vs 100 ml) are also explicitly filtered out to eliminate false positives.",
+  "rank": 14,
+  "competition_flow": "The pipeline computes image and text embeddings using EfficientNet and RAPIDS TfidfVectorizer/XLM-RoBERTa, calculates pairwise cosine distances, applies a piecewise linear decision boundary with graph-based post-processing and dynamic thresholding via stacking, and outputs matched product pairs.",
+  "data_reading": [],
+  "data_processing": [
+    "Images resized to 384x384 and 512x512 for EfficientNet models.",
+    "Image and text embeddings are L2-normalized before computing pairwise cosine distances.",
+    "Distances are computed in batches to manage memory."
+  ],
+  "features_engineering": [
+    "Pairwise image and text cosine distances used as primary matching features.",
+    "Unit compatibility checks (e.g., filtering 50 ml vs 100 ml mismatches).",
+    "Graph-based neighbor frequency and cluster consistency features for false positive/negative removal."
+  ],
+  "models": [
+    "EfficientNetB0",
+    "EfficientNetB3",
+    "XLM-RoBERTa"
+  ],
+  "frameworks_used": [
+    "RAPIDS",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Cross-validation used to calculate match probabilities and calibrate the piecewise linear decision boundary thresholds.",
+  "ensembling": "The solution ensembles embeddings from EfficientNetB0, EfficientNetB3, and XLM-RoBERTa, followed by a piecewise linear decision boundary, graph-based false positive/negative removal, and a stage 2 stacking model for dynamic threshold adjustment.",
+  "insights": [
+    "Using a piecewise linear decision boundary calibrated on CV data captures more true matches than static constant thresholds.",
+    "Graph-based neighbor analysis effectively filters false positives by verifying match consistency across clusters.",
+    "A stage 2 stacking model can dynamically adjust matching thresholds based on specific product types.",
+    "Explicitly filtering unit mismatches eliminates a significant source of false positives."
+  ],
+  "critical_findings": [
+    "Pairs with moderate image and text similarity (e.g., 0.4 each) should be considered matches, contradicting the intuition that one modality must strongly match alone.",
+    "Products with zero initial matches can be recovered by slowly relaxing the decision boundary threshold.",
+    "Cluster-level graph analysis is more effective than pairwise filtering for removing false positives in product matching."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public notebook with RAPIDS TfidfVectorizer and CV baseline",
+      "url": "https://www.kaggle.com/cdeotte/part-2-rapids-tfidfvectorizer-cv-0-700"
+    },
+    {
+      "description": "Public notebook with EfficientNetB1 and ArcFace thresholds",
+      "url": "https://www.kaggle.com/ragnar123/shopee-inference-efficientnetb1-tfidfvectorizer"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238033"
+}

@@ -1,0 +1,70 @@
+{
+  "summary": "The author achieved 5th place in a medical segmentation competition by implementing a leakage-free validation setup, a staged pseudo-labeling pipeline using external organ datasets, and a novel 3D interpolation technique to resolve public/private test resolution mismatches. Key technical choices included a custom boundary-weighted loss to reduce false negatives, upsampling inputs via bilinear interpolation within the U-Net architecture, and training on multi-planar crops across XY, XZ, and YZ axes. The solution heavily relied on soft pseudo-labels for regularization and proved that 3D spatial rescaling during inference significantly boosted the private leaderboard score.",
+  "extensive_summary": "### Validation Strategy\nThe author recognized the lack of sufficient data for reliable validation and implemented a leakage-free setup by alternating training and validation sets: `kidney_1` for training with `kidney_3` for validation, and vice versa. Since the test set was densely annotated, metrics were computed only on densely annotated kidneys, effectively excluding `kidney_2`.\n\n### Data & Pseudo-labeling\nData was the core focus. The author leveraged external datasets from the Human Organ Atlas, specifically `LADAF-2020-31 kidney` and `LADAF-2020-27 spleen`. A staged pseudo-labeling pipeline was used to avoid noise propagation: first training on `kidney_1` to pseudo-label `kidney_2`, then adding it to train on the external kidney, and finally using that to pseudo-label the spleen. Crucially, soft labels (sigmoided predictions in [0,1]) were used instead of hard thresholded masks to serve as effective regularization. Other organs (heart, brain, lung) were tested but discarded due to poor pseudo-annotation quality.\n\n### Loss Function & Preprocessing\nThe baseline loss `CE + Dice + Focal` was modified to address false negatives (FN) on small masks. The author found that standard open-source losses like Hausdorff Distance loss failed, but weighting boundaries heavily worked best. The final loss combined a custom `EdgeEmphasisLoss` (applying `1 + alpha * boundaries` to BCE) with Dice and Focal losses. To improve context without increasing real-world pixel resolution, the author introduced a `UnetUpscale` wrapper that bilinearly upsamples the input by a factor of 2 before the encoder and downsamples the output back to the original size.\n\n### Models & Inference\nThe solution used segmentation models from SMP with backbones: `effnet_v2_s`, `effnet_v2_m`, `maxvit_base`, and `dpn68`. Models were trained on 512x512 crops from XY, XZ, and YZ axes. Inference used a sliding window approach with 256-pixel overlap. Augmentations were moderate, including `ShiftScaleRotate`, `RandomBrightnessContrast`, flips, and `GridDistortion`/`ElasticTransform`.\n\n### 3D Interpolation & Final Submissions\nA major insight was handling the resolution mismatch between public (50um/voxel) and private (63um/voxel) test sets. Instead of ignoring it or using 2D scaling, the author applied 3D trilinear interpolation to rescale the private test images to the public resolution before inference, then interpolated predictions back to the original private dimensions. This trick improved the private score from 0.634 to 0.670. The final submission was an ensemble of three models trained on `kidney_3` and validated on `kidney_1`, using the 3D interpolation trick and multi-planar inference without TTA.",
+  "rank": 5,
+  "competition_flow": "Raw 3D medical volumes were split into multi-planar crops, processed with a custom 3D interpolation wrapper and boundary-weighted loss, trained via a staged pseudo-labeling pipeline on external organ datasets, and finally ensembled with sliding-window inference and 3D spatial rescaling to align public/private test resolutions.",
+  "data_reading": [],
+  "data_processing": [
+    "External data from Human Organ Atlas (LADAF-2020-31 kidney, LADAF-2020-27 spleen) used via staged pseudo-labeling with soft labels.",
+    "Input volumes split into 512x512 crops across XY, XZ, and YZ axes.",
+    "Train-time augmentations: ShiftScaleRotate, RandomBrightnessContrast, Horizontal/Vertical Flip, GridDistortion/ElasticTransform.",
+    "Test-time 3D trilinear interpolation applied to rescale private test volumes (63um/voxel) to public resolution (50um/voxel) before inference, with predictions interpolated back to original dimensions.",
+    "No TTA used."
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net (via SMP)",
+    "effnet_v2_s",
+    "effnet_v2_m",
+    "maxvit_base",
+    "dpn68"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "segmentation_models.pytorch",
+    "albumentations",
+    "opencv"
+  ],
+  "loss_functions": [
+    "CE + Dice + Focal",
+    "CE_boundaries + Dice + Focal",
+    "CE_boundaries + Twersky + Focal",
+    "EdgeEmphasisLoss (custom boundary-weighted BCE)",
+    "DiceLoss",
+    "FocalLoss"
+  ],
+  "cv_strategy": "Alternating holdout validation between kidney_1 and kidney_3, with metrics computed exclusively on densely annotated kidneys.",
+  "ensembling": "The final submission was an ensemble of three models inferred across all three axes without TTA; post-processing with cc3d was tested but found unnecessary for the ensemble.",
+  "insights": [
+    "Staged pseudo-labeling with soft labels prevents error propagation and acts as strong regularization.",
+    "Upsampling inputs via bilinear interpolation within the model architecture improves performance more effectively than simply increasing crop resolution.",
+    "Applying 3D trilinear interpolation to align public and private test set resolutions yields significant score gains over ignoring the voxel size mismatch."
+  ],
+  "critical_findings": [
+    "Standard open-source losses like Hausdorff Distance loss failed to improve results, whereas heavily weighting boundaries in BCE was highly effective for surface metrics.",
+    "TTA was computationally expensive and provided no validation improvement, making it unnecessary for this pipeline.",
+    "The hidden resolution mismatch between public (50um/voxel) and private (63um/voxel) test sets was a critical factor that 3D interpolation successfully resolved."
+  ],
+  "what_did_not_work": [
+    "Using heart, brain, and lung external datasets for pseudo-labeling produced horrible predictions.",
+    "Standard open-source losses like Hausdorff Distance loss failed to improve results.",
+    "Increasing crop size to 1024x1024 only increased context without improving real-world resolution.",
+    "TTA was computationally expensive and provided no validation improvement.",
+    "cc3d post-processing for small object removal made no difference for the final ensemble.",
+    "An initial ensemble of Maxvit, effnet_v2_s, and effnet_v2_m trained on kidney_3 and validated on kidney_1 performed poorly on CV and leaderboards."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ivanpanshin/segment-vasculature-5th-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/ivanpan/final-submission/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/475288"
+}

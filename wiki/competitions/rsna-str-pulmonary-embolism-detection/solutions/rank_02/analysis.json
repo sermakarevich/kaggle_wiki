@@ -1,0 +1,69 @@
+{
+  "summary": "The author developed a multi-stage pipeline for the RSNA PE detection challenge, combining 2D CNN feature extraction, transformer-based sequence modeling, and a time-distributed CNN for end-to-end training. A key insight was isolating positive exams for training slice-wise and exam-wise transformers to reduce label noise, and decoupling RV/LV ratio prediction into a specialized 3D CNN trained exclusively on heart slices. The pipeline leveraged domain-specific windowing, custom weighted losses, and a linear adjustment model to account for PE likelihood when predicting RV/LV ratios. The solution achieved 2nd place through careful component optimization, selective data curation, and post-processing for label consistency.",
+  "extensive_summary": "## Feature Extraction & Sequence Modeling\nThe pipeline begins with a 2D CNN backbone (ResNeSt50) trained on DICOM images windowed with PE-specific parameters (WL=100, WW=700). Each input is constructed as a 3-channel image representing three continuous slices, with targets assigned to the middle slice. The model uses generalized mean pooling to produce 512-D features and is trained with `BCEWithLogitsLoss`, RandAugment, and RAdam. A critical insight emerged during sequence modeling: training the slice-wise transformer on all exams degraded performance, so the author restricted training to positive exams only, which lowered validation loss by 0.01-0.02. The sequence model uses Hugging Face's `Transformer` class (specifically `transformers.modeling_distilbert`) with a custom weighted loss proportional to the proportion of positive PE slices.\n\n## Time-Distributed CNN & RV/LV Prediction\nTo add modeling diversity, a time-distributed CNN (TD-CNN) was trained end-to-end by stacking a transformer head on top of the CNN backbone, initialized with weights from the previous steps. Batch normalization layers were forced to `eval` mode to freeze running statistics. For the RV/LV ratio component, which carries significant loss weight, the author hand-labeled heart slices in 1,000 CT scans and trained an EfficientNet-B1 pruned classifier to identify them. A 101-layer channel-separated 3D CNN (ip-CSN-101), pretrained on Instagram videos, was then trained exclusively on heart slices from positive exams using a mediastinal window (WL=50, WW=350). Since RV/LV labels are zero for negative exams, a linear model was trained across all exams, concatenating the 3D CNN's 2048-D features with the 7 PE exam labels to adjust predictions based on PE likelihood.\n\n## Pipeline Integration & Validation\nThe final submission aggregates outputs from a large ensemble of models: two ResNeSt50 extractors, six exam/slice transformers, five TD-CNNs, a heart slice classifier, five ip-CSN-101 3D CNNs, and five linear models. The author prioritized optimizing individual component losses over frequent full-pipeline validation due to time constraints, periodically sanity-checking on a subset of exams. Final submissions were adjusted with a heuristic function to enforce label consistency requirements, resulting in a minor validation loss change. The approach highlights the importance of domain-specific windowing, selective training data curation, and decoupling complex multi-label targets into specialized sub-pipelines.",
+  "rank": 2,
+  "competition_flow": "Raw DICOM CT scans are windowed and processed into 2D slice stacks and 3D volumes, which feed into a multi-stage pipeline of 2D CNN feature extractors, transformer sequence models, a time-distributed CNN, and a specialized 3D CNN for RV/LV ratio prediction, with outputs combined via linear models and post-processed for label consistency before submission.",
+  "data_reading": [
+    "DICOM files processed with PE-specific windowing (WL=100, WW=700) and stacked into 3-channel 2D images representing continuous slices",
+    "3D volumes cropped to 32x416x416 or 64x256x256 for CNN inputs"
+  ],
+  "data_processing": [
+    "RandAugment augmentation during training",
+    "Random crops (448x448) for 2D CNN, center crop at inference",
+    "Sequence padding/truncation to length 512 for transformers",
+    "3D volume cropping (32x364x364) and resizing (64x256x256 to 64x224x224) for 3D CNNs",
+    "Mediastinal windowing (WL=50, WW=350) for heart/RV-LV inputs",
+    "Batch normalization layers frozen to eval mode during TD-CNN training"
+  ],
+  "features_engineering": [
+    "Concatenation of 2048-D 3D CNN features with 7 PE exam labels for the RV/LV linear model",
+    "Hand-labeled heart slice masks for 1,000 CT scans to isolate cardiac regions"
+  ],
+  "models": [
+    "ResNeSt50",
+    "Transformer (DistilBERT-based)",
+    "Time-Distributed CNN (TD-CNN)",
+    "EfficientNet-B1 pruned",
+    "ip-CSN-101"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "huggingface transformers"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss",
+    "custom weighted BCE (proportion of positive PE slices)",
+    "weighted BCE (competition label weights)"
+  ],
+  "cv_strategy": "5-fold cross-validation with out-of-fold (OOF) predictions; periodic sanity checks on 200 single-fold exams; final validation loss tracked against public leaderboard.",
+  "ensembling": "The final submission aggregates predictions from a large ensemble of 25+ models (including multiple ResNeSt50, transformer, TD-CNN, and 3D CNN variants) combined via linear models, followed by a heuristic function to enforce label consistency requirements.",
+  "insights": [
+    "Training sequence models exclusively on positive exams significantly improved validation scores by reducing label noise.",
+    "The RV/LV ratio prediction is heavily confounded by PE likelihood, necessitating a separate linear adjustment model trained on all exams.",
+    "Optimizing individual component losses separately proved more efficient than frequent full-pipeline validation under tight time constraints."
+  ],
+  "critical_findings": [
+    "Restricting slice-wise transformer training to positive exams only reduced validation loss by 0.01-0.02, contradicting the intuition that more data always helps.",
+    "RV/LV ratio labels are intrinsically tied to PE status, requiring a decoupled linear model trained on all exams to correctly adjust predictions."
+  ],
+  "what_did_not_work": [
+    "3D CNN for PE exam-level prediction",
+    "Pseudolabeling RV/LV ratio for negative exams",
+    "Using logits/probabilities instead of features for second-stage model",
+    "TD-CNN for RV/LV ratio prediction",
+    "Training feature extractor on positive exams only to improve slice-wise PE prediction"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/i-pan/kaggle-rsna-pe",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/facebookresearch/VMZ",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rsna-str-pulmonary-embolism-detection/discussion/193401"
+}

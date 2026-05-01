@@ -1,0 +1,38 @@
+{
+  "summary": "The author achieved a public 10th place finish by partitioning the dataset into four groups based on `(is_business, is_consumption)` flags and transforming the target using a lag-based baseline. They engineered 76 temporal, capacity, and weather lag features, then trained multiple XGBoost models with varied seeds and sample weights. Systematic per-unit bias was corrected via error averaging, and periodic retraining ensured adaptability to new units. An 80/20 ensemble with a public kernel leveraged model diversity to push the final score to 59.97.",
+  "extensive_summary": "## Problem Translation & Target Engineering\nThe author reframed the forecasting task by splitting the dataset into four partitions based on `(is_business, is_consumption)` pairs. A baseline prediction was constructed using `max(target_lag2, target_lag4, target_lag7)`, and the target was transformed to `(target + 1)/(baseline_pred + 1)` to stabilize training. For each partition, three models were trained with different random seeds and distinct sample weight schemes: equal weights, `log1p(baseline_pred)`, and `sqrt(baseline_pred)`.\n\n## Feature Engineering & Model Training\nThe pipeline relied on exactly 76 hand-crafted features. These included temporal indicators (`dow`, `month`, `hour`), capacity and EIC changes, estimated production per capacity, rates, consumption type, county, product type, and holiday flags. Extensive lag and rolling features were engineered for the target, capacity, EIC, and weather history over 2, 4, and 7-day windows. The core algorithm used was XGBoost, trained on GPU.\n\n## Postprocessing, Retraining & Validation\nTo address systematic per-unit bias, the author calculated the mean error over lag 2, 3, and 4 for each `prediction_unit_id` and added `0.2 * avg_error` as a correction term. Models were retrained every 8 days to accommodate new `prediction_unit_ids` or increases in EICs. Validation was conducted by splitting the last 9 months into 3 folds, with the public LB used as a 4th fold, though a large gap emerged between the CV score (35.73) and public LB (61.32).\n\n## Ensembling\nDespite the CV/LB discrepancy, an 80/20 ensemble with the public best kernel pushed the final score to 59.97. The author emphasized that this problem rewards diverse ensembling over highly correlated models, as the diversity directly translated to score improvements.",
+  "rank": 10,
+  "competition_flow": "Raw data is partitioned by business/consumption flags, transformed via a lag-based baseline, enriched with 76 temporal/weather/lag features, trained across multiple XGBoost instances with varied seeds and sample weights, corrected via error averaging, periodically retrained, and finally combined in an 80/20 ensemble with a public kernel.",
+  "data_reading": [],
+  "data_processing": [
+    "Partitioned into 4 groups by `(is_business, is_consumption)` pairs",
+    "Target transformed to `(target + 1)/(baseline_pred + 1)`",
+    "Sample weights set to equal, `log1p(baseline_pred)`, or `sqrt(baseline_pred)`",
+    "Post-processing adds `0.2 * avg_error` of lag 2, 3, 4 errors per `prediction_unit_id`"
+  ],
+  "features_engineering": [
+    "76 features including temporal (`dow`, `month`, `hour`), capacity/EIC changes, estimated production per capacity, rates, consumption type, county, product type, holiday flags",
+    "Extensive lag/rolling features for target, capacity, EIC, and weather history over 2, 4, and 7 days"
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Split last 9 months into 3 folds; used public LB as 4th fold.",
+  "ensembling": "80/20 ensembling with the public best kernel improved the final score to 59.97 by leveraging model diversity.",
+  "insights": [
+    "The competition benefits heavily from diverse model ensembling rather than just maximizing individual model performance.",
+    "Periodic retraining is essential to adapt to new prediction units or increasing EICs.",
+    "Transforming the target relative to a lag-based baseline stabilizes training and improves generalization."
+  ],
+  "critical_findings": [
+    "There was a large gap between the 3-fold CV score (35.73) and the public LB score (61.32), highlighting a significant distribution shift or leakage in the public leaderboard.",
+    "Systematic per-unit prediction bias can be effectively mitigated by adding a fraction of the mean recent error as a correction term."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/predict-energy-behavior-of-prosumers/discussion/472537"
+}

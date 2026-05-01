@@ -1,0 +1,43 @@
+{
+  "summary": "This notebook demonstrates a complete training pipeline for audio classification in the BirdCLEF 2023 competition using TensorFlow. It emphasizes moving heavy preprocessing (mel-spectrogram extraction, normalization, and time-frequency masking) from the CPU to GPU/TPU via `tf.data` and a custom `tensorflow_extra` library to eliminate bottlenecks. The author pretrains an EfficientNetB1 model on historical BirdCLEF datasets (2020-2022) and Xeno-Canto Extend data before fine-tuning it on the 2023 competition data. Key takeaways include the importance of domain-specific pretraining over ImageNet weights for spectrogram-based models, strategic handling of severe class imbalance through upsampling/downsampling, and the effective use of audio-level (MixUp, CutMix) and spectrogram-level augmentations.",
+  "purpose": "training",
+  "competition_flow": "Loads historical and competition audio data, converts it to mel-spectrograms on GPU/TPU, pretrains an EfficientNetB1 model on past data, and fine-tunes it on the 2023 dataset using stratified k-fold cross-validation.",
+  "data_reading": [
+    "Metadata loaded via pandas.read_csv and mapped to integer labels; audio files (.ogg/.mp3) decoded using tfio.audio.decode_vorbis and tfio.audio.decode_mp3 within a tf.data pipeline."
+  ],
+  "data_processing": [
+    "Audio is cropped/padded to 10s @ 32kHz, converted to mel-spectrograms (128x384) on GPU/TPU, normalized via ZScoreMinMax, and augmented with TimeFreqMask (GPU/TPU) and MixUp/CutMix (CPU). Class imbalance is handled by upsampling classes with <50 samples, downsampling those with >500, and forcing classes with <5 samples into training folds."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB1"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow-io",
+    "tensorflow-addons",
+    "tensorflow-probability",
+    "librosa",
+    "scikit-learn",
+    "wandb"
+  ],
+  "loss_functions": [
+    "CategoricalCrossentropy"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=25) for pretraining, StratifiedKFold(n_splits=5) for target data, with a custom filter forcing rare classes (<5 samples) into training folds.",
+  "ensembling": "",
+  "insights": [
+    "Pretraining on domain-specific audio datasets significantly outperforms ImageNet pretraining for spectrogram-based CNNs.",
+    "Offloading spectrogram generation and masking to GPU/TPU via tf.data drastically reduces CPU bottlenecks.",
+    "Audio-level augmentations like MixUp and CutMix are more appropriate than typical CV augmentations (rotation, flip) for spectrograms.",
+    "Handling extreme class imbalance requires explicit upsampling/downsampling and filtering strategies rather than relying solely on loss weighting."
+  ],
+  "critical_findings": [
+    "ImageNet pre-trained weights are unsuitable for spectrogram data because CNNs are not familiar with audio representations, leading to a ~5% local validation improvement when using audio pretraining instead.",
+    "Rotating or flipping spectrograms destroys temporal/frequency relationships, making standard CV augmentations invalid for audio.",
+    "Some historical datasets contain corrupt/zero-length audio files that must be explicitly filtered out."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/awsaf49/birdclef23-pretraining-is-all-you-need-train",
+  "votes": 670
+}

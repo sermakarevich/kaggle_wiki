@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the PLAsTiCC-2018 astronomical time-series classification competition. It focuses on extracting statistical and spectral features from sparse light curves using tsfresh and custom aggregations, then training a LightGBM classifier with a custom weighted log-loss to handle severe class imbalance. The author structures a 5-fold cross-validation loop, computes out-of-fold predictions, and generates chunked test predictions with a heuristic fallback for an unseen class. Readers should learn how to adapt time-series feature extraction to irregular astronomical data and manage class imbalance through custom loss functions and sample weights.",
+  "purpose": "baseline",
+  "competition_flow": "Loads training and metadata CSVs, extracts statistical and time-series features per object, trains a 5-fold LightGBM classifier with a custom weighted log-loss, and generates chunked test predictions with a heuristic for an unseen class.",
+  "data_reading": [
+    "pd.read_csv for training_set.csv",
+    "pd.read_csv for training_set_metadata.csv",
+    "pd.read_csv for test_set.csv (loaded in chunks of 5,000,000 rows)"
+  ],
+  "data_processing": [
+    "Groupby aggregations on object_id",
+    "Filling missing values with 0",
+    "Clipping predictions to [1e-15, 1-1e-15]",
+    "Chunking test data to manage memory"
+  ],
+  "features_engineering": [
+    "Custom flux-derived ratios (flux_ratio_sq, flux_by_flux_ratio_sq)",
+    "Aggregations on flux/flux_err/detected (min, max, mean, median, std, skew)",
+    "tsfresh time-series features (FFT coefficients, kurtosis, skewness on flux; min/max on MJD for detected objects)",
+    "Metadata merging"
+  ],
+  "models": [
+    "LightGBM (LGBMClassifier)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "scikit-learn",
+    "tsfresh",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "Custom multi-class weighted log-loss (multi_weighted_logloss / lgb_multi_weighted_logloss)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=1)",
+  "ensembling": "Averages out-of-fold predictions across the 5 LightGBM models and applies a heuristic scaling to assign probability mass to an unseen class (class 99) based on the complement of predicted probabilities.",
+  "insights": [
+    "Irregular time-series data can be effectively featurized using tsfresh to capture periodicity and distribution shape.",
+    "Custom weighted log-loss functions are necessary to address severe class imbalance in astronomical classification tasks.",
+    "Chunking large test datasets prevents memory exhaustion during inference.",
+    "Assigning higher weights to rare classes significantly impacts model focus on minority classes."
+  ],
+  "critical_findings": [
+    "Class 99 is absent from the training set but must be predicted, handled via a heuristic fallback.",
+    "The competition's class distribution is highly imbalanced, requiring explicit weight adjustments (e.g., doubling weights for classes 15 and 64)."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/iprapas/ideas-from-kernels-and-discussion-lb-1-135",
+  "votes": 216
+}

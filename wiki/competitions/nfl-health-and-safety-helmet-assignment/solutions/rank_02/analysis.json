@@ -1,0 +1,52 @@
+{
+  "summary": "The author secured 2nd place by developing a multi-stage pipeline for player tracking and team classification in football video footage. Key steps included training a YOLOv5 model for helmet detection, using a two-stage K-means clustering approach on helmet colors for team assignment, and extracting geometric features like player orientation and apparent sensor-to-helmet gaps via a custom CenterNet-based model. The pipeline aligned video coordinates to tracking data using ground lines, solved player assignment as a linear assignment problem, and implemented a SORT-based tracker modified with helmet image features to prevent cross-team tracking errors.",
+  "extensive_summary": "## Helmet Detection & Clustering\nThe pipeline begins with helmet detection using YOLOv5 trained exclusively on supplemental photos. To address poor accuracy on small helmets, the author upsampled the input resolution from 1280 to 1664 during training. For team classification, a two-stage K-means clustering approach was applied to helmet images. The first stage extracts 20 representative colors from all pixels across all video frames. The second stage clusters helmets using feature vectors representing the frequency of each representative color, achieving 97% accuracy. Post-processing with tracking information refined this to 98% accuracy, which is then used for player assignment and tracking.\n\n## Feature Extraction & Coordinate Alignment\nTo map detected helmets to tracking data, the author engineered several geometric features: 2D positional offsets (up/down, left/right), team information, player orientation, and the apparent gap between the helmet and the sensor position. A custom model was trained to predict player orientation (the \"o\" in tracking data) to penalize large angular mismatches during matching. Another model predicted the positional shift caused by player posture (e.g., standing vs. squatting), effectively correcting helmet boxes for kneeling or fallen players. These feature extraction steps relied on a modified CenterNet implementation.\n\n## Coordinate Transformation & Assignment\nVideo coordinates were aligned with tracking coordinates by detecting ground lines using OpenCV. A three-step geometric transformation corrected for aspect ratio, trapezoid distortion, and rotation. Since video frames often contain fewer than 22 players, the author filtered tracking coordinates by cutting off players outside a bounding rectangle and solved the remaining player-to-helmet mapping as a linear assignment problem, selecting the candidate with the smallest minimum distance.\n\n## Tracking Strategy\nInstead of relying on image feature similarity, which is unreliable when all helmets on a team look identical, the author adapted the SORT algorithm. A key modification introduced helmet image features as a step-function constraint to prevent the tracker from incorrectly associating players across different teams.",
+  "rank": 2,
+  "competition_flow": "Raw video frames are processed through YOLOv5 helmet detection, two-stage K-means team clustering, and CenterNet-based geometric feature extraction, followed by OpenCV-driven coordinate alignment, linear assignment for player mapping, and a modified SORT tracker to produce final player trajectories.",
+  "data_reading": [],
+  "data_processing": [
+    "Input images upsampled from 1280 to 1664 for YOLOv5 training.",
+    "Tracking coordinates filtered by cutting off players outside a rectangular boundary.",
+    "Ground lines detected via OpenCV for geometric coordinate transformation (aspect ratio, trapezoid correction, rotation)."
+  ],
+  "features_engineering": [
+    "2D positional offsets (up/down, left/right)",
+    "team assignment (Home/Visitor)",
+    "player orientation angle",
+    "apparent sensor-to-helmet positional gap",
+    "two-stage K-means color frequency feature vectors"
+  ],
+  "models": [
+    "YOLOv5",
+    "K-means",
+    "CenterNet",
+    "SORT"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Image feature similarity is unreliable for tracking when objects within a class share identical visual appearances.",
+    "Player posture significantly affects the apparent position of helmets relative to the sensor, requiring posture-aware gap correction.",
+    "Filtering out-of-frame tracking candidates and framing player assignment as a linear assignment problem improves matching robustness."
+  ],
+  "critical_findings": [
+    "Upsampling input resolution from 1280 to 1664 significantly improved detection accuracy for small helmets.",
+    "Incorporating tracking consistency into post-processing boosted team clustering accuracy from 97% to 98%."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/xingyizhou/CenterNet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/abewley/sort",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285112"
+}

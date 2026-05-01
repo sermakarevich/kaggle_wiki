@@ -1,0 +1,50 @@
+{
+  "summary": "The author placed 5th by combining three models: a LightGBM, a CNN+DNN hybrid with dilated causal convolutions, and a seq2seq GRU RNN. Each model was trained multiple times with different random seeds and averaged for stability. A key technical challenge was handling unreliable promotion data, which led to a custom ratio-matching post-processing step to align predicted promo/non-promo sales distributions. The final submission was a weighted average of the three models with this adjustment.",
+  "extensive_summary": "The solution combines three distinct modeling approaches: a LightGBM, a CNN+DNN hybrid, and a seq2seq RNN. The LightGBM leverages upgraded public kernels with expanded features, data, and time periods. The CNN+DNN model uses a dilated causal convolution (inspired by WaveNet) for temporal patterns, followed by two fully connected layers processing raw sales sequences. These are concatenated with categorical embeddings and future promotion flags to directly predict 16 future days of sales. The RNN employs a seq2seq architecture with GRU encoder and decoder, connected via a fully connected layer to pass hidden states, significantly boosting accuracy.\n\nData preparation focuses on store-item combinations present in the test set with at least one training record in 2017. Validation is strictly held out from 2017.7.26 to 2017.8.10, while training data is randomly sampled from 2017.1.1 to 2017.7.5. Feature engineering includes temporal aggregations (mean sales, promotion counts, zero counts) across various time splits, label encoding for categoricals, and sequence inputs like year-ago/quarter-ago sales. Time features are embedded.\n\nA major insight revolves around the promotion feature's unreliability, particularly missing values for zero-sales items and abnormal flags on 8/16. The author derives a theoretical promo/non-promo sales ratio (~1.83:1) by comparing training and test set promotion proportions, assuming distribution consistency. To correct a suspected ~10% overestimation of promotions, the author retrains models without promotion data and blends the outputs with weighted averages to match the inferred ratio. Ironically, this complex bias correction did not improve the public leaderboard score, and a simpler model without special promotion handling performed better.",
+  "rank": 5,
+  "competition_flow": "The pipeline filters store-item combinations present in the test set, samples training/validation periods from 2017, engineers temporal and categorical features, trains three separate models (LightGBM, CNN+DNN, GRU seq2seq) with multiple random seeds, applies a ratio-matching post-processing step for promotion bias, and outputs a weighted average of the stabilized predictions for 16 future days.",
+  "data_reading": [],
+  "data_processing": [
+    "Filters to store-item combos in test data with at least one 2017 training record.",
+    "Validation period: 2017.7.26~2017.8.10.",
+    "Training data randomly sampled from 2017.1.1~2017.7.5.",
+    "Batch generation for NN (batch size 1500, 1500 steps/epoch).",
+    "Missing promotion values filled with 0."
+  ],
+  "features_engineering": [
+    "Temporal aggregations (mean sales, promotion counts, zero counts) across various time splits (with/without promo, per weekday, item/store group stats).",
+    "Label encoding for categorical features.",
+    "Sequence inputs: item mean, year-ago/quarter-ago sales.",
+    "Embeddings for categorical and time features (weekday, day of month)."
+  ],
+  "models": [
+    "LightGBM",
+    "CNN+DNN",
+    "seq2seq RNN (GRU)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Holdout validation on 2017.7.26~2017.8.10. Training data randomly sampled from 2017.1.1~2017.7.5. Restricted to store-item combinations present in the test set with at least one record in 2017.",
+  "ensembling": "Weighted average of three models (LightGBM, CNN+DNN, RNN), each stabilized by averaging predictions across multiple training runs with different random seeds. Final predictions are blended with no-promotion model outputs using weights calibrated to match an inferred promo/non-promo sales ratio.",
+  "insights": [
+    "Training models multiple times with different random seeds and averaging improves prediction stability.",
+    "Passing encoder hidden states to the decoder via an FC layer significantly boosts seq2seq accuracy.",
+    "Promotion data contains significant missing values and anomalies that require careful distributional assumptions to correct."
+  ],
+  "critical_findings": [
+    "The promotion feature is highly unreliable, with ~40% missing values in training and abnormal flags on 8/16, making direct inference of test distribution impossible.",
+    "A complex ratio-matching post-processing step to correct promotion bias actually hurt or did not help the public leaderboard score, while a simpler model without special promotion handling performed better."
+  ],
+  "what_did_not_work": [
+    "The tricky promotion bias correction approach based on unvalidated distributional assumptions was not useful for the public leaderboard score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/LenzDu/Kaggle-Competition-Favorita",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/discussion/47556"
+}

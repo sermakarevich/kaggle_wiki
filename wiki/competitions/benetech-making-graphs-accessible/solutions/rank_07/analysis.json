@@ -1,0 +1,46 @@
+{
+  "summary": "The author developed a modular, multi-model pipeline for chart data extraction instead of relying on a single end-to-end model. The pipeline sequentially classifies chart types, detects and reads axes labels and ticks, and then uses specialized object detection or segmentation models tailored to each chart type. Key technical choices include geometric post-processing for label-tick mapping, projection-based value extraction, and a fallback to a pretrained Deplot model for edge cases. The approach strictly uses Kaggle's provided data without external datasets.",
+  "extensive_summary": "## Pipeline Architecture\nThe solution abandons end-to-end chart parsing models in favor of a modular, multi-stage pipeline designed to handle diverse chart types robustly. The pipeline begins with a chart type classifier (using a v2s backbone) to route each image to a specialized processing branch. For all chart types, the author first detects and reads x/y labels using a text detection model followed by a pretrained text recognition model. A critical geometric post-processing step involves drawing horizontal/vertical lines to filter and align labels and ticks based on intersection counts, followed by a 1-1 mapping using IoU in the relevant axis.\n\n## Chart-Specific Processing\nFor vertical bar charts, an object detection model identifies \"value boxes\" at the top of each bar. Values are extracted by projecting the box centers onto the y-axis and interpolating between the two nearest y-tick values. Histograms are distinguished from standard bar charts by segmenting bars and checking if they occupy >95% of the horizontal span. Horizontal bar charts are handled by rotating and flipping the image to reuse the vertical bar pipeline. Line charts use a segmentation model to trace lines (connecting dashed segments), projecting points onto the x-axis to filter valid labels, and then interpolating y-values similarly. Scatter and dot charts rely on object detection for points, with scatter points sized via connected component analysis, and values derived by projecting to both axes and comparing against nearest ticks. Numerical x-labels in dot charts trigger scatter-style post-processing. A pretrained Deplot model serves as a fallback for rare cases where the pipeline fails.",
+  "rank": 7,
+  "competition_flow": "Raw chart images are classified by type, then processed through a modular pipeline of text detection/recognition, geometric label-tick mapping, and chart-specific object detection/segmentation to extract coordinates and values, with a pretrained Deplot fallback for edge cases.",
+  "data_reading": [],
+  "data_processing": [
+    "Split the `extracted` dataset into a 50% training set and 50% validation set.",
+    "Used all `generated` data for training.",
+    "Retrained final weights for each model type on the combined dataset."
+  ],
+  "features_engineering": [],
+  "models": [
+    "v2s backbone",
+    "text detection model",
+    "text recognition model",
+    "object detection model",
+    "object segmentation model",
+    "Deplot"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "50% train / 50% validation split on `extracted` data, with all `generated` data used for training, and final models trained on the combined dataset.",
+  "ensembling": "No ensembling is applied; the solution uses a deterministic sequential pipeline with a pretrained Deplot fallback for rare edge cases.",
+  "insights": [
+    "Modular pipelines can outperform end-to-end models when the latter struggle with domain-specific chart variations.",
+    "Geometric line-intersection filtering significantly improves label and tick detection accuracy over raw model outputs.",
+    "Interpolating values between nearest axis ticks provides a robust way to extract precise numerical data from chart elements."
+  ],
+  "critical_findings": [
+    "Pretrained text recognition models often fail to include spaces, requiring a separate word detection model and geometric sorting to reconstruct labels accurately.",
+    "Histograms can be reliably distinguished from standard bar charts by checking if segmented bars occupy >95% of the horizontal distance between the first and last bar."
+  ],
+  "what_did_not_work": [
+    "The baseline end-to-end model tested with Kaggle data performed poorly and would require significant compute and data generation time."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook for the submission",
+      "url": "https://www.kaggle.com/code/thanhhau097a/bmga-submission-0-86"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418510"
+}

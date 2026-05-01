@@ -1,0 +1,109 @@
+{
+  "summary": "The author developed a pixel-level steel defect detection solution using an ensemble of segmentation models built on segmentation_models.pytorch. Key technical choices included porting EfficientNet-b5, InceptionV4, and se_resnext50_32x4d encoders, adapting models to accept 1-channel grayscale inputs with recycled pretrained weights, and using a custom BCE+Dice loss. A major insight involved switching from mean to root mean square (RMS) averaging for the ensemble, which initially boosted the public LB but caused a severe private LB drop due to over-predicting defects. The final winning approach combined a fully convolutional ensemble with a two-step classification-based threshold scaling strategy to reduce false positives.",
+  "extensive_summary": "## Model Architecture & Frameworks\nThe solution leveraged `segmentation_models.pytorch` (SMP) as the core framework, with `albumentations` for data augmentation. The author ported several encoder architectures to SMP, including `EfficientNet-b5`, `InceptionV4`, `se_resnext50_32x4d`, `Res2Net`, and `Dilated ResNet`. Decoders primarily used `Unet` and `FPN` from SMP, with added Dropout to the Unet implementation. The author also experimented with `Nested Unet` and `DeepLabV3` but found them less effective.\n\n## Training Configuration & Loss\nTraining utilized a hybrid loss function: `(0.6 * BCE) + (0.4 * (1 - Dice))`. Optimizer settings used RAdam with differential learning rates (7e-5 for encoders, 3e-3 for decoders) and weight decay applied to all parameters except biases. The learning rate schedule remained flat for 30 epochs before cosine annealing over 220 epochs. Image sizes ranged from 256x384 to 256x480, with larger sizes and batch sizes (up to 36 for se_resnext50_32x4d) yielding better results.\n\n## Data Handling & Augmentation\nThe input images were provided as 3-channel duplicated grayscale. The author modified the first convolutional layers to accept 1-channel inputs by recycling pretrained weights from the R, G, or B channels to increase ensemble diversity. Augmentations included `CropNonEmptyMaskIfExists`/`RandomCrop`, `CLAHE`/`GaussianBlur`/`IAASharpen`, `Flip`, and normalization using dataset-specific mean/std. Pseudo-labeling was applied using ensemble outputs, with a custom balanced sampler undersampling ~60% of pseudo-labeled data to maintain a 12% pseudo-label ratio per batch.\n\n## Post-Processing & Ensemble Strategy\nInitial submissions used RMS averaging to increase positive defect predictions, which significantly boosted the public LB but caused a severe private LB drop due to over-prediction. The author later switched to mean averaging and integrated a two-step classification approach. Instead of vetoing segmentation predictions, the classifier output scaled defect pixel thresholds dynamically: higher classifier confidence kept thresholds normal, while lower confidence raised them to suppress false positives. The final winning ensemble combined 2x Unet and 3x FPN models using se_resnext50_32x4d, efficientnet-b5, and inceptionv4 encoders, averaged with mean pooling and classifier-based threshold scaling.",
+  "rank": null,
+  "competition_flow": "Raw grayscale images are loaded, resized to multiple dimensions, passed through an ensemble of segmentation models with recycled pretrained weights, post-processed with classifier-scaled defect pixel thresholds, and submitted as instance masks.",
+  "data_reading": [],
+  "data_processing": [
+    "Modified models to accept 1-channel grayscale input by recycling pretrained weights from R, G, or B channels",
+    "Augmentations via Albumentations: CropNonEmptyMaskIfExists/RandomCrop, CLAHE/GaussianBlur/IAASharpen, Flip, Normalize(mean=[0.3439], std=[0.0383]), ToTensor()",
+    "Image sizes: 256x384, 256x416, 256x448, 256x480",
+    "TTA: flip along dim 3 (W)",
+    "Pseudo-labeling with custom balanced sampler (12% pseudo-labeled samples per batch)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-b5",
+    "InceptionV4",
+    "se_resnext50_32x4d",
+    "Res2Net",
+    "Dilated ResNet",
+    "Unet",
+    "FPN",
+    "Nested Unet",
+    "DeepLabV3"
+  ],
+  "frameworks_used": [
+    "segmentation_models.pytorch",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCE + Dice loss (0.6 * BCE + 0.4 * (1 - Dice))"
+  ],
+  "cv_strategy": "Random 20% holdout validation per run, with model selection based on Mean Dice Coefficient.",
+  "ensembling": "Ensemble of Unet and FPN models with se_resnext50_32x4d, efficientnet-b5, and inceptionv4 encoders; initially used RMS averaging which boosted public LB but hurt private LB, later switched to mean averaging and integrated a two-step classification model to scale defect pixel thresholds based on classifier confidence.",
+  "insights": [
+    "Larger batch sizes and image sizes improved results.",
+    "Using grayscale input with recycled pretrained weights worked as well as 3-channel input.",
+    "RMS averaging increases positive predictions and can significantly impact LB scores but risks overfitting to public LB.",
+    "A two-step classification approach can effectively reduce false positives by scaling pixel thresholds based on classifier output."
+  ],
+  "critical_findings": [
+    "RMS averaging significantly boosted the public LB but caused a severe private LB drop due to over-predicting defects, highlighting the danger of relying solely on public LB for final submission selection.",
+    "The classification-based threshold scaling strategy yielded a higher private LB score than the public LB suggested, demonstrating that public LB can be misleading for late-stage tuning."
+  ],
+  "what_did_not_work": [
+    "Apex Mixed Precision (worse convergence)",
+    "Nested Unet (didn't yield good results)",
+    "DeepLabV3 (didn't get good results)",
+    "Res2Net and Dilated ResNet (didn't yield good results)",
+    "Varying dilation amounts (inconsistent results)",
+    "TTA (not very useful)",
+    "Tweaking prediction thresholds (risk of overfitting public LB)",
+    "Using 3-channel input instead of 1-channel (didn't give better results)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/khornlund/severstal-steel-defect-detection",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/lukemelas/EfficientNet-PyTorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/gasvn/Res2Net",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/wuhuikai/FastFCN",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/bigmb/Unet-Segmentation-Pytorch-Nest-of-Unets",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/pytorch/vision",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/khornlund/pytorch-balanced-sampler",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/NVIDIA/apex",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Private LB 0.91023 | Classification + Segmentation Ensemble",
+      "url": "https://www.kaggle.com/khornlund/sever-ensemble-classification?scriptVersionId=22207424"
+    },
+    {
+      "description": "Private LB 0.90975 | Fully Convolutional Segmentation Ensemble",
+      "url": "https://www.kaggle.com/khornlund/fork-of-sever-ensemble-3?scriptVersionId=22527620"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/discussion/114410"
+}

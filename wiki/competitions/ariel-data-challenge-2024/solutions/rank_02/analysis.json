@@ -1,0 +1,61 @@
+{
+  "summary": "The author achieved 2nd place by applying pure Bayesian Inference and Gaussian Processes to estimate exoplanet transit depths from low signal-to-noise synthetic spectroscopic data. They constructed a comprehensive prior model decomposing the signal into noise, star spectrum, 1D/2D drift, transit window, and transit depth variations, including a PCA component derived from a rough test-set fit. The pipeline relies on iterative linearization of a nonlinear prior, custom GP solvers (including KISS-GP for sparsity), and hyperparameter tuning via MLE and gradient descent. Key preprocessing steps include inpainting, column summation, and adaptive time binning.",
+  "extensive_summary": "## Approach Overview\nThe solution abandons deep learning in favor of a pure Bayesian Inference (BI) framework combined with Gaussian Processes (GPs) to tackle the low signal-to-noise challenge of exoplanet transit detection. The core philosophy is to separate physical domain knowledge (encoded in the prior) from the mathematical solver (which computes the posterior).\n\n## Prior Definition & Model Structure\nThe prior explicitly models several physical components:\n- **Noise**: Uncorrelated Gaussian per time and wavelength.\n- **Star Spectrum**: Modeled as uncorrelated values per wavelength (constant over time).\n- **Drift**: Handled via two GPs (1D over time for AIRS/FGS, and 2D over time and wavelength). The 2D spectral drift is sparsified using KISS-GP to avoid a 100k\u00d7100k dense matrix.\n- **Transit Window**: A fixed ingress/egress profile with three fitted parameters (width, ingress time, egress time).\n- **Transit Depth**: Composed of a mean value, a single Gaussian variation for FGS, a GP over wavelength for AIRS, and a PCA component.\nMultiple squared-exponential kernels are combined for each GP, with hyperparameters tuned on the training set.\n\n## Implementation & Inference\nA custom GP toolbox was built to maintain full control over the mathematical operations. Because the prior is nonlinear (e.g., multiplicative terms), the author employs an iterative linearization scheme over 7 iterations: linearize around a guess, solve the GP, update the guess with the posterior mean, and repeat. The magnitude of the transit depth's non-mean part is tuned during inference per planet using gradient descent on the log-likelihood, with a minimum threshold applied via MLE to prevent zero estimates.\n\n## Preprocessing & Post-processing\nRaw signals undergo ADC offset correction, removal of noisy top/bottom rows, inpainting via linear interpolation, column summation, and adaptive time binning. Post-inference, two scaling factors are applied: one to the confidence intervals (~+10%) and one to the mean transit depth (~1.0064). The author later notes these were necessary due to a missed constant background signal in the simulator.",
+  "rank": 2,
+  "competition_flow": "Raw spectroscopic signals are preprocessed via inpainting, row cutting, and adaptive time binning, then fed into a custom Bayesian Inference pipeline that defines a multi-component prior with Gaussian Processes, solves it via iterative linearization and KISS-GP, tunes hyperparameters via MLE/gradient descent, and outputs posterior samples for transit depth and confidence intervals.",
+  "data_reading": [],
+  "data_processing": [
+    "ADC offset sign flipped",
+    "Cut top/bottom 8 rows of AIRS signal",
+    "Inpainting via linear interpolation by row for invalid values",
+    "Sum over columns",
+    "Estimate ingress/egress time and noise",
+    "Bin over time with smaller chunks near ingress/egress"
+  ],
+  "features_engineering": [
+    "PCA applied without centering on 800 rough-fit transit depths to extract common atmospheric shapes (1 component used)",
+    "Fixed ingress/egress profiles derived from training data"
+  ],
+  "models": [
+    "Gaussian Processes (GPs)",
+    "KISS-GP",
+    "Bayesian Inference framework"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Log-likelihood",
+    "Maximum Likelihood Estimation (MLE)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Bayesian Inference cleanly separates physical domain modeling from mathematical computation, making the framework highly modular and interpretable.",
+    "Gaussian Processes naturally model distributions of smooth functions without requiring fixed basis sets.",
+    "Deriving PCA components from a rough test-set fit captures common atmospheric shapes more effectively than relying on training labels."
+  ],
+  "critical_findings": [
+    "Enforcing correlated star spectra across planets for the same star improved training scores but was disastrous on the test set.",
+    "A missing constant background signal in the simulator necessitated post-hoc scaling factors for both the mean transit depth and confidence intervals.",
+    "KISS-GP successfully sparsified the high-dimensional spectral drift matrix due to its inherently low-frequency nature."
+  ],
+  "what_did_not_work": [
+    "Attempting to correlate star spectra across multiple planets orbiting the same star improved training performance but severely degraded test performance."
+  ],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/jeroencottaar/ariel-2nd-place-submission-notebook",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/jeroencottaar/ariel-2nd-place-visualization-notebook",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/arielmission-space/ExoSim2-public",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/ariel-data-challenge-2024/discussion/543853"
+}

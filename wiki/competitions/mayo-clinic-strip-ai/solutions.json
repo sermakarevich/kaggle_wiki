@@ -1,0 +1,51 @@
+{
+  "overall_summary": "This pathology image classification competition featured a low-signal dataset and an asymmetric log-loss metric that heavily penalized overconfident predictions, rendering the public leaderboard largely unreliable. Winning approaches prioritized rigorous cross-validation, architectural stabilizations like attention pooling and MoCo-v3 pretraining, and deliberate underfitting strategies to maintain conservative probability outputs. Ultimately, success hinged on aligning training objectives directly with the competition metric and applying careful post-processing to avoid the metric's penalty zones.",
+  "competition_flows": [
+    "Tile whole-slide images, select top 16 darkest tiles, feed into Swin-Large/CoAt-Lite-Medium with attention pooling, train with competition metric, and average 5-fold/model outputs",
+    "Normalize background color, remove white chunks or deduplicate areas, resize to 1024x1024, train small CNNs with underfitting constraints, average TTA flips, and rescale/clip outputs to a narrow probability range",
+    "Train models optimized for AUC, apply prediction scaling and clipping to mitigate log loss penalties, and submit"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Tiling whole-slide images and selecting the top 16 darkest tiles",
+    "Testing tile selection by highest pixel deviation and stain normalization (rejected)",
+    "Background color detection and normalization",
+    "White-chunk removal",
+    "Duplicate-area detection and deduplication",
+    "Resizing inputs to 1024x1024 (or preserving aspect ratio)",
+    "Flip and color augmentations",
+    "Test-time augmentation (4 flips)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Swin-Large",
+    "CoAt-Lite-Medium",
+    "ResNet10t",
+    "EfficientNet-B0"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Competition metric (direct implementation)",
+    "Class-balanced BCE",
+    "Label smoothing",
+    "Log loss"
+  ],
+  "cv_strategies": [
+    "5-fold Stratified Grouped KFold (stratified by class, grouped by patientid)"
+  ],
+  "ensembling": [
+    "5-fold CV averaging of Swin-Large and CoAt-Lite-Medium",
+    "Simple average of three models with 4-flip TTA, followed by linear rescaling and clipping to force conservative predictions"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 1 (1st place solution): Implementing the competition metric directly as the loss function is crucial, as standard losses like logloss behave differently and hurt validation performance.",
+    "Rank 1 (1st place solution): MoCo-v3 pretraining reduced 5-fold CV deviation from 0.30 to 0.15, stabilizing performance on unseen data.",
+    "Rank 5 (5th Place Solution): The competition metric heavily penalizes confident mistakes more than it rewards confident correct guesses, making conservative outputs more valuable than high AUC.",
+    "Rank 5 (5th Place Solution): Intentionally underfitting models via label smoothing, small architecture, and short training naturally keeps predictions in a safer probability range.",
+    "Rank 5 (5th Place Solution): Explicitly rescaling and clipping ensemble outputs to a narrow probability range is highly effective for asymmetric log-loss metrics.",
+    "Rank 5 (It was not all randomness ! (maybe) - 5th Place Secret Sauce): Optimizing AUC is essential to verify model discrimination when the public leaderboard is unreliable due to a tiny sample size."
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "summary": "The authors achieved 6th place by making targeted, incremental tweaks to the official baseline notebooks rather than building a complex pipeline from scratch. A key insight was converting three neighboring video frames to grayscale and stacking them along the channel dimension to capture temporal information, which was crucial for reaching the public gold medal zone. They further improved performance by switching to a 4-class binary cross-entropy loss, applying custom data augmentations like Mixup, and ensembling models trained with different time strides. The final submission leveraged a 3-model ensemble with horizontal flip TTA and linear interpolation for skipped frames to balance inference speed and accuracy.",
+  "extensive_summary": "## Core Strategy and Temporal Modeling\nThe solution builds directly on the official baseline notebooks, focusing on incremental but impactful modifications. The most critical architectural tweak involves leveraging temporal information by taking three adjacent video frames, converting them to grayscale, and concatenating them along the channel dimension. This allows the model to process temporal context while maintaining compatibility with standard RGB image processing pipelines. The authors primarily used a `time_stride=1` during training but later ensembled models trained with strides of 1, 2, and 3 to capture longer-range temporal dependencies.\n\n## Training Configuration and Loss\nTraining was conducted over 20 epochs with mixed precision (`amp: True`) and a dropout rate of 0.2. The authors replaced the baseline loss with a 4-class binary cross-entropy loss, which significantly boosted validation and leaderboard scores. Input resolution was scaled up to `(3, 720, 1280)` for the final models, and they utilized `tf_efficientnet_b0_ap` and `tf_efficientnet_b1_ap` architectures. Checkpoints were averaged using `avg_checkpoints.py` from the `timm` library to stabilize training.\n\n## Inference and Optimization\nDuring inference, the pipeline prioritized speed without sacrificing accuracy. Predictions were generated once every two frames, with missing frames filled via linear interpolation. A custom data loader was implemented to prefetch images asynchronously behind the GPU inference process. The final submission employed a 3-model ensemble (combining `b0_ap` and `b1_ap` models trained with different time strides) paired with horizontal flip Test-Time Augmentation (TTA). Post-processing involved parameter tuning for `window_size` and `ignore_width` in the submission generation function.",
+  "rank": 6,
+  "competition_flow": "Raw video frames are loaded and converted to grayscale, then three neighboring frames are stacked along the channel dimension to form a 3-channel temporal input, which is fed through EfficientNet models trained with a 4-class BCE loss, followed by checkpoint averaging, horizontal flip TTA, and linear interpolation for skipped frames to produce the final submission.",
+  "data_reading": [
+    "custom data loader for prefetching; specific file format not explicitly stated"
+  ],
+  "data_processing": [
+    "Three neighboring frames converted to grayscale and stacked along the channel dimension",
+    "resize with cv2.INTER_AREA and crop_pct 0.875",
+    "custom augmentations including RandomAffine, RandomPerspective, RandomHorizontalFlip, ColorJitter (brightness, contrast), and Mixup",
+    "label error correction applied to training data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "tf_efficientnet_b0_ap",
+    "tf_efficientnet_b1_ap",
+    "tf_efficientnet_b5_ap"
+  ],
+  "frameworks_used": [
+    "timm",
+    "cv2"
+  ],
+  "loss_functions": [
+    "4-class binary cross entropy"
+  ],
+  "cv_strategy": "Fold-based validation (3-fold and 4-fold splits specified for training data)",
+  "ensembling": "The final submission uses a 3-model ensemble combining EfficientNet-B0 and B1 models trained with different time strides, paired with horizontal flip TTA, linear interpolation for skipped frames, and tuned window_size/ignore_width parameters for post-processing.",
+  "insights": [
+    "Stacking three grayscale neighboring frames along the channel dimension was crucial for capturing temporal information and reaching the public gold medal zone.",
+    "Ensembling models trained with different time strides (1, 2, and 3) effectively captures longer-range temporal dependencies without excessive computational cost."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline training notebook",
+      "url": "https://www.kaggle.com/code/its7171/dfl-benchmark-training"
+    },
+    {
+      "description": "Baseline inference notebook",
+      "url": "https://www.kaggle.com/code/its7171/dfl-benchmark-inference"
+    },
+    {
+      "description": "Training notebook with label error fix",
+      "url": "https://www.kaggle.com/code/kmizunoster/dfl-benchmark-training-fix-label-error"
+    },
+    {
+      "description": "Inference notebook with TTA and label error fix",
+      "url": "https://www.kaggle.com/code/kmizunoster/dfl-benchmark-inference-tta-fix-label-error"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/360872"
+}

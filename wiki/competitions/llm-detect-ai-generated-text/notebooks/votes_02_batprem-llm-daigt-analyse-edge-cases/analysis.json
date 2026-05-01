@@ -1,0 +1,53 @@
+{
+  "summary": "This notebook analyzes edge cases where a previously trained ensemble model fails to detect extremely human-like AI-generated text, revealing a consistent prediction bias. It documents a modified pipeline that trains a custom BPE tokenizer on the test set to prevent zero-vector issues during scoring, then extracts TF-IDF features for a soft-voting ensemble. The author tracks performance across multiple CatBoost learning rate variations and highlights the gap between high CV scores and lower LB scores. Readers should learn how to handle test-dependent preprocessing in Kaggle, the limitations of current feature extraction for subtle AI-generated text, and the importance of verifying CV-LB consistency.",
+  "purpose": "training",
+  "competition_flow": "Loads train and test CSVs, builds a test-set-dependent BPE tokenizer, extracts TF-IDF features, trains a soft-voting ensemble of four classifiers, and outputs a submission CSV with predicted probabilities.",
+  "data_reading": [
+    "pd.read_csv for test_essays.csv, sample_submission.csv, train_v2_drcat_02.csv, edge_cases.csv, and metrics.json."
+  ],
+  "data_processing": [
+    "Removes duplicate texts from the training set, trains a custom Byte-Pair Encoding tokenizer on the test set, tokenizes texts using PreTrainedTokenizerFast, applies TF-IDF vectorization with 3-5 word n-grams and sublinear TF scaling, bypasses default text cleaning with dummy functions, and includes a runtime check to handle scoring vs. training phases."
+  ],
+  "features_engineering": [
+    "Custom BPE tokenizer trained on test data, TF-IDF features with 3-5 word n-grams, sublinear TF scaling, and a test-set-derived vocabulary to ensure scoring compatibility."
+  ],
+  "models": [
+    "MultinomialNB",
+    "SGDClassifier",
+    "LGBMClassifier",
+    "CatBoostClassifier"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "lightgbm",
+    "catboost",
+    "tokenizers",
+    "datasets",
+    "transformers",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "CrossEntropy (CatBoost)",
+    "modified_huber (SGDClassifier)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Soft-voting ensemble combining MultinomialNB, SGDClassifier, LightGBM, and CatBoost with weights [0.2, 0.31, 0.31, 0.46], followed by thresholding predictions at 0.5 for the final submission.",
+  "insights": [
+    "Training the tokenizer on the test set is necessary to avoid zero-vector issues during scoring when the training set lacks real vocabulary.",
+    "The model consistently fails on extremely human-like AI-generated texts, yielding a prediction of 1 across all edge cases.",
+    "Adjusting CatBoost's learning rate does not significantly improve the LB score, which remains around 0.96 despite high CV AUC."
+  ],
+  "critical_findings": [
+    "The original approach leaked information by using the test set to generate the vocabulary, which only works during scoring but breaks training.",
+    "The model cannot distinguish extremely human-like AI-generated text from real human text, as evidenced by all edge cases having a prediction of 1.",
+    "There is a significant gap between CV AUC (~0.998) and LB AUC (0.96), indicating potential data leakage or distribution shift."
+  ],
+  "what_did_not_work": [
+    "Doubling or halving the CatBoost learning rate did not improve the LB score.",
+    "The original notebook's test-set-dependent vocabulary caused zero-vector training failures with CatBoost."
+  ],
+  "source_url": "https://www.kaggle.com/code/batprem/llm-daigt-analyse-edge-cases",
+  "votes": 972
+}

@@ -1,0 +1,83 @@
+{
+  "summary": "The author achieved 3rd place in the NBME competition by leveraging unlabelled patient notes through Meta Pseudo Labels (MPL) and Knowledge Distillation (KD). They adapted pre-trained DeBERTa models via masked language modeling on domain data, then fine-tuned them for multi-label token classification. Key drivers of success included training diversity through MPL, KD from an ensemble, marked tokens for case context, and blending character-level predictions with minimal post-processing.",
+  "extensive_summary": "## Task Adaptation & Pre-training\nThe author began by continuing pre-training of multiple DeBERTa variants (Large, XLarge, V2 XLarge, V3 Large) on patient notes using standard masked language modeling with a 0.2 token masking probability. This domain adaptation served as the backbone for subsequent fine-tuning.\n\n## Meta Pseudo Labels & Training Diversity\nRecognizing the value of unlabelled data, the author implemented Meta Pseudo Labels (MPL) as the core training strategy. They experimented with standard pseudo labelling and contrastive-regularized self-training but found MPL most effective. Both soft and hard pseudo labels were used across different runs to maximize training diversity. To handle memory constraints during MPL, techniques like mixed precision training, 8-bit Adam, small batch sizes (4), layer freezing, and gradient checkpointing were employed.\n\n## Knowledge Distillation & Fine-tuning\nFor the DeBERTa Large model, two teacher models were trained via MPL on a mix of labelled data and 180k randomly sampled unlabelled samples. Their combined knowledge (mean token predictions) was distilled into a student DeBERTa Large model using a weighted BCE loss: `0.15 * BCE on labelled data + 0.15 * BCE on labelled data with pseudo labels + 0.7 * BCE on unlabelled data with pseudo labels`. The student was subsequently fine-tuned on actual training data with Stochastic Weight Averaging (SWA) for better generalization.\n\n## Token Classification & Post-processing\nThe task was framed as multi-label token classification with three labels: inside, beginning, and end of answer spans. The classification head concatenated hidden outputs from the last 12 transformer layers, and the last 4-12 layers were reinitialized. A cosine learning rate schedule with warmup was used. To disambiguate similar features across cases, the author introduced marked tokens (e.g., `[QA CASE=0]`) as prefixes to feature text. Final predictions were generated via a weighted average of character-level predictions from different models, with simple thresholding (0.5) and minimal post-processing yielding the best results.",
+  "rank": 3,
+  "competition_flow": "Raw patient notes were pre-trained via MLM, fine-tuned with MPL and KD for multi-label token classification, blended via weighted character-level averaging, and submitted with minimal post-processing.",
+  "data_reading": [],
+  "data_processing": [
+    "Added marked token prefixes (e.g., [QA CASE=0]) to feature text for case context",
+    "Concatenated hidden outputs from the last 12 transformer layers for the classification head",
+    "Reinitialized the last 4-12 transformer layers",
+    "Applied cosine learning rate schedule with warmup",
+    "Mixed labelled data with 180k randomly sampled unlabelled samples for MPL training"
+  ],
+  "features_engineering": [
+    "Added marked token prefixes (e.g., [QA CASE=0]) to feature text to provide case context",
+    "Extracted time duration related features for post-processing filtering (e.g., filtering spans containing '2 weeks' or 'years' for specific duration features)"
+  ],
+  "models": [
+    "DeBERTa Large",
+    "DeBERTa XLarge",
+    "DeBERTa V2 XLarge",
+    "DeBERTa V3 Large"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE Loss on labelled data",
+    "BCE Loss on labelled data with pseudo labels",
+    "BCE Loss on unlabelled data with pseudo labels"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Models were blended via a weighted average of character-level predictions, with simple thresholding at 0.5 and minimal post-processing yielding the best results.",
+  "insights": [
+    "Leveraging unlabelled data via Meta Pseudo Labels was the key to high performance.",
+    "Knowledge distillation can help students outperform teachers when additional data is involved and increases model diversity.",
+    "Adding marked token prefixes for case context helps the model disambiguate highly similar features across different cases."
+  ],
+  "critical_findings": [
+    "Complex post-processing like Weighted Box Fusion and NMS actually decreased leaderboard scores compared to simple character probability blending.",
+    "Manual tuning of model weights and prediction thresholds provided no benefit, with a fixed 0.5 threshold performing best."
+  ],
+  "what_did_not_work": [
+    "Weighted Box Fusion (WBF)",
+    "Non Maximum Suppression (NMS)",
+    "Tuning of model weights",
+    "Tuning of thresholds",
+    "Most post-processing attempts"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/rbiswasfc/kaggle-nbme-3rd-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Don't Stop Pretraining: Adapt Language Models to Domains and Tasks",
+      "url": "https://arxiv.org/abs/2004.10964",
+      "arxiv_id": "2004.10964"
+    },
+    {
+      "title": "Meta Pseudo Labels",
+      "url": "https://arxiv.org/abs/2003.10580",
+      "arxiv_id": "2003.10580"
+    },
+    {
+      "title": "Fine-Tuning Pre-trained Language Model with Weak Supervision: A Contrastive-Regularized Self-Training Approach",
+      "url": "https://arxiv.org/pdf/2010.07835.pdf",
+      "arxiv_id": "2010.07835"
+    },
+    {
+      "title": "Can Students Outperform Teachers in Knowledge Distillation Based Model Comparison?",
+      "url": "https://openreview.net/pdf?id=XZDeL25T12l",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Playground for Meta Pseudo Labels",
+      "url": "https://www.kaggle.com/code/hengck23/playground-for-meta-pseudo-label"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322832"
+}

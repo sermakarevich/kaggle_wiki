@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the VSB competition that combines deep learning with time-series feature engineering to detect faults in high-frequency power line signals. It chunks massive 800k-sample recordings into manageable bins, applies wavelet denoising and high-pass filtering, and extracts statistical plus entropy/fractal dimension features. A stacked recurrent architecture (BiLSTM followed by BiGRU) with a custom attention mechanism processes the temporal chunks, while the engineered features are concatenated for final classification. The author emphasizes that optimal threshold tuning on validation MCC is crucial for converting sigmoid outputs to binary predictions. Readers should learn how to handle memory-intensive time-series data, integrate domain-specific signal processing with neural networks, and systematically optimize post-processing thresholds.",
+  "purpose": "baseline",
+  "competition_flow": "Loads metadata and parquet signal data, applies chunking, denoising, and entropy/fractal feature extraction, trains a stacked BiLSTM-BiGRU-Attention model across 5 stratified folds, optimizes a classification threshold on validation MCC, and averages fold predictions to generate a binary submission.",
+  "data_reading": [
+    "Reads metadata from CSV files and loads train/test parquet files in chunks using pyarrow.parquet (pq.read_pandas), transposing and indexing by signal ID and phase."
+  ],
+  "data_processing": [
+    "Scales raw measurements to (-1, 1), chunks 800,000 samples into 160 bins of 5,000 samples each, applies a 1000 Hz high-pass Butterworth filter, and performs wavelet denoising (db4 wavelet, hard thresholding via MAD). Statistical features (mean, std, percentiles, amplitude) are computed per chunk."
+  ],
+  "features_engineering": [
+    "Computes 7 time-series complexity features per signal (Permutation entropy, SVD entropy, Approximate entropy, Sample entropy, Petrosian fractal dimension, Katz fractal dimension, Higuchi fractal dimension) and scales them with MinMaxScaler; also extracts chunk-level statistics (mean, std, percentiles, relative percentiles, amplitude)."
+  ],
+  "models": [
+    "Bidirectional LSTM (128 units)",
+    "Bidirectional GRU (64 units)",
+    "Custom Attention layer",
+    "Dense(64, relu)",
+    "Dense(1, sigmoid)"
+  ],
+  "frameworks_used": [
+    "keras",
+    "tensorflow",
+    "numpy",
+    "pandas",
+    "scipy",
+    "pywt",
+    "numba",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "binary_crossentropy"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=2019)",
+  "ensembling": "Averages raw sigmoid predictions across all 5 trained fold models, then applies a globally optimized threshold (searched from 0.0 to 1.0 in 0.01 increments to maximize validation MCC) to produce final binary outputs.",
+  "insights": [
+    "Stacking BiLSTM and BiGRU layers with attention effectively captures multi-scale temporal dependencies in high-frequency sensor data.",
+    "Computing entropy and fractal dimensions on denoised signals provides strong discriminative features for fault detection.",
+    "Chunking massive time-series into fixed bins drastically reduces memory footprint while preserving local temporal patterns.",
+    "Optimizing the classification threshold on validation MCC is critical for maximizing the competition metric and converting continuous probabilities to binary decisions."
+  ],
+  "critical_findings": [
+    "Raw power line signals contain 3 phases of 800k measurements each, making direct neural network input infeasible without aggressive chunking.",
+    "Wavelet denoising using MAD-based thresholding is explicitly required to isolate fault patterns that typically exist in high-frequency bands above 10^4 Hz."
+  ],
+  "what_did_not_work": [
+    "A simple logistic regression trained directly on entropy features and genetic programming (gplearn) for symbolic feature generation were attempted but abandoned in favor of the deep learning approach."
+  ],
+  "source_url": "https://www.kaggle.com/code/tarunpaparaju/vsb-competition-attention-bilstm-with-features",
+  "votes": 405
+}

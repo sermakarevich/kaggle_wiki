@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook provides a foundational pipeline for the ASHRAE Energy Prediction competition, combining exploratory data analysis, memory-efficient feature engineering, and a baseline LightGBM model. It demonstrates how to load and merge large tabular datasets with explicit dtype casting, handle missing values, and engineer temporal features while deliberately dropping raw date columns to prevent temporal leakage. The author validates the approach using a stratified k-fold cross-validation scheme and shows how to aggregate fold predictions for inference. Readers should take away practical techniques for memory optimization, the importance of aligning target transformations with evaluation metrics, and strategies to mitigate overfitting in time-series regression tasks.",
+  "purpose": "baseline",
+  "competition_flow": "Loads and merges building metadata with weather and meter data, applies memory-efficient preprocessing and datetime feature expansion, trains a LightGBM regressor across four stratified folds, averages the out-of-fold predictions, clips them to non-negative values, and exports a CSV submission.",
+  "data_reading": [
+    "pd.read_csv with explicit dtype casting (e.g., uint16, uint8, float16), parse_dates=['timestamp'], and usecols to exclude specific weather columns",
+    "Merges building_metadata.csv and weather_{source}.csv on building_id and site_id/timestamp"
+  ],
+  "data_processing": [
+    "Fills missing values with column means",
+    "Casts numeric columns to memory-efficient dtypes (uint8, float16)",
+    "Drops timestamp and row_id columns",
+    "Applies np.log1p to the target variable"
+  ],
+  "features_engineering": [
+    "Datetime expansion into hour, day, weekday, month, and year",
+    "Log-transform of square_feet",
+    "LabelEncoder for primary_use",
+    "Explicit removal of year/month/day columns to force reliance on weather features"
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "rmse"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=4, shuffle=True, random_state=42) stratified by building_id",
+  "ensembling": "Averages predictions across the 4 LightGBM folds and clips the final submission values to be non-negative.",
+  "insights": [
+    "Using weather features instead of raw date components helps prevent the model from overfitting to historical temporal patterns.",
+    "Aligning the target transformation (log1p) with the competition's evaluation metric improves training stability and metric alignment.",
+    "Memory optimization via explicit dtype casting and column dropping is critical for handling large Kaggle datasets.",
+    "Energy demand predictions must be constrained to non-negative values, necessitating post-processing clipping."
+  ],
+  "critical_findings": [
+    "The dataset contains significant missing values across multiple columns, which are imputed using column means.",
+    "The target variable (meter_reading) exhibits a highly skewed distribution, justifying log-space transformations.",
+    "Some weather columns (wind_direction, wind_speed, sea_level_pressure) show low feature importance and can be safely dropped to reduce noise and memory usage."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/hmendonca/starter-eda-and-feature-selection-ashrae3",
+  "votes": 460
+}

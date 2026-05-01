@@ -1,0 +1,59 @@
+{
+  "summary": "The author developed a resource-efficient solution for the Open Images Visual Relationship Detection track by combining a pretrained Faster R-CNN detector with a Visual Relationship Detection (VRD) network based on the \"Deep Structural Ranking\" paper. Instead of training a heavy object detector from scratch, they leveraged off-the-shelf inference to extract bounding boxes and spatial features, then trained a lightweight VGG16-based VRD network using a custom subject-object prior (`so_prior.pkl`) and reformatted training data. The approach prioritized low cost and minimal GPU requirements, achieving a silver medal with only ~$35 in cloud costs and a few weeks of work.",
+  "extensive_summary": "## Motivation & Constraints\nWith only three weeks to prepare and limited access to dedicated GPU servers, the author prioritized a tradeoff between time, cost, and performance. Rather than attempting to retrain a heavy pretrained network on the V4 dataset, they opted for a lightweight, two-stage pipeline that minimizes computational overhead.\n\n## Detection Pipeline\nThe solution begins by extracting spatial features and bounding boxes using the `faster_rcnn_inception_resnet_v2_atrous_oid` model from the TensorFlow model detection zoo. Inference was run in parallel across eight Nvidia K80 GPUs on GCP, costing approximately $35. This off-the-shelf detection stage yielded a 0.23 public LB score on the detection track, which the author notes can be boosted further with additional techniques.\n\n## Relationship Detection & Data Formatting\nThe core of the solution adapts the VRD network from the paper \"Visual Relationship Detection with Deep Structural Ranking.\" Since bounding boxes already provide spatial features, the author avoided reusing the memory-expensive object detector during training. Instead, they reformatted the official Open Images training CSV into a `train.pkl` structure containing image paths, classes, boxes, subject/object indices (`ix1`, `ix2`), and relationship classes. Classes and relationships were mapped to integers via a Python dictionary for efficient indexing.\n\n## Subject-Object Priors & Training\nA critical component was constructing a custom `so_prior.pkl` file encoding the conditional probability `p(predicate|subject, object)`. The original VRD dataset's prior proved incompatible due to insufficient class overlap with Open Images, so the author built a new prior from boxable classes (and later added visual attribute classes), resulting in a shape of `(601,601,9)` or `(606,606,10)`. The VGG16-based VRD network was trained on a single Nvidia Quadro M2000M (4GB RAM) in roughly 4 hours, demonstrating the feasibility of consumer-grade hardware for this task.",
+  "rank": 45,
+  "competition_flow": "Raw images are processed through a pretrained Faster R-CNN to extract bounding boxes, which are reformatted into a custom `train.pkl` structure and fed into a VGG16-based VRD network trained with subject-object priors to generate final relationship predictions.",
+  "data_reading": [
+    "Reformatted the official Open Images training CSV into a Python list of dictionaries (`train.pkl`) containing image paths, class labels, bounding boxes, and relationship indices."
+  ],
+  "data_processing": [
+    "Applied off-the-shelf Faster R-CNN inference for bounding box extraction; used numeric dictionary encoding for classes and relationships; constructed a custom subject-object prior from boxable and visual attribute classes; filtered training samples based on prior compatibility."
+  ],
+  "features_engineering": [
+    "Subject-object prior (`so_prior.pkl`) encoding conditional probabilities `p(predicate|subject, object)`; numeric dictionary encoding for class and relationship indices."
+  ],
+  "models": [
+    "Faster R-CNN (faster_rcnn_inception_resnet_v2_atrous_oid)",
+    "VGG16 CNN",
+    "VRD network (Visual Relationship Detection with Deep Structural Ranking)"
+  ],
+  "frameworks_used": [
+    "TensorFlow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Leveraging pretrained object detectors for spatial features drastically reduces compute requirements while maintaining a strong baseline.",
+    "Constructing a custom subject-object prior from boxable classes effectively boosts relationship prediction without retraining the detector.",
+    "Resource-constrained workflows can achieve competitive results through pipeline efficiency and clever data formatting rather than complex model tuning."
+  ],
+  "critical_findings": [
+    "The original VRD dataset's subject-object prior had insufficient class overlap with Open Images, necessitating a custom prior built from boxable classes.",
+    "Training the VRD network on a single consumer GPU (Quadro M2000M) completed in ~4 hours, demonstrating the viability of lightweight relationship models for large-scale challenges."
+  ],
+  "what_did_not_work": [
+    "Attempting to use the original VRD dataset's `so_prior` failed due to too few overlapping classes with Open Images.",
+    "Word2Vec semantic embeddings for words did not work within the available timeframe.",
+    "Retraining the pretrained Faster R-CNN on the V4 dataset was abandoned as a 'stupid attempt'."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/GriffinLiang/vrd-dsr",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/tensorflow/models",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Visual Relationship Detection with Deep Structural Ranking.",
+      "url": "",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-ai-open-images-visual-relationship-track/discussion/64635"
+}

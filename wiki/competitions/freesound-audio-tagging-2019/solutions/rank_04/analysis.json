@@ -1,0 +1,54 @@
+{
+  "summary": "The author achieved 4th place in the Freesound Audio Tagging 2019 competition by combining multitask learning with noisy labels, semi-supervised learning using soft pseudo-labels, and model averaging across different audio slicing windows. They processed audio into log-mel spectrograms and raw waveforms, feeding them into ResNet34 and EnvNet-v2 architectures respectively. Key technical choices included using cyclic cosine annealing, specific augmentations like MixUp and frequency masking, and a custom padding-based test-time augmentation strategy that emphasized the start and end of audio samples. The ensemble of six models trained under varying conditions and learning strategies yielded the final public leaderboard score of 0.752.",
+  "extensive_summary": "## Core Strategies\nThe solution revolves around three main pillars: multitask learning (MTL) to handle curated versus noisy labeled data, semi-supervised learning (SSL) to leverage unlabeled noisy data, and model averaging across different audio slicing windows. The authors emphasize that treating curated and noisy data as a single task degrades performance, necessitating a shared encoder with separate fully connected (FC) heads for each data source.\n\n## Data & Preprocessing\nAudio inputs are processed into two modalities: log-mel spectrograms and raw waveforms. For log-mel, 128 mel bands are computed with a 128 Hz sampling rate (347 STFT hop size). Power values are converted to decibels (dB) after all augmentations, followed by per-data mean and standard deviation normalization. Waveform inputs are used directly without spectrogram conversion.\n\n## Model Architectures & Training\nTwo primary architectures are employed: ResNet34 for log-mel inputs and EnvNet-v2 for raw waveforms. Training utilizes Adam for ResNet34 and SGD for EnvNet-v2, both with cyclic cosine annealing learning rate schedules ranging from 1e-3 to 1e-6 (ResNet) and 1e-1 to 1e-6 (EnvNet). Loss functions include sigmoid with binary cross-entropy (BCE) for multi-label classification, and for EnvNet, an alternative setup uses SoftMax with KL-divergence.\n\n## Multitask & Semi-Supervised Learning\nThe MTL module shares an encoder across curated and noisy datasets, with separate FC layers (`FC(1024)-ReLU-DropOut(0.2)-FC(1024)-ReLU-DropOut(0.1)-FC(80)-sigmoid`) learning task-specific features. Loss weights are balanced 1:1. For SSL, traditional online methods like Mean Teacher or MixMatch collapse due to distribution shifts and multi-label constraints. Instead, the authors implement a robust SSL approach: predictions from snapshot ensembles (5-fold CV with cycle snapshots) are sharpened using a temperature-based function (temperature=2 proved optimal) to generate soft pseudo-labels. These are used with an MSE loss, weighted at 20x the supervised loss.\n\n## Ensemble & Post-Processing\nFinal predictions average six distinct models trained with varying slice lengths (512, 1024 for ResNet; 133,300, 200,000 for EnvNet) and learning strategies. Full-length audio inference outperforms slicing-based test-time augmentation (TTA). A novel padding TTA is introduced, applying zero paddings of varying lengths to both sides of audio samples and averaging predictions to emphasize temporal boundaries. The final submission combines all six models with padding TTA, achieving a public LB score of 0.752.",
+  "rank": 4,
+  "competition_flow": "Raw audio is processed into log-mel spectrograms and waveforms, fed into ResNet34 and EnvNet-v2 with multitask and semi-supervised learning strategies, then averaged across six models with padding-based test-time augmentation to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Log-mel: 128 mels, 128 Hz, power-to-dB conversion, per-data mean/std normalization.",
+    "Train-time augmentations: Slicing (2/4/8s for log-mel, 1.51/3.02/4.54s for waveform), MixUp, frequency masking, gain/scaling augmentation, additional slicing (25-100% length with zero padding).",
+    "TTA: Padding augmentation (zero padding both sides, varying lengths, averaging predictions)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34",
+    "EnvNet-v2"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE",
+    "MSE",
+    "KL-divergence"
+  ],
+  "cv_strategy": "5-fold cross-validation with snapshot ensemble cycles",
+  "ensembling": "The final submission averages predictions from six models trained with different architectures, slice lengths, and learning strategies, combined with a padding-based test-time augmentation that emphasizes audio boundaries.",
+  "insights": [
+    "Treating curated and noisy labeled data as a single task degrades model performance, making multitask learning with separate heads necessary.",
+    "Traditional online semi-supervised methods like Mean Teacher or MixMatch collapse on this multi-label task due to distribution shifts.",
+    "Full-length audio inference outperforms slicing-based test-time augmentation because classification-relevant components are concentrated at the beginning of audio samples.",
+    "Padding augmentation during inference effectively emphasizes the start and end temporal boundaries of audio samples."
+  ],
+  "critical_findings": [
+    "Resizing, warping, time masking, and white noise augmentations failed to improve scores, while specific slicing lengths proved optimal.",
+    "Using predictions from all fold models to generate soft pseudo-labels likely introduced indirect label leak, inflating CV scores, though SSL still provided a genuine LB boost.",
+    "Prediction using the full length of audio input scores better than prediction using slicing TTA."
+  ],
+  "what_did_not_work": [
+    "Resizing, warping, time masking and white noise don't work.",
+    "Pseudo label, Mean Teacher and MixMatch all collapsed or failed."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/OsciiArt/Freesound-Audio-Tagging-2019",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Summary of solution code links",
+      "url": "https://www.kaggle.com/osciiart/freesound2019-solution-links?scriptVersionId=16047723"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/freesound-audio-tagging-2019/discussion/96440"
+}

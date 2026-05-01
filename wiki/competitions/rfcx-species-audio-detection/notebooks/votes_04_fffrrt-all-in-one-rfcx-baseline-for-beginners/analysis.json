@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook provides a complete end-to-end baseline for the RFCX bird audio detection competition, demonstrating how to convert raw audio recordings into Mel spectrograms and train a CNN for multi-label classification. It covers data loading, frequency filtering, spectrogram generation, model setup with ResNeSt-50, training with class-weighted BCE loss, and chunk-based inference for test files. The author emphasizes practical adjustments like frequency bounds, normalization, and using validation accuracy over loss for early stopping due to metric misalignment. Readers should learn how to bridge audio data to image-based deep learning pipelines and adapt training loops for ranking-based competition metrics.",
+  "purpose": "baseline",
+  "competition_flow": "Loads true positive audio data, converts it to Mel spectrograms, trains a ResNeSt-50 CNN with a custom classification head using stratified folds, and generates a ranking-based submission by processing test audio in 10-second chunks and taking max predictions across segments.",
+  "data_reading": [
+    "Reads train_tp.csv via csv.reader to extract recording IDs and frequency/time bounds.",
+    "Loads .flac audio files using librosa.load with sr=None to preserve the original 48kHz sampling rate."
+  ],
+  "data_processing": [
+    "Filters audio frequencies based on dataset statistics, slices 10-second windows around target times, and generates Mel spectrograms with adjusted n_fft, hop_length, fmin/fmax, and power=1.5.",
+    "Resizes spectrograms to 224x400, normalizes to 0-1, scales to 0-255, saves as BMP, reloads into memory, and stacks single-channel images into 3-channel RGB tensors for CNN input.",
+    "Test files are split into 10-second chunks and processed identically to training data."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeSt-50 with custom classification head (Linear(2048, 1024) -> ReLU -> Dropout(0.2) -> Linear(1024, 1024) -> ReLU -> Dropout(0.2) -> Linear(1024, 24))"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "librosa",
+    "numpy",
+    "scikit-learn",
+    "resnest",
+    "PIL",
+    "skimage"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss with uniform positive class weights equal to the number of classes (24)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=1234)",
+  "ensembling": "",
+  "insights": [
+    "Adjusting spectrogram generation parameters (frequency bounds, power, resolution) is critical for downstream CNN performance.",
+    "Validation accuracy is a more reliable early stopping metric than validation loss when the loss function is misaligned with a ranking-based competition metric.",
+    "Raw model logits can be used directly for ranking metrics without applying sigmoid activation.",
+    "Pre-trained ResNeSt architectures provide a strong baseline outperforming standard ResNets for audio-to-image tasks."
+  ],
+  "critical_findings": [
+    "Low-frequency audio bands typically contain significant noise that can be filtered out to improve signal quality.",
+    "Kaggle GPU environments are not fully deterministic despite setting random seeds, leading to score variance across runs.",
+    "The competition metric evaluates prediction rankings rather than absolute probability values, changing how outputs should be processed."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/fffrrt/all-in-one-rfcx-baseline-for-beginners",
+  "votes": 354
+}

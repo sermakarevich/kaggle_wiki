@@ -1,0 +1,51 @@
+{
+  "summary": "The authors developed a reinforcement learning solution for the Lux Season 2 competition using a PPO algorithm implemented via RLlib. They designed a structured observation space combining global game state, map features, and an action queue, processed through an 8-layer ResNet backbone. To handle the massive action space, they modeled it as a conditional probability distribution and used a beta distribution for continuous resource quantities. Training employed a three-phase curriculum learning strategy with dense-to-sparse rewards, initialized with Kaggle replays to improve exploration, though the agent ultimately plateaued in ELO score.",
+  "extensive_summary": "## Method & Feature Space\nThe solution leverages the PPO algorithm, implemented via RLlib, to control robots in the Lux environment. The observation space is structured into three components: global information (time phase, total robots/resources, one-hot encoded to dim 32), map features (resources and entities per block, dim 48x48x30), and an action queue (dim 48x48x20x6). Global information is replicated across the grid and merged with map features using a ResNet backbone for efficiency.\n\n## Action Space Modeling\nTo manage the massive action space, the authors restrict robots to one action per turn, treating it as a real-time control problem. They model the action space as a conditional probability distribution sampled in a specific order: action type, direction, resource type, quantity, repeat flag, and quantity multiplier. For continuous resource quantities bounded in [0,1], they replace the typical Gaussian distribution with a beta distribution to avoid truncation issues.\n\n## Training Strategy\nThe environment was rewritten in JAX for speed. Training uses a distributed RL setup with rollout workers and a trainer, employing self-play. To combat poor exploration in pure self-play, they initialize training with intermediate game states scraped from Kaggle replays. Curriculum learning is split into three phases: (1) dense rewards with rule-based factory spawning, (2) dense rewards with neural network factory spawning, and (3) sparse rewards focused solely on lichen accumulation and survival.\n\n## Conclusion & Lessons\nThe agent's ELO score improved steadily but plateaued around 1900. The authors note that debugging RL systems is notoriously difficult due to the interplay of many components and hyperparameters, often resulting in silent performance degradation rather than explicit errors.",
+  "rank": 10,
+  "competition_flow": "The pipeline involved rewriting the Lux environment in JAX, structuring observations into global, map, and queue features, training a PPO agent with a ResNet backbone via RLlib using a three-phase curriculum and replay-initialized self-play, and submitting the resulting policy.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "Global information (step, cycle, hour, total robots/resources) with one-hot encoding (dim 32)",
+    "Map features (lichen, ice, ore, rubble, unit, factory per block) (dim 48x48x30)",
+    "Action queue representation (dim 48x48x20x6)",
+    "Replication of encoded global information across each grid cell"
+  ],
+  "models": [
+    "PPO",
+    "ResNet (8-layer-deep, 64-neuron-wide)"
+  ],
+  "frameworks_used": [
+    "JAX",
+    "RLlib"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Restricting actions to one per turn and allowing repetition simplifies the action space and conserves power.",
+    "Using a beta distribution for continuous resource quantities is more appropriate than a Gaussian because it naturally bounds values to [0,1].",
+    "Initializing self-play with intermediate states from Kaggle replays enables exploration of game states that pure self-play cannot reach.",
+    "Transitioning from dense to sparse rewards in later curriculum phases forces the agent to optimize for the ultimate objective rather than short-term gains."
+  ],
+  "critical_findings": [
+    "Pure self-play failed to explore new game states during training, necessitating the use of external Kaggle replay data for initialization.",
+    "RL system complexity often causes silent performance degradation from hyperparameter or component errors, making debugging extremely difficult without explicit exceptions."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/RoboEden/lux2-deimos",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Emergent collective intelligence from massive-agent cooperation and competition",
+      "url": "https://arxiv.org/pdf/2301.01609.pdf",
+      "arxiv_id": "2301.01609"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-season-2/discussion/411725"
+}

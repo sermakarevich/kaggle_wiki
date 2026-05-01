@@ -1,0 +1,85 @@
+{
+  "summary": "The author developed a multilingual entity resolution solution by preprocessing raw names and addresses into language-specific embeddings, then generating candidate pairs using distance and similarity metrics. A LightGBM binary classifier was trained on these features to predict matches, followed by a graph-based post-processing step using Union Find and shortest-path filtering to refine predictions. A key insight driving the high score was abandoning early stopping in favor of training the final model on all data for 2000 iterations, alongside a novel \"Word Tour\" technique that transforms high-dimensional embeddings into a single dimension via the traveling salesman problem for better GBDT interpretability.",
+  "extensive_summary": "## Preprocessing & Embedding Generation\nThe pipeline begins with multilingual text normalization for names and addresses, applying three strategies: raw text, language-specific lowercase/symbol removal with digitization, and conversion to `[0-9a-z &]` via unidecode. Missing address values were imputed by linking to the three nearest neighborhoods. City and state fields were mapped to the top 2000 frequent place names from the cities1000 dataset. Text was tokenized into 32,000 subwords using SentencePiece, followed by unsupervised pre-training of embeddings via word2vec skip-gram, category prediction, and SimCSE. High-quality negative sampling was achieved through random walks on a graph weighted by the negative logarithm of Haversine distance. Missing categories were filled using the trained category prediction model.\n\n## Clustering & Dimensionality Reduction\nEmbeddings were clustered into ~2,000 groups using spherical KMeans++ (both Euclidean and Haversine variants). To make these clusters interpretable for gradient boosting, the author applied a technique called \"Word Tour,\" which solves the traveling salesman problem on cluster centroids to order them into a single continuous dimension based on name/address similarity, occurrence frequency, and geographic Haversine distances.\n\n## Feature Engineering & Candidate Generation\nFeatures included log-transformed Haversine distance, sequence matching metrics (SequenceMatcher, Levenshtein, Jaro-Winkler), binary TF-IDF BoW/BoC similarities (1-2 gram), ROUGE-N/L precision/recall/F1 scores, cosine similarity, and the 1D TSP-transformed distances. City/state and category features used count encoding combined with TSP indices. Candidate pairs were generated using Haversine k-NN, multiple regression on distance/similarity, and ROUGE-based precision/recall metrics.\n\n## Modeling & Post-Processing\nA LightGBM binary classifier was trained with specific hyperparameters (e.g., `max_bin_by_feature` tuned for TSP/kmeans columns, `num_leaves: 4095`, `learning_rate: 0.1`). The final model was trained on all data for 2,000 iterations without early stopping, which proved critical for performance. Post-processing constructed a graph of predicted edges, partitioned it using Union Find Tree, and filtered pairs by computing unweighted shortest paths, retaining only those within a distance of 2.",
+  "rank": 7,
+  "competition_flow": "Raw multilingual names and addresses are normalized and embedded, candidate pairs are generated via distance and similarity metrics, a LightGBM binary classifier scores the pairs, and Union Find graph partitioning with shortest-path filtering refines the final matches.",
+  "data_reading": [],
+  "data_processing": [
+    "Multilingual text normalization (raw, lowercase/symbol removal, unidecode)",
+    "Top-2000 city/state mapping to categories",
+    "SentencePiece subword tokenization (32k subwords)",
+    "Unsupervised embedding pre-training (word2vec skip-gram, category prediction, SimCSE)",
+    "Haversine-based random walk negative sampling",
+    "Missing category imputation via prediction",
+    "Spherical KMeans++ clustering (Euclidean & Haversine)",
+    "TSP-based 1D transformation (\"Word Tour\")"
+  ],
+  "features_engineering": [
+    "Log-transformed Haversine distance",
+    "SequenceMatcher, Levenshtein, Jaro-Winkler",
+    "Binary TF-IDF BoW/BoC (1-2 gram)",
+    "ROUGE-N/L precision/recall/F1",
+    "Cosine similarity",
+    "TSP 1D distance",
+    "Count encoding + TSP index for city/state/categories",
+    "Phone/URL match flag after normalization"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "tensorflow",
+    "tensorflow-text",
+    "sudachi",
+    "pykakasi",
+    "pythainlp",
+    "unidecode",
+    "sentencepiece"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold validation; final model trained on all data for 2000 iterations without early stopping.",
+  "ensembling": "",
+  "insights": [
+    "The \"Word Tour\" technique effectively transforms high-dimensional embeddings into a single dimension via the traveling salesman problem, making them highly interpretable for GBDT models.",
+    "Negative sampling strategy is critical for embedding quality; using random walks on a Haversine distance graph yields superior pre-training results.",
+    "Training the final model on all data for 2000 iterations without early stopping significantly boosted the validation score."
+  ],
+  "critical_findings": [
+    "Replacing an early-stopped fold (500 iterations) with a full 2000-iteration model on all data caused a major score jump from 0.933 to 0.951.",
+    "Using Haversine distance-based random walks for negative sampling in SimCSE/word2vec training yielded high-quality embeddings that directly improved downstream performance."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/WorksApplications/Sudachi",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/miurahr/pykakasi",
+      "role": "library"
+    },
+    {
+      "url": "https://www.kaggle.com/code/nadare/7th-place-solution-inference",
+      "role": "solution"
+    },
+    {
+      "url": "https://www.kaggle.com/code/nadare/word-tour-experiment/notebook",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "SimCSE",
+      "url": "https://arxiv.org/abs/2104.08821",
+      "arxiv_id": "2104.08821"
+    },
+    {
+      "title": "Word Tour",
+      "url": "https://arxiv.org/abs/2205.01954",
+      "arxiv_id": "2205.01954"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/335800"
+}

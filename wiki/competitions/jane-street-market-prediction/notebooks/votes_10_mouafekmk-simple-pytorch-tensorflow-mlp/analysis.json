@@ -1,0 +1,53 @@
+{
+  "summary": "The notebook demonstrates a hybrid inference pipeline that combines PyTorch and TensorFlow MLPs for a tabular market prediction task. It focuses on empirically tuning dropout rates and blending cross-framework predictions to mitigate overfitting and improve generalization. Readers should learn how to structure a multi-framework ensemble, handle missing values in streaming tabular data, and engineer simple cross-features to boost signal. The author emphasizes that dropout primarily reduces variance rather than bias, and shares practical insights on threshold sensitivity and weight averaging.",
+  "purpose": "baseline",
+  "competition_flow": "Loads pre-trained PyTorch and TensorFlow MLP weights, processes test data with NaN imputation and cross-feature engineering, generates and blends predictions from both models, applies a threshold, and submits actions via the Jane Street API.",
+  "data_reading": [
+    "Loads precomputed feature means from a `.npy` file using `np.load`.",
+    "Model weights are loaded via `torch.load` (`.pth`) and `clf.load_weights` (`.h5`); raw CSV data is not loaded as the notebook relies on pre-saved weights and the competition API."
+  ],
+  "data_processing": [
+    "Imputes missing values by replacing NaNs with zero and adding a mask multiplied by precomputed feature means (`np.nan_to_num(x_tt) + np.isnan(x_tt) * f_mean`).",
+    "Applies BatchNormalization in both frameworks.",
+    "Uses `janestreet` API for iterative test data streaming."
+  ],
+  "features_engineering": [
+    "Adds two hand-crafted features: `cross_41_42_43` (sum of features 41, 42, 43) and `cross_1_2` (ratio of feature 1 to feature 2 plus epsilon).",
+    "Uses 130 base features (`feature_0` to `feature_129`)."
+  ],
+  "models": [
+    "PyTorch custom MLP with BatchNorm, Dropout, LeakyReLU, and skip connections.",
+    "TensorFlow Keras MLP with BatchNorm, Dropout, Swish activation, and Dense layers."
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "tensorflow",
+    "keras",
+    "tensorflow_addons",
+    "numpy",
+    "pandas",
+    "janestreet"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy (with label smoothing)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averages PyTorch predictions across 5 folds, blends them with TensorFlow predictions using a weighted average (0.44 for PyTorch, 0.56 for TensorFlow), and applies a threshold of 0.503 to binarize the final action.",
+  "insights": [
+    "Dropout is effective for reducing variance/overfitting but should not be used to reduce bias.",
+    "Optimal dropout rates differ between frameworks and require empirical tuning.",
+    "Blending predictions from different frameworks can improve robustness.",
+    "Handling NaNs with feature means and a mask preserves signal better than simple zero-filling."
+  ],
+  "critical_findings": [
+    "The model may be overfitting, as noted by the author.",
+    "Changing the inference threshold slightly (e.g., 0.503 vs 0.5) had minimal impact on the score.",
+    "Removing the NaN imputation logic caused the score to drop, indicating its importance."
+  ],
+  "what_did_not_work": [
+    "Changing the number of training epochs or initial dropout rates did not improve the baseline score.",
+    "Using a simple `if` statement for thresholding during inference yielded no score change."
+  ],
+  "source_url": "https://www.kaggle.com/code/mouafekmk/simple-pytorch-tensorflow-mlp",
+  "votes": 561
+}

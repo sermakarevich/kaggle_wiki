@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook demonstrates a baseline XGBoost pipeline for predicting NCAA men's basketball tournament game outcomes. It focuses on constructing team-level features from regular season box scores, historical win/loss GLM coefficients for team quality, and external ranking systems. The author emphasizes data duplication for symmetric team perspectives, careful feature selection based on statistical insignificance, and post-processing raw model outputs with splines and seed-based overrides to improve probability calibration and logloss. Readers should learn how to transform raw game logs into predictive team features, calibrate gradient boosting outputs, and apply domain-specific rules for high-confidence matchups.",
+  "purpose": "baseline",
+  "competition_flow": "Loads regular season and tournament game logs, seeds, and external rankings; aggregates team statistics and GLM-derived quality scores; trains an XGBoost model with a custom Cauchy loss using repeated 5-fold CV; calibrates predictions with splines and seed overrides; outputs a probability submission.",
+  "data_reading": [
+    "Reads multiple CSV files from Kaggle input directories using pd.read_csv, including MNCAATourneyDetailedResults.csv, MRegularSeasonDetailedResults.csv, MNCAATourneySeeds.csv, kenpom_2023.csv, and MMasseyOrdinals_thru_Season2023_Day128.csv."
+  ],
+  "data_processing": [
+    "Duplicates each game row to view it from both winner and loser perspectives; swaps home/away location labels and converts to integers (-1, 0, 1); calculates point differential; drops score columns unavailable in the test set; merges aggregated regular season stats, team quality scores, seed numbers, and external ranking systems; fills missing quality scores with a constant (0.2)."
+  ],
+  "features_engineering": [
+    "Aggregates regular season box score stats (FGM, FGA, 3PM, OR, DR, Ast, TO, Stl, Blk, PF) by season and team using mean; computes derived efficiency metrics (EFFG, EFFG3, DARE, TOQUETOQUE); constructs opponent features by merging stats for both teams; derives team quality via GLM Binomial coefficients normalized and exponentiated; extracts seed numbers and calculates seed differences; merges ordinal ranks from multiple ranking systems (POM, COL, DOL, MOR, RTH, WOL, ATP, EMK, DWH, AP) and computes rank differences; drops features deemed insignificant (own efficiency, opponent steals/assists/scores)."
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "scikit-learn",
+    "statsmodels",
+    "scipy",
+    "eli5",
+    "pandas",
+    "numpy",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "Custom Cauchy loss (returns gradient and hessian)",
+    "MAE (eval_metric)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=i) repeated 4 times, with early_stopping_rounds=25",
+  "ensembling": "Averages predictions across 4 repeated CV folds, applies per-fold UnivariateSpline calibration to map raw scores to probabilities, clips probabilities to [0.025, 0.975], and overrides predictions for specific seed matchups with deterministic values.",
+  "insights": [
+    "Duplicating games from both perspectives ensures symmetric feature learning.",
+    "GLM-derived team quality captures historical strength more effectively than raw box scores.",
+    "Opponent efficiency metrics are more predictive than a team's own efficiency.",
+    "Spline calibration on out-of-fold predictions significantly improves probability calibration and logloss.",
+    "Hardcoding probabilities for extreme seed matchups (like 1 vs 16) leverages domain knowledge to reduce logloss."
+  ],
+  "critical_findings": [
+    "Opponent efficiency and opponent steals/assists/scores were found to be statistically insignificant and dropped.",
+    "The team quality measure was modified from the referenced YouTube tutorial and may not match exactly.",
+    "Some competitors modify the last two weeks of stats for injuries, but the author leaves this out to avoid overfitting or copying crowd submissions."
+  ],
+  "what_did_not_work": [
+    "A permutation importance experiment using RandomForest was run but explicitly discarded as 'didn't like'.",
+    "Including own efficiency and opponent rebounds/efficiency was found to be detrimental and subsequently dropped."
+  ],
+  "source_url": "https://www.kaggle.com/code/verracodeguacas/xgboost-men-2023",
+  "votes": 52
+}

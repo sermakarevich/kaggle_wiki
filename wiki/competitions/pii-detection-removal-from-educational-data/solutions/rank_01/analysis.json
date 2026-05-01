@@ -1,0 +1,72 @@
+{
+  "summary": "The authors achieved 1st place by training an ensemble of diverse DeBERTa-based models on a PII detection task, heavily leveraging LLM-generated synthetic external data to augment the official dataset. Key technical drivers included architectural diversification (multi-sample dropout, BiLSTM layers), knowledge distillation between models trained on disparate data splits, and a highly engineered postprocessing pipeline that corrected label inconsistencies and applied regex fallbacks. They optimized ensemble weights and voting thresholds via Optuna on out-of-fold predictions, and carefully curated postprocessing rules based on error analysis to bridge the gap between cross-validation and leaderboard scores.",
+  "extensive_summary": "## Data Strategy\nThe solution relied on the official competition data augmented with substantial external synthetic datasets. The authors incorporated Mistral-generated essays, Mixtral8x7B-generated essays, and a custom 2k-sample dataset they generated themselves. During training, they applied a simple augmentation strategy of swapping first and last names for select essays to improve robustness.\n\n## Modeling & Training\nAll experiments were trained on 4 folds (partitioned by `document % 4`) followed by 1-2 full-fit runs. Models processed sequences with a maximum length of 1600-2048 over 3-4 epochs using a learning rate of 1e-5 and an `o_weight` of 0.05 across 13 PII labels. To maximize ensemble diversity, the authors experimented with several DeBERTa variations:\n- **Multi-Sample Dropout Custom Model**: Stabilized training curves and reduced loss spikes compared to standard implementations.\n- **BiLSTM layer Custom Model**: Added a BiLSTM layer before the classifier to improve training smoothness and LB/CV correlation. NaN loss issues were resolved by initializing the layer and disabling safetensors (`save_safetensors=False`).\n- **Knowledge Distillation**: A custom `Trainer` subclass was implemented to distill knowledge from teacher models trained on disparate datasets into student models. The loss combined CrossEntropyLoss and KLDivLoss with a temperature of 3 and alpha of 0.5, yielding a 0.005-0.01 improvement on both CV and LB.\n\n## Postprocessing & Ensembling\nPostprocessing was identified as the primary driver for closing the CV-LB gap. The pipeline applied label-specific thresholds, filtered malformed predictions (e.g., non-title-cased `NAME_STUDENT`, `PHONE_NUM` with 9+ digits converted to `ID_NUM`), propagated `NAME_STUDENT` labels across all matching tokens in a document, repaired missing newline tokens in `STREET_ADDRESS`, fixed consecutive `B-USERNAME` patterns, and applied length/format filters for `ID_NUM`, `URL_PERSONAL`, and `EMAIL`. Final spans were repaired and regex predictions were appended as a fallback.\n\nThe final submission used a weighted voting ensemble of 10 models across 7 groups. Group weights and voting thresholds were tuned via Optuna on OOF predictions. Three submissions were generated, with two utilizing the full postprocessing pipeline and one using conservative postprocessing to mitigate overfitting risks.",
+  "rank": 1,
+  "competition_flow": "Raw educational text data was augmented with LLM-generated synthetic essays, tokenized to a max length of 1600-2048, and fed into an ensemble of diverse DeBERTa variants trained with knowledge distillation and custom losses; predictions were refined through a multi-step rule-based postprocessing pipeline and optimized via Optuna before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "External data augmentation using Mistral-generated essays, Mixtral8x7B-generated essays, and a custom 2k-sample dataset",
+    "Train-time augmentation: swapping first and last names for select essays",
+    "Sequence tokenization with max length between 1600-2048",
+    "Multi-step rule-based postprocessing: label-specific thresholds, format/length filtering, token propagation, span repair, and regex fallbacks"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa",
+    "Multi-Sample Dropout Custom Model",
+    "BiLSTM layer Custom Model"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "pytorch",
+    "optuna"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss",
+    "KLDivLoss",
+    "Custom weighted distillation loss (alpha=0.5, temperature=3)"
+  ],
+  "cv_strategy": "4 folds based on document % 4, followed by 1-2 full-fit runs; ensemble weights and voting thresholds tuned via Optuna on out-of-fold predictions.",
+  "ensembling": "A weighted voting ensemble of 10 models across 7 groups was constructed, with group weights and voting thresholds optimized via Optuna on OOF predictions, followed by a multi-step rule-based postprocessing pipeline and regex fallbacks to correct label inconsistencies and format violations.",
+  "insights": [
+    "Using different thresholds for each PII label significantly improved performance over a uniform threshold.",
+    "Knowledge distillation between models trained on disparate datasets effectively improved both CV and LB scores.",
+    "Propagating NAME_STUDENT predictions across all matching tokens within a single document reduced false negatives.",
+    "Diversifying the ensemble through architectural variations and training on different data splits was crucial for robustness."
+  ],
+  "critical_findings": [
+    "Initializing the BiLSTM layer and disabling safetensors resolved NaN loss issues during training.",
+    "Converting PHONE_NUM predictions with 9 or more digits to ID_NUM corrected systematic misclassifications.",
+    "Removing non-title-cased NAME_STUDENT predictions or those containing digits/underscores eliminated a major source of false positives.",
+    "The gap between CV and LB scores was primarily bridged by meticulous postprocessing rather than model architecture changes alone."
+  ],
+  "what_did_not_work": [
+    "MLM pretraining",
+    "Freezing layers",
+    "Trying to repair I-URL_PERSONAL predictions",
+    "CausalLM inference (too slow)",
+    "Training/Inference with Stride",
+    "Longformer/LLM models",
+    "Label specific model (training only on one PII label while masking others)",
+    "Augmenting the dataset with rare/multinational names",
+    "Pseudo-labelling the test data"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/bogoconic1/pii-detection-1st-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference code",
+      "url": "https://www.kaggle.com/code/yeoyunsianggeremie/pii-1st-place-solution"
+    },
+    {
+      "description": "Notebook for generating AI essays",
+      "url": "https://www.kaggle.com/code/minhsienweng/create-ai-generated-essays-using-llm"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/discussion/497374"
+}

@@ -1,0 +1,43 @@
+{
+  "summary": "This notebook provides a complete training and inference pipeline for a semantic segmentation task aimed at detecting contrails in satellite imagery. It demonstrates how to structure a PyTorch Lightning module, configure hyperparameters via YAML, and leverage mixed-precision training for better GPU utilization. The author emphasizes practical workflow tips, such as using CSVLogger for offline tracking and concatenating train/valid sets before folding to maintain distribution consistency. Readers should learn how to efficiently set up a robust segmentation baseline with multi-fold validation, dynamic image sizing, and a clean multi-model averaging strategy for submission generation.",
+  "purpose": "training",
+  "competition_flow": "Loads satellite image metadata and .npy files, splits data into 4 folds, trains a UNet segmentation model using PyTorch Lightning with mixed precision and cosine LR scheduling, and averages predictions across folds to generate an RLE-encoded submission.",
+  "data_reading": [
+    "Reads train_df.csv and valid_df.csv to construct paths to .npy files containing image bands.",
+    "During training, loads .npy arrays, extracts the first three channels as RGB, and converts them to PyTorch tensors.",
+    "During inference, reads test .npy files, computes false-color composites from specific bands (band_11, band_14, band_15), normalizes them using predefined bounds, and stacks them into 3-channel images."
+  ],
+  "data_processing": [
+    "Resizes images to a configurable size (default 384 in config, 256 in dataset code).",
+    "Applies ImageNet normalization ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)).",
+    "Handles dynamic image sizing by interpolating model predictions back to 256x256 during training/validation steps."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Unet with timm-resnest26d encoder"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "pytorch_lightning",
+    "segmentation_models_pytorch",
+    "transformers",
+    "sklearn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "DiceLoss(mode=\"binary\", smooth=1.0)"
+  ],
+  "cv_strategy": "KFold(n_splits=4, shuffle=True, random_state=42) on concatenated train/valid DataFrames",
+  "ensembling": "Averages predicted segmentation masks across all 4 trained folds, applies a 0.5 threshold, and converts the result to RLE format for submission.",
+  "insights": [
+    "Mixed precision training significantly improves GPU memory efficiency and speed on T4 GPUs, though it may slow down on P100s.",
+    "Using CSVLogger is a practical workaround for offline training environments when internet access is unavailable.",
+    "Concatenating train and valid DataFrames before splitting into folds ensures consistent data distribution across all folds.",
+    "Interpolating model predictions to 256x256 during training/validation handles dynamic image sizes while maintaining compatibility with the original dataset resolution."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/egortrushin/gr-icrgw-training-with-4-folds",
+  "votes": 425
+}

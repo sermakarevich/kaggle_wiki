@@ -1,0 +1,56 @@
+{
+  "summary": "The authors secured 2nd place by fine-tuning Gemma-2-9B, Gemma-2-27B, and ArmoRM-Llama3-8B in a three-stage pipeline that combined initial training, pseudo-labeling on external data, and final fine-tuning. Key technical drivers included full-parameter training with BF16 and Kahan summation, a custom re-initialized classification head, and augmentation strategies like full response swapping and multi-format input formatting. Training efficiency was maximized through padding-free sequence concatenation, flash-attn for logit softcapping, and custom Triton operators for inference. The final submission relied on a tuned 2:1 ensemble ratio and strategic input swapping for the ArmoRM model.",
+  "extensive_summary": "## Training Pipeline & Model Selection\nThe solution employs a three-stage fine-tuning process. Stage 1 involves full-parameter training of `google/gemma-2-9b-it`, `google/gemma-2-27b-it`, and `RLHFlow/ArmoRM-Llama3-8B-v0.1` using a custom classification head. The head is re-initialized after model initialization to prevent early high loss. Training leverages BF16 precision and an optimizer with Kahan summation support, enabling 7B models to run on a single A100 80G and 9B models on two. For the 27B model, increasing the batch size to 80 and disabling gradient clipping were necessary to stabilize training.\n\n## Augmentation & Data Strategy\nInput formatting follows instructions from arXiv:2306.05685, primarily using the PAB format for token efficiency, though PAPB was tested. A key augmentation technique is \"full swap,\" where both the original sample and its response-swapped counterpart are processed with gradient accumulation to prevent overfitting, yielding a stable 0.003 improvement. Multi-format augmentation (PAB and PAPB) adds a marginal 0.001 gain. Stage 2 introduces pseudo-labeling on 240k external samples (110k from lmsys-1m, 130k from other datasets) to fine-tune the 9B and ArmoRM models. Window attention is disabled for the 9B model due to sm75 compatibility concerns with efficient attention implementations.\n\n## Optimization & Inference\nTraining speed is accelerated using `flash-attn==2.6.2` for `logit_softcapping` and a custom collator that concatenates sequences and passes `cu_seqlens` to eliminate padding overhead. `transformer_engine` provides `RMSNorm` and `FusedRoPEFunc`. Inference runs on T4x2 in fp16, utilizing custom Triton operators (`context_attention_fwd`, `rms_norm`, `fused_rotary_emb`, `gelu_and_mul_fwd`, `silu_and_mul_fwd`) for sm75 compatibility, alongside `xformers` for Llama3. The entire pipeline remains padding-free.\n\n## Final Submission\nStage 3 fine-tunes the models on 55k+21k data. The final submission uses an ensemble of the 9B and ArmoRM models, with the ArmoRM input AB-swapped and the ensemble ratio adjusted to 2:1, achieving a log loss of 0.868 on the old LB.",
+  "rank": 2,
+  "competition_flow": "Raw data is deduplicated and augmented with full swaps and multi-format inputs, then passed through a three-stage fine-tuning pipeline (initial training, pseudo-labeling on external data, final fine-tuning) before being ensembled and submitted with tuned ratios and input swapping.",
+  "data_reading": [],
+  "data_processing": [
+    "Deduplication of 33k dataset to 21k, addition of 21k external data, input formatting using PAB/PAPB instructions, full swap augmentation (original + swapped responses with gradient accumulation), multi-format augmentation, max sequence length capped at 4340, window attention disabled for sm75 compatibility."
+  ],
+  "features_engineering": [],
+  "models": [
+    "google/gemma-2-9b-it",
+    "google/gemma-2-27b-it",
+    "RLHFlow/ArmoRM-Llama3-8B-v0.1"
+  ],
+  "frameworks_used": [
+    "flash-attn",
+    "transformer_engine",
+    "xformers",
+    "triton",
+    "huggingface transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "StratifiedGroupKFold based on prompt, reserving 20% as a validation set.",
+  "ensembling": "Average ensemble of Gemma-2-9B and ArmoRM-Llama3-8B, later adjusted to a 2:1 ratio, with ArmoRM inputs AB-swapped at submission time.",
+  "insights": [
+    "Full swap augmentation with gradient accumulation provides stable improvements over random swapping.",
+    "Multi-format input augmentation yields small but consistent validation gains.",
+    "Efficient attention implementations on sm75 may not support window attention, making it safer to disable.",
+    "Padding-free training via custom collators and cu_seqlens avoids wasted computation on pad tokens."
+  ],
+  "critical_findings": [
+    "Using XXXForSequenceClassification initialization causes high loss early on, requiring head re-initialization after model initialization.",
+    "Training 7B models on a single A100 80G is feasible with BF16 and Kahan summation, but 9B requires two A100s.",
+    "TTA was mistakenly omitted during pseudo-label generation, which the author explicitly notes as an error."
+  ],
+  "what_did_not_work": [
+    "Initial attempts to train gemma-2-27b failed until batch size was increased to 80 and gradient clipping was disabled.",
+    "TTA was not applied when generating pseudo labels, which the author explicitly calls out as a mistake."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tascj/kaggle-lmsys-chatbot-arena",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "2306.05685",
+      "url": "https://arxiv.org/abs/2306.05685",
+      "arxiv_id": "2306.05685"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/527685"
+}

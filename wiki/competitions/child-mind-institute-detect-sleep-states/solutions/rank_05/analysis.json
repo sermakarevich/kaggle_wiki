@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 5th place by framing sleep state detection as a two-stage step correction and scoring pipeline. They first generated candidate sleep/wake steps using heuristic rules based on accelerometer patterns and fake data detection, then refined these candidates with a LightGBM regression model to correct label generation bias. A separate LightGBM classifier scored the corrected steps, which were finally filtered and normalized through deterministic post-processing rules to produce the submission.",
+  "extensive_summary": "## Candidate Generation & Data Cleaning\nThe pipeline begins with heuristic rules to generate candidate sleep/wake steps from accelerometer time-series data. Key rules target regions where `|diff(anglez)| < 5` and extend candidates across inactive regions based on the physiological assumption that watch removal only occurs while awake. Suspicious fake data regions are detected using 5-minute mean and standard deviation thresholds on `anglez`, alongside GGIR heuristic rules, and removed. Candidates are shifted by \u00b1720 when no other candidates exist within a 1440-unit range. Data cleaning involves manually removing series with erroneous labels and zero-weighting data points in long unlabeled tails or those with unexpected `anglez` distributions relative to their targets.\n\n## Step Correction Model\nTo refine candidate quality, a LightGBM regression model predicts the gap between the nearest target step and the candidate step. The target is weighted by `threshold_class_width^(-6)` to focus on points nearing the target, and points with `|target| >= 360` are zero-weighted. The author notes this stage primarily corrects label generation bias rather than improving raw step quality, with the largest gain coming from an implicit ~-11 step shift not captured in feature importance. Validation uses an inner 5-fold group-k-fold by `series_id` to prevent leakage.\n\n## Scoring Model & Post-Processing\nA separate LightGBM classifier with a cross-entropy objective scores the corrected steps. Targets are derived from out-of-fold predictions of the correction stage, with negative samples down-weighted based on their distance from the target. The pipeline splits onset and wakeup candidates into distinct model sets. Final submissions undergo deterministic post-processing: aligning steps to multiples of 12, filtering dense candidate pairs using an exponential score transformation (`exp_score = np.exp(np.arctanh(2*score-1))`), and normalizing daily score sums to 1. This yields a private leaderboard score of 0.844.\n\n## Feature Engineering\nThe feature set comprises 2040 engineered columns. Core features include window-based statistics (mean, quantiles, max, min) applied to transformed `anglez` and `enmo` columns across 12 window sizes (1min to 12h) and multiple directional operations. Time-based features like `minute%15`, `hour`, and `second_in_day` are heavily utilized. Additional features capture day-level aggregations of `fake_mark` and `sleep_mark`, step gaps to mean event times, and feature value gaps for high-importance columns.",
+  "rank": 5,
+  "competition_flow": "Raw accelerometer time-series data is cleaned and augmented with heuristic rules to generate candidate sleep/wake steps, which are then refined via a LightGBM regression model, scored by a LightGBM classifier, and finally filtered and normalized through deterministic post-processing rules to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Manual inspection to remove series with wrong labels",
+    "Zero-weighting data points in long unlabeled tails or with unexpected anglez distributions",
+    "Detecting fake regions using 5-minute mean/std thresholds on anglez and GGIR heuristic rules",
+    "Shifting candidates by \u00b1720 when no candidates exist in a 1440 range",
+    "Daily score normalization to sum to 1"
+  ],
+  "features_engineering": [
+    "2040 total features including window-based statistics (mean, quantiles, max, min) on transformed anglez and enmo columns across 12 window sizes (1min to 12h) and directional operations",
+    "Time features (weekday, hour, second, minute, second_in_day, step/max_step, minute%15)",
+    "Day-level aggregated fake_mark and sleep_mark",
+    "Step gaps to mean event time and nearby candidates",
+    "Feature value gaps for high-importance columns"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "LightGBM"
+  ],
+  "loss_functions": [
+    "L1 regression",
+    "cross-entropy"
+  ],
+  "cv_strategy": "5-fold group-k-fold by series_id",
+  "ensembling": "The solution trains separate LightGBM models for onset and wakeup candidates (2 \u00d7 5 models total) and relies on deterministic post-processing rules\u2014step alignment, exponential gap filtering, and daily score normalization\u2014rather than traditional model averaging.",
+  "insights": [
+    "Focusing weight on data points nearing the target using threshold_class_width^(-6) significantly improves step correction performance.",
+    "The step correction model primarily fixes label generation bias rather than genuinely improving step quality, as evidenced by feature importance and a ~-11 shift.",
+    "Post-processing gap filtering only works effectively when the model's preference for candidates is clearly biased."
+  ],
+  "critical_findings": [
+    "The most significant gain in the step correction stage came from a simple step shift of approximately -11, which was not reflected in the feature importance list.",
+    "minute%15 emerged as one of the most important features, suggesting a strong periodic bias in the label generation process."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread referenced for minute%15 feature insight",
+      "url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/444374"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/discussion/459766"
+}

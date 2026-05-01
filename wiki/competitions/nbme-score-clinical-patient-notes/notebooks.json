@@ -1,0 +1,109 @@
+{
+  "overall_summary": "The top-voted notebooks collectively cover exploratory data analysis, training baselines, and inference pipelines for clinical note span extraction. They heavily rely on transformer architectures like DeBERTa (base, large, v3) and RoBERTa, emphasizing rigorous data cleaning, dynamic sequence length calculation, and precise token-to-character offset mapping. The community also explores advanced techniques such as differential learning rates, pseudo-labeling, and multi-model ensembling to optimize span detection metrics.",
+  "common_purposes": [
+    "inference",
+    "training",
+    "baseline",
+    "ensemble",
+    "eda"
+  ],
+  "competition_flows": [
+    "Loading and merging tabular features with patient notes",
+    "Performing statistical and visual exploratory data analysis",
+    "Manually correcting annotation errors and fixing dataset typos",
+    "Tokenizing text pairs with dynamic or fixed maximum lengths",
+    "Training models with GroupKFold or StratifiedKFold cross-validation",
+    "Running batch inference across multiple pre-trained model folds",
+    "Converting token-level outputs to character-level probabilities/spans via offset mapping",
+    "Averaging predictions across folds and applying threshold tuning",
+    "Generating span-based submission CSVs or pseudo-labeled training data"
+  ],
+  "data_reading": [
+    "Loading CSV datasets (train, test, features, patient_notes, sample_submission) via pandas",
+    "Parsing stringified list representations in location/annotation columns using ast.literal_eval or eval",
+    "Merging DataFrames on feature_num, case_num, and pn_num keys",
+    "Loading pre-trained model configurations and weights via torch.load and AutoConfig"
+  ],
+  "data_processing": [
+    "Merging tabular features and patient notes",
+    "Manually correcting misaligned span annotations and fixing dataset typos",
+    "Dynamically calculating maximum sequence length based on tokenizer output",
+    "Tokenizing text pairs with padding/truncation",
+    "Converting span coordinates to character-level binary labels/probabilities",
+    "Masking ignore indices/non-target positions during loss computation",
+    "Applying custom text normalization (replacing hyphens/newlines with spaces)",
+    "Caching precomputed token IDs and offset mappings for unique texts",
+    "Manually patching Kaggle environment to install fast tokenizer files",
+    "Thresholding predictions and grouping consecutive indices into spans",
+    "Filtering pseudo-data by specific folds",
+    "Sorting sequences by length to reduce padding overhead"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa-base",
+    "DeBERTa-v3-large",
+    "DeBERTa-v1-large",
+    "DeBERTa-v1-base",
+    "DeBERTa-v3-base",
+    "RoBERTa-large"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "Hugging Face Transformers",
+    "tokenizers",
+    "scikit-learn",
+    "pandas",
+    "NumPy",
+    "spaCy",
+    "wordcloud",
+    "Plotly",
+    "Matplotlib",
+    "Seaborn",
+    "SciPy",
+    "Weights & Biases",
+    "datasets",
+    "itertools"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategies": [
+    "GroupKFold(n_splits=5) grouped by pn_num",
+    "StratifiedKFold(n_splits=5) grouped by case_num",
+    "5-fold cross-validation with OOF threshold tuning"
+  ],
+  "ensembling": [
+    "Averaging character-level predictions across five model folds",
+    "Weighted linear combination of heterogeneous model probability maps",
+    "Averaging predictions across stratified folds for pseudo-labeling"
+  ],
+  "insights": [
+    "Dynamically calculating max_len based on actual tokenizer output lengths prevents unnecessary truncation and preserves context.",
+    "Using differential learning rates allows the transformer encoder and the classification head to optimize at different speeds.",
+    "Masking ignore indices in the loss function ensures that padding and non-target tokens do not contribute to gradient updates.",
+    "GroupKFold grouped by patient note ID effectively prevents data leakage between training and validation folds.",
+    "Span extraction is handled by thresholding character-level probabilities and mapping them back to text spans using tokenizer offset mappings.",
+    "RoBERTa's token offset mapping excludes spaces, requiring manual post-processing to align predictions with the original text.",
+    "Heterogeneous model ensembling (different architectures/sizes) can improve leaderboard performance without additional training.",
+    "Manually copying fast tokenizer files is necessary to use DeBERTa-v2/v3 fast tokenizers in Kaggle environments.",
+    "Nearly 36 percent of the 12,234 annotations in the training set are empty, indicating significant label sparsity or noise.",
+    "Filtering out zero-length annotations and applying a strict threshold reduces noise in pseudo-labeled training data."
+  ],
+  "critical_findings": [
+    "The author explicitly corrects over 40 rows of misaligned or incorrect span annotations in the training data.",
+    "A known typo in the features dataset is manually patched before training.",
+    "RoBERTa's offset mapping does not include spaces, which can hurt performance if not manually corrected during post-processing.",
+    "The location column contains stringified lists of character spans that must be parsed to extract start and end indices for NER tasks.",
+    "Clinical cases have highly imbalanced sample sizes, which may require case-aware sampling or weighting during model training.",
+    "Character spans must be carefully mapped to token offsets using the tokenizer's offset mapping, as token boundaries rarely align perfectly with character boundaries."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "1030 (NBME / Deberta-base baseline [train]): Dynamically calculating max_len based on actual tokenizer output lengths prevents unnecessary truncation and preserves context.",
+    "668 (Roberta Strikes Back !): RoBERTa's token offset mapping excludes spaces, requiring manual post-processing to align predictions with the original text.",
+    "548 (NBME - ensemble debertas): Heterogeneous model ensembling (different architectures/sizes) can improve leaderboard performance without additional training.",
+    "440 (\ud83d\udcca NBME Detailed - EDA \ud83d\udcca): Nearly 36 percent of the 12,234 annotations in the training set are empty, indicating significant label sparsity or noise.",
+    "325 (\u3010Train\u3011Deberta-v3-large baseline): Masking non-target token positions with -1 during loss computation ensures the model only learns from the patient history span, ignoring the appended feature text.",
+    "245 (NBME pseudo label making): Filtering out zero-length annotations and applying a strict threshold (0.48) reduces noise in pseudo-labeled training data."
+  ]
+}

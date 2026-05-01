@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook implements an inference pipeline for the Vesuvius Challenge ink detection task, focusing on efficiently predicting ink locations across large 3D microscopy volumes. It demonstrates a sliding-window approach combined with rotation-based test-time augmentation (TTA) and fade-mask blending to handle high-resolution image patches without memory overflow. The code shows how to load pre-trained weights, process TIFF slices, and generate RLE-encoded submissions. Readers should learn how to manage large 3D image data, apply robust TTA strategies, and carefully threshold predictions for highly imbalanced segmentation tasks.",
+  "purpose": "inference",
+  "competition_flow": "Loads 3D TIFF volume slices and mask images for each fragment, applies sliding-window inference with rotation TTA and fade masking, thresholds the probability map, and exports RLE-encoded ink predictions to a CSV submission file.",
+  "data_reading": [
+    "Reads 3D TIFF slices (surface_volume/{i:02d}.tif) using PIL, shifts bits (>> 8), and stacks them into a 3D numpy array (H, W, D).",
+    "Loads mask and IR images with OpenCV, binarizes them using a threshold, and handles special fragment IDs by slicing the base volume."
+  ],
+  "data_processing": [
+    "Pads volumes to stride multiples, crops into overlapping windows (crop_size=256, stride=128), and normalizes pixel values to [0, 1].",
+    "Applies rotation TTA (0, 90, 180, 270 degrees) with inverse rotation on outputs, uses a fade mask (crop_fade=32) to blend overlapping predictions, thresholds final probability map at 0.55, and multiplies by mask to restrict predictions to valid regions."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "Resnet34MeanPool"
+  ],
+  "frameworks_used": [
+    "torch",
+    "timm",
+    "segmentation_models_pytorch",
+    "einops",
+    "numpy",
+    "pandas",
+    "cv2",
+    "PIL",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    ""
+  ],
+  "cv_strategy": "",
+  "ensembling": "Applies rotation-based test-time augmentation by averaging predictions across four rotated crops, but does not combine multiple distinct models.",
+  "insights": [
+    "Rotation TTA effectively captures ink strokes regardless of orientation, improving recall on fragmented text.",
+    "Fade masking prevents boundary artifacts when stitching overlapping crop predictions.",
+    "Thresholding at 0.55 balances precision and recall for the highly imbalanced ink detection task."
+  ],
+  "critical_findings": [
+    "The notebook explicitly checks the MD5 hash of the test mask to skip fake test submissions, indicating awareness of Kaggle's test set validation mechanism.",
+    "It notes that the valid threshold for metrics is 0.8, suggesting the competition uses a strict threshold for evaluation."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/hengck23/meanpool-resnet34d-unet",
+  "votes": 228
+}

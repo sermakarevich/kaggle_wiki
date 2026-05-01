@@ -1,0 +1,67 @@
+{
+  "summary": "The author secured 1st place using a combination of XGBoost and GRU models trained on a shared set of 600 features. Key technical choices included a time-based validation strategy (first 500 days for training, rest for holdout), extensive feature engineering using Polars to merge client, electricity, and weather data, and target normalization by installed capacity. The author found that a simple 2-layer GRU with single-day input significantly boosted the score, while online learning proved crucial for the private leaderboard despite minimal public leaderboard gains.",
+  "extensive_summary": "## Overview & Models\nThe final solution combines 4 XGBoost models and 2 GRU models, all sharing a common feature set of 600 features. The author also reports a combined \"XGBoost+GRU\" model. XGBoost models were trained with minimal tuning, while the GRU models use a simple architecture: input shape `(batch_size, 24 hours, 600 dense_feature_dim + 6*16 cat_feature_dim)`, two GRU layers, and output shape `(batch_size, 24 hours)`. Categorical features include county, product_type, hour, month, weekday, and day.\n\n## Validation & Online Learning\nValidation relies on a strict time-based split: training on the first 500 days and using the remaining days as a holdout set. The author notes this strategy correlates well with the leaderboard score. For the private leaderboard, which includes 8 additional months of data, the author prioritizes online learning (retraining models monthly) over chasing public leaderboard gains through complex ensembling.\n\n## Feature Engineering & Data Processing\nData preparation is handled primarily with Polars. The author merges all tables except `gas_df` with the training data. Key processing steps include:\n- Aligning dates and times across client, electricity, and weather datasets.\n- Rounding latitude/longitude to 1 decimal place and casting to Float32/Int64.\n- Aggregating historical and forecast weather data by county, datetime, and data_block_id.\n- Creating a custom feature `fw_new_feature` calculated as `(installed_capacity * fw_surface_solar_radiation_downwards) / (fw_temperature + 273.15)`.\n- Target normalization: using `(target - target_shift2) / installed_capacity` and `target / installed_capacity`.\n\n## Key Insights & Failures\nThe author highlights that neural networks were surprisingly absent from other top solutions but provided a 0.9 score improvement. Conversely, several approaches failed: using solar features from another notebook, 1D CNNs, transformers, multi-day inputs for the GRU, and splitting models based on the `is_business` flag. The author also notes that feature size could likely be reduced to 100-200 with more careful design, but memory constraints were not an issue here.",
+  "rank": 1,
+  "competition_flow": "Raw tabular and weather data is merged and processed using Polars to create lagged and aggregated features, which are fed into XGBoost and GRU models; predictions are combined and updated monthly via online learning for the final submission.",
+  "data_reading": [
+    "Polars DataFrames (via pl.col, pl.duration, pl.mean, with_columns, join, group_by syntax)"
+  ],
+  "data_processing": [
+    "Merging all tables except gas_df with train_df",
+    "Creating lagged features",
+    "Date/time alignment and duration calculations",
+    "Rounding latitude/longitude to 1 decimal place",
+    "Casting columns to Float32 and Int64",
+    "Aggregating weather data by county, datetime, and data_block_id",
+    "Target normalization by installed_capacity",
+    "Categorical feature dimension expansion"
+  ],
+  "features_engineering": [
+    "Lagged features",
+    "fw_new_feature (installed_capacity * fw_surface_solar_radiation_downwards) / (fw_temperature + 273.15)",
+    "Target normalization by installed_capacity",
+    "Weather aggregations by county/datetime/data_block_id"
+  ],
+  "models": [
+    "XGBoost",
+    "GRU"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "polars"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Time-based split: train on first 500 days, holdout on remaining days.",
+  "ensembling": "Combines XGBoost and GRU predictions (listed as \"XGBoost+GRU\" in the results table); relies on monthly retraining (online learning) rather than complex post-processing or threshold tuning.",
+  "insights": [
+    "Time-based validation effectively mirrors the leaderboard score.",
+    "Online learning is essential for the private leaderboard despite minimal public leaderboard impact.",
+    "Simple GRU architectures with single-day input outperform more complex multi-day approaches.",
+    "Target normalization by installed capacity improves model performance."
+  ],
+  "critical_findings": [
+    "Neural network models were surprisingly unused by other top teams but boosted the final score by 0.9.",
+    "Multi-day input sequences degraded GRU performance compared to single-day inputs.",
+    "Splitting models based on the is_business flag provided no benefit."
+  ],
+  "what_did_not_work": [
+    "Solar features from another notebook",
+    "1D CNN models",
+    "Transformer models",
+    "Multi-day input for GRU models",
+    "Splitting models by is_business flag"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread referenced for fw_new_feature inspiration",
+      "url": "https://www.kaggle.com/competitions/predict-energy-behavior-of-prosumers/discussion/468654"
+    },
+    {
+      "description": "Notebook containing solar features that did not work",
+      "url": "https://www.kaggle.com/code/karakasatarik/1st-place-solution-public-1-546-priv-1-488"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/predict-energy-behavior-of-prosumers/discussion/472793"
+}

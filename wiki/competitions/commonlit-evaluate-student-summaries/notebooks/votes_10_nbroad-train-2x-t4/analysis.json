@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook demonstrates a robust baseline pipeline for multi-output regression on student text summaries, emphasizing how to prevent data leakage by grouping validation folds around unique prompts rather than random splits. It shows how to efficiently train multiple transformer models using Hugging Face\u2019s Trainer with a multi-GPU setup, and highlights the practical value of using Optuna to optimize ensemble weights instead of relying on simple averaging. Readers should take away strategies for handling limited prompt diversity, managing sequence length trade-offs, and systematically improving generalization through data-driven ensembling.",
+  "purpose": "training",
+  "competition_flow": "Loads merged prompt and summary CSVs, tokenizes text with optional prompt context, trains four transformer models across four prompt-grouped folds using Hugging Face Trainer, extracts out-of-fold predictions, and combines them via Optuna-optimized weighting to generate final regression scores.",
+  "data_reading": [
+    "Reads prompts_train.csv and summaries_train.csv via pandas, merges them on prompt_id, and converts to Hugging Face Dataset objects."
+  ],
+  "data_processing": [
+    "Tokenizes text using AutoTokenizer with truncation/padding to max sequence length (512 or 768), optionally concatenates prompt question/text, sorts dataset by length to reduce padding overhead, and saves tokenized outputs as parquet/JSON for reuse."
+  ],
+  "features_engineering": [],
+  "models": [
+    "roberta-base",
+    "google/electra-base-discriminator",
+    "microsoft/deberta-base-mnli",
+    "microsoft/deberta-v3-base"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "datasets",
+    "pandas",
+    "numpy",
+    "torch",
+    "optuna",
+    "wandb"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold validation grouped by prompt_id (each unique prompt forms a fold)",
+  "ensembling": "Combines out-of-fold predictions from four transformer models across four folds, first using simple averaging, then applying Optuna to find optimal per-target weights that minimize validation MCRMSE.",
+  "insights": [
+    "Grouping validation by prompt_id effectively tests generalization to unseen prompts and prevents data leakage.",
+    "Optuna-driven weight optimization yields better cross-validation and leaderboard scores than simple model averaging.",
+    "Adding prompt context significantly increases sequence length, which may impact training efficiency and model performance.",
+    "Dropout regularization can negatively impact regression tasks in similar NLP competitions."
+  ],
+  "critical_findings": [
+    "The dataset contains only 4 unique prompts, making prompt-grouped validation critical to avoid leakage.",
+    "Overfitting is highly likely in this regression task, requiring careful regularization and validation monitoring."
+  ],
+  "what_did_not_work": [
+    "Dropout regularization was noted to hurt regression performance in a previous similar competition (CommonLit)."
+  ],
+  "source_url": "https://www.kaggle.com/code/nbroad/train-2x-t4",
+  "votes": 227
+}

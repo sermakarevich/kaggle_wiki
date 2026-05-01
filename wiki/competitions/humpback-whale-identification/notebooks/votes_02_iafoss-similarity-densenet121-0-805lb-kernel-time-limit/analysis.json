@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a similarity-based metric learning approach for the Humpback Whale Identification competition, replacing traditional softmax classification to better handle severe class imbalance and the 'new_whale' class. It extracts image embeddings using a DenseNet121 backbone and a custom learnable metric layer that computes distances in a deformed embedding space. Training leverages a 'batch all' contrastive loss that compares all image pairs within a batch, stabilizing gradients and naturally mining hard negatives. Key takeaways include the importance of cropping to bounding boxes and resizing to squares to avoid aspect ratio distortion, applying layer-specific learning rates, and using a distance threshold during inference to predict unseen identities.",
+  "purpose": "training",
+  "competition_flow": "Loads whale images and bounding boxes from CSV files, extracts embeddings using a DenseNet121-based metric learning model, and generates predictions by finding the nearest neighbors in the embedding space with a distance threshold for unseen classes.",
+  "data_reading": [
+    "Reads image paths and bounding box coordinates from `train.csv` and `bounding_boxes.csv` using pandas.",
+    "Loads images using OpenCV with `cv2.imread` and converts them to RGB numpy arrays."
+  ],
+  "data_processing": [
+    "Crops images based on bounding boxes with 5% padding and resizes them to 224x224 square images.",
+    "Applies geometric augmentations (rotation, scaling, shear) and pixel augmentations (horizontal flip, hue/saturation adjustment, grayscale conversion, Gaussian blur) via the `imgaug` library."
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet121",
+    "ResNeXt50",
+    "DenseNet169"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "torch",
+    "torchvision",
+    "imgaug",
+    "scikit-learn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "Contrastive loss (batch all)",
+    "Compactification term (L2 regularization on distances)"
+  ],
+  "cv_strategy": "Holdout split (20% validation set via `train_test_split`)",
+  "ensembling": "",
+  "insights": [
+    "Metric learning naturally handles class imbalance and unseen classes better than softmax classification for this task.",
+    "Comparing all pairs within a batch stabilizes gradients and improves embedding space mapping compared to standard triplet loss.",
+    "Cropping to bounding boxes and resizing to squares avoids aspect ratio distortion, which negatively impacts training performance.",
+    "Applying different learning rates to different layer groups preserves pretrained features while fine-tuning high-level representations.",
+    "A learnable metric layer that transforms Euclidean distances into a deformed space significantly boosts model performance."
+  ],
+  "critical_findings": [
+    "Rectangular images generated without distortion cause varying degrees of aspect ratio distortion when rescaled to squares, which harms training performance.",
+    "Training loss values become unreliable when using batch all loss because the number of nonzero pairs varies per batch, making accuracy metrics and full-dataset validation necessary for monitoring.",
+    "Standard triplet loss struggles to pull all same-class images to a single point in the embedding space, making batch all loss preferable."
+  ],
+  "what_did_not_work": [
+    "Batch hard triplet loss did not outperform the custom batch all contrastive loss in this setup.",
+    "Using the full generalized distance formula `d^2 = (v1-v2).T x A x (v1-v2)` was too slow for inference and difficult to constrain as positive semi-definite, so an approximation using linear layers on concatenated differences and squared differences was used instead."
+  ],
+  "source_url": "https://www.kaggle.com/code/iafoss/similarity-densenet121-0-805lb-kernel-time-limit",
+  "votes": 411
+}

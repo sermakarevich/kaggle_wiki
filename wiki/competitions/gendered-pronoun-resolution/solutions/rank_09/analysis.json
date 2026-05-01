@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved 9th place using a pure BERT fine-tuning ensemble without hand-crafted features. The pipeline combines three tasks: Question Answering (SQUAD), Multiple Choice (SWAG), and a span classification model. A key insight was framing co-reference resolution as a QA task by feeding context tokens as the \"question\" and the target entity as the answer, bypassing explicit classification. The final submission averaged predictions across three models and five gender-stratified folds.",
+  "extensive_summary": "## Modeling Strategy\nThe solution relies entirely on fine-tuning BERT-large across three distinct tasks: Question Answering (SQUAD), Multiple Choice (SWAG), and a span classification approach. The most novel component is the QA formulation for co-reference resolution. Instead of asking the model to classify between options A, B, or Neither, the author feeds the context tokens surrounding the pronoun as the \"question\" and the entity itself as the answer. This allows the model to learn fuzzy co-reference resolution directly. Since the QA task outputs token-level logits rather than class probabilities, a simple logistic regression is applied to the logits extracted for spans A, B, and the pronoun to generate final probabilities. Examples with a \"Neither\" label were removed from training, as the model naturally predicts entities outside the given choices.\n\n## Training & Validation\nThe SWAG model is adapted from a Hugging Face example, while the span extractor is modified from a public kernel, using a lowercased tokenizer and adjusted weight initializations. Training is split into 5 folds stratified on the \"gender\" dimension rather than the target label, aligning with the competition's focus on gender bias. Predictions are averaged across folds and models. Implementation is done in PyTorch, with extensive experimentation on unfreezing BERT layers. Unfreezing exactly the last 6 or 12 layers proved optimal, while unfreezing all 24 or other counts degraded performance. The author explicitly notes that no hand-crafted features were used, and the approach performs well even in a limited data setting.",
+  "rank": 9,
+  "competition_flow": "Raw text is tokenized with a lowercased BERT tokenizer, processed through three fine-tuned BERT-large models (QA, SWAG, span classifier), logits are extracted and passed through logistic regression, predictions are averaged across five gender-stratified folds and three models, and the final probabilities are submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed \"Neither\" examples from training data",
+    "Used a lowercased tokenizer",
+    "Stratified 5-fold split on the \"gender\" dimension"
+  ],
+  "features_engineering": [],
+  "models": [
+    "BERT-large",
+    "SQUAD (Question Answering)",
+    "SWAG (Multiple Choice)",
+    "span classification model",
+    "logistic regression"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "Hugging Face (pytorch-pretrained-BERT)"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold stratified on the \"gender\" dimension; predictions averaged across folds.",
+  "ensembling": "Averages predictions across three models (SQUAD, SWAG, span classifier) and five cross-validation folds.",
+  "insights": [
+    "Feeding context tokens as the \"question\" enables BERT to learn co-reference resolution without explicit classification.",
+    "Unfreezing exactly 6 or 12 layers of BERT-large yields optimal fine-tuning results.",
+    "The \"Neither\" category can be omitted from training because the model inherently predicts entities outside the provided choices."
+  ],
+  "critical_findings": [
+    "Unfreezing all 24 BERT layers or any number other than 6 or 12 significantly degrades performance.",
+    "Unsupervised fine-tuning on extracted Wikipedia text provides no benefit.",
+    "Adding Wikipedia titles to the token sequence or public hand-engineered features does not improve scores."
+  ],
+  "what_did_not_work": [
+    "Fine-tuning all 24 layers.",
+    "Concatenating word-piece token embeddings for A/B/P.",
+    "Unsupervised fine-tuning on extracted Wikipedia text.",
+    "Adding Wikipedia titles to the token sequence.",
+    "Incorporating hand-engineered features from public kernels."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/pytorch-pretrained-BERT",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/rakeshchada/corefqa",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public kernel for PyTorch BERT endpoint span extractor",
+      "url": "https://www.kaggle.com/ceshine/pytorch-bert-endpointspanextractor-kfold"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/gendered-pronoun-resolution/discussion/90421"
+}

@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved a top-13 finish using a LightGBM model heavily reliant on custom astronomical feature engineering and careful handling of train/test distribution shifts. Key technical choices included deriving magnitudes and colors with k-correction, fitting parametric light curve models (Bazin, Karpenka), and extracting statistical features from `cesium` and `feets`. To combat overfitting caused by a severe `ddf` vs `wdf` sample ratio mismatch, they implemented targeted augmentations and down-sampling, alongside manual feature selection using `eli5`. The final submission was a 50/50 blend of two slightly modified LGBM models.",
+  "extensive_summary": "## Model Architecture & Framework\nThe final solution relied on a LightGBM classifier, with the authors explicitly noting that deep learning approaches (NN classifiers, autoencoders) and Gaussian Process augmentation failed to improve the score. They leveraged `sklearn` for feature selection, alongside `eli5` for importance analysis, and utilized the `cesium` and `feets` packages for time-series feature extraction.\n\n## Feature Engineering & Data Processing\nFeature design was the core driver of performance. The authors engineered magnitude features both aggregated and per band, experimenting with and without k-correction. They found that computing magnitudes only for `detected == 1` points acted as effective outlier removal and improved LB scores. They also calculated colors from both detected and fitted magnitudes, which provided a significant score jump. Parametric curve fitting was heavily utilized, applying Bazin and Karpenka models to derive peak-width, decay slopes, and the position of maximum brightness for incomplete light curves. Additional features included `cesium` statistics, `feets` CAR tau, autocorrelation lag 0, and ratios/std/skew.\n\n## Handling Distribution Shift & Overfitting\nA critical discovery was the severe distribution mismatch: `ddf` samples comprised ~30% of the training set but only ~1% of the test set. To prevent overfitting to `ddf` samples, they down-sampled them during augmentation and re-ran feature selection focusing exclusively on `wdf` (`ddf = 0`) samples. Training data was augmented 10x to 30x by perturbing flux values within their `flux_err` normal distributions, applying small time shifts for translation symmetry, and heavily oversampling `wdf` samples. Feature selection was performed manually by inspecting `eli5` importance scores and removing highly correlated features, which proved superior to sklearn's RFE.\n\n## Validation & Ensembling\nThe pipeline used stratified folds for validation. The final submission avoided complex ensembling strategies, instead opting for a straightforward 50/50 blend of two LightGBM models with slightly varied features and hyperparameters, yielding a final LB score of 0.815.",
+  "rank": 13,
+  "competition_flow": "Raw astronomical light curve data was processed through extensive feature engineering (magnitudes, parametric fits, k-correction, statistical descriptors), augmented to address train/test distribution shifts and class imbalance, filtered via manual feature selection, trained on LightGBM, and submitted as a 50/50 blend of two models.",
+  "data_reading": [],
+  "data_processing": [
+    "Augmented training data 10x-30x by sampling flux variations within flux_err normal distributions.",
+    "Applied small time shifts to introduce translation symmetry.",
+    "Down-sampled ddf samples to match test distribution (~1% vs ~30% in train).",
+    "Oversampled ddf=0 (wdf) samples during augmentation.",
+    "Calculated k-correction using a specific calculator and colors from a referenced paper.",
+    "Performed manual feature selection by removing highly correlated features and filtering via eli5 importance."
+  ],
+  "features_engineering": [
+    "Magnitudes (aggregated and per band, with/without k-correction, for detected==1 and all data)",
+    "Parametric curve fitting parameters (Bazin, Karpenka, Gaussian peak-width, log-scale decay slopes, max position for incomplete curves)",
+    "Cesium package features and basic statistics (ratios, std, skew)",
+    "Feets CAR tau statistic",
+    "Autocorrelation lag 0 and estimated peak widths",
+    "Colors derived from detected and Bazin fitted magnitudes"
+  ],
+  "models": [
+    "LightGBM (LGBM)",
+    "Neural Network classifier",
+    "Autoencoder",
+    "PU classifier",
+    "Gaussian Processes"
+  ],
+  "frameworks_used": [
+    "sklearn",
+    "eli5",
+    "cesium",
+    "feets"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Stratified folds. Feature selection was validated on wide field drilling samples (ddf = 0) only.",
+  "ensembling": "50/50 blend of two LightGBM models with slightly modified features and hyperparameters.",
+  "insights": [
+    "Team collaboration significantly accelerates learning and yields better results than solo efforts.",
+    "Manual feature selection with eli5 outperformed automated methods like sklearn's RFE.",
+    "Addressing train/test distribution mismatches (specifically ddf vs wdf ratios) is critical to preventing overfitting.",
+    "K-correction and derived color features provided substantial score improvements.",
+    "Last-minute strategy adjustments and proper submission planning are vital in the final days of a competition."
+  ],
+  "critical_findings": [
+    "Magnitude features computed only for detected == 1 improved LB scores despite worse CV performance, likely due to effective outlier removal.",
+    "The ddf to wdf ratio mismatch (~30% train vs ~1% test) caused severe overfitting if not explicitly corrected via down-sampling and targeted augmentation.",
+    "The CAR tau statistic from feets was highly predictive but computationally expensive, requiring custom code optimization to be viable."
+  ],
+  "what_did_not_work": [
+    "Autoencoder features and loss.",
+    "Double-peak parametric fitting with per-band tau.",
+    "Gaussian Process augmentation.",
+    "PU classification for class 99 detection.",
+    "LB probing to identify class 99 in high redshift regions."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/PLAsTiCC-2018/discussion/75134"
+}

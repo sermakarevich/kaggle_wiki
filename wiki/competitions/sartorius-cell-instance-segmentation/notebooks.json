@@ -1,0 +1,160 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily focus on establishing strong instance segmentation baselines for the Sartorius cell competition, leveraging architectures like Mask R-CNN, U-Net, EfficientDet, and Cellpose across PyTorch, Detectron2, MMDetection, and TensorFlow. They emphasize robust data pipelines for decoding RLE annotations, converting to COCO/TFRecord formats, and applying custom augmentations tailored to microscopy images. Key contributions include class-specific post-processing strategies, custom evaluation metrics aligned with the competition's MaP IoU, and architectural insights highlighting the superiority of instance-aware models over semantic segmentation for heavily overlapping cells.",
+  "common_purposes": [
+    "training",
+    "baseline",
+    "inference",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads training CSV and PNG images, decodes RLE masks into binary tensors, trains a COCO-pretrained Mask R-CNN with ResNet-50 FPN backbone using a custom PyTorch dataset, and generates a submission CSV with RLE-encoded instance masks for test images.",
+    "Loads a pre-trained Detectron2 Mask R-CNN model, applies class-specific confidence thresholds and minimum area filters to test images, resolves overlapping masks by score priority, encodes predictions as RLE strings, and saves them to a CSV submission file.",
+    "Loads COCO-formatted cell segmentation annotations, configures and trains a Mask R-CNN model using Detectron2 with a custom MaP IoU evaluator, and saves the final weights for inference.",
+    "Loads training CSV and COCO annotations, converts them to MMDetection format, trains a Mask R-CNN model with a ResNet-50 backbone for 15 epochs, and exports the best checkpoint for segmentation evaluation.",
+    "Registers COCO-formatted cell images and masks, trains a Mask R-CNN model with a custom MaP IoU evaluator, and outputs trained weights along with visualized predictions and metric logs.",
+    "Reads CSV annotations and PNG images, trains a multi-class Mask R-CNN with class-specific thresholds and IoU-based validation, and generates a submission CSV with RLE-encoded masks.",
+    "Loads test images from the competition input directory, runs inference using a pre-trained Cellpose model with augmentation, encodes the predicted masks into RLE format, and saves the results as a CSV submission file.",
+    "Loads CSV annotations and PNG images, decodes RLE masks, extracts bounding boxes, converts everything to TFRecords, and configures an EfficientDet model with object detection and segmentation heads for training on TPUs.",
+    "Converts the competition's CSV annotations into COCO JSON format, then demonstrates loading and visualizing the images, bounding boxes, and instance masks using pycocotools.",
+    "Loads training images and RLE masks from CSV, trains a U-Net with ResNet-34 for 12 epochs using a mixed Focal-Dice loss, then runs inference on test images, applies connected components post-processing, and exports a Run-Length Encoded submission CSV."
+  ],
+  "data_reading": [
+    "Reads `train.csv` and `test` folder via `pandas` and `PIL.Image.open`.",
+    "Decodes run-length encoded (RLE) strings into binary mask arrays using a custom `rle_decode` function.",
+    "Groups annotations by image ID to map multiple masks per image.",
+    "Loads test images from the local input directory using `cv2.imread` and `Path`.",
+    "Registers COCO-format JSON annotations via `register_coco_instances`",
+    "Loads images using `cv2.imread`",
+    "Reads train.csv using pandas, constructs image paths, groups run-length encoded annotations by image ID, maps cell types to integer labels, and relies on pre-converted COCO JSON files for MMDetection.",
+    "Loaded via `register_coco_instances` from pre-converted COCO fold 5 JSON files (`coco_cell_train_fold5.json`, `coco_cell_valid_fold5.json`) and a base data directory.",
+    "Loads train.csv with pandas and groups annotations by image ID and cell type.",
+    "Reads PNG images using cv2.imread.",
+    "Decodes RLE strings into binary masks using a custom rle_decode function.",
+    "Reads test images from the competition input directory using `pathlib` and `io.imread` from the cellpose library.",
+    "pd.read_csv for train.csv and sample_submission.csv",
+    "tf.io.read_file + tf.image.decode_png for PNG images",
+    "np.load for precomputed .npz masks",
+    "Custom RLE decoding functions for string-encoded masks",
+    "Reads the original CSV with pandas, parses RLE strings into numpy arrays using a custom decoder, and loads images via skimage.io or PIL.",
+    "Annotations are loaded from a JSON file using pycocotools.COCO.",
+    "Reads train.csv with pandas to extract image IDs and RLE annotation strings.",
+    "Loads images using cv2.imread from local paths.",
+    "Decodes RLE strings into binary masks using a custom rle_decode function."
+  ],
+  "data_processing": [
+    "Custom `Compose` transform pipeline applying `ToTensor`, optional ResNet normalization, and 50% probability horizontal/vertical flips. Masks and bounding boxes are transformed in sync with the image. Optional image resizing (default is full 704x520 resolution).",
+    "Applies class-specific confidence thresholds (0.15, 0.35, 0.55), filters predictions by class-specific minimum pixel area (75, 150, 75), and manually clips overlapping masks by processing them in descending score order to preserve higher-confidence predictions.",
+    "Resizes images to 768x768 while preserving aspect ratio, applies horizontal/vertical random flips (0.5 probability), PhotoMetricDistortion (brightness, contrast, saturation, hue shifts), ImageNet mean/std normalization, and padding to a 32-pixel divisor; test pipeline includes MultiScaleFlipAug.",
+    "Custom augmentations applied via `detectron2.data.transforms`: `RandomBrightness`, `RandomContrast`, `RandomSaturation`, `RandomLighting`, and `RandomFlip` (50% probability). Images are converted to float32 tensors and empty instances are filtered.",
+    "Optional image and mask resizing via cv2.resize. Applies 50% probability horizontal and vertical flips as augmentation. Optional ResNet normalization is available but disabled by default. Masks are filtered using class-specific confidence thresholds, pixel-level thresholding, and overlap removal before encoding.",
+    "Applies inference-time augmentation (`augment=True`) and resampling (`resample=True`), then converts binary masks to RLE-encoded strings for submission.",
+    "RLE decoding and encoding, Contour extraction for bounding boxes using cv2.findContours, Scaling bounding boxes to [0,1] range, Resizing images to 640x640, Custom normalization (mean=0.0, std=1.0, scale_range=True), Serialization into TFRecords with object detection and segmentation features.",
+    "Decodes RLE strings into binary bitmasks, computes bounding boxes from mask coordinates, and re-encodes the bitmasks back into COCO RLE format.",
+    "Resizes images and masks to (224, 224) during training and back to (704, 520) during inference. Applies Albumentations transforms including Normalize, HorizontalFlip, VerticalFlip, and ToTensorV2. Clips masks to [0, 1] and uses connected components with a 0.5 threshold and 300-pixel minimum size for post-processing."
+  ],
+  "features_engineering": [
+    "Bounding box coordinates, widths, heights, and areas extracted from masks and added to the dataframe",
+    "Scaled bounding boxes normalized to image dimensions",
+    "Cell type categorical mapping for classification heads"
+  ],
+  "models": [
+    "Mask R-CNN with ResNet-50 FPN backbone",
+    "Cellpose",
+    "EfficientDet-d1",
+    "U-Net with ResNet-34 encoder"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "numpy",
+    "pandas",
+    "PIL",
+    "matplotlib",
+    "scikit-learn",
+    "detectron2",
+    "cv2",
+    "fastcore",
+    "pycocotools",
+    "opencv",
+    "wandb",
+    "cellpose",
+    "tensorflow",
+    "tensorflow_addons",
+    "efficientdet",
+    "plotly",
+    "scikit-image",
+    "tqdm",
+    "json",
+    "itertools",
+    "segmentation-models-pytorch",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "Sum of default Mask R-CNN losses (classification, box regression, mask loss) via `loss_dict`; explicitly tracks `loss_mask`.",
+    "CrossEntropyLoss (classification and mask) and L1Loss (bounding box regression)",
+    "MixedLoss (Focal Loss with gamma=2.0 + Dice Loss with alpha=10.0)"
+  ],
+  "cv_strategies": [
+    "Fixed train/val split with validation evaluated once per epoch.",
+    "Single holdout validation split using annotations_valid.json and valid2017/ images, evaluated via segm_mAP",
+    "Fixed train/val split from pre-converted COCO fold 5 JSON files",
+    "Stratified split by cell_type (7.5% validation) with model selection based on validation IoU mAP score.",
+    "Holdout split of the last 50 training samples for validation"
+  ],
+  "ensembling": [
+    "None. Single model with post-processing: class-specific confidence thresholds, pixel-level thresholding, and overlap removal before RLE encoding."
+  ],
+  "insights": [
+    "Mask R-CNN is better suited than U-Net for heavily overlapping cell instances because it predicts separate masks per individual rather than a single semantic mask.",
+    "Post-processing is required to remove overlapping pixels in predicted masks to satisfy the competition's non-overlapping policy.",
+    "Simple geometric augmentations (horizontal and vertical flips) are sufficient for a starter baseline without needing complex augmentation pipelines.",
+    "Class-specific confidence thresholds significantly improve inference performance compared to a single global threshold.",
+    "Filtering out small predicted masks by class-specific pixel area thresholds reduces noise and improves submission scores.",
+    "Manually resolving overlapping masks by processing them in descending confidence order ensures valid, non-overlapping outputs required by the competition.",
+    "Detectron2 can be directly applied to competition data by registering COCO-formatted annotations and customizing the trainer.",
+    "Implementing a custom `DatasetEvaluator` allows tracking the exact competition metric (MaP IoU) during training.",
+    "Default tutorial hyperparameters are insufficient for competitive scores; training needs to be extended significantly (e.g., to ~10,000 iterations).",
+    "MMDetection simplifies instance segmentation by providing modular pipelines and built-in W&B integration for experiment tracking.",
+    "Converting competition CSV annotations to COCO JSON format enables seamless integration with standard detection frameworks.",
+    "ImageNet normalization and PhotoMetricDistortion are effective augmentations for microscopy images.",
+    "The framework's built-in analysis tools efficiently categorize predictions into good and bad batches for quick error analysis.",
+    "Detectron2's `Visualizer` and `DatasetCatalog` simplify dataset inspection and training setup.",
+    "Custom mappers allow seamless integration of augmentations directly into Detectron2's data loading pipeline.",
+    "Implementing a custom `DatasetEvaluator` is necessary to track the competition's specific MaP IoU metric during training.",
+    "Adjusting `BATCH_SIZE_PER_IMAGE` and `IMS_PER_BATCH` trades off training speed versus accuracy.",
+    "Using class-specific confidence thresholds improves mask filtering compared to a global threshold.",
+    "Selecting the best model based on validation IoU mAP score is more reliable than minimizing validation loss.",
+    "Custom transform classes are necessary to correctly apply augmentations to both images and mask targets.",
+    "The competition metric averages precision across IoU thresholds, requiring a custom evaluation function.",
+    "Cellpose's spatial flow training objective improves segmentation accuracy for dense and overlapping cells compared to direct bitmask targets.",
+    "Enabling augmentation and resampling during inference can boost prediction quality without requiring additional training.",
+    "Pre-trained generalist models can rapidly produce competitive baselines for specialized segmentation tasks with minimal code.",
+    "Neuronal cells like SH-SY5Y exhibit irregular, concave morphologies that make segmentation particularly difficult.",
+    "All training images share identical dimensions, simplifying batch processing and pipeline design.",
+    "Extracting bounding boxes from masks provides useful geometric priors for the detection head.",
+    "Auxiliary datasets like LIVECell and semi-supervised data are available for potential transfer learning or semi-supervised approaches.",
+    "Converting CSV annotations to COCO JSON format streamlines data exploration and enables direct integration with Detectron2.",
+    "A naive RLE-to-bitmask-to-RLE conversion is straightforward to implement but takes approximately 20 minutes for the full dataset.",
+    "The COCO annotation structure requires specific fields like segmentation, bbox, area, category_id, and iscrowd for compatibility.",
+    "A simple U-Net baseline can quickly generate a valid submission but hits a performance ceiling for instance segmentation tasks.",
+    "Proper post-processing with connected components is necessary to separate overlapping mask predictions into individual instances.",
+    "Using a combined Focal and Dice loss helps address class imbalance and boundary precision in segmentation."
+  ],
+  "critical_findings": [
+    "Semantic segmentation cannot effectively split heavily overlapping cells, making instance segmentation necessary for this task.",
+    "Normalization to ResNet mean/std and learning rate schedulers were not tested or applied in this baseline.",
+    "The SH-SY5Y cell line consistently yields the lowest precision scores in internal benchmarks due to its unique morphology.",
+    "The order of pixel flattening in RLE decoding (top-to-bottom vs left-to-right) significantly impacts mask reconstruction and must be verified."
+  ],
+  "what_did_not_work": [
+    "A previous U-Net baseline hit a performance ceiling at 0.03 despite data augmentation and architecture changes, proving semantic segmentation unsuitable for this overlapping instance task."
+  ],
+  "notable_individual_insights": [
+    "902 (\ud83e\udda0 Sartorius - Starter Torch Mask R-CNN [LB=0.273]): Mask R-CNN is fundamentally better than U-Net for heavily overlapping cells because it predicts separate masks per individual rather than a single semantic mask.",
+    "702 (Positive score with Detectron 3/3 - Inference): Class-specific confidence thresholds and minimum area filters significantly reduce false positives compared to global thresholds.",
+    "549 (Positive score with Detectron 2/3 - Training): Default tutorial hyperparameters are insufficient for competitive scores; training must be extended significantly (e.g., to ~10,000 iterations) and requires a custom MaP IoU evaluator.",
+    "468 (\ud83e\udda0 Sartorius - Torch Mask R-CNN): Selecting the best model based on validation IoU mAP score is more reliable than minimizing validation loss for instance segmentation tasks.",
+    "450 (Cellpose inference .307 LB): Cellpose's spatial flow training objective improves segmentation accuracy for dense and touching cells compared to direct bitmask targets, and inference-time augmentation boosts quality without retraining.",
+    "445 ([TRAIN] Sartorius Segmentation \ud83e\uddec EDA+EffDET [TF]): Neuronal cells like SH-SY5Y exhibit irregular, concave morphologies that consistently yield lower precision, highlighting the need for architecture or data-specific adaptations."
+  ]
+}

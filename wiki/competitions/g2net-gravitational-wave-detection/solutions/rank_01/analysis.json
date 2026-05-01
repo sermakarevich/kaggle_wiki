@@ -1,0 +1,62 @@
+{
+  "summary": "The author focused on a 1D deep learning pipeline heavily augmented by custom digital signal processing and synthetic data generation. By analyzing the power spectral density (PSD), they confirmed the competition data was entirely synthetic and reverse-engineered the signal generation pipeline using PyCBC/LALSuite. This enabled the creation of unlimited training samples with known parameters, allowing for iterative distribution refinement, pretraining, and the addition of SNR and regression targets to improve model performance.",
+  "extensive_summary": "## General DSP & Filtering\nThe pipeline prioritized a 1D approach, starting with a high-pass Butterworth filter (5th order, 20.43Hz critical frequency) applied twice via `filtfilt`. While lower orders and frequencies were tested, they offered no leaderboard benefit. The first and last few seconds of each 2-second signal were discarded. The author explicitly skipped whitening, noting it is mathematically equivalent to applying an arbitrary frequency-domain filter that can corrupt signal portions, and argued that a 1D network should derive filters directly from the data.\n\n## Synthetic Data Generation\nPSD analysis using a modified Welch method revealed the data was fully generated, not real LIGO recordings. Channels 0 and 1 showed 100% matched PSD, enabling channel-swapping augmentations. A 300Hz noise injection was identified and handled with a notch filter. To combat overfitting, the author generated synthetic noise using the observed PSD. Initial attempts to generate signals using a public Kaggle notebook's parametrization grid were too slow and ineffective. Instead, they reverse-engineered the generation pipeline using PyCBC/LALSuite, utilizing the `SEOBNRv4_opt` waveform approximant. Signals were generated at a higher frequency and downsampled.\n\n## Iterative Refinement & Training\nBy combining initial parameter ranges, event timing knowledge, and PSD differences, the author estimated distance and chirp mass ranges. This allowed the generation of a dataset with known parameters. An iterative loop was established: select a parameter, train the NN with additional regression targets, adjust the parameter's distribution, and generate new data. This yielded accurate distributions for chirp mass and distance. SNR was calculated for all samples and added as a regression target. The author noted that many samples are indistinguishable from noise by SNR, suggesting the competition data sits near the theoretical detection limit.",
+  "rank": 1,
+  "competition_flow": "Raw 2-second time-series data is high-pass filtered and analyzed for PSD, then augmented with synthetically generated noise and signals via PyCBC/LALSuite, iteratively refined with known parameters and SNR, and finally fed into a neural network for pretraining and task-specific training.",
+  "data_reading": [],
+  "data_processing": [
+    "high-pass Butterworth filter (5th order, 20.43Hz critical frequency, applied via filtfilt)",
+    "discarding first and last few seconds of each signal",
+    "notch filter for 300Hz noise injection",
+    "channel swapping augmentation (channels 0 and 1 have matched PSD)",
+    "synthetic noise generation using observed PSD",
+    "synthetic signal generation via PyCBC/LALSuite at higher frequency followed by downsampling",
+    "SNR calculation"
+  ],
+  "features_engineering": [
+    "SNR added as a regression target",
+    "regression targets for signal parameters (chirp mass, distance, event timing)",
+    "iterative parameter distribution adjustments"
+  ],
+  "models": [],
+  "frameworks_used": [
+    "PyCBC",
+    "LALSuite"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Whitening is equivalent to applying an arbitrary frequency-domain filter and can distort signal portions, making it unnecessary for short 1D sequences.",
+    "Channels 0 and 1 have identical PSD, making channel swapping a valid and effective augmentation strategy.",
+    "A significant portion of samples are indistinguishable from noise by SNR, indicating the competition data sits near the theoretical detection limit."
+  ],
+  "critical_findings": [
+    "Power spectral density analysis confirmed the competition data was entirely synthetic rather than real LIGO recordings.",
+    "Initial attempts to generate signals using a public notebook's parametrization grid were too slow and produced useless results on competition data.",
+    "Eyeballing parameter ranges and distributions without iterative refinement yielded models that converged quickly but failed on competition data."
+  ],
+  "what_did_not_work": [
+    "Using a public Kaggle notebook's parametrization grid to generate signals was too slow and ineffective.",
+    "Generating data with eyeballed parameter ranges and distributions without iterative refinement was not beneficial.",
+    "Attempting to reverse-engineer the exact noise PSD generation process was unnecessary; using the observed PSD directly was sufficient."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/denisbsu/g2net-generation",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Deep Learning Part discussion",
+      "url": "https://www.kaggle.com/c/g2net-gravitational-wave-detection/discussion/275476"
+    },
+    {
+      "description": "Public notebook for reverse-engineering clean GW signals",
+      "url": "https://www.kaggle.com/mistag/reverse-engineering-create-clean-gw-signals"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275507"
+}

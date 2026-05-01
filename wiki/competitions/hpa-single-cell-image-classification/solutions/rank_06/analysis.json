@@ -1,0 +1,47 @@
+{
+  "summary": "The author initially pursued a data-centric approach involving pseudo-labeling and iterative label correction, but abandoned it due to the complexity of cell labeling. The focus shifted to adapting image-level models for single-cell prediction through two novel inference-time techniques: GAPMASK and GRIDIFY. GAPMASK modifies the model architecture to accept both an image and a cell mask, multiplying activations by the mask at the pooling layer to expand the image into a batch of single-cell representations. GRIDIFY addresses resolution distortion by reconstructing cell crops from full-image corners to align training and inference feature distributions. The solution leverages fine-tuned Densenet and InceptionV3 models, a leakage-aware validation strategy, and probability postprocessing.",
+  "extensive_summary": "The author initially pursued a data-centric approach involving pseudo-labeling and iterative label correction, but abandoned it due to the complexity of cell labeling. The focus shifted to adapting image-level models for single-cell prediction through two novel inference-time techniques: GAPMASK and GRIDIFY.\n\nGAPMASK modifies the model architecture to accept both an image and a cell mask. The image passes through the network to the global average pooling (GAP) layer, where activations are element-wise multiplied by the mask. This expands the image into a batch of single-cell representations, which are then processed by the model head using either global average/max concat pooling or attention pooling. GRIDIFY addresses resolution distortion by extracting four 512x512 crops from the corners of a full image around a single cell, combining them into a 1024x1024 template, and resizing to match the training resolution. This aligns training and inference feature distributions, preventing the resolution artifacts caused by naive cell resizing.\n\nFor model training, the author fine-tuned Densenet (at 768 and 1536 resolutions) and Inceptionv3 (at 1024 resolution) using weights from HPA 2018 winning solutions. Training involved freezing the head for one epoch, then training for 3-6 epochs on combined train and public data (excluding classes 0 and 16) with cosine annealing and the original focal-lovasz-logloss or focal losses. To prevent validation leakage from same-plate images, a metric learning model was used to cluster similar images via UMAP/DBSCAN, which informed a group stratified multilabel fold split. Final predictions were adjusted by reducing positive probabilities based on the negative signal, and the solution was blended with teammates' models for a final score boost.",
+  "rank": 6,
+  "competition_flow": "Raw images were segmented into cells, then image-level models were trained on full images and adapted at inference via GAPMASK or GRIDIFY to predict per-cell, followed by probability postprocessing and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Cell segmentation via HPA CellSegmentator",
+    "GRIDIFY technique to reconstruct cell crops from full-image corners to preserve resolution",
+    "Probability adjustment using negative signal"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Densenet",
+    "Inceptionv3"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "pytorch"
+  ],
+  "loss_functions": [
+    "focal-lovasz-logloss",
+    "focal loss"
+  ],
+  "cv_strategy": "Group stratified multilabel folding based on UMAP/DBSCAN clusters of similar images to prevent plate-level leakage.",
+  "ensembling": "Blended predictions with teammates' models for a 0.02 boost, followed by probability reduction based on negative signal.",
+  "insights": [
+    "Aligning training and inference feature distributions is critical when adapting full-image models for single-cell prediction.",
+    "Multi-instance learning can be effective for cell prediction if the number of cells per image is carefully controlled.",
+    "Negative signal probabilities can be leveraged to adjust positive class predictions for a small score improvement."
+  ],
+  "critical_findings": [
+    "Resizing individual cell crops distorts their resolution, breaking feature alignment with full-image training.",
+    "Plate-level image similarity causes validation leakage, necessitating metric learning and clustering for fold creation.",
+    "Multi-instance learning failed initially due to using too many cells per image, highlighting the importance of instance count in bag-of-features approaches."
+  ],
+  "what_did_not_work": [
+    "Pseudolabels",
+    "Multi-instance learning (initially with too many cells per image)",
+    "Rectangle-shape images during inference",
+    "BagNet"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hpa-single-cell-image-classification/discussion/238365"
+}

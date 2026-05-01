@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook demonstrates a fast, GPU-accelerated baseline for the RF CX Species Audio Detection competition. It extracts FFT-based spectral features using CuPy, scales them, and trains a multi-model ensemble across 24 species targets. The author highlights how leveraging RAPIDS and XGBoost's GPU backend drastically reduces computation time compared to CPU equivalents. Readers should learn how to efficiently process audio data, handle multi-label tabular targets, and apply rank-based calibration with weighted model averaging.",
+  "purpose": "baseline",
+  "competition_flow": "Loads audio files and label CSVs, extracts GPU-accelerated FFT features, scales the data, trains a 4-model ensemble using GroupKFold per species, applies rank-based calibration, and generates a submission CSV.",
+  "data_reading": [
+    "Uses glob to locate .flac files and pd.read_csv to load train_tp.csv and train_fp.csv",
+    "Audio waveforms are read via soundfile.sf.read"
+  ],
+  "data_processing": [
+    "Combines true positive and false positive annotations from separate CSVs",
+    "Applies StandardScaler fitted on concatenated train and test feature matrices"
+  ],
+  "features_engineering": [
+    "FFT magnitude spectrum computed via CuPy, reshaped to (1000, 1440), and mean-pooled along axis 1 to yield 1000 tabular features per recording"
+  ],
+  "models": [
+    "XGBoost (XGBClassifier with gpu_hist)",
+    "CuPy LogisticRegression",
+    "CuPy SVC (RBF kernel)",
+    "CuPy KNeighborsClassifier"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "cupy",
+    "cuml",
+    "scikit-learn",
+    "lightgbm",
+    "numpy",
+    "pandas",
+    "scipy",
+    "soundfile",
+    "joblib",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "binary:logistic"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) split by recording_id, applied independently for each of the 24 species targets",
+  "ensembling": "Weighted average of 4 models (XGBoost 0.40, LR 0.20, SVC 0.20, KNN 0.20) with rank-based calibration applied to validation and test predictions before averaging; final test predictions averaged across 5 folds.",
+  "insights": [
+    "GPU acceleration via CuPy and XGBoost's gpu_hist backend significantly reduces computation time for both feature extraction and model training.",
+    "Combining true and false positive annotations effectively expands the training dataset.",
+    "Rank-based calibration ensures predictions are comparable across validation and test splits.",
+    "Multi-model ensembling with weighted averaging improves robustness across diverse species targets."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/titericz/0-525-tabular-xgboost-gpu-fft-gpu-cuml-fast",
+  "votes": 192
+}

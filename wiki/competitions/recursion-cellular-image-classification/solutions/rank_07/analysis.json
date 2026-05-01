@@ -1,0 +1,59 @@
+{
+  "summary": "The author trained ResNet-50 models on 384x384 cropped images using PyTorch on TPUs to classify cellular images into 1139 classes. Key innovations included training on train/test/control data simultaneously with a modified log-loss to enforce structural constraints, mean normalization of ArcFace features to reduce per-experiment bias, and incremental hard pseudo-labeling for confident predictions. Post-processing involved quantile and geometric mean aggregations across TTA, folds, and runs, followed by iterative matrix scaling and a mixed-integer programming formulation solved with the Hungarian algorithm. The author also employed LB probing to refine predictions on the public leaderboard.",
+  "extensive_summary": "## Setup & Training Environment\nThe author trained all models using PyTorch on TPUs via GCP, utilizing the full $600 credit. Despite good training speeds, PyTorch/XLA proved unstable, frequently hanging after hours of training.\n\n## Model Architecture & Training Strategy\nThe core backbone was ResNet-50, which the author stuck with throughout the competition. Images were cropped to 384x384 from the original 512x512, augmented with random shifts, flips, and rotations using Albumentations. Normalization was applied per experiment and channel with small randomization. The model used ArcFace (m=0.2, s=30, 512 features) with a vanilla implementation from the original paper. Training was split into two phases: ~10 epochs jointly on all data, followed by separate models per cell type. Each site was treated as a separate sample, and the validation set was included in training with hidden sirnas to simulate the test setting. HUVEC-05 was removed due to distribution shift, while HUVEC-18 was moved to training.\n\n## Special Training Features\nThree key innovations drove performance:\n1. **Training with test**: The model was trained on train, test, and control images together, predicting 1139 classes. Test images' softmax outputs were used as targets for log-loss. To enforce structural constraints, the author zeroed out all components except 277 (leveraging a plate leak) and enforced a soft constraint that each set of 277 samples contains every sirna exactly once. ArcFace was disabled for test/validation samples in this phase.\n2. **Mean normalization of ArcFace features**: An EMA of the 512 features before ArcFace was saved per sample. During inference, the overall mean was added and the experiment mean was subtracted to remove per-experiment bias, aiding domain adaptation.\n3. **Incremental hard pseudo-labelling**: After probabilistic pseudo-labelling, the author pushed confident test/validation samples to lock into a single sirna target. This locked sample's target was zeroed for other samples in the 277-set to help convergence. The first ~200 samples per set could be locked without error.\n\n## TTA & Ensembling\nFor each sample and site, 16 predefined transformations were applied. Aggregations were performed using the 75th percentile across transformations, geometric mean (gmean) across sites, folds, and runs. Aggregation weights were tuned via CV and public LB per cell type. Gmean consistently outperformed other aggregation functions.\n\n## Post-Processing & Optimization\nThe output consisted of 72 matrices (277x277) where rows summed to 1 but columns did not. The author iteratively scaled rows and columns to force a stochastic matrix structure. A mixed-integer programming (MIP) formulation was solved using the `pulp` package with a CPLEX solver to apply the Hungarian algorithm for optimal matching.\n\n## LB Probing\nThe author utilized LB probing by adding constraints based on previous submission scores to narrow the feasible set. This required solving for 16 sets of 4431 public samples simultaneously. The approach relied heavily on the plate leak to simplify the search space. It corrected a small number of predictions (7 HEPG2, 8 RPE, 45 U2OS) and provided a maximum private LB boost of 0.001.",
+  "rank": 7,
+  "competition_flow": "Raw 512x512 cellular images were cropped, augmented, and normalized, then fed into a ResNet-50 with ArcFace trained jointly on train/test/control data with structural constraints; predictions were aggregated via TTA and geometric means, refined through iterative matrix scaling and mixed-integer programming, and optionally adjusted via LB probing before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Images cropped from 512x512 to 384x384 with random shifts, flips, and all-angle rotations using Albumentations.",
+    "Per-experiment and per-channel normalization with small randomization.",
+    "HUVEC-05 removed from training due to distribution shift; HUVEC-18 moved to training.",
+    "Validation set included in training with hidden sirnas to simulate test conditions."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-50",
+    "ArcFace"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "albumentations",
+    "pulp",
+    "cplex"
+  ],
+  "loss_functions": [
+    "log-loss",
+    "ArcFace"
+  ],
+  "cv_strategy": "3 folds each containing full experiments; validation set data included in training with hidden sirnas to simulate test setting.",
+  "ensembling": "Predictions were aggregated across 16 TTA transformations, 3 folds, and multiple runs using the 75th percentile and geometric mean, with weights tuned per cell type via CV and public LB, followed by iterative row/column scaling and mixed-integer programming optimization.",
+  "insights": [
+    "Training on test and control data simultaneously with a modified log-loss effectively acts as dynamic pseudo-labelling while enforcing structural constraints.",
+    "Mean normalization of ArcFace features before the margin layer removes per-experiment bias and improves domain adaptation.",
+    "LB probing can refine leaderboard scores but heavily depends on competition-specific leaks or constraints to be computationally feasible."
+  ],
+  "critical_findings": [
+    "The plate leak drastically simplified the LB probing search space, making it feasible to solve the combinatorial matching problem.",
+    "Using geometric mean for aggregation consistently outperformed 7-8 other competitor functions across all stages of the pipeline."
+  ],
+  "what_did_not_work": [
+    "PyTorch/XLA training frequently hung unexpectedly after a few hours, making it unreliable for production-like training runs."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Plates leak discussion",
+      "url": "https://www.kaggle.com/c/recursion-cellular-image-classification/discussion/102905"
+    },
+    {
+      "description": "LB probing discussion",
+      "url": "https://www.kaggle.com/c/recursion-cellular-image-classification/discussion/98075"
+    },
+    {
+      "description": "Hungarian algorithm kernel",
+      "url": "https://www.kaggle.com/christopherberner/hungarian-algorithm-to-optimize-sirna-prediction"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110335"
+}

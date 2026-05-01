@@ -1,0 +1,48 @@
+{
+  "summary": "The author achieved 4th place by implementing a two-level stacking pipeline focused on robust cross-validation and specialized \"batch features\" to handle data leakage and duplicate structures. Key techniques included identifying exact and near-duplicate samples grouped by consecutive IDs and station workflows, then using these groups to split the validation set. Level 1 models generated metafeatures across various feature subsets and station groups, while Level 2 models were trained exclusively on the identified failure batches and ensembled via simple averaging.",
+  "extensive_summary": "## Overview & Motivation\nThe author initially considered quitting due to data leakage concerns but was inspired by a community workflow visualization to pursue a stacking approach over station groups. This strategy not only improved performance but also helped demystify the leakage issue. The solution prioritized robustness over raw efficiency, resulting in a validation score pattern where private > public > cv.\n\n## Feature Engineering & Data Structure\nA core innovation was the creation of \"batch features\" to capture duplicate structures in the data. The author observed that exact duplicates always had consecutive IDs. By counting duplicates and their ID ranks, they could identify ~5265 failure samples within a subset of ~70k rows in the training set. Additionally, they grouped samples into \"almost identical batches\" based on a workflow decomposition across station groups (L0: [S0-S11] and [S12-S23], L1, L2, L3: [S29-S37, S38], [S39-S51]). The ID rank feature specifically helped exclude the final ID in each batch from potential failures.\n\n## Modeling & Stacking Pipeline\nThe solution used a two-level stacking architecture:\n- **Level 1:** Trained on all data using various combinations of numeric features, batch features, and station group decompositions. Algorithms included XGBoost.\n- **Level 2:** Blended Level 1 metafeatures with a selection of original features. Crucially, this level was trained only on the previously identified ~70k failure batches. Models included XGBoost, Random Forest, ExtraTrees, and Keras, with the final submission being a simple average.\n\n## Validation & Tuning\nTo ensure robustness, Level 1 used a custom `StratifiedLabelKFold` that split on batches rather than individual samples, ensuring all duplicates stayed within the same fold. This trade-off prioritized accurate test metafeatures over absolute CV performance. Level 2 tuning employed plain stratified folds and a novel metric: the lower bound of the 99% confidence interval of a moving average of MCC versus prediction rank, which helped establish a robust classification threshold (~2860). The author noted that leveraging LB feedback was not effectively utilized, which could have been beneficial but tricky.",
+  "rank": 4,
+  "competition_flow": "Raw data was parsed to identify consecutive ID duplicates and station-based workflow groups, which were used to engineer batch features and split the validation set; a two-level stacking pipeline generated metafeatures on all data and trained final models on identified failure batches, which were then averaged for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Identified exact duplicates (consecutive IDs) and near-duplicates across station groups",
+    "Computed duplicate counts, ID ranks, and batch memberships",
+    "Split validation folds on batch groups to preserve duplicate integrity",
+    "Applied a threshold of ~2860 for final predictions"
+  ],
+  "features_engineering": [
+    "Duplicate counts",
+    "ID rank",
+    "Batch group assignments",
+    "Station group decompositions (L0-L3)",
+    "Numeric features",
+    "Original features blended with metafeatures"
+  ],
+  "models": [
+    "XGBoost",
+    "Random Forest",
+    "ExtraTrees",
+    "Keras"
+  ],
+  "frameworks_used": [
+    "keras"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Level 1 used a custom StratifiedLabelKFold splitting on batch groups to keep duplicates together; Level 2 used plain stratified folds.",
+  "ensembling": "Simple average of Level 2 models (XGBoost, Random Forest, ExtraTrees, Keras) trained on identified failure batches, with predictions thresholded at ~2860.",
+  "insights": [
+    "Stacking over station groups effectively mitigates data leakage issues.",
+    "Splitting cross-validation on batch groups rather than individual samples improves robustness by ensuring duplicate integrity across folds.",
+    "Using the lower bound of the 99% confidence interval of a moving average of MCC versus prediction rank provides a reliable method for threshold tuning."
+  ],
+  "critical_findings": [
+    "Exact duplicates in the dataset always have consecutive IDs.",
+    "The ID rank feature almost perfectly excludes the very last ID in a batch from potential failures.",
+    "The batch-split CV strategy likely yields more accurate test metafeatures than CV metafeatures, trading absolute performance for robustness."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/bosch-production-line-performance/discussion/25370"
+}

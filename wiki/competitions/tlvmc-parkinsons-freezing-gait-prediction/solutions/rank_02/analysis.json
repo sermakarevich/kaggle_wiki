@@ -1,0 +1,52 @@
+{
+  "summary": "The author constructed separate GRU-based pipelines for the tDCS FOG and DeFog targets, processing acceleration data into overlapping sequences. A key technical choice was decoupling training and inference sequence lengths, which significantly boosted performance. For DeFog, they leveraged the Event column to generate robust pseudo-labels for unlabeled notype data, and relied on the public leaderboard for model selection due to CV instability. The final submission ensembles multiple GRU variants with tailored loss weighting schemes.",
+  "extensive_summary": "## Overview\nThe solution addresses a Parkinson's Freezing of Gait prediction task by building separate GRU-based pipelines for the `tDCS FOG` and `DeFog` targets. Both pipelines process three provided acceleration channels, applying target-specific feature engineering and standardization before feeding them into sequence models. A central technical choice was decoupling training and inference sequence lengths: shorter sequences (e.g., 1000 for tDCS FOG, 5000 for DeFog) were used during training, while much longer sequences (3000/5000 for tDCS FOG, 15000/30000 for DeFog) were applied during inference. This mismatch emerged as the most crucial factor for score improvement.\n\n## tDCS FOG Pipeline\nFor `tDCS FOG`, the author engineered features by computing the difference between prior and subsequent accelerations, along with the cumulative sum of acceleration. Each subject (`Id`) was individually standardized using `RobustScaler`. The core modeling strategy involved ensembling four GRU models with varying loss weight distributions across the three targets (`StartHesitation`, `Turn`, `Walking`). Model 1 used equal loss weights, Model 2 prioritized one target at 0.6, and Models 3 & 4 prioritized two targets at 0.8, with predictions only from the high-weight targets used in the final ensemble.\n\n## DeFog Pipeline\nThe `DeFog` pipeline followed a similar structure but used `StandardScaler` and focused on the difference between prior and subsequent accelerations. A major innovation here was leveraging the `notype` data for training via pseudo-labels. By utilizing the `Event` column, robust pseudo-labels were generated: hard labels were set to 1 only if the `Event` value was 1, otherwise 0, determined by the highest predictive value among the three targets. The author performed two rounds of pseudo-labeling, with the second round yielding significant gains. Model 4 further increased the GRU hidden size, and Model 5 trained on all data with pseudo-labels.\n\n## CV/Leaderboard Dynamics\nA critical observation was the decoupling of CV and public leaderboard scores as scores improved. While CV and public scores were initially correlated, CV became highly variable and occasionally surprisingly high at higher score ranges. Consequently, the author used the public score for final model selection, while CV was strictly used to guide sequence length tuning. The final submission ensembled the tuned models with specific weights, achieving a public score of 0.530 and private score of 0.450.",
+  "rank": 2,
+  "competition_flow": "Raw acceleration data per subject is split into overlapping sequences, standardized individually, and fed into separate GRU models trained with tailored loss weights and pseudo-labels for unlabeled data, with final predictions ensembled and selected based on public leaderboard performance.",
+  "data_reading": [],
+  "data_processing": [
+    "Standardization using RobustScaler (tDCS FOG) and StandardScaler (DeFog), applied individually per Id.",
+    "Sequence creation with specific shift lengths for training versus inference.",
+    "Pseudo-labeling for notype data using the Event column.",
+    "Loss calculation restricted to instances where both Valid and Task were true."
+  ],
+  "features_engineering": [
+    "Difference between prior and subsequent accelerations.",
+    "Cumulative sum of acceleration."
+  ],
+  "models": [
+    "GRU"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategy": "StratifiedGroupKFold with group key: Subject",
+  "ensembling": "Ensembled four GRU models for tDCS FOG and five for DeFog with specific weights, selecting final models based on public leaderboard scores due to CV instability.",
+  "insights": [
+    "Decoupling training and inference sequence lengths significantly improved both CV and public scores.",
+    "Leveraging the Event column to generate robust pseudo-labels for unlabeled notype data substantially boosted DeFog performance.",
+    "CV scores can become highly variable and uncorrelated with the public leaderboard at higher score ranges, making public score the more reliable metric for final model selection.",
+    "Using get_linear_schedule_with_warmup as a learning rate scheduler yielded better CV performance than cosine annealing."
+  ],
+  "critical_findings": [
+    "Training with a short sequence and inferring with a long sequence significantly improved scores, whereas training with a long sequence did not.",
+    "CV became quite variable and occasionally surprisingly high as the public score increased, breaking the expected correlation.",
+    "Only predictions corresponding to the high loss weight targets (0.6 or 0.8) were used in test predictions rather than averaging all targets."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/TakoiHirokazu/Kaggle-Parkinsons-Freezing-of-Gait-Prediction",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook for CV ensemble submission",
+      "url": "https://www.kaggle.com/code/takoihiraokazu/cv-ensemble-sub-0607-1"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tlvmc-parkinsons-freezing-gait-prediction/discussion/416057"
+}

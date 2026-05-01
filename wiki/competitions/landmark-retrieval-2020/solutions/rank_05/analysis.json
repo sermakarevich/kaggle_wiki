@@ -1,0 +1,53 @@
+{
+  "summary": "The author and a teammate secured 5th place by ensembling four models built on two architectures: a CNN with generalized mean pooling (GEM) and a DELG model. They focused on training exclusively on a clean subset of the training data, applying targeted augmentations like RandAugment and Cutout, and optimizing with AdamW, warm-up cosine annealing, focal loss, and label smoothing. During inference, 512-dimensional features were extracted from each model and concatenated into a 2048-dimensional vector for the final submission. Ablation studies revealed that focal loss with Cutout significantly outperformed cross-entropy and other modifications, while pre-training on the v1 dataset or concatenating v1/v2 data negatively impacted performance.",
+  "extensive_summary": "## Data Pre-processing & Validation\nThe team trained exclusively on a clean training set comprising 81,313 classes. For validation, they computed the global average precision metric on a randomly sampled subset of 120,000 images from the index set, ensuring overlapping classes with the training data. Input images were resized so the longer side fell within [544, 672], followed by a random crop to 512x512. Training augmentations included RandAugment and Cutout.\n\n## Modeling & Training\nTwo primary architectures were explored: a CNN backbone paired with a CosFace head and generalized mean pooling (GEM), and a DELG model (re-implemented in PyTorch). CNN backbones included SEResNeXt50, SEResNeXt101, and ResNeXt101-32x4d, while DELG used SEResNet101. The GEM configuration utilized a frozen p value of 3. To reduce computation, a bottleneck structure was applied: `GEMPool(2048) -> Linear(512) -> BatchNorm1d -> CosFace(81313)`. Models were trained for either 10 or 20 epochs using the AdamW optimizer with a warm-up cosine annealing scheduler. The team found that combining focal loss with label smoothing consistently outperformed standard cross-entropy loss.\n\n## Inference & Ensembling\nDuring inference, 512-dimensional features were extracted at scale 1 for each model. The final submission concatenated the features from four distinct models into a single 2048-dimensional vector. The entire kernel runtime was approximately 8 hours and 20 minutes.\n\n## Ablations & Key Observations\nExtensive ablations compared GEM against DELG and various modifications. Adding a self-attention block after res5 or using online hard negative mining did not yield improvements. The best-performing configuration was GEM with focal loss and Cutout. The team also noted that pre-training on the v1 dataset or training on concatenated v1 and v2 data actively hurt performance. Additionally, an EfficientNet B3 baseline underperformed a ResNet50 under identical configurations, suggesting that EfficientNets require longer training schedules and harder augmentations to realize their potential.",
+  "rank": 5,
+  "competition_flow": "Images were preprocessed with resizing, cropping, and augmentations, passed through CNN (GEM) and DELG architectures to extract 512-dim features, which were concatenated into a 2048-dim vector for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "resize image longer side to [544, 672] then random crop 512x512",
+    "RandAugment",
+    "Cutout",
+    "training only on clean train set (81313 classes)",
+    "validation on subset of 120000 images"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SEResNeXt50",
+    "SEResNeXt101",
+    "ResNeXt101-32x4d",
+    "DELG",
+    "SEResNet101",
+    "EfficientNet B3",
+    "ResNet50"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "focal loss",
+    "label smoothing",
+    "CosFace",
+    "cross entropy loss"
+  ],
+  "cv_strategy": "Validation by computing global average precision metric on a subset of 120000 images (having overlapping classes with train set) randomly sampled from the index set.",
+  "ensembling": "Concatenated 512-dim features from four models into a 2048-dim vector for the final submission.",
+  "insights": [
+    "Focal loss and label smoothing outperformed cross-entropy loss.",
+    "GEM with focal loss and Cutout yielded the best performance among ablations.",
+    "EfficientNets require longer training schedules and hard augmentations to outperform ResNets."
+  ],
+  "critical_findings": [
+    "Pre-training on the v1 dataset or training on concatenated v1 and v2 data hurt performance.",
+    "EfficientNet B3 performed worse than ResNet50 under identical training configs and epochs."
+  ],
+  "what_did_not_work": [
+    "Pre-training on v1 dataset hurt.",
+    "Training on concatenated v1 and v2 data.",
+    "Training EfficientNet B3 with the same configs/epochs as ResNet50."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-retrieval-2020/discussion/176151"
+}

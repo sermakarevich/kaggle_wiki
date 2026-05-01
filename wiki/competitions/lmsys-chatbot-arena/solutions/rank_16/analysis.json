@@ -1,0 +1,64 @@
+{
+  "summary": "The author fine-tuned the Gemma2-9B-IT model using LoRA/QLoRA to achieve a 16th place finish in the LMSYS Chatbot Arena competition. The approach centered on a systematic hyperparameter tuning strategy for LoRA rank and alpha, combined with strategic data augmentation via external deduplicated datasets and test-time augmentation (TTA). Key technical choices included left-truncating long prompts, optimizing inference token limits and quantization levels, and carefully selecting target modules for parameter-efficient fine-tuning. These adjustments collectively boosted the leaderboard score from a public baseline to near the gold medal threshold.",
+  "extensive_summary": "## LoRA/QLoRA Efficient Training for LLM\nThe author fine-tuned `Gemma2-9B-IT` using LoRA/QLoRA to drastically reduce trainable parameters from 9 billion to ~200k (or 50k with `rank=16`). The core of the approach is a systematic tuning strategy for LoRA hyperparameters. The author recommends starting with a comprehensive set of `target_modules` (`[\"q_proj\", \"k_proj\", \"v_proj\", \"down_proj\",\"up_proj\",\"o_proj\",\"gate_proj\"]`) and selecting a learning rate between `2e-4` and `2e-5`. A key insight is the linear relationship between `alpha`, `rank`, and the backbone learning rate (`alpha/rank * head_LR`). The tuning process involves fixing `r=16` to find the optimal `alpha` (e.g., `4` for `LR=2e-4`), then fixing that `alpha` while sweeping `r` values. The author notes that `rank<16` performs poorly, while `rank>=16` yields strong results, with `r=1024` providing a slight edge over `r=16`.\n\n## Training with Multiple GPU & Inference Optimizations\nTraining was conducted on `Nvidia 8xV100 32GB GPUs` and `4xA100 80GB GPUs`, utilizing HuggingFace's trainer. The author discusses data, model, and hybrid parallelism, noting that gradient checkpointing had issues with the HuggingFace trainer. To push the score toward the gold medal, the author iteratively applied several boosts: enabling TTA, adding an external `33k dedup dataset`, increasing `max_length` from `1024` to `2048` during training and `3072` during inference, and switching from `QLoRA train 4bit infer 4bit` to `LoRA train fp16 infer 8bit` for a 10% inference speedup. A critical preprocessing step was truncating long texts from the left instead of the right to preserve prompt context. The author also experimented with inferring only the preference head while discarding model_a and model_b heads.\n\n## Failed Synthetic Data Generation\nDespite reading research on LLM-as-a-Judge, attempts to use `Llama3.1-405B` to generate synthetic training data via few-shot prompting failed to improve the LB score. The author tried three variations (generating new train data, generating responseB/target, or generating target from full pairs), achieving promising local validation (`logloss = 0.95`) but seeing no transfer to the public leaderboard.\n\n## Post-Competition & Code\nThe author published three notebooks (Train, Quantize, Infer) to reproduce the best single model (`CV 0.878`, `LB 0.888`). Kaggle's 2xT4 16GB limit forced QLoRA/4bit quantization with a `max=2048` inference limit, while offline training allowed LoRA/8bit quantization with `max=3072` tokens for the final score.",
+  "rank": 16,
+  "competition_flow": "The pipeline involves loading raw chatbot arena data, augmenting it with an external 33k deduplicated dataset, formatting prompts into turn-based text with left-truncation, fine-tuning Gemma2-9B-IT via LoRA/QLoRA on multi-GPU setups, and generating predictions using test-time augmentation with optimized quantization and token limits.",
+  "data_reading": [
+    "JSON parsing of prompts and responses into turn-based text strings using `json.loads()`"
+  ],
+  "data_processing": [
+    "Left-truncation of long text sequences to preserve prompt context",
+    "Formatting raw JSON prompts/responses into turn-based strings with special tokens (`<start_of_turn>`, `<end_of_turn>`)",
+    "Adding an external 33k deduplicated dataset",
+    "Applying test-time augmentation (TTA) with two different Gemma2 checkpoints"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Gemma2-9B-IT",
+    "Llama3.1-405B"
+  ],
+  "frameworks_used": [
+    "HuggingFace",
+    "Axolotl",
+    "DeepSpeed",
+    "vLLM"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The author used test-time augmentation (TTA) with two different Gemma2 checkpoints and inferred only the preference head while discarding model_a and model_b heads, but did not use traditional model ensembling.",
+  "insights": [
+    "Systematically tuning LoRA rank and alpha with a fixed learning rate yields predictable performance scaling, with rank>=16 being a critical threshold.",
+    "Left-truncating long text sequences preserves crucial prompt context and provides significant score improvements over right-truncation.",
+    "Increasing inference max tokens beyond training max tokens can boost performance without negatively impacting training stability.",
+    "Local validation metrics do not always correlate with leaderboard performance, as seen with synthetic data generation attempts."
+  ],
+  "critical_findings": [
+    "Using rank=1024 provided only a marginal +0.002 boost over rank=16, indicating diminishing returns for extremely high LoRA ranks in this setup.",
+    "Switching from QLoRA 4-bit training/inference to LoRA FP16 training with 8-bit inference yielded a 10% inference speedup without sacrificing accuracy.",
+    "Local validation showed promising logloss = 0.95 for synthetic data generated by Llama3.1-405B, but it failed to transfer to the public leaderboard."
+  ],
+  "what_did_not_work": [
+    "Using Llama3.1-405B as a judge to generate synthetic training data via few-shot prompting failed to improve the LB score despite strong local validation results."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread referenced for context",
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/521294"
+    },
+    {
+      "description": "Starter training notebook by @emiz6413",
+      "url": "https://www.kaggle.com/code/emiz6413/training-gemma-2-9b-4-bit-qlora-fine-tuning"
+    },
+    {
+      "description": "Starter inference notebook by @emiz6413",
+      "url": "https://www.kaggle.com/code/emiz6413/inference-gemma-2-9b-4-bit-qlor"
+    },
+    {
+      "description": "Discussion thread referencing external dataset",
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/500973"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/527596"
+}

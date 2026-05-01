@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook provides a baseline pipeline for the Optiver trading competition, focusing on efficient feature engineering and LightGBM training. It demonstrates how to handle large-scale financial time-series data by aggressively optimizing memory usage and generating liquidity/price imbalance features using Numba-accelerated combinatorial calculations. The author implements a purged time-series cross-validation scheme to prevent look-ahead bias, trains a LightGBM model with GPU acceleration, and applies a final prediction clipping strategy. Readers should take away practical techniques for feature generation in order book data, memory management for Kaggle datasets, and robust time-series splitting.",
+  "purpose": "baseline",
+  "competition_flow": "Loads CSV training data, generates liquidity and price-based features with Numba acceleration, trains a 5-fold purged LightGBM model with GPU support, and generates clipped predictions for the competition submission environment.",
+  "data_reading": [
+    "pd.read_csv(\"/kaggle/input/optiver-trading-at-the-close/train.csv\")",
+    "Drops rows with NaN target",
+    "Resets index"
+  ],
+  "data_processing": [
+    "Memory optimization via dtype casting (int8/16/32/64, float16/32) based on column min/max ranges",
+    "Replaces infinite values with 0",
+    "Caches and trims test data to last 21 rows per stock_id during inference"
+  ],
+  "features_engineering": [
+    "Volume, mid-price, liquidity/matched/size imbalances",
+    "Pairwise price imbalances",
+    "Numba-accelerated triplet imbalances for prices and sizes",
+    "Groupby shifts, pct_changes, and diffs over windows [1, 2, 3, 10]",
+    "Statistical aggregations (mean, std, skew, kurt) across price/size columns",
+    "Day-of-week, time bucket features",
+    "Global stock-level median/std/range statistics for size and price"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "scikit-learn",
+    "numba",
+    "pandas",
+    "numpy",
+    "optiver2023"
+  ],
+  "loss_functions": [
+    "mae"
+  ],
+  "cv_strategy": "Purged time-series split with 5 folds based on date_id, using a 5-day gap between training and validation sets to prevent leakage.",
+  "ensembling": "Averages the best iteration count across 5 fold models to retrain a single final model on the full training set; inference applies mean-centering and hard clipping to [-64, 64].",
+  "insights": [
+    "Aggressive dtype casting significantly reduces memory footprint without losing precision.",
+    "Numba's parallel JIT compilation makes combinatorial feature generation computationally feasible.",
+    "Purged time-series splitting is essential to avoid look-ahead bias in financial data.",
+    "Clipping predictions to a fixed range stabilizes submissions against extreme model outputs."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/siddhvr/optiver-trading-at-the-close-sub",
+  "votes": 657
+}

@@ -1,0 +1,38 @@
+{
+  "summary": "The team achieved 4th place by blending multiple transformer models, primarily xlm-roberta-large, with a stepwise fine-tuning strategy that progressively narrowed from 7 languages down to single-language models. They optimized training speed through negative sampling, batch-wise padding with length-sorted batches, and gradient accumulation. A crucial post-processing step involved scaling predictions per language to align their global distributions with the public leaderboard means, which significantly boosted their rank.",
+  "extensive_summary": "## Approach & Architecture\nThe solution centers on a simple blend of transformer models, primarily `xlm-roberta-large`, paired with a classification head that applies either max+mean pooling of hidden states or extracts the CLS token hidden state. The final ensemble weights were approximately 85% xlm-roberta-large, 10% mBart-large, and 5% xlm-roberta-base.\n\n## Training Strategy & Data Handling\nInstead of training directly on the combined multilingual dataset (which caused overfitting as each comment appeared 7 times per epoch), the authors split the data into 7 stratified parts. They employed a 3-step fine-tuning process: first training on all 7 languages for 2 epochs, then fine-tuning on the validation set containing only Turkish, Italian, and Spanish, and finally producing three separate single-language models. This stepwise approach allowed them to assign specific models to specific languages (e.g., step 1 for Russian, step 2 for Portuguese/French, step 3 for the validation languages).\n\n## Speed Optimization\nTraining efficiency was heavily optimized. Negative samples were downsampled to match positive samples, reducing dataset size and epoch time by roughly 5x. They implemented padding-by-batch, limiting padding to the longest sequence in each batch rather than a fixed length. By sorting samples by length and shuffling batches instead of individual samples, they minimized padding overhead, achieving a 2x speedup and allowing a max sequence length of 512 without excessive compute cost.\n\n## Post-Processing & Ensembling\nThe competition metric evaluated global rank across all languages, not per-language. To correct distribution shifts caused by using different models for different languages, the authors scaled predictions per language individually. They derived scaling factors by matching each language's test prediction mean to the public leaderboard mean, which moved them from 14th to 4th place. Ensembling was done via weighted sum of rank percentiles across team members' models and public kernels.",
+  "rank": 4,
+  "competition_flow": "Raw multilingual tweet data was split by language, fine-tuned through a 3-step progressive language narrowing strategy using sorted batch padding for speed, and finally combined via weighted rank percentile ensembling with per-language mean alignment post-processing to produce global predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "None. Negative samples were downsampled to match positive samples. Inputs were padded by batch to the length of the longest sample in the batch, with samples sorted by length to minimize padding overhead."
+  ],
+  "features_engineering": [],
+  "models": [
+    "xlm-roberta-large",
+    "xlm-roberta-base",
+    "mBart-large"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "6-fold scheme combining Group-3fold per language and a simple 3-fold of the validation data to simulate unknown and known languages.",
+  "ensembling": "Models were combined via a weighted sum of rank percentiles across team members and public kernels, followed by per-language scaling factors derived by aligning test prediction means with the public leaderboard means.",
+  "insights": [
+    "Training directly on a combined multilingual dataset causes overfitting because each comment appears multiple times per epoch.",
+    "Padding by batch with length-sorted samples significantly accelerates training and makes longer max sequence lengths computationally feasible.",
+    "The competition metric evaluates global rank across languages, so aligning per-language prediction distributions is critical for maximizing the final score."
+  ],
+  "critical_findings": [
+    "Using a model fine-tuned on tr, it, and es for pt and fr provided a significant boost due to language similarity, despite those languages not being in the validation set.",
+    "Applying per-language scaling factors to align prediction means with the public leaderboard moved the team from 14th to 4th place by correcting global distribution divergence."
+  ],
+  "what_did_not_work": [
+    "Training directly on the combined multilingual dataset caused overfitting because each comment appeared 7 times per epoch."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/jigsaw-multilingual-toxic-comment-classification/discussion/160980"
+}

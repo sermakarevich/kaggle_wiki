@@ -1,0 +1,77 @@
+{
+  "summary": "The author achieved 2nd place in the NBME clinical patient notes competition by leveraging semi-supervised learning and careful text preprocessing to handle inconsistent annotations. Key techniques included pretraining DeBERTa backbones on SQuAD v2 for domain adaptation, applying token dropout and multi-head regularization to combat overfitting on small labeled data, and using a custom pseudo-labeling loss that down-weights uncertain predictions. The pipeline combined DeBERTa-large/v3-large with bidirectional RNNs, post-processing token boundaries for medical abbreviations, and weighted ensembling of fold and full-data models.",
+  "extensive_summary": "## Data Processing & Preprocessing\nThe author identified significant inconsistency in the training annotations, hypothesizing that annotators frequently missed repeated occurrences of features. To address case sensitivity without semantic meaning, all text was lowercased. Medical abbreviations were normalized by mapping common variants (e.g., 'FHx'/'FHX' to 'FH') to reduce token offset mapping complexity. A critical insight involved annotation boundary mismatches within token spans, particularly around spaces and line feeds. The author implemented a post-processing function to adjust predictions at space boundaries and handled specific substrings like 'yom'/'yof' by splitting predictions based on feature type (gender vs. age).\n\n## Model Architecture & Training\nThe core architecture combined `deberta-large` and `deberta-v3-large` backbones with a single-layer bidirectional RNN (GRU or LSTM) inserted after the final hidden state to capture sequence dependencies in annotations. To mitigate overfitting on the small labeled dataset, the author employed several regularization strategies: classification heads with 5 levels of dropout, a linear combination of all hidden states with dropout on coefficients, and token dropout (masking 10% of history tokens). A primary token classification head was augmented with two auxiliary heads for span boundary prediction.\n\n## Semi-Supervised Learning & Loss Design\nRecognizing the QA-like structure of the task (feature text as question, patient history as context), the author pretrained the backbones on SQuAD v2 using Hugging Face's `run_qa.py`. For the unlabeled data, pseudo-labeling was applied using raw token class probabilities rather than rounded labels. A custom loss function was developed to ignore pseudo-labels near 0.5 and linearly scale weights for confident 0/1 labels, proving more effective than focal loss. The pipeline used 4-fold cross-validation, with final models trained on the full dataset using multiple seeds.\n\n## Adversarial Training & Ensembling\nAn alternative submission explored adversarial training methods (FGM, VAT, SMART, SIFT) to reduce LB overfitting, but pseudo-labeling ultimately yielded better results. Final predictions were generated via a weighted combination of token probabilities, with weights determined via grid search on CV and tuned on the public LB. Thresholding was kept uniform across features to prevent overfitting, followed by the boundary post-processing step.",
+  "rank": 2,
+  "competition_flow": "Raw clinical notes and feature texts were lowercased and abbreviation-normalized, then fed into DeBERTa backbones pretrained on SQuAD v2, augmented with bidirectional RNNs and multi-head regularization, trained via 4-fold CV with custom pseudo-labeling loss, and finally combined via weighted ensembling with boundary-aware post-processing for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Lowercasing all text",
+    "Normalizing medical abbreviations (e.g., FHx/FHX to FH)",
+    "Post-processing token boundaries for spaces and line feeds",
+    "Handling 'yom'/'yof' substrings by splitting predictions based on feature type",
+    "Applying token dropout (masking 10% of history tokens)",
+    "Generating pseudo-labels on unlabeled data using raw token class probabilities"
+  ],
+  "features_engineering": [],
+  "models": [
+    "deberta-large",
+    "deberta-v3-large",
+    "deberta-v2-xlarge",
+    "roberta-large",
+    "bidirectional RNN (GRU/LSTM)"
+  ],
+  "frameworks_used": [
+    "huggingface transformers",
+    "pytorch"
+  ],
+  "loss_functions": [
+    "BCE",
+    "focal loss",
+    "custom pseudo-labeling loss (- targets2 * F.logsigmoid(preds2))"
+  ],
+  "cv_strategy": "4-fold cross-validation with public LB tuning for weight selection.",
+  "ensembling": "Predictions were combined via a weighted sum of token probabilities, with weights determined by grid search on CV and tuned on the public LB, followed by uniform thresholding and boundary-aware post-processing.",
+  "insights": [
+    "Annotations in clinical notes often miss repeated occurrences, creating sequence dependencies that benefit from RNNs.",
+    "Pretraining on SQuAD v2 aligns well with the task's QA-like structure (feature as question, history as context).",
+    "Using raw pseudo-label probabilities with a custom loss that ignores uncertain (~0.5) samples outperforms focal loss and standard BCE.",
+    "Token dropout on the history text (but not features) effectively prevents overfitting without destroying small feature texts."
+  ],
+  "critical_findings": [
+    "Expanding medical abbreviations fully was abandoned because it complicates token offset mapping more than it helps.",
+    "A second round of pseudo-labeling did not improve CV scores, indicating diminishing returns on unlabeled data.",
+    "Adversarial training methods (FGM, VAT, SMART, SIFT) yielded higher CV scores but lower LB scores compared to the pseudo-labeling approach."
+  ],
+  "what_did_not_work": [
+    "Using deberta-v2-xlarge and roberta-large backbones resulted in weaker performance.",
+    "Applying token dropout to feature text caused CV scores to drop, likely because small feature texts were entirely masked.",
+    "Handling line feeds via a new token added noise to the LB score and was ultimately abandoned.",
+    "Adversarial training variants (FGM, VAT, SMART, SIFT) produced lower public and private LB scores than the pseudo-labeling pipeline."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/transformers",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/microsoft/DeBERTa",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's own submission notebook with checkpoints",
+      "url": "https://www.kaggle.com/code/cpmpml/sub-nbm-315/settings?scriptVersionId=93957412"
+    },
+    {
+      "description": "Discussion thread detailing line feed token experiment",
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322812"
+    },
+    {
+      "description": "Reference notebook for adversarial training (AWP)",
+      "url": "https://www.kaggle.com/code/wht1996/feedback-nn-train/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/323085"
+}

@@ -1,0 +1,81 @@
+{
+  "overall_summary": "This cervical cancer detection competition required robust image classification and localization techniques to handle a relatively small, noisy dataset with potential label inconsistencies. Winning approaches predominantly leveraged pre-trained CNN ensembles, heavy data augmentation, and bounding box extraction to focus on regions of interest, while carefully balancing validation strategies against public/private leaderboard splits.",
+  "competition_flows": [
+    "Raw cervical cancer images were processed through two UNet models to extract bounding boxes for regions of interest, which guided heavy augmentation in a custom Keras batch generator; a suite of pre-trained CNNs were trained via 5-fold CV, their predictions were blended with an XGBoost blender averaged over 500 iterations, and the final submission was generated.",
+    "Raw training and additional data were manually filtered for quality, then split into scaled and GMM-cropped 256x256 image sets, fed into PyTorch-trained DenseNet161 and ResNet152 models with custom heads, and finally blended for submission.",
+    "The pipeline loads a public kernel's code, applies architectural tweaks (BatchNormalization, bagging, deeper Conv/Dense layers, larger image resize), trains on an AWS P2 instance, and submits the resulting model.",
+    "Raw data was processed with SSD-generated bounding boxes for Os, fed into an ensemble of four fine-tuned CNNs (VGG-19, Xception, ResNet-50, Inception V3) validated via 3-fold CV, and combined using linear regression to produce the final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Two UNet models used to extract bounding box rectangles for ROI cropping",
+    "Heavy augmentations including random crops, perspective transforms, rotations, mirroring, lighting changes, and rare blur",
+    "Injection of ~25% leaked test images from an additional folder during training",
+    "Final models trained on train and test_stg1 images",
+    "Manual filtering of blurry/irrelevant images to retain ~5000 samples",
+    "Creation of two input variants: 256x256 scaled images and 256x256 cervix crops via GMM segmentation",
+    "Data augmentation during training",
+    "Slightly larger input image resize"
+  ],
+  "features_engineering": [
+    "Bounding box rectangles extracted from UNet predictions saved as rectangles.csv to guide crop ranges during augmentation"
+  ],
+  "models": [
+    "UNet",
+    "VGG16",
+    "VGG19",
+    "ResNet50",
+    "ResNet152",
+    "InceptionV3",
+    "SqueezeNet",
+    "DenseNet161",
+    "DenseNet121",
+    "XGBoost",
+    "Conv and Dense layers",
+    "Xception"
+  ],
+  "frameworks_used": [
+    "Keras 1.2",
+    "Theano 0.9",
+    "XGBoost",
+    "PyTorch"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "5-fold cross-validation with varied learning rates and batch sizes per fold.",
+    "10% holdout validation set from training data without patient-level splitting.",
+    "3-fold CV"
+  ],
+  "ensembling": [
+    "Predictions from multiple CNNs were blended using an XGBoost blender, with the final submission averaging over 500 XGBoost iterations with different seeds and hyperparameters.",
+    "Simple blend of predictions from all trained DenseNet161 and ResNet152 models.",
+    "Bagging",
+    "Models were combined using linear regression to produce the final result."
+  ],
+  "insights": [
+    "Heavy augmentation was essential due to the small dataset size.",
+    "Injecting ~25% leaked test images from an additional folder significantly improved validation and leaderboard scores.",
+    "Manual data cleaning might have worsened performance if the private test set contained similar labeling errors.",
+    "Trusting your own validation strategy and ignoring stage 1 test data proved effective.",
+    "Enforcing patient-level separation in the validation split might have reduced model overfitting.",
+    "Using SSD to create bounding boxes for the Os was the most significant gain.",
+    "VGG-19 and Xception performed similarly and formed the core of the ensemble.",
+    "Linear regression effectively aggregated the diverse CNN predictions."
+  ],
+  "critical_findings": [
+    "The additional folder contained leaked test images, and including them during training artificially boosted scores but likely caused overfitting to the public/private split.",
+    "Low private leaderboard scores were likely driven by dataset mislabeling rather than model limitations.",
+    "Attempting to include leak features in a second submission resulted in a much worse score, demonstrating that non-robust shortcuts can harm generalization."
+  ],
+  "what_did_not_work": [
+    "Including leak features in a second submission significantly degraded the score."
+  ],
+  "notable_individual_insights": [
+    "rank 9 (9th place solution): Injecting ~25% leaked test images significantly improved validation and leaderboard scores, though it likely caused overfitting to the public/private split.",
+    "rank 9 (9th place solution): Heavy augmentation was essential due to the small dataset size.",
+    "rank 2 (Brief overview of #2 solution): Trusting your own validation strategy and ignoring stage 1 test data proved effective.",
+    "rank 2 (Brief overview of #2 solution): Enforcing patient-level separation in the validation split might have reduced model overfitting.",
+    "rank 6 (Summary of rank 6 solution): Using SSD to create bounding boxes for the Os was the most significant gain.",
+    "rank 6 (Summary of rank 6 solution): Attempting to include leak features in a second submission resulted in a much worse score, demonstrating that non-robust shortcuts can harm generalization."
+  ]
+}

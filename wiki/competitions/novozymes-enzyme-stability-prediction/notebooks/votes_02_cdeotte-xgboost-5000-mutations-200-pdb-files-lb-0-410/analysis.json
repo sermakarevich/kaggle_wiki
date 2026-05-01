@@ -1,0 +1,60 @@
+{
+  "summary": "This notebook demonstrates a complete training pipeline for predicting enzyme stability using XGBoost, leveraging a combination of Kaggle's official training data and external mutation datasets. It highlights the critical steps of aligning protein sequences with PDB structural files, handling distribution shifts between AlphaFold-generated test PDBs and real Protein Data Bank PDBs, and engineering rich features from 3D structures, amino acid properties, substitution matrices, and ESM transformer embeddings. The author proves that rank-normalizing mixed dTm and ddG targets per protein group enables effective joint training, and that careful PDB alignment allows competitive performance using only Kaggle's data. Readers should take away the importance of structural feature consistency across train/infer splits and the value of transformer embeddings in protein mutation tasks.",
+  "purpose": "training",
+  "competition_flow": "Downloads and merges Kaggle train data with external mutation CSVs and PDB files, engineers structural and transformer-based features, trains an XGBoost model with GroupKFold validation, and generates a submission CSV for test mutations.",
+  "data_reading": [
+    "Loads external CSVs via wget and pd.read_csv",
+    "Processes Kaggle's train_wildtype_groups.csv and alpha_fold_df.csv via pandas",
+    "Reads PDB/MMCIF files using biopandas (PandasPdb, PandasMmcif)"
+  ],
+  "data_processing": [
+    "Aligns CSV mutation positions with PDB residue numbers using sequence matching and offset calculation",
+    "Filters out PDBs with missing consecutive amino acids or insufficient mutation counts (<25)",
+    "Rank-normalizes mixed dTm and ddG targets per protein group to unify training distributions",
+    "Excludes hydrogen atoms from PDB feature calculations to ensure train/infer consistency"
+  ],
+  "features_engineering": [
+    "Protein structure features (distance to centroid, 3D location, cosine angle between backbone atoms of mutation and neighbors)",
+    "Amino acid physical/chemical properties and deltas",
+    "Substitution matrix scores (BLOSUM 100/80/60/40, DeMaSk)",
+    "ESM transformer embeddings (pooled and local, reduced via RAPIDS PCA)",
+    "Mutation probability and entropy from ESM logits",
+    "Protein surface area features (total, apolar, backbone, sidechain, in/out ratio)"
+  ],
+  "models": [
+    "XGBoost (reg:squarederror, gpu_hist tree method)"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "pandas",
+    "numpy",
+    "scipy",
+    "torch",
+    "esm",
+    "cuml",
+    "biopandas",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "reg:squarederror (RMSE)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=11) grouped by protein (pdb), with a separate holdout set from Kaggle's official data.",
+  "ensembling": "Averages predictions across 11 GroupKFold folds for OOF and holdout; the notebook also mentions submitting ensembles of multiple notebook versions (e.g., versions 7, 8, 11, 12, 13, 14, 15, 16, 17) to boost leaderboard scores.",
+  "insights": [
+    "Aligning CSV mutation positions with PDB residue numbers requires careful offset calculation due to sequence mismatches.",
+    "Mixing dTm and ddG targets is viable if rank-normalized per protein group.",
+    "Transformer embeddings (ESM) significantly boost performance when combined with structural and substitution matrix features.",
+    "Using real PDB b_factors instead of AlphaFold's pLDDT is crucial for consistent feature engineering between train and test."
+  ],
+  "critical_findings": [
+    "Kaggle's test PDB b_factor column contains AlphaFold's pLDDT, not real b-factors, causing distribution shifts if not handled.",
+    "Protein Data Bank PDBs exclude many hydrogen atoms compared to AlphaFold PDBs, requiring feature engineering to only use ['N','H','CA','O'] backbone atoms.",
+    "Training solely on Kaggle's official data (without external datasets) is possible and competitive if PDB alignment and target normalization are handled correctly."
+  ],
+  "what_did_not_work": [
+    "Using AlphaFold's pLDDT as b_factor during inference when training on real PDBs leads to poor performance, and features relying on hydrogen atoms or mismatched residue numbers fail to transfer between train and test PDBs."
+  ],
+  "source_url": "https://www.kaggle.com/code/cdeotte/xgboost-5000-mutations-200-pdb-files-lb-0-410",
+  "votes": 595
+}

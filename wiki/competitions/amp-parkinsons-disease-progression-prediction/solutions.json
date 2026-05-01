@@ -1,0 +1,98 @@
+{
+  "overall_summary": "This competition focused on predicting UPDRS scores for Parkinson's disease patients using sparse clinical visit data and high-dimensional biological measurements. Winning approaches universally prioritized careful temporal feature engineering, cohort stratification, and rigorous validation alignment over complex biological signal extraction, often discarding noisy protein/peptide data in favor of robust visit-pattern modeling.",
+  "competition_flows": [
+    "Expanded clinical CSV into cumulative visit history rows, engineered boolean temporal features, and trained a single TensorFlow MLP with MAE loss",
+    "Pivoted clinical/supplementary data to a single target, engineered time/visit features, trained LGB and NN with leave-one-patient-out CV, and combined via simple averaging",
+    "Inspected train/test for visit month patterns, filtered patient subsets, trained weighted linear/CatBoost ensemble, validated with aligned GroupKFold, and selected via CV/LB alignment",
+    "Computed minimum visit month differences to stratify cohorts, trained separate piecewise linear models per group, and iteratively refined predictions to optimize SMAPE",
+    "Standard-scaled peptide and visit_month features, fed into BaggingRegressor with SVR estimators across 50 bootstrap splits for stabilized predictions",
+    "Trained separate LightGBM models per forecast horizon/target, engineered temporal/protein features, applied noise/target transformations, and selected submissions via averaged CV/LB scores"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Expanded training rows to represent cumulative visit history",
+    "Encoded visit presence as booleans (0/1) with unknown states as -1",
+    "Masked future months for missing temporal data",
+    "Pivoted dataset to a single target column",
+    "Unified clinical and supplementary datasets",
+    "Applied scaling and binarization for neural networks",
+    "Excluded blood test features",
+    "Filtered out healthy patients with low UPDRS values at specific months",
+    "Removed supplemental data for patients with month=5 or only month=0 data",
+    "Computed visit_month_diff and visit_month_diff_min via groupby",
+    "Filtered training data to specific visit month differences (3, 6, 12, 36) and mapped certain diffs",
+    "Clipped updrs_4 predictions at 60",
+    "Applied standard scaling to peptide features",
+    "Injected random noise into protein NPX values",
+    "Randomly masked 15% of protein NPX values to null",
+    "Applied log1p/expm1 target transformations for specific targets"
+  ],
+  "features_engineering": [
+    "Boolean visit indicators (v0, v6, v12, v18, v24, v36, v48, v60, v72, v84) and visit_month tracking",
+    "Forecast horizon and target prediction month",
+    "Indicator for blood taken during visit",
+    "Supplementary dataset indicator",
+    "Indicators for visits at 6th, 18th, and 48th months",
+    "Count of previous non-annual visits",
+    "Target index",
+    "visit_month as primary feature",
+    "Protein/peptide features for secondary modeling",
+    "visit_month_diff and visit_month_diff_min per patient",
+    "Cohort stratification features (true patients vs control group)",
+    "Piecewise linear trend coefficients",
+    "Iterative history recording for dynamic diff calculation",
+    "200 standard-scaled peptide features",
+    "num_visits (count of prior visits)",
+    "Derived relation between visit_month and num_visits",
+    "Protein feature selection via multi-fold CV",
+    "Target transformations (log1p/expm1)"
+  ],
+  "models": [
+    "RAPIDS cuML SVR",
+    "TensorFlow MLP",
+    "LightGBM",
+    "Multi-layer feed-forward NN",
+    "Simple linear regression",
+    "CatBoost regression",
+    "Piecewise linear function",
+    "BaggingRegressor",
+    "SVR"
+  ],
+  "frameworks_used": [
+    "RAPIDS cuML",
+    "TensorFlow",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "MeanAbsoluteError (MAE)",
+    "logloss",
+    "SMAPE+1",
+    "Huber loss",
+    "SMAPE"
+  ],
+  "cv_strategies": [
+    "GroupKFold",
+    "Leave-one-patient-out cross-validation (stratified by patient ID)",
+    "GroupKFold aligned to match target distribution across folds",
+    "50 custom splits sampling 20 patients for validation with BaggingRegressor bootstrap sampling",
+    "Multiple fold divisions with averaged CV scores"
+  ],
+  "ensembling": [
+    "Single model with no ensembling",
+    "Simple average of LGB and NN predictions with post-processing to minimize SMAPE+1",
+    "Weighted averaging of linear and CatBoost regressors with CV/LB alignment for submission selection",
+    "Averaging predictions across 50 BaggingRegressor models trained on bootstrap samples",
+    "Explicit avoidance of ensembling"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 4 (4th Place Gold - Single Model RAPIDS cuML SVR!): Protein and peptide features contained no detectable signal beyond random noise given the small sample size.",
+    "rank 1 (1st Place Solution): The 6th-month visit indicator strongly correlates with UPDRS targets and medication frequency, likely reflecting clinical triage patterns rather than direct biological signal.",
+    "rank 9 (9th Place Solution): Healthy patients with very low UPDRS values only appear at specific intervals (every other year), and including them causes significant LB improvement when their values are lowered, indicating a data leakage/bias pattern.",
+    "rank 8 (8th place solution: One trick to win the gold): Stratifying data by minimum visit month difference reveals two distinct cohorts (true patients vs control group) that require separate modeling.",
+    "rank 89 (Top 89 - Non Leaky Solution.): The visit_month leak feature is so dominant that it causes the model to completely ignore the peptide features, preventing score improvements when combined.",
+    "rank 13 (13th place solution): Approximately 70% of the author's submitted models actually outperformed the two ultimately selected, highlighting high validation variance."
+  ]
+}

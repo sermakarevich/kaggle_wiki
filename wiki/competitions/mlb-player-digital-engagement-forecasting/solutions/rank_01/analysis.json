@@ -1,0 +1,52 @@
+{
+  "summary": "The author trained a custom GRU-based neural network from scratch on Kaggle GPUs to predict MLB player digital engagement. The core innovation was a consistent simulation of the inference time gap during training by masking and zeroing out recent target values, paired with a binary target mask. The model processes a 96-day historical window through embedding and residual blocks before feeding it into a GRU, followed by dense layers. Final predictions were generated via a snapshot ensemble of the top 6 checkpoints, averaged and clipped to the 0-100 range.",
+  "extensive_summary": "## Overview & Modeling Approach\nThe solution tackles the MLB Player Digital Engagement Prediction competition using a custom neural network trained entirely from scratch within a Kaggle GPU kernel. The primary design philosophy was to sequentially process raw historical input over a 96-day window to extract relevant features for prediction, minimizing manual feature engineering.\n\n## Architecture & Data Representation\nThe input pipeline handles a critical challenge: simulating the time gap between the last available training target and the prediction day. The author sets the target values for the last `n` days (where `n` is randomly sampled up to 32) to zero and appends a binary target mask to indicate data availability. Past targets are scaled using `log(1+x)` to mitigate extreme peaks. Daily performance features (e.g., `playerBoxScores` like `groundOuts`, `runsScored`, `homeRuns`) alongside categorical/demographic features (`positionCode`, `teamId`, `statusCode`, `numberOfFollowers`, `month`) are included. Non-categorical features are scaled to a similar magnitude, and missing values are imputed with `-1`.\n\nThe network architecture begins with an Embedding Block of Dense layers with Leaky ReLU, followed by two linear Residual Blocks to generate day-wise embeddings. These are passed through a GRU layer (hidden size 128) in positive time direction. The GRU output is concatenated with its input to preserve day-wise information, then processed through three final Dense layers with ReLU activation. Dropout is applied for regularization.\n\n## Training & Inference\nTraining runs for approximately 30 epochs (~5 hours) with a batch size of 64. The Adam optimizer is used with exponential learning rate decay from `2e-3` to `5e-4`, plus weight decay of `6e-5`. Validation is held out for May 2021. During training, a random player and random time gap (\u226432 days) are sampled per batch, predicting targets for the preceding period to improve data efficiency.\n\nFor inference, a snapshot ensemble strategy is employed. Model weights and validation loss are saved after each epoch. The six models with the lowest validation loss are averaged, clipped to the valid range of 0-100, and submitted. The author notes that while GRU outperformed tested alternatives (LSTM, CNNs, Transformers) and normalization methods (BatchNorm, LayerNorm) failed to help, adding positional encodings for the time gap length could be a promising future improvement.",
+  "rank": 1,
+  "competition_flow": "Raw historical player performance and engagement data over a 96-day window is processed through a custom GRU-based neural network with simulated time-gap masking, trained with Adam and exponential LR decay, and finalized via a snapshot ensemble of the top 6 checkpoints averaged and clipped to 0-100.",
+  "data_reading": [],
+  "data_processing": [
+    "Past targets scaled with log(1+x) to reduce peaked nature.",
+    "Non-categorical features scaled to roughly the same order.",
+    "Missing values replaced by -1.",
+    "Target mask added to mark if target information was provided on a respective day.",
+    "Time gap simulated by setting last n days (n<=32, random) of target values to 0."
+  ],
+  "features_engineering": [
+    "Past targets (scaled).",
+    "Daily performance features (playerBoxScores: groundOuts, runsScored, homeRuns).",
+    "positionCode, teamId, statusCode, numberOfFollowers, month.",
+    "Target mask for time gap simulation."
+  ],
+  "models": [
+    "GRU",
+    "Dense layers",
+    "Residual Blocks",
+    "Dropout"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Validation held out for May 2021.",
+  "ensembling": "Snapshot ensemble of the 6 best checkpoint models (lowest validation loss), predictions averaged, clipped to 0-100.",
+  "insights": [
+    "Consistently simulating the time gap during training is crucial for model performance.",
+    "GRU architecture outperformed LSTM, CNN, and Transformer alternatives under the chosen setup.",
+    "Adding positional encodings to explicitly mark time gap length could further improve predictions."
+  ],
+  "critical_findings": [
+    "Zeroing out the last n days of targets and using a mask effectively bridges the training-inference time gap without leakage.",
+    "The random time gap sampling strategy may inadvertently bias the model toward shorter gaps, as longer gaps are sampled less frequently."
+  ],
+  "what_did_not_work": [
+    "LSTM, CNNs, and Transformers underperformed the GRU in this setup.",
+    "Batch normalization and layer normalization provided no benefit."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Getting started notebook that helped the author begin the competition",
+      "url": "https://www.kaggle.com/ryanholbrook/getting-started-with-mlb-player-digital-engagement"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/mlb-player-digital-engagement-forecasting/discussion/274255"
+}

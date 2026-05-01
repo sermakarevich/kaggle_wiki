@@ -1,0 +1,129 @@
+{
+  "overall_summary": "This competition focused on counting and classifying sea lions in aerial imagery, characterized by extreme object scale variations and significant train-test distribution shifts. Winning approaches predominantly combined segmentation or detection backbones with regression heads, leveraging multi-scale augmentations, heatmap generation, and iterative scale correction to bridge the domain gap. Final submissions heavily relied on test-time augmentation, scale-varied ensembling, and post-processing adjustments to stabilize leaderboard performance.",
+  "competition_flows": [
+    "UNet segmentation with mask-based feature extraction fed into per-class regressor ensembles",
+    "Dual UNet pipeline for dot centers and outlines, followed by morphological instance splitting and scale-varied ensembling",
+    "InceptionResNetv2 fine-tuned on scaled tiles with Gaussian heatmap ground truths, TTA tile shifts, and class-specific post-processing",
+    "Direct regression on full 512x512 images bypassing detection architectures",
+    "OpenCV dot extraction feeding into AdaBoost and SSD models on tiled patches, followed by model stacking",
+    "SSD/XGBoost scale estimation pipeline with iterative correction, feeding into ResNet/VGG-U-Net heatmaps summed for counts",
+    "Dual scaled Faster R-CNN detection, secondary CNN filtering, and multi-input CNN classification ensembling",
+    "512x512 patch extraction with VGG16 feature extraction fed into five separate Gradient Boosted Regression Trees"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Patch extraction at various resolutions (240x240, 256x256, 512x512, 1000x1000)",
+    "Multi-scale augmentation and test-time downscaling (0.4x to 0.5x)",
+    "Rotation and flip augmentations",
+    "Synthetic mask generation (radial gradients, Gaussian heatmaps, 3x3 squares)",
+    "Morphological operations for connected instance splitting",
+    "Manual and iterative labeling loops",
+    "Image resizing for GPU/memory constraints",
+    "OpenCV inRange for dot coordinate extraction",
+    "Euclidean distance computation to nearest neighbors (training only)",
+    "Hard example mining for SVMs",
+    "Coordinate scaling for candidate boxes during inference"
+  ],
+  "features_engineering": [
+    "Sum of mask outputs at multiple thresholds",
+    "Blob detection and counting from predicted mask patches",
+    "Per-class feature computation",
+    "Mean predicted crop size",
+    "Percentile-based bounding box sizes",
+    "Per-class bounding box aggregations"
+  ],
+  "models": [
+    "UNet",
+    "ExtraTrees regressor",
+    "XGBoost regressor",
+    "Faster R-CNN",
+    "InceptionResNetv2",
+    "AdaBoost",
+    "SSD",
+    "ResNet50",
+    "VGG16",
+    "U-Net decoder",
+    "second-level models",
+    "VGG-like CNN",
+    "Multi-input CNN",
+    "Linear SVM",
+    "Gradient Boosted Regression Trees"
+  ],
+  "frameworks_used": [
+    "sklearn",
+    "xgboost",
+    "skimage",
+    "scipy.ndimage",
+    "OpenCV"
+  ],
+  "loss_functions": [
+    "Log loss",
+    "RMSE loss",
+    "Softmax loss"
+  ],
+  "cv_strategies": [],
+  "ensembling": [
+    "Model averaging across scale-augmented variants",
+    "Test-time augmentation via shifted tile predictions",
+    "Scale-varied prediction ensembling",
+    "Model stacking across ~100 submissions",
+    "Multi-CNN classification ensembling (best-of-12)",
+    "Second-level meta-model averaging"
+  ],
+  "insights": [
+    "Visual inspection of test images revealed that downscaling them to 0.5 scale yielded better predictions.",
+    "Scale variance in test data makes local cross-validation unstable.",
+    "Distinguishing sealion types like adult-females and juveniles relies almost exclusively on size.",
+    "Connected sealions require careful morphological splitting to avoid undercounting.",
+    "Adjusting Gaussian standard deviation by animal class improves ground truth accuracy for regression targets.",
+    "Scale augmentations are critical for handling varying animal sizes across tiles.",
+    "Simple class-specific post-processing adjustments can yield significant leaderboard improvements.",
+    "Framing a counting task as a direct regression problem on full-resolution images is a viable and potentially underexplored strategy worth further experimentation.",
+    "Object detection can outperform density map regression for counting tasks when objects are distinct.",
+    "AdaBoost with ACF remains a highly efficient baseline that runs fast on CPU.",
+    "Tiling images is crucial for detecting small objects like pups that are missed on full-resolution images.",
+    "Manually estimating and correcting for image scale distribution shifts between train and test sets is critical for accurate counting.",
+    "Using a fixed 3x3 square marker for heatmap training allows the total count to be derived simply by summing heatmap values and dividing by the marker area.",
+    "Scale mismatches cause class prediction shifts but preserve the total count accuracy when using the heatmap summation approach.",
+    "Adding residual blocks to a U-Net decoder improves performance, while increasing decoder stages or using the original U-Net degrades it.",
+    "Extreme scale variation in the target objects (~100 to ~300 pixels) necessitates multiple detection strategies with different scaling to balance coverage and false positive rates.",
+    "Hard example mining can improve recall but requires careful implementation to avoid overfitting to noise.",
+    "Distance-based features that rely on ground truth neighbors are difficult to replicate at inference time without introducing distribution shifts.",
+    "Combining transfer learning features with tree-based regressors can outperform end-to-end CNN pipelines for structured counting tasks."
+  ],
+  "critical_findings": [
+    "Local validation scores frequently failed to correlate with leaderboard scores, making leaderboard tuning unreliable.",
+    "Scale variance prevents stable local cross-validation.",
+    "Faster-RCNN fails to handle closely packed sealions and cannot accurately count them.",
+    "Increasing the predicted pup count by 20% via post-processing dramatically improved both public and private LB scores.",
+    "Estimating image scale via a CNN failed due to high terrain variation and insufficient spatial context for reliable scale perception.",
+    "Rotational variance caused the AdaBoost model to learn circular shapes, leading to false positives on stones.",
+    "Multitask regression with SSD failed with NaN values due to large deviations in lion counts per image across classes.",
+    "The test dataset's image scale is approximately 2x larger than the training dataset, causing a significant distribution shift that must be corrected.",
+    "Applying the estimated scale iteratively (downscale -> predict -> rescale -> predict again) yields a better scale match than a single pass.",
+    "A resolution 4x lower than the original image works better for the U-Net decoder than higher resolutions or the original U-Net architecture.",
+    "Single-scale detection misses parts of large adult males but yields fewer false positives, while multi-scale detection covers them fully but introduces more false positives.",
+    "Replacing unavailable training-time distance features with missing values during testing caused the CNN to collapse and predict only background."
+  ],
+  "what_did_not_work": [
+    "Faster-RCNN with ResNet-101 could not handle closely packed sealions or count them accurately.",
+    "Deriving a per-image scale factor from large-area sealions failed due to time constraints.",
+    "Training a CNN to regress image scale from labeled training images failed due to high terrain variation and the inability to estimate scale from small spatial contexts.",
+    "Constructing hyper features from conv3_3, conv4_3, and conv5_3.",
+    "Learning image scale via average pooling and fully connected layers.",
+    "Adding a regression output to SSD for multitask learning.",
+    "Trying to use the original U-Net architecture for the decoder degraded results.",
+    "Adding more stages to the U-Net decoder to increase resolution also worsened performance.",
+    "Five binary linear SVMs with HOG features produced too many background false positives.",
+    "The six-class CNN with Euclidean distance features failed at inference due to missing values, while the same architecture without distances still detected too much background.",
+    "The two-stage binary CNN for spot detection followed by a CNN regressor yielded poor leaderboard scores despite decent manual inspection results."
+  ],
+  "notable_individual_insights": [
+    "rank 4 (Solution in a nutshell. 2th Public LB / 4th Private LB): Adjusting Gaussian standard deviation by animal class improves ground truth accuracy for regression targets.",
+    "rank 4 (Solution in a nutshell. 2th Public LB / 4th Private LB): Increasing the predicted pup count by 20% via post-processing dramatically improved both public and private LB scores.",
+    "rank 5 (R&D&G team solution, 5th place): Manually estimating and correcting for image scale distribution shifts between train and test sets is critical for accurate counting.",
+    "rank 5 (R&D&G team solution, 5th place): Applying the estimated scale iteratively (downscale -> predict -> rescale -> predict again) yields a better scale match than a single pass.",
+    "rank 6 (6th solution, objection detection + cnn classification): Extreme scale variation in the target objects (~100 to ~300 pixels) necessitates multiple detection strategies with different scaling to balance coverage and false positive rates.",
+    "Unranked (Solution sharing): Combining transfer learning features with tree-based regressors can outperform end-to-end CNN pipelines for structured counting tasks."
+  ]
+}

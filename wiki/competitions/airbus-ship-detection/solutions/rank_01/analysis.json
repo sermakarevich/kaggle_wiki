@@ -1,0 +1,60 @@
+{
+  "summary": "The author optimized a two-stage inference pipeline for an algorithm speed competition by prioritizing runtime efficiency without sacrificing accuracy. They deployed a lightweight SE-ResNet50 classifier to filter images before passing only positives to a modified LinkNet segmentation network. Heavy focus was placed on profiling and eliminating bottlenecks, such as moving image normalization to the GPU and carefully balancing training data to maintain high F2 scores while drastically cutting inference time.",
+  "extensive_summary": "## Pipeline Architecture & Optimization Focus\nThe solution relies on a cascaded two-stage architecture: a binary classifier followed by a segmentation network. Initial profiling revealed that I/O was the primary bottleneck, but after kernel rule clarifications, the author shifted focus entirely to network optimization. The final pipeline runs a SE-ResNet50 classifier on 224x224 resized images, which takes roughly 30 seconds to process all images. Only positively classified images are passed to a modified LinkNet, which runs on full-sized 768x768 images and takes about 140 seconds. Final ship instances are extracted via `scipy.ndimage` with a minimum area threshold of 80px, taking an additional 40 seconds. No TTA was used.\n\n## Training & Architecture Choices\nThe classifier was trained with Nesterov SGD (lr 0.001, batch size 16, weight decay 1e-3, momentum 0.9) using BCE loss. Augmentations included rotate90, flip, random brightness, gamma, and various blurs. The segmentation network was trained in three progressive stages (256x256 crops -> 384x384 -> 512x512) using Lovasz hinge loss with an ELU + 1 trick. The author modified LinkNet by dropping the last residual connection to improve convergence, as heavy augmentations caused instability. Both stages used location-based stratification across 5 folds and a balanced 40/60 class ratio.\n\n## Key Insights & Lessons\nA major breakthrough came from adapting to the competition kernel's hardware: the GPU had two very slow CPU cores, so moving image normalization entirely to the GPU saved approximately one minute of inference time. The author emphasizes that classifier speed and accuracy are paramount because they dictate how many images the much slower segmentation network must process. Additionally, approaches requiring complex post-processing like predicting ship borders or using watershed segmentation were abandoned due to excessive runtime overhead.",
+  "rank": 1,
+  "competition_flow": "Raw images are resized and passed through a SE-ResNet50 classifier to filter positives, which are then segmented using a modified LinkNet, followed by instance extraction via scipy.ndimage and area filtering to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resizing images to 224x224 for classifier input",
+    "Training segmentation on progressive crops (256x256, 384x384, 512x512) and inferring on 768x768",
+    "Applying rotate90, flip, random brightness, gamma, and blurs during classifier training",
+    "Applying rotate90 and flip during segmentation training",
+    "Balancing dataset to ~40/60 ratio of images with/without ships",
+    "Using location-based stratification for 5-fold splits",
+    "Filtering extracted ship instances with area < 80px"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SE-ResNet50",
+    "LinkNet",
+    "U-Net based FPN with ResNet34"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "scipy.ndimage"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "Lovasz hinge loss"
+  ],
+  "cv_strategy": "5-fold cross-validation with location-based stratification",
+  "ensembling": "",
+  "insights": [
+    "Optimizing classifier speed and accuracy is critical because it drastically reduces the number of images processed by the slower segmentation network.",
+    "Predicting ship borders or using watershed segmentation requires excessive post-processing time that negatively impacts the overall algorithm speed score.",
+    "Adapting to the competition kernel's hardware constraints, such as slow CPU cores paired with the GPU, can yield significant inference time savings."
+  ],
+  "critical_findings": [
+    "Moving image normalization to the GPU saved approximately one minute of inference time due to the kernel's slow CPU cores.",
+    "Resizing images on the GPU was slower overall because transferring large images from RAM to VRAM introduced significant overhead.",
+    "FP16 precision on K80 GPUs performed poorly and was not viable for this training and inference setup."
+  ],
+  "what_did_not_work": [
+    "FP16 on K80 GPUs due to poor half-precision support.",
+    "Separable convolutions, which provided marginal speed gains but degraded the F2 score.",
+    "Simplifying the larger network to a U-Net based FPN with ResNet34, which could not meet the inference speed target.",
+    "Smaller ResNet classifiers, which lost accuracy and caused more false positives during segmentation.",
+    "Resizing images on the GPU due to slow RAM-to-GPU transfer overhead.",
+    "Replacing MaxPool layers with strided convolutions, which yielded low F2 scores.",
+    "More aggressive pooling inside the network and upsampling at the final layer."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Cadene/pretrained-models.pytorch",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/airbus-ship-detection/discussion/74443"
+}

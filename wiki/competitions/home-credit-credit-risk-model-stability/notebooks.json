@@ -1,0 +1,130 @@
+{
+  "overall_summary": "The community's top-voted notebooks focus on building robust, memory-efficient baselines for credit risk prediction, emphasizing temporal stability and leakage prevention. They consistently leverage Polars for fast data ingestion and aggregation, apply grouped cross-validation strategies, and train tree-based models like LightGBM and CatBoost. Final submissions are frequently refined through heuristic ensembling, threshold-based post-processing, and time-dependent score shifts to optimize stability metrics.",
+  "common_purposes": [
+    "baseline",
+    "ensemble",
+    "training",
+    "inference"
+  ],
+  "competition_flows": [
+    "Loads multiple CSV/parquet tables, joins on case_id, aggregates/encodes features, trains LightGBM on holdout, evaluates with AUC/stability metric, generates CSV",
+    "Loads parquet files, applies Polars aggregation/date handling, filters columns, trains LightGBM with StratifiedGroupKFold, averages fold predictions",
+    "Loads external baseline scripts/parquet data, trains LightGBM with group stratification, generates/combines submissions with weighted averaging, applies time-based score shift",
+    "Loads multi-file parquet data, applies memory optimization/depth aggregations, trains CatBoost/LightGBM with StratifiedGroupKFold, averages predictions, saves submission",
+    "Reads parquet files, aggregates features by case_id, filters columns, trains CatBoost/LightGBM via StratifiedGroupKFold, combines via voting, applies threshold correction",
+    "Downloads/executes external notebooks, trains custom LightGBM with Polars preprocessing, combines submissions via weighted averaging, applies time-based score shift",
+    "Loads preprocessed data from pickle, trains LightGBM, applies threshold adjustment, saves output",
+    "Loads multi-depth parquet data, preprocesses/aggregates by case_id, loads pre-trained models, generates batch predictions, blends with heuristic weights"
+  ],
+  "data_reading": [
+    "Reads multiple CSV files using polars.read_csv",
+    "Vertically concatenates split static tables with pl.concat",
+    "Casts columns ending in 'P' or 'A' to Float64 via custom dtype function",
+    "Reads parquet files using Polars (pl.read_parquet), casts columns to specific dtypes, and conditionally aggregates rows by case_id",
+    "Reads parquet files using polars.scan_parquet and glob, then converts to pandas",
+    "Reads multiple parquet files using Polars lazy scanning and schema inspection, filters feature definitions via CSV, and converts to Pandas",
+    "Loads parquet files using polars.read_parquet and glob for regex matching",
+    "Loads parquet files using Polars (pl.scan_parquet with low_memory=True), with fallback to local paths",
+    "Loads preprocessed DataFrames and target variable from pickled files using joblib.load",
+    "Reads parquet files using Polars (pl.scan_parquet, pl.concat) across multiple depth levels, then converts to pandas DataFrames"
+  ],
+  "data_processing": [
+    "Joins tables on case_id using left joins",
+    "Converts string/object columns to ordered categorical dtypes (including 'Unknown' for unseen labels)",
+    "Maps unseen submission categories to 'Unknown'",
+    "Converts Polars DataFrames to Pandas for modeling",
+    "Filters columns by null threshold (>70% or >95%) and string cardinality (1 or >200 unique values)",
+    "Reduces memory by downcasting numeric types based on min/max values",
+    "Replaces infinities with NaNs",
+    "Parses date ranges into min/max/mean/range features",
+    "Computes date differences relative to date_decision",
+    "Casts column types based on suffixes (P, A, M, D) or specific dtypes",
+    "Drops high-cardinality categorical features and datetime columns",
+    "Converts specific string columns to dates and categoricals",
+    "Drops WEEK_NUM and target columns, sets case_id as index",
+    "Applies conditional score shifts/thresholds to predictions",
+    "Performs batch prediction to avoid OOM"
+  ],
+  "features_engineering": [
+    "Aggregates tables by case_id using max and boolean flags",
+    "Filters person-specific records where num_group1 == 0 and renames columns",
+    "Selects only 'A' and 'M' type columns from static tables based on suffixes",
+    "Performs automatic aggregation (max) across numeric, date, string, and group columns",
+    "Extracts month and weekday from decision date",
+    "Computes day differences from decision date",
+    "Performs depth-based aggregations (max, min, mean, variance, mode) grouped by case_id",
+    "Extracts year/day from decision date",
+    "Parses risk assessment ranges into separate range and mean values",
+    "Joins depth-0, depth-1, and depth-2 feature tables",
+    "Reduces dimensionality by grouping highly correlated columns that share missingness patterns",
+    "Performs aggregations (max, min, first, last, mean, mode) grouped by case_id",
+    "Generates month/weekday encodings"
+  ],
+  "models": [
+    "LightGBM",
+    "CatBoost",
+    "XGBoost",
+    "LightAutoML",
+    "AutoGluon",
+    "VotingClassifier",
+    "VotingModel"
+  ],
+  "frameworks_used": [
+    "polars",
+    "numpy",
+    "pandas",
+    "lightgbm",
+    "scikit-learn",
+    "catboost",
+    "matplotlib",
+    "seaborn",
+    "joblib",
+    "xgboost",
+    "lightautoml",
+    "autogluon",
+    "ray",
+    "papermill"
+  ],
+  "loss_functions": [
+    "binary (logloss)",
+    "binary cross-entropy"
+  ],
+  "cv_strategies": [
+    "Holdout split by case_id (60/20/20) using sklearn's train_test_split",
+    "StratifiedGroupKFold(n_splits=5, shuffle=False) grouped by WEEK_NUM",
+    "StratifiedGroupKFold(n_splits=10, shuffle=False) grouped by WEEK_NUM",
+    "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED) with groups=weeks (WEEK_NUM)"
+  ],
+  "ensembling": [
+    "Averages probability predictions from five CV fold models using a custom VotingModel wrapper",
+    "Combines submissions with weighted averaging, applies time-based score shift trick",
+    "Averages predicted probabilities from all CatBoost and LightGBM models across CV folds",
+    "Combines two LightGBM variants via soft voting, averages predictions from multiple models, applies threshold correction",
+    "Weighted average of submissions followed by time-dependent score shift",
+    "Wraps single trained LightGBM in custom VotingModel",
+    "Averages LightGBM/XGBoost predictions per experiment, averages across experiments, blends with LightAutoML using fixed weights"
+  ],
+  "insights": [
+    "votes 5095 (Home Credit 2024 Starter Notebook): Explicitly managing categorical dtypes with an 'Unknown' category prevents unseen label errors during inference.",
+    "votes 1397 (Home Credit Baseline): Grouping by week in StratifiedGroupKFold prevents temporal data leakage in credit risk prediction.",
+    "votes 893 (Credit Risk Prediction with LightGBM and CatBoost): Casting numeric columns to the smallest possible dtype based on min/max values preserves memory without losing precision.",
+    "votes 716 (VotingClassifier Home Credit): Grouping features by shared missingness patterns and high correlation effectively reduces dimensionality without substantial information loss.",
+    "votes 537 (HomeCredit|Starter|Inference|V1): Batch prediction prevents out-of-memory errors during inference on large test sets.",
+    "votes 533 (Metric Hack Implementation): Applying a conditional threshold shift to predictions can improve the competition metric without retraining the model."
+  ],
+  "critical_findings": [
+    "votes 893 (Credit Risk Prediction with LightGBM and CatBoost): Columns with >95% null values or string columns with >200 unique values are dropped to reduce noise and memory.",
+    "votes 893 (Credit Risk Prediction with LightGBM and CatBoost): Risk assessment columns stored as ranges are parsed into separate range and mean features to preserve information.",
+    "votes 696 (Home Credit Risk Mode: utility scripts): High-cardinality categorical columns must be dropped to prevent memory overflow and overfitting.",
+    "votes 696 (Home Credit Risk Mode: utility scripts): Temporal leakage is mitigated by using StratifiedGroupKFold with WEEK_NUM as the group variable."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 5095 (Home Credit 2024 Starter Notebook): Explicitly managing categorical dtypes with an 'Unknown' category prevents unseen label errors during inference.",
+    "votes 1397 (Home Credit Baseline): Grouping by week in StratifiedGroupKFold prevents temporal data leakage in credit risk prediction.",
+    "votes 893 (Credit Risk Prediction with LightGBM and CatBoost): Casting numeric columns to the smallest possible dtype based on min/max values preserves memory without losing precision.",
+    "votes 716 (VotingClassifier Home Credit): Grouping features by shared missingness patterns and high correlation effectively reduces dimensionality without substantial information loss.",
+    "votes 537 (HomeCredit|Starter|Inference|V1): Batch prediction prevents out-of-memory errors during inference on large test sets.",
+    "votes 533 (Metric Hack Implementation): Applying a conditional threshold shift to predictions can improve the competition metric without retraining the model."
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "summary": "The author achieved 15th place by averaging three models: two custom XGBoost ensembles and one adapted public kernel. A key insight was predicting price per square meter instead of raw price, as it correlates better with features and represents a more stable target. The pipeline involved splitting the data by property type (OwnerOccupier vs Investment), filtering out unrealistic square footage values, and applying quarter scaling coefficients to handle temporal trends. Instead of relying on traditional cross-validation, the author stabilized predictions by averaging hundreds of overfitted XGBoost estimators, treating them similarly to random forest trees.",
+  "extensive_summary": "## Target Engineering and Data Splitting\nThe solution diverges from a single unified model by training separate estimators for `Investment` and `OwnerOccupier` property types. The `OwnerOccupier` model was trained exclusively on its corresponding training subset and applied to the test subset, while the `Investment` model was trained on the full training set. A major technical pivot was shifting the regression target from raw price (`price_doc`) to price per square meter (`price_doc/full_sq`). The author found this normalized target to be a more robust indicator of flat quality and neighborhood expensiveness, with stronger feature correlation. Crucially, they filtered out zero or implausibly small `full_sq` values before computing this ratio to avoid numerical instability.\n\n## Model Architecture and Ensembling Strategy\nThe final submission averaged three models with weights of 0.58, 0.16, and 0.26. The first two were custom XGBoost ensembles predicting price per meter and raw price, respectively. Rather than tuning individual trees for optimal validation scores, the author deliberately averaged 400 XGBoost estimators for the first model and 100 for the second. This approach mimicked a Random Forest strategy, where high variance and overfitting across many weak learners were mitigated through averaging, yielding a more stable public leaderboard score. The third model was adapted from a public kernel and also predicted raw price.\n\n## Temporal Handling and Validation Approach\nThe author explicitly avoided complex time-series or macroeconomic features, opting instead for quarter scaling coefficients sourced from a public discussion to normalize temporal price fluctuations. Cross-validation proved highly problematic, so the author abandoned strict CV tuning in favor of the aforementioned massive estimator averaging. This pragmatic workaround compensated for the lack of a reliable validation scheme and ultimately drove the final score.",
+  "rank": 15,
+  "competition_flow": "The pipeline splits the dataset by property type, filters unrealistic square footage, computes a price-per-meter target, applies quarter scaling coefficients for temporal normalization, trains separate XGBoost ensembles for each target type, and averages three weighted model outputs for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered zero and implausibly small `full_sq` values before calculating price per meter to prevent numerical instability.",
+    "Applied quarter scaling coefficients to normalize temporal price fluctuations.",
+    "Used an external cleaning script for initial data preparation."
+  ],
+  "features_engineering": [
+    "Derived price per square meter (`price_doc/full_sq`) as a primary target/feature.",
+    "Applied quarter scaling coefficients for temporal adjustment.",
+    "Split modeling by `product_type` (OwnerOccupier vs Investment) to capture distinct market dynamics."
+  ],
+  "models": [
+    "XGBoost (ensembles of 400 and 100 estimators)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Abandoned due to difficulties; relied on averaging hundreds of overfitted estimators instead of traditional folds or holdout.",
+  "ensembling": "Final submission is a weighted average of three models (weights 0.58, 0.16, 0.26), combining two custom XGBoost ensembles and one adapted public kernel, with no additional threshold tuning or calibration mentioned.",
+  "insights": [
+    "Predicting price per square meter yields a more stable and feature-correlated target than raw price.",
+    "Averaging hundreds of overfitted XGBoost estimators acts like a Random Forest, stabilizing predictions without explicit tree tuning.",
+    "Quarter scaling coefficients effectively handle temporal price shifts without requiring complex macroeconomic features."
+  ],
+  "critical_findings": [
+    "Filtering out zero and implausibly small `full_sq` values was critical to preventing numerical issues in the price-per-meter target.",
+    "Models predicting raw price and price per meter produce sufficiently different predictions to make averaging them highly effective.",
+    "Fitting the Investment model on the entire training set outperformed the intuitive approach of restricting it to only Investment training data."
+  ],
+  "what_did_not_work": [
+    "Attempting to fit the Investment model exclusively on the `product_type=='Investment'` training subset resulted in a lower public score.",
+    "Traditional cross-validation strategies failed to work effectively for this dataset.",
+    "Incorporating macroeconomic or time-series features did not yield success."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Danila89/sberbank_kaggle",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public kernel adapted for the third model",
+      "url": "https://www.kaggle.com/aharless/latest-iteration-in-this-silly-game/code"
+    },
+    {
+      "description": "Discussion on Investment model training subset",
+      "url": "https://www.kaggle.com/c/sberbank-russian-housing-market/discussion/35539"
+    },
+    {
+      "description": "Notebook justifying price per meter target",
+      "url": "https://www.kaggle.com/daniel89/may-be-price-doc-full-sq-is-a-better-target"
+    },
+    {
+      "description": "Discussion on cross-validation challenges",
+      "url": "https://www.kaggle.com/c/sberbank-russian-housing-market/discussion/35684"
+    },
+    {
+      "description": "Source for quarter scaling coefficients",
+      "url": "https://www.kaggle.com/aharless/exercising-the-exorcism"
+    },
+    {
+      "description": "External data cleaning script",
+      "url": "https://www.kaggle.com/keremt/very-extensive-cleaning-by-sberbank-discussions"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/sberbank-russian-housing-market/discussion/35700"
+}

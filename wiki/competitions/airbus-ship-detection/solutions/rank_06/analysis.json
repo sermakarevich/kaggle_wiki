@@ -1,0 +1,37 @@
+{
+  "summary": "The team entered the competition late and focused on a robust multi-model pipeline combining classification, semantic segmentation, and instance segmentation. They addressed class imbalance through targeted batch sampling and leveraged a classification model to filter confident empty images. Despite inconsistencies between local and public leaderboard scores, trusting their local 5-fold validation strategy ultimately drove a significant rank improvement. The final submission combined U-Net and Mask R-CNN predictions using a geometric mean and a priority-based thresholding scheme.",
+  "extensive_summary": "## Local Validation Strategy\nThe authors implemented a 5-fold validation scheme without leaks. They noted a persistent discrepancy where local validation scores improved while the Public LB score stagnated around 0.738. Despite this, they decided to trust their local validation, which ultimately proved correct as they jumped from 41st to 6th place on the Private LB.\n\n## Model Architecture & Training\nThe pipeline combined four distinct model types: a classification model (InceptionResNetV2 on 299x299 images) to distinguish empty vs. non-empty images, two semantic segmentation models (ResNet34 + U-Net on 256x256 crops predicting on 768x768, and ResNet152 + U-Net on 224x224 crops with sliding window inference), and an instance segmentation model (ResNet18/ResNet50 + Mask R-CNN on 1000x1000 images). \n\n## Sampling & Performance Tuning\nTo manage class imbalance, they adjusted the ratio of non-empty to empty images in training batches, using 50/50 for ResNet34 and 90/10 for ResNet152. This aggressive sampling generated many false positive ships, making the classification model's role in filtering confident empty images crucial. Each model was evaluated with TTA, yielding private LB scores ranging from 0.775 to 0.850 before final merging.\n\n## Final Ensemble & Post-Processing\nThe final submission merged two main components: a geometric mean of 7 U-Net models (including pseudolabeled and OOF-based 2nd-level models) and an ensemble of 3 Mask R-CNN models. For the Mask R-CNN outputs, dual thresholds (`thr_high` and `thr_mid`) were applied to separate highly confident from moderately confident predictions. A priority-based merging rule was enforced: `rcnn_mask_high` overwrote conflicting `unet_mask` objects, while `rcnn_mask_mid` was only added if it intersected with existing `unet_mask` predictions.",
+  "rank": 6,
+  "competition_flow": "Data was split into 5 non-leaking folds for validation; multiple segmentation and classification models were trained with specific crop sizes and batch sampling; predictions were enhanced with TTA and combined via geometric mean and priority-based thresholding to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Trained on 299x299, 256x256 random crops, 224x224 random crops, and 1000x1000 images",
+    "Inference performed on full-size 768x768 or via sliding window",
+    "Applied Test Time Augmentation (TTA)",
+    "Adjusted non-empty/empty image batch ratios (50/50, 90/10) to control false positives"
+  ],
+  "features_engineering": [],
+  "models": [
+    "InceptionResNetV2",
+    "ResNet34 + U-Net",
+    "ResNet152 + U-Net",
+    "ResNet18/ResNet50 + Mask R-CNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold validation without a leak; trusted local validation despite inconsistencies with Public LB score movement.",
+  "ensembling": "Combined a geometric mean of 7 U-Net models with an ensemble of 3 Mask R-CNN models; applied dual thresholds to Mask R-CNN outputs and merged masks using a priority rule where high-confidence RCNN masks overwrote U-Net masks, and mid-confidence RCNN masks were added only upon intersection.",
+  "insights": [
+    "Careful batch sampling ratios are essential for managing class imbalance and false positives in segmentation pipelines.",
+    "Integrating a simple classification head to filter confident empty images significantly boosts final mask quality."
+  ],
+  "critical_findings": [
+    "Local validation scores improved while the Public LB score remained flat for a week, creating a validation trust dilemma.",
+    "Aggressive sampling ratios (e.g., 90/10 non-empty/empty) intentionally generated false positives, which necessitated the classifier's filtering step."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/airbus-ship-detection/discussion/71782"
+}

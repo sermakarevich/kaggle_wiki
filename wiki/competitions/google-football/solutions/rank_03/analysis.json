@@ -1,0 +1,87 @@
+{
+  "summary": "The authors achieved 3rd place in a soccer simulation competition by transitioning from rule-based strategies to a deep reinforcement learning pipeline. They initialized an actor-critic network via behavior cloning of top submissions, then trained it using a custom IMPALA architecture with KL regularization to stabilize learning and preserve prior knowledge. Key technical decisions included engineering Markovian game-state features, simplifying the reward to a single terminal goal signal, and balancing self-play with a diverse pool of fixed opponents to prevent policy cycles. These choices collectively enabled robust policy improvement and high inference efficiency.",
+  "extensive_summary": "## Strategy Overview\nThe final approach closely mirrors the AlphaStar publication, combining supervised behavior cloning with deep reinforcement learning. The team initially trained a network via supervised learning to predict action probabilities from top submissions, which yielded a strong baseline. This cloned network served as the initialization for the actor component of an actor-critic RL framework. A KL divergence loss was added to the cloning objective to prevent policy collapse and encourage diversity across the agent pool. When learning plateaued, they reset the starting point to the current policy and continued training with a KL constraint to a new reference.\n\n## Behavior Cloning & Transfer Learning\nCloning was optimized using cross-entropy loss on target submission actions, augmented with an entropy bonus. Data augmentation via x-axis symmetry was attempted but found unreliable due to inherent asymmetries in agent behavior. To combine submissions effectively, they analyzed marginal action frequencies and used MDS embeddings of action distribution distances to identify similar strategies. Transfer learning significantly boosted clone performance: one method concatenated torso outputs with a one-hot submission ID to force generic feature learning, while another pre-trained on a broader set of submissions before fine-tuning on a target agent.\n\n## Feature Engineering\nTo improve the Markov property of observations, they encoded the time elapsed since the last pass, shot, or slide. Variance reduction during RL was addressed by adding opponent-controlled player features (exclusively for the value network) and an offside boolean flag for all friendly players. These features helped the value network better assess state values over temporal unrolls using TD learning.\n\n## Network Architecture\nAfter testing transformers, they settled on a convolutional architecture balancing speed and model size. The network processes inputs through specialized blocks: an active player block, 1-D convolutions over opponents and teammates relative to the active player, a 2-D convolution over teammate-opponent pairs with average pooling, a main opponent block, game state indicators, historical features, and active opponent data for the value function. They found that increasing depth was more effective than width, keeping inference times between 0.01-0.15 seconds per action.\n\n## Core Reinforcement Learning\nThe RL core was implemented in PyTorch using a custom IMPALA architecture for asynchronous actor-critic learning with off-policy correction and a replay buffer. Initially, they used complex, disjoint rewards per game mode, which proved ineffective. Simplifying to a single terminal reward for scoring/conceding a goal dramatically improved performance. Experience was split between self-play (for matched opponents and data efficiency) and a diverse pool of ~10 fixed opponents to prevent policy cycles. They also experimented with leaderboard experience but added it too late.\n\n## Training & Optimization\nTraining used a discount factor of 0.999, terminal rewards (-1, 0, 1), and unrolls of 32 or 64 with a batch size of 1024. The loss function combined TD-lambda value loss (\u03bb=0.9), IMPALA policy loss, UPGO policy loss, an entropy bonus, and a KL loss to the initial policy. A trust-region style KL loss was added to limit policy updates per iteration. The actor and critic used separate architectures and Adam optimizers, with the critic's learning rate typically set double that of the actor. They emphasized not updating the actor until the critic was sufficiently trained to avoid greedy policy collapse.\n\n## Engineering & Scaling\nTo manage the resource-intensive nature of RL, they automated environment setup, ran experiments in Docker containers across different OS versions, and synchronized configurations, checkpoints, and replays via an S3 bucket. Each experiment ran in a single container with separate actor/learner threads, though they noted future scaling would require distributed experience buffer synchronization.",
+  "rank": 3,
+  "competition_flow": "The pipeline involved engineering temporal and spatial game-state features, training a convolutional network via behavior cloning on top submissions, initializing an actor-critic RL agent with KL regularization, and optimizing it using a custom IMPALA implementation with self-play and diverse opponent pools to generate final submission agents.",
+  "data_reading": [],
+  "data_processing": [
+    "Data augmentation via x-axis symmetry was attempted but found unreliable due to inherent agent asymmetries.",
+    "MDS embeddings of action distribution distances were used to cluster similar submissions for effective cloning.",
+    "Temporal features encoding time since last pass, shot, or slide were added to observations.",
+    "An offside boolean flag was introduced to reduce variance during RL."
+  ],
+  "features_engineering": [
+    "Time since last pass, shot, and sliding actions",
+    "Opponent-controlled player features (value network only)",
+    "Offside boolean flag for all friendly players",
+    "Game state indicators (team possession, ball location/speed, game mode)",
+    "Historical features"
+  ],
+  "models": [
+    "Convolutional network (dense layers, 1-D/2-D convolutions)",
+    "IMPALA actor-critic architecture"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchbeast"
+  ],
+  "loss_functions": [
+    "cross-entropy loss",
+    "entropy bonus",
+    "KL divergence loss",
+    "TD-lambda value loss",
+    "IMPALA policy loss",
+    "UPGO policy loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "No ensembling was used; the authors explicitly found that combining RL agents with each other or with rule-based strategies yielded worse results than relying on a single best RL agent.",
+  "insights": [
+    "Simplifying the reward function to a single terminal goal-based signal dramatically improved RL convergence compared to complex, disjoint mode-specific rewards.",
+    "Using a diverse pool of ~10 fixed opponents alongside self-play prevented policy cycles and ensured reliable performance improvement.",
+    "Initializing the RL actor with a behavior-cloned policy and constraining updates via KL divergence stabilized training and preserved useful prior knowledge.",
+    "Increasing network depth proved more effective than width for balancing inference speed and model capacity in this simulation environment.",
+    "Training the critic before the actor is critical to prevent greedy policy collapse, especially when KL regularization is absent."
+  ],
+  "critical_findings": [
+    "Data augmentation via x-axis symmetry was largely ineffective because many agents, including those trained via RL, exhibited clear asymmetrical behavior.",
+    "The strength of the behavior-cloned agent strongly correlated with the final RL agent's performance, making high-quality cloning a critical bottleneck.",
+    "Training on an outdated environment version (2.6) with broken passing mechanics caused agents to develop maladaptive strategies that only corrected after upgrading to version 2.8.",
+    "Combining RL agents with rule-based strategies failed to improve performance, as the RL agents naturally discovered superior tactics on their own."
+  ],
+  "what_did_not_work": [
+    "Sharing the torso between actor and critic architectures.",
+    "Using transformer-based network architectures.",
+    "Adding a summary of recent past (e.g., ball trajectory) as additional input.",
+    "Starting from a mixture distribution of initial strategies with reverse KL.",
+    "Using DQN-type agents or margin loss in behavior cloning.",
+    "Training RL without self-play or KL regularization (caused overfitting).",
+    "Using hierarchical reinforcement learning to combine agents.",
+    "Overwriting logits for ineffective actions.",
+    "Mirroring observations to cut data space in half (failed due to game/agent asymmetry)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/torchbeast",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "AlphaStar",
+      "url": "https://www.nature.com/articles/s41586-019-1724-z.epdf",
+      "arxiv_id": null
+    },
+    {
+      "title": "IMPALA",
+      "url": "https://arxiv.org/abs/1802.01561",
+      "arxiv_id": "1802.01561"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Submission share link for best agents",
+      "url": "https://www.kaggle.com/dott1718/raw-beast-grf-agents"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-football/discussion/200709"
+}

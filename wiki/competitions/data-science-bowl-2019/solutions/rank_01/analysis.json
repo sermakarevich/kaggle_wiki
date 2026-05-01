@@ -1,0 +1,59 @@
+{
+  "summary": "The author secured 1st place by training a single LightGBM model averaged over five seeds, heavily prioritizing feature engineering and validation stability. They generated approximately 20,000 features from historical event data, video interactions, and event intervals, then filtered them down to the top 500 using a null importance method. To address the leaderboard's instability and poor correlation with local validation, they relied on a weighted RMSE metric within a GroupK cross-validation scheme, supplemented by a nested CV for high-stakes decisions. Final predictions were calibrated using OptimizedRounder to maximize weighted QWK, with an unsuccessful CatBoost blending attempt ultimately discarded.",
+  "extensive_summary": "## Validation Strategy\nThe author prioritized local CV stability over leaderboard correlation, as the LB score was initially unstable. They implemented a 5x5-fold GroupK CV split by `installation_id`, varying random seeds and column orders each iteration. Due to QWK instability, they focused validation on weighted RMSE, where weights represented sample probabilities. For high-confidence decisions, they employed a nested CV simulating a train-test split: 1,400 users with full history for training and 2,200 users with truncated history for testing, repeated 50\u2013100 times.\n\n## Feature Engineering & Selection\nThe majority of effort went into generating ~20,000 features. These included statistical aggregations (mean, sum, last, std, max, slope) on ratios like true attempts, correct true, and correct feedback, grouped by assessment or similar games. Features were extracted across multiple historical windows: full history, the last 5/12/48 hours, and the period from the last to the current assessment. Additional high-importance features captured event intervals (next minus current timestamps) grouped by `event_id`/`event_code`, video skip proportions, and numerical argument statistics from event data. Duplicates were dropped, and adversarial validation was truncated to ensure an AUC near 0.5, confirming no data leaks. The top 500 features were retained via a null importance method.\n\n## Model Training & Post-Processing\nLightGBM was trained on the full dataset, including test previous history, which yielded a +0.002 score improvement. The model used RMSE for training and weighted RMSE for validation. Predictions were post-processed using OptimizedRounder to optimize thresholds for weighted QWK. A simple ensemble blending 0.8 LightGBM and 0.2 CatBoost was tested but abandoned because it failed to improve the local CV score.",
+  "rank": 1,
+  "competition_flow": "Raw event history data was processed into ~20,000 statistical and temporal features, filtered to the top 500 via null importance, trained on a LightGBM model using full data, and post-processed with OptimizedRounder for threshold optimization before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Dropped duplicate columns",
+    "Computed event intervals and video skip ratios",
+    "Applied truncated adversarial validation to verify no data leaks (target AUC ~0.5)",
+    "Used full historical data including test previous history for training"
+  ],
+  "features_engineering": [
+    "Statistical aggregations (mean/sum/last/std/max/slope) on true attempts, correct true, and correct feedback ratios",
+    "Historical windows (full, last 5/12/48 hours, last to current assessment)",
+    "Event interval stats grouped by event_id/event_code",
+    "Video skip prop ratio",
+    "Numerical args stats from event data by event_id/event_code combination"
+  ],
+  "models": [
+    "LightGBM",
+    "CatBoost"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "catboost"
+  ],
+  "loss_functions": [
+    "RMSE",
+    "weighted RMSE"
+  ],
+  "cv_strategy": "5 times 5-fold GroupK CV by installation_id with random seeds and column orders, using weighted RMSE for validation; nested CV (1400 users full history train, 2200 truncated history test, repeated 50-100 times) for double-checking.",
+  "ensembling": "Attempted a simple blend of 0.8 LightGBM and 0.2 CatBoost but discarded it due to no CV improvement, ultimately submitting a single LightGBM model averaged over 5 seeds.",
+  "insights": [
+    "Focusing on local CV stability via weighted RMSE was critical due to the leaderboard's instability.",
+    "Incorporating test previous history into the training data provided a measurable score boost.",
+    "Event interval features and video skip ratios emerged as highly important predictors."
+  ],
+  "critical_findings": [
+    "The leaderboard score was highly unstable and poorly correlated with local CV, forcing a pivot to weighted RMSE for validation.",
+    "Adversarial validation mean AUC must hover around 0.5 to confirm the absence of data leaks or code errors."
+  ],
+  "what_did_not_work": [
+    "A simple blending approach combining 0.8 LightGBM and 0.2 CatBoost failed to improve the local CV score and was abandoned."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Feature selection with null importances",
+      "url": "https://www.kaggle.com/ogrellier/feature-selection-with-null-importances"
+    },
+    {
+      "description": "OptimizedRounder improved",
+      "url": "https://www.kaggle.com/naveenasaithambi/optimizedrounder-improved"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2019/discussion/127469"
+}

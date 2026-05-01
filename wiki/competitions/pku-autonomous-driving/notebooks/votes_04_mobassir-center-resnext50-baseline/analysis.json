@@ -1,0 +1,54 @@
+{
+  "summary": "This notebook implements a CenterNet-style baseline for 3D car detection and pose estimation in the PKU Autonomous Driving competition. It demonstrates loading image and CSV data, preprocessing images (cropping, padding, resizing), and constructing a custom PyTorch dataset that generates detection masks and regression maps. The model uses a pretrained ResNeXt-50 backbone with a U-Net-like decoder to predict a heatmap and 7-channel regression map. Training uses a combined mask and L1 regression loss with a cyclic learning rate scheduler. The notebook concludes with prediction extraction, duplicate clearing, and submission generation.",
+  "purpose": "baseline",
+  "competition_flow": "Loads training images and CSV labels, preprocesses them into images, masks, and regression maps, trains a CenterNet-style ResNeXt-50 model in PyTorch, extracts 3D coordinates and poses from predictions, and generates a CSV submission.",
+  "data_reading": [
+    "CSV files loaded via pandas (train.csv, sample_submission.csv)",
+    "Images loaded via cv2.imread",
+    "PredictionString column parsed into dictionaries containing id, yaw, pitch, roll, x, y, z using a custom str2coords function"
+  ],
+  "data_processing": [
+    "Image cropping (bottom half), padding with mean background, resizing to 1536x512, normalization to [0,1]",
+    "Coordinate transformation using camera matrix for 2D projection",
+    "Regression targets normalized by 100, pitch encoded as sin/cos, roll shifted by \u03c0",
+    "Mask and regression maps generated at 1/8th resolution",
+    "Bad image IDs filtered out"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt-50 32x4d (pretrained)",
+    "custom CentResnet (U-Net decoder with lateral connections)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchvision",
+    "numpy",
+    "pandas",
+    "opencv",
+    "scipy",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "Custom combined loss: BCE-like mask loss (mask * log(pred) + (1-mask) * log(1-pred)) + L1 regression loss (abs(pred_regr - regr)), weighted dynamically (weight=1.0 for first 5 epochs, 0.5 after)"
+  ],
+  "cv_strategy": "Holdout validation via train_test_split with test_size=0.08, random_state=63",
+  "ensembling": "",
+  "insights": [
+    "CenterNet-style heatmap + regression is effective for 3D car localization.",
+    "Encoding pitch as sin/cos and normalizing coordinates improves regression stability.",
+    "Switching loss weights after epoch 5 helps balance detection and regression phases.",
+    "Using a cyclic learning rate scheduler aids training stability."
+  ],
+  "critical_findings": [
+    "The label format in the competition data specifies model_type, yaw, pitch, roll, x, y, z but actually contains model_type, pitch, yaw, roll, x, y, z (yaw and pitch are swapped).",
+    "Some image IDs in the training set are marked as bad and should be excluded.",
+    "Training time is a constraint (9-hour limit on Kaggle), requiring epoch reduction or model switching."
+  ],
+  "what_did_not_work": [
+    "Initial versions with 8-16 epochs took too long (>9 hours) and failed to finish training.",
+    "Implementation errors occurred in versions 1-14 due to incorrect CenterNet architecture wiring.",
+    "Switching to InceptionResNetV2 and DenseNet201 with RAdam was attempted but not fully detailed as successful in this version."
+  ],
+  "source_url": "https://www.kaggle.com/code/mobassir/center-resnext50-baseline",
+  "votes": 295
+}

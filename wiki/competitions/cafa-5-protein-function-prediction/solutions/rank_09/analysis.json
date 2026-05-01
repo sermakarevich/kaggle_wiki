@@ -1,0 +1,51 @@
+{
+  "summary": "The author and team, who are not bioinformaticians, focused on machine learning pipeline robustness for a multi-label protein function prediction task with extreme class imbalance. They engineered features from protein embeddings (ESM2, T5, ProtBERT, SGT) and physicochemical properties, reduced high-dimensional data via t-SNE/UMAP, and applied distribution-based preprocessing and rigorous feature selection. A multi-target stratified cross-validation strategy averaging across 4-6 splits significantly improved CV robustness and leaderboard correlation. Their final solution combined diverse MLPs, 1D-CNNs, and kNN models with aspect-specific weighting to maximize the IA-weighted maximum F-value metric.",
+  "extensive_summary": "## Competition Context & Approach\nThe contest required predicting multiple biological functions (GO terms) for proteins, characterized by extreme label imbalance (most labels <1%) and a complex IA-weighted maximum F-value metric. Rather than relying on domain expertise, the team focused on constructing a robust machine learning pipeline.\n\n## Data & Feature Engineering\nExplanatory variables were constructed from embedding representations (ESM2, T5, ProtBERT, SGT) and physicochemical properties calculated via BioPython, alongside Levenshtein distance, species, time features from UniProt, annotation scores, and is_common flags. High-dimensional embeddings and features were reduced to 3 dimensions using t-SNE and UMAP. Preprocessing combined standardization, MinMax, logarithmic, and IQR transformations, plus clipping, tailored to each feature's distribution. Feature selection removed low-variance features (std < 0.1), highly correlated pairs (corr >= 0.95), train/test distribution mismatches, and low-importance features via TabNet. Target labels were updated using UniProt, propagated for identical sequences, and GO terms were prioritized by IA \u00d7 frequency.\n\n## Validation Strategy\nValidation was identified as the most critical component. Initial attempts at time-series splitting were abandoned. Adversarial validation revealed LightGBM/XGBoost AUCs below 0.2 while MLP achieved 0.5, confirming embeddings' compatibility with neural networks and minimal train/test distribution shift. This prompted a switch to multi-label stratified cross-validation. Averaging results across k=4, 5, and 6 splits unexpectedly improved CV by +0.03-0.04. Stratification was ultimately performed across all GO terms using IA-weighted MSE.\n\n## Modeling & Ensembling\nModels were inspired by top LISH-MOA solutions. The ensemble combined diverse MLPs fed with different feature combinations (X0, X1, X2), 1D-CNN, and kNN. TabNet was used exclusively for feature selection, while Ridge received a weight of 0. Ensemble weights were tuned per aspect (BP, CC, MF) using CV scores to maximize the competition metric.",
+  "rank": 9,
+  "competition_flow": "Raw protein sequences and UniProt metadata were processed into embeddings and physicochemical features, reduced via t-SNE/UMAP, and fed into a diverse ensemble of MLPs, 1D-CNNs, and kNN models trained with multi-label stratified cross-validation to predict GO term functions.",
+  "data_reading": [
+    "Converted to float32, int8, and <U10 data types to save memory; cross-validation indices saved in pickle."
+  ],
+  "data_processing": [
+    "Combination of standardization, MinMax transformation, logarithmic transformation, interquartile range transformation, and clipping based on feature distribution.",
+    "Removal of features with std < 0.1, corr >= 0.95, or significant train/test distribution mismatch.",
+    "Updated y labels using UniProt database and propagated labels for identical amino acid sequences.",
+    "Sorted train/test IDs alphabetically and removed one duplicate in test_ids.",
+    "GO terms extracted and ordered by IA \u00d7 frequency."
+  ],
+  "features_engineering": [
+    "Physicochemical properties calculated from amino acid sequences using BioPython.",
+    "Levenshtein distance, Species, time information features from UniProt, is_common flags, and annotation scores.",
+    "Reduction of embedding representations and features to 3 dimensions using t-SNE/UMAP.",
+    "Feature selection via variance thresholds, correlation pruning, distribution checks, and TabNet importance."
+  ],
+  "models": [
+    "MLP",
+    "1D-CNN",
+    "TabNet",
+    "knn",
+    "Ridge"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Multi-target stratified cross-validation, averaging across k=4, 5, and 6 splits, with IA-weighted MSE used for stratification across all GO terms.",
+  "ensembling": "Final predictions combined diverse MLPs, 1D-CNN, and kNN models with aspect-specific (BP, CC, MF) weights tuned on CV scores, while TabNet was used solely for feature selection and Ridge received a weight of 0.",
+  "insights": [
+    "Multi-label stratified cross-validation averaging across multiple fold counts significantly improved CV robustness and leaderboard correlation.",
+    "Adversarial validation confirmed that protein embeddings are highly compatible with MLPs and indicated minimal train/test distribution shift.",
+    "Focusing on ML pipeline robustness and feature diversity effectively compensated for a lack of domain-specific bioinformatics expertise."
+  ],
+  "critical_findings": [
+    "LightGBM and XGBoost yielded adversarial validation AUCs below 0.2 while MLP achieved 0.5, revealing embeddings' strong suitability for neural networks over tree models.",
+    "Averaging cross-validation results across different split counts (k=4, 5, 6) unexpectedly improved the validation score by +0.03-0.04."
+  ],
+  "what_did_not_work": [
+    "Time-series splitting was attempted but abandoned due to poor performance.",
+    "Random cross-validation was replaced by stratified splitting to handle extreme class imbalance.",
+    "Ridge regression was included in the ensemble but ultimately received a weight of 0."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/cafa-5-protein-function-prediction/discussion/433603"
+}

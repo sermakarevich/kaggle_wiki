@@ -1,0 +1,41 @@
+{
+  "summary": "The author secured 9th place by training a custom architecture that combines two DeBERTa-v3-large encoders with a bidirectional LSTM to process split text inputs. They identified a distribution shift in a specific prompt_id (814d6b) and tested two cross-validation strategies, ultimately finding that including this outlier in training improved the private score. Training utilized a linear schedule with warmup, Exponential Moving Average (EMA) for stability, and a SmoothL1Loss, with inference extended to a longer context length. The final submission was an ensemble of three models trained with different seeds on the full dataset.",
+  "extensive_summary": "## Cross-Validation Strategy\nThe author noticed that `prompt_id 814d6b` had notably different wording compared to other prompts, causing its predictions to not correlate with scores from other prompt_ids during cross-validation. To address this, they tested two `groupkfold` strategies grouped by `prompt_id`: one excluding `814d6b` and one including it. The variant that included `814d6b` yielded a better private score, so they proceeded with that approach. Additionally, they observed that changing the random seed alone caused variable CV scores, prompting them to evaluate models across three different seeds and ultimately train the final submission on the full dataset using those three seeds.\n\n## Model Architecture & Training\nThe text was split into `text1` (summary_text) and `text2` (prompt_question + [SEP] + prompt_text). The custom model (`CustomModel`) processed these inputs using two `DeBERTa-v3-large` encoders and a bidirectional `LSTM`. The first DeBERTa processed the entire input, while the second DeBERTa and LSTM focused solely on the `summary_text`. The architecture used `MeanPooling` to aggregate sequence embeddings, followed by a linear head with LayerNorm, ReLU, and Dropout. Training ran for 3 epochs with a token length of 1680, using `SmoothL1Loss`, `AdamW` (weight_decay: 0.01, betas: 0.9, 0.98), and a linear scheduler with 10% warmup. Exponential Moving Average (EMA) with a decay of 0.995 was applied to stabilize training.\n\n## Inference & Results\nDuring inference, the token length was increased to 4200. The final submission was an ensemble of predictions from three models trained with different seeds on all available data. The model achieved a CV score of 0.495 (with specific scores per prompt_id), a public score of 0.456, and a private score of 0.457.",
+  "rank": 9,
+  "competition_flow": "Raw text inputs are split into summary and prompt components, tokenized, and passed through a custom two-DeBERTa-v3-large and LSTM architecture, then aggregated via a three-seed ensemble for the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa-v3-large",
+    "LSTM",
+    "MeanPooling",
+    "CustomModel"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers"
+  ],
+  "loss_functions": [
+    "SmoothL1Loss"
+  ],
+  "cv_strategy": "groupkfold grouped by prompt_id, tested two variants (excluding vs including prompt_id 814d6b), and used three different seeds for evaluation and final training.",
+  "ensembling": "Ensemble of three models trained with different seeds; final submission used predictions from models trained on the full dataset across these three seeds.",
+  "insights": [
+    "Changing the random seed alone caused variable CV scores, making multi-seed evaluation necessary.",
+    "A specific prompt_id (814d6b) had a notably different distribution, and including it in training improved the private score."
+  ],
+  "critical_findings": [
+    "Predictions for prompt_id 814d6b did not correlate with scores from other prompt_ids, indicating a distribution shift, yet including it in the training data yielded a better final private score."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference code kernel",
+      "url": "https://www.kaggle.com/code/takoihiraokazu/sub-ex263-seq4200?scriptVersionId=145902061"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/446539"
+}

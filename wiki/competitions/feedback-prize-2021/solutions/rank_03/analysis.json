@@ -1,0 +1,68 @@
+{
+  "summary": "The solution combines token classification transformer models (Longformer and sliding-window DeBERTa) with a stacking framework that classifies candidate spans for 7 discourse types. Key technical choices include a custom sliding-window inference strategy for DeBERTa to handle long sequences, a 2-layer GRU on top of transformer hidden states to capture sequential dependencies, and targeted data augmentations (masked tokens and sequence cutmix). The stacking framework improves upon existing public notebooks by refining probability calculations, engineering span-specific and global features, tuning feature selection per discourse type, and allowing controlled span intersections during decoding.",
+  "extensive_summary": "## Deep Learning Backbone & Sequence Handling\nThe core pipeline relies on token classification transformers, specifically Longformer and sliding-window DeBERTa (large and xl variants). To handle sequences exceeding the 512-token limit, the authors implement a custom sliding-window strategy for DeBERTa: the first 512 tokens are processed normally, subsequent segments increment the end position by 384, and only the middle 384 tokens' hidden states are concatenated to avoid edge effects. A 2-layer GRU is applied on top of the concatenated transformer hidden states to reconnect sequential information across windows. Longformer handles long sequences natively, but both architectures benefit from increasing `max_len` to 2048 during training/inference.\n\n## Data Augmentation & Training Dynamics\nTraining leverages two augmentations: masking 15% of tokens and a sequence-level CutMix that swaps contiguous token spans between samples in a batch. The learning rate follows a stepwise decay schedule (e.g., `[2.5e-5, 2.5e-5, 2.5e-5, 2.5e-6, 2.5e-6, 2.5e-6, 2.5e-7]`), with DeBERTa-xl using a 1/5th multiplier. Batch sizes are constrained by memory (4/2048 for Longformer, 3/2048 for DeBERTa-large, 2/1536 for DeBERTa-xl). Dynamic padding within batches and length-sorted inference batching significantly reduce computation time.\n\n## Stacking Framework & Feature Engineering\nThe solution employs a stacking framework that generates candidate spans per discourse type using out-of-fold (OOF) predictions, then trains gradient boosting models to classify them. The authors fixed a probability calculation bug in prior public notebooks, replacing an independent event assumption with a direct sum of begin/inside token probabilities. New features include edge probabilities, max/min probability positions, an \"instability\" metric (mean squared difference of `prob_or` across the span), and global discourse type statistics. Feature selection is tuned per discourse type, averaging ~25 features.\n\n## Gradient Boosting & Decoding\nThe final stacking layer uses an equal-weight ensemble of LightGBM (DART mode) and XGBoost, each with 5 folds trained on OOF predictions. Tree counts are derived from XGBoost's optimal count multiplied by 1.4 to compensate for DART's lack of early stopping. RAPIDS ForestInference accelerates inference, freeing VRAM for an extra DeBERTa fold. Decoding sorts candidate spans by probability, applies a low threshold, and allows controlled span intersections (normalized by span length, e.g., 0.2) rather than enforcing strict non-overlap.",
+  "rank": 3,
+  "competition_flow": "Raw student essays are tokenized and processed through Longformer and sliding-window DeBERTa models with a 2-layer GRU to generate token-level probabilities, which are then used to extract candidate spans and train a stacking framework of LightGBM and XGBoost models to classify 7 discourse types, followed by probability-sorted decoding with controlled span intersection.",
+  "data_reading": [],
+  "data_processing": [
+    "Tokenization via standard transformer pipelines with dynamic padding within batches during training and length-sorted batching during inference to minimize padding overhead.",
+    "Training augmentations include 15% token masking and sequence-level CutMix (swapping contiguous token spans between batch samples).",
+    "Sequence lengths are extended to 2048 (or 1536 for DeBERTa-xl) to capture context, with a custom sliding-window strategy applied to DeBERTa to handle inputs >512 tokens."
+  ],
+  "features_engineering": [
+    "Span-specific features derived from OOF transformer predictions: begin/inside token probabilities, edge probabilities, max/min probability positions, and an \"instability\" metric (mean squared difference of `prob_or` across the span).",
+    "Global features include average `prob_or` per discourse type and positions of maximum begin token probabilities.",
+    "Feature selection is tuned per discourse type via CV, retaining ~25 features on average."
+  ],
+  "models": [
+    "Longformer",
+    "DeBERTa-large",
+    "DeBERTa-xl",
+    "2-layer GRU",
+    "LightGBM (DART)",
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "lightgbm",
+    "xgboost",
+    "RAPIDS"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "6-fold cross-validation generating out-of-fold predictions for stacking feature generation and model evaluation.",
+  "ensembling": "The final model combines a weighted ensemble of 6 Longformer and 6 sliding-window DeBERTa folds (tuned per discourse type) with an equal-weight stacking ensemble of 5-fold LightGBM (DART) and XGBoost, followed by probability-sorted decoding that allows controlled span intersections normalized by span length.",
+  "insights": [
+    "Increasing max sequence length to 2048 improves performance, but exceeding it causes degradation.",
+    "A custom sliding-window strategy with edge padding effectively handles long sequences in DeBERTa without native long-context support.",
+    "Adding a 2-layer GRU on top of transformer hidden states significantly helps reconnect sequential information across windows.",
+    "Allowing controlled span intersections during decoding improves scores over strict non-overlap constraints."
+  ],
+  "critical_findings": [
+    "DeBERTa-large outperforms Longformer-large, and DeBERTa-xl is even better despite being harder to train.",
+    "The original public stacking notebook incorrectly calculated begin/inside token probabilities as independent events; summing them directly yielded better results.",
+    "DART mode in LightGBM prevents early stopping, requiring tree count estimation from XGBoost's optimal count multiplied by 1.4."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/Shujun-He/3rd_Solution_Feedback_Prize_Evaluating_Student_Writing",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Teammate's inference notebook",
+      "url": "https://www.kaggle.com/code/aerdem4/xgb-lgb-feedback-prize-cv-0-7322/notebook"
+    },
+    {
+      "description": "Reference for Longformer NER pipeline",
+      "url": "https://www.kaggle.com/cdeotte/tensorflow-longformer-ner-cv-0-633"
+    },
+    {
+      "description": "Reference for sequence postprocessing/stacking framework",
+      "url": "https://www.kaggle.com/chasembowers/sequence-postprocessing-v2-67-lb"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313235"
+}

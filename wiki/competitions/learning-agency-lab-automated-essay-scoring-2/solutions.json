@@ -1,0 +1,74 @@
+{
+  "overall_summary": "This competition focused on predicting persuasive essay scores, where a significant distribution shift between historical training corpora and unseen test data complicated direct model fitting. Winning approaches universally adopted a two-stage pre-training and fine-tuning pipeline to align with the target distribution, coupled with rigorous threshold optimization to maximize the QWK metric. Ultimately, simple averaging ensembles and prioritizing cross-validation over the public leaderboard proved more reliable than complex weighting or direct leaderboard chasing.",
+  "competition_flows": [
+    "Raw text data was tagged with source identifiers, processed with dynamic micro-batch collation, and trained on three transformer models with source-specific heads across five folds and three seeds; predictions were averaged, threshold-tuned on OOF data, and submitted assuming all test samples were non-persuade.",
+    "Pretrain on Kaggle-Persuade data, fine-tune on Kaggle-Only data using StratifiedKFold, validate on combined datasets to search thresholds, and submit the best model based on combined CV scores.",
+    "Analyzed score distribution discrepancies between old and new essay datasets, trained a two-stage DeBERTa regression pipeline with pseudo-labeling to transfer scoring criteria, optimized float-to-int thresholds via Powell optimization to maximize QWK, and selected a simple-averaged ensemble based on cross-validation scores to produce the final submission.",
+    "Raw essay texts from Kaggle-Persuade and Kaggle-Only datasets are loaded and split into 4 SKF folds; models are two-stage trained on DeBERTa-v3-large with ordinal regression and BCE loss, followed by attention or hierarchical mean pooling, threshold optimization on the full training set, and simple mean blending of five model predictions for final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Prepended `[A]` or `[B]` tags to `full_text` to mark data sources",
+    "Dynamic micro-batch collation by token limit to reduce padding overhead",
+    "Early stopping based on non-persuade validation scores",
+    "Threshold search on out-of-fold predictions",
+    "Added tokens: `\\n`, `  `",
+    "Targets scaled to [0, 1] for BinaryCrossEntropy",
+    "Stratified 5-fold split using prompt_id+score as labels",
+    "3-seed-averaging for stability",
+    "Threshold optimization via scikit.optimize minimize with Powell method",
+    "Text cleaning via external code",
+    "Score scaling from 1-6 to 0-1 for BCE training",
+    "Prompt formatting applied for specific experiments",
+    "Max sequence length set to 1024"
+  ],
+  "features_engineering": [
+    "Data source tags (`[A]`, `[B]`) prepended to text",
+    "Data source classification head added to force feature separation",
+    "Separate classification heads used per data source in some models"
+  ],
+  "models": [
+    "microsoft/deberta-large",
+    "microsoft/deberta-v3-large",
+    "Qwen/Qwen2-1.5B-Instruct",
+    "DeBERTa-large",
+    "DeBERTa-base",
+    "deberta-v3-large mlm10",
+    "AESRegressionModel",
+    "CoPE"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "scikit.optimize",
+    "pytorch",
+    "optimizedrounders"
+  ],
+  "loss_functions": [
+    "MSE",
+    "BinaryCrossEntropy",
+    "BCEWithLogitsLoss"
+  ],
+  "cv_strategies": [
+    "5-fold cross-validation with early stopping based on non-persuade validation scores; threshold tuning performed on out-of-fold predictions.",
+    "StratifiedKFold with validation on Kaggle-Persuade(A) + Kaggle-Only(B), computing CV on both A+B and B separately.",
+    "Stratified 5-fold split using prompt_id+score as labels.",
+    "4 folds SKF. Validate on both Kaggle-Persuade and Kaggle-Only data."
+  ],
+  "ensembling": [
+    "Averaged 45 predictions across 3 models, 5 folds, and 3 random seeds, with thresholds optimized on out-of-fold predictions.",
+    "Not detailed in this overview, though a voting inference notebook is linked.",
+    "Ensembles were constructed via simple averaging, Nelder-Mead, and hill-climbing, with thresholds pre-calculated per model to prevent overfitting, and final submissions relied on simple averaging to prioritize generalization over marginal LB gains.",
+    "Voting and blending of 5 models; simple mean blending outperformed weighted blending; threshold search applied to single and blended models."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 4 (4th place solution): Mixing persuade and non-persuade data harms model fitting due to incompatible score collection methods, which can be mitigated by tagging sources and using separate classification heads.",
+    "rank 4 (4th place solution): Adversarial validation AUC between 0.65 and 0.67 strongly indicated that the test set contains almost exclusively non-persuade samples.",
+    "rank 2 (2nd Place Solution Overview): High cross-validation correlation does not always guarantee the best public leaderboard performance.",
+    "rank 1 (1st Place Solution - Trust CV (and LB a bit)): Rounding thresholds at non-standard values (e.g., 1.7 instead of 1.5) simultaneously over-fit targets, corrected regression bias toward majority classes, and optimized QWK.",
+    "rank 1 (1st Place Solution - Trust CV (and LB a bit)): The second round of pseudo-labeling improved CV scores but degraded the public LB, highlighting a potential public LB leak or distribution shift that made CV a more reliable metric.",
+    "rank 2 (2nd Place Solution): Searching thresholds exclusively on Kaggle-Only data improves CV but significantly drops LB, revealing a distribution mismatch between Kaggle-Only CV and the hidden test set."
+  ]
+}

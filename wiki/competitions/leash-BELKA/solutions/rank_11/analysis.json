@@ -1,0 +1,82 @@
+{
+  "summary": "The author placed 11th in a molecular binding prediction competition by abandoning an unreliable cross-validation scheme and instead focusing on SSL pretraining and model diversity. They pre-trained models using joint Masked Language Modeling and Multi-Task Regression on RDKit descriptors, upsampled test data during pretraining, and trained multiple architectures blindly on all competition data. By combining diverse input representations and architectures via a simple weighted ensemble, they reduced prediction variance and secured a gold medal.",
+  "extensive_summary": "## Cross-Validation Struggles and Strategic Pivot\nThe author initially attempted a complex cross-validation strategy involving building block holdouts, scaffold splits, and stratified random splits to simulate the leaderboard. However, they found CV scores highly unstable across folds and hyperparameters, with minor changes causing massive score fluctuations. Concluding that no single split was trustworthy, they abandoned cross-validation entirely and adopted a \"blind\" training strategy on all competition data, prioritizing diversity in models and representations over strict validation tuning.\n\n## SSL Pretraining and Data Strategy\nTo improve generalization, the author implemented joint Masked Language Modeling (MLM) and Multi-Task Regression (MTR) pretraining. MTR targeted 189 pre-calculated RDKit descriptors, which were min-max normalized. They applied SMILES enumeration as an augmentation and increased sampling weights for the test dataset during pretraining to equalize building block frequency and familiarize models with the test domain.\n\n## Modeling and Architectures\nThe pipeline trained a wide variety of models simultaneously: Molecule Fingerprint + MLP, String-based 1D-CNN (enhanced with MaskedBatchNorm and MaskedAttentionPooling), String-based Hybrid CNN-Transformer (Squeezeformer), String-based Transformer (Roberta), String-based MAMBA (Mamba), GNNs (GIN, GCN, GraphSAGE), and Catboost. They experimented with multiple string representations (SMILES, Atom-In-Smiles, SELFIES, DeepSMILES) and found that deeper networks with smaller dimensions generalized better on non-shared data, while shallower networks with larger dimensions memorized training data more effectively.\n\n## Ensembling and Results\nRather than chasing peak scores on unstable validation splits, the author combined models using a simple weighted ensemble with heuristic weights. This approach successfully reduced variance and produced more stable predictions, ultimately yielding a public leaderboard score of 27.8 and a private leaderboard score of 44.8, securing 11th place.",
+  "rank": 11,
+  "competition_flow": "Raw molecular data was converted into multiple string representations and fingerprints, pre-trained via joint MLM and MTR tasks, fed into a diverse set of architectures (CNNs, Transformers, Mamba, GNNs, MLPs, Catboost), and combined via a simple weighted ensemble for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "SMILES Enumeration used as augmentation.",
+    "RDKit descriptors min-max normalized.",
+    "Test dataset upsampled during pretraining to equalize building block frequency.",
+    "Building blocks selected via Tanimoto similarity and Linear Assignment Matching for validation experiments."
+  ],
+  "features_engineering": [
+    "ECFP6, Topological Torsion, MHFP fingerprints.",
+    "189 pre-calculated RDKit descriptors used as regression targets.",
+    "Building block IDs used as direct inputs in early embedding experiments."
+  ],
+  "models": [
+    "Squeezeformer",
+    "Roberta",
+    "Mamba",
+    "GIN",
+    "GCN",
+    "GraphSAGE",
+    "MLP",
+    "Catboost",
+    "1D-CNN",
+    "Hybrid CNN-Transformer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Initially attempted a hybrid split (hold out 17 BB1 + 36 BB2, Scaffold Split on 80% molecules with >6116 mols/scaffold, Stratified Random split on remaining), but ultimately abandoned CV and trained blindly on all competition data.",
+  "ensembling": "Models were combined using a simple weighted ensemble with heuristic weights to reduce variance and stabilize predictions, yielding a PB score of 27.8 and LB score of 44.8.",
+  "insights": [
+    "Deep networks with smaller dimensions generalize better on non-shared data compared to shallow networks with larger dimensions.",
+    "Focusing on building blocks similar to the validation set can improve non-shared leaderboard scores, though it may hurt cross-validation correlation.",
+    "A diverse ensemble of multiple models and input representations is more effective than optimizing a single model when cross-validation is unreliable.",
+    "SMILES enumeration combined with joint MLM and MTR pretraining successfully improves model familiarity with the test domain."
+  ],
+  "critical_findings": [
+    "Training an Embedding + MLP model on building block IDs alone achieved a high shared AP score, indicating the model memorized target binding rather than learning chemical structure.",
+    "Deeper architectures with smaller dimensions generalized better on non-shared data but performed worse on shared data compared to shallower architectures with larger dimensions.",
+    "Feature selection based on SHAP and Independent Feature Matching provided no performance boost, contradicting the expectation that they would reduce the share-nonshare gap.",
+    "Small changes in hyperparameters like random seed or validation interval caused massive score fluctuations within a single fold."
+  ],
+  "what_did_not_work": [
+    "KAN architectures did not outperform standard MLPs.",
+    "Independent Feature Matching (IFM) gave no boost.",
+    "Feature selection based on SHAP gave no boost.",
+    "SELFIES input representation gave slightly worse results on non-shared data and converged slower than other representations.",
+    "ROPE decreased CV score in the Squeezeformer model.",
+    "Relying on a single CV split or training on multiple CV splits proved too time-intensive and unreliable."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/dangnh0611/kaggle_leash_belka",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/BenevolentAI/MolBERT",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/junxia97/Mole-BERT",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Independent Feature Matching (IFM)",
+      "url": "https://openreview.net/forum?id=NLFqlDeuzt",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel used as a starting point for the 1D-CNN architecture",
+      "url": "https://www.kaggle.com/code/ahmedelfazouan/belka-1dcnn-starter-with-all-data"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/leash-BELKA/discussion/518993"
+}

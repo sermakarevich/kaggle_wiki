@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook demonstrates a time-series forecasting pipeline for the Godaddy Microbusiness Density competition, focusing on model tuning, feature engineering, and stacking. It converts the target to a relative change to align with the SMAPE metric, constructs lag and rolling features, and enriches the dataset with census and geospatial data. The author employs a stacking ensemble where LightGBM, XGBoost, and CatBoost predictions feed into a meta-CatBoost model. Key takeaways include the necessity of geospatial coordinate encoding for tree-based models, handling low-activity counties via fallback strategies, and blending predictions for robustness.",
+  "purpose": "baseline",
+  "competition_flow": "Loads county-level microbusiness density data, merges census and geospatial features, engineers lag/rolling/geospatial features, trains a stacked ensemble of LightGBM, XGBoost, and CatBoost on relative target changes, and generates a submission blended with an external baseline.",
+  "data_reading": [
+    "Uses pd.read_csv to load train.csv, test.csv, sample_submission.csv, revealed_test.csv, census_starter.csv, cfips_location.csv, co-est2021-alldata.csv, and two census CSVs, then concatenates and sorts by cfips and first_day_of_month."
+  ],
+  "data_processing": [
+    "Concatenates train and revealed test data, drops specific test dates, merges coordinates, forward-fills county/state, creates cumulative count and scaled day features, factorizes categories, smooths timestep 18 anomalies, clips target values to [-0.002, 0.006], and handles missing data."
+  ],
+  "features_engineering": [
+    "Lag features (1-9) for density and active status, rolling sums of lags, census demographic columns, frequency-based positional encoding for coordinates, rotated coordinate features, and a 2020/2021 adult population ratio."
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "CatBoost",
+    "Stacking meta-model (CatBoost)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "catboost",
+    "scikit-learn",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "MAPE",
+    "L1",
+    "reg:pseudohubererror"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Stacks predictions from LightGBM, XGBoost, and CatBoost into a meta-CatBoost model, applies a fallback to the last known value for low-activity counties, and blends the final predictions with an external baseline submission using a 0.65/0.35 weight ratio.",
+  "insights": [
+    "Converting the target to a relative change is necessary because SMAPE is a relative metric.",
+    "Tree-based models benefit from specialized geospatial encoding like frequency-based positional expansion and coordinate rotation.",
+    "Low-activity counties should rely on the last observed value rather than model predictions.",
+    "Census demographic shifts provide useful long-term trend signals for forecasting."
+  ],
+  "critical_findings": [
+    "Anomalies at timestep 18 require smoothing to prevent model instability.",
+    "The target conversion to relative change must handle division by zero and clip extreme values.",
+    "Counties with very low activity should be excluded from model predictions and fall back to historical values.",
+    "Two specific counties have hardcoded target adjustments due to data quirks."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/vadimkamaev/micro-business-catboost",
+  "votes": 387
+}

@@ -1,0 +1,38 @@
+{
+  "summary": "The author tackled an inverse kinematics problem by factorizing it into finding a low-cost tour on an image space and lifting it to the configuration space. They developed custom constraints to ensure tours are \"liftable\" without reconfiguration costs and integrated these as penalties into a hybrid TSP solver combining LKH3 and a custom C++ implementation. A custom C++ lifting algorithm using simulated annealing-like backtracking, fluctuating temperature, and random drift was used to convert image tours to valid arm configurations. The final score was achieved by merging numerous tours with IPT and a limited genetic algorithm, while carefully handling floating-point precision issues in the TSP weights.",
+  "extensive_summary": "## Problem Factorization\nThe author approached the inverse kinematics challenge by recognizing that the full configuration space is too large to optimize directly. Instead, they factorized the problem into two stages: (i) finding a low-cost tour on the image space using a \\( \\sqrt{L^1} + \\text{color} \\) distance metric, and (ii) lifting this tour onto the configuration space with minimal additional cost. Rather than allowing reconfiguration costs during the lift, they discovered it was more effective to directly constrain the image-space tour so it could be lifted at no additional cost.\n\n## Lifting Algorithm\nTo convert image-space tours to valid configuration-space paths, the author wrote a custom C++ program. The path is decomposed into five segments (A through E) between corners and the origin, allowing independent lifting. The core algorithm is a random search enhanced with three key tricks: fluctuating temperature for simulated annealing-style backtracking, a fluctuating random drift to bias arm selection for large links (sizes 64 and 32), and an \"un-knitting\" procedure that recursively reduces reconfiguration cost when dead-ends are encountered. This approach avoids the need for a MIP solver while efficiently navigating the large search space.\n\n## Liftable Tour Constraints\nThe author identified that \"liftable\" conditions are mostly soft and concentrated around the origin. The most critical constraint involves the duration of the first and last excursions in the half-space \\( x \\geq 0 \\). Additional necessary conditions include bounds on subsequent excursions (derived by inductively splitting the space horizontally/vertically), restrictions on early rightward movement at the start/end of the path, and a surprising rule that paths cannot travel along both a vertical and horizontal line exactly 1 pixel from the image boundary without incurring reconfiguration cost. These conditions were incorporated as a penalty function in the TSP solver.\n\n## Precision Handling & Final Optimization\nA major technical hurdle was converting floating-point TSP weights to integers without losing precision. The author leveraged the fact that the original PNG image uses 24-bit RGB encoding (8 bits per channel), allowing weights to be set as \\( k \\cdot i \\) and rescaled, avoiding standard float-to-int rounding. They also discovered that the provided CSV file contains color increments that differ at the 17th digit from the true PNG values, causing mathematically equivalent tours to have different scores. However, double-precision masking on the leaderboard hides this discrepancy. The final score was reached by merging dozens of tours with IPT and a limited genetic algorithm, which rapidly improved the score once the merging phase began.",
+  "rank": 2,
+  "competition_flow": "Compute TSP weights from the original PNG image and CSV color data, find a low-cost image-space tour using a hybrid LKH3/custom C++ solver with custom liftable constraints, lift the tour to configuration space via a custom C++ program, and finalize the solution by merging tours with IPT and a limited genetic algorithm.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Merging tours with IPT and a limited genetic algorithm to reach the final score.",
+  "insights": [
+    "Factorizing the problem into image-space TSP and configuration-space lifting simplifies the search space and avoids direct optimization over the full configuration space.",
+    "Liftable constraints are mostly soft and concentrated around the origin, particularly the duration of the first and last excursions in the half-space x >= 0.",
+    "Leveraging the original PNG's 24-bit RGB encoding allows high-precision TSP weights without float-to-int rounding loss.",
+    "CSV color values contain tiny floating-point discrepancies that cause mathematically equivalent tours to have different scores, though double precision masking hides this on the leaderboard."
+  ],
+  "critical_findings": [
+    "The most critical constraint for liftable tours is the duration of the first/last excursion in the half-space x >= 0.",
+    "A liftable path cannot travel along both a vertical and horizontal line exactly 1 pixel from the image boundary without incurring reconfiguration cost.",
+    "CSV file color increments differ at the 17th digit from the true PNG values, causing score discrepancies for mathematically equivalent tours."
+  ],
+  "what_did_not_work": [
+    "Tried using a MIP solver for the lifting task but lacked familiarity and preferred a custom implementation.",
+    "A basic random search without enhancements performed poorly due to the large search space and unlikely moves required."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/vindar/",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/santa-2022/discussion/379086"
+}

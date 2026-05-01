@@ -1,0 +1,88 @@
+{
+  "summary": "The team combined 11 subject-specific models into a final ensemble using an average of ranked predictions with equal weights to minimize overfitting. They engineered diverse EEG features spanning spectral power, fractal dimensions, Riemannian tangent space projections, and information-theoretic measures, training them on XGBoost, KNN, SVM, and Logistic Regression. A key methodological choice was aggregating sliding window predictions using the maximum probability rather than the mean, which better captured non-stationary seizure patterns. The authors also emphasized the difficulty of constructing reliable cross-validation schemes in the presence of data leaks.",
+  "extensive_summary": "## Overall Approach\nThe solution is a blend of 11 subject-specific models created by three team members (Alex/Gilberto, Feng, Andriy). The final ensemble uses an average of ranked predictions with equal weights (weight of 1) to reduce overfitting and improve robustness. No test data was used, and no cross-subject probabilistic tuning was performed.\n\n## Preprocessing & Feature Engineering\nRaw EEG data was segmented into non-overlapping 20s or 30s windows (50s for GLM). Preprocessing varied by contributor: some applied no filtering or artifact rejection, while others used Butterworth filters (0.1-180 Hz or 0.5-128 Hz with 60 Hz notch), demeaning, and downsampling. Feature extraction was highly diverse, including normalized log power across 6 frequency bands via Welch\u2019s method, signal statistics, AR error coefficients, Petrosian/Higuchi fractal dimensions, Hurst exponent, auto-correlation matrices projected into Riemannian tangent space, and cross-frequency coherence matrices. Additional features covered 111 per-channel metrics (spectral edge frequency, log-filterbank energies, wavelet energy, Hjorth parameters, entropy measures, etc.) and 6 cross-channel metrics across conventional EEG subbands and montages. Feature selection via XGBoost importance was applied to reduce noise and correlation.\n\n## Models & Training\nThe team trained multiple classifiers on these feature sets: bagged XGBoost (with varying numbers of bags), K-Nearest Neighbors, Linear SVM, Logistic Regression with L2 penalty, and GLM (Glmnet). Training was computationally efficient, taking less than half a day to 6 hours depending on the contributor.\n\n## Post-Processing & Validation\nPredictions from sliding windows were aggregated into 10-minute segment probabilities using the maximum probability, which outperformed mean aggregation. Cross-validation was notoriously difficult due to data leaks; the team relied on 2-Fold and 26-Fold CV schemes that preserved 1-hour segment integrity and used only \"safe\" data to avoid overly optimistic scores.",
+  "rank": 1,
+  "competition_flow": "Raw EEG signals were segmented into short non-overlapping windows, filtered and downsampled, enriched with hand-crafted spectral/time-domain/information-theoretic features, trained on tree and kernel classifiers, and aggregated via maximum probability across windows before ranking-based blending.",
+  "data_reading": [],
+  "data_processing": [
+    "Segmentation into 20s, 30s, or 50s non-overlapping windows",
+    "Butterworth filtering (0.1-180 Hz or 0.5-128 Hz with 60 Hz notch)",
+    "Demeaning the EEG signal",
+    "Downsampling to 256 Hz or by factors of 2/8",
+    "No artifact rejection for some models",
+    "Aggregation of window predictions via maximum probability"
+  ],
+  "features_engineering": [
+    "Normalized log power in 6 frequency bands via Welch's method",
+    "Signal statistics (mean, min, max, variance, percentiles)",
+    "AR error coefficients (order 5 and 1-9)",
+    "Petrosian and Higuchi fractal dimensions",
+    "Hurst exponent",
+    "Auto-correlation matrices projected to Riemannian tangent space",
+    "Cross-frequency coherence matrices",
+    "Standard deviation and average spectral power in delta/theta/alpha/beta/low gamma/high gamma bands",
+    "Time/frequency domain correlation with eigenvalues",
+    "111 per-channel features (peak freq, spectral edge freq, log-filterbank energies, wavelet energy, curve length, maxima/minima, RMS, Hjorth params, zero crossings, skewness, kurtosis, nonlinear energy, variance, mean freq, bandwidth, Shannon/SVD/Fisher/spectral entropy)",
+    "Cross-channel features (lag of max cross correlation, correlation, brain asymmetry, synchrony index, coherence, freq of max coherence across montages)",
+    "Feature selection via XGB importance for top N features"
+  ],
+  "models": [
+    "XGBoost (bagged)",
+    "K-Nearest Neighbors (KNN)",
+    "Linear SVM",
+    "Logistic Regression (L2 penalty)",
+    "GLM (Glmnet)"
+  ],
+  "frameworks_used": [
+    "python",
+    "scikit-learn",
+    "pyRiemann",
+    "xgboost",
+    "mne-python",
+    "pandas"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "2-Fold CV (time-based split of preictal data) and 26-Fold CV (preserving 1-hour segment integrity for both preictal and interictal data), using only \"safe\" data to avoid overly optimistic scores due to a known data leak.",
+  "ensembling": "The final submission blends 11 models using an average of ranked predictions with equal weights (weight of 1 for all models) to reduce overfitting and improve robustness.",
+  "insights": [
+    "Simple weighted blending of a few well-chosen models can achieve high AUC scores (>0.8).",
+    "Generating thousands of features without careful selection introduces too much noise and correlation, damaging classifier performance.",
+    "Constructing a reliable cross-validation procedure is extremely difficult in this domain, especially after data leaks.",
+    "Seizure-predictive patterns are likely non-stationary over long 10-minute windows, justifying window-based aggregation strategies."
+  ],
+  "critical_findings": [
+    "Using the maximum probability across sliding windows to aggregate predictions for 10-minute segments significantly outperformed using the mean probability.",
+    "Using the standard deviation of probabilities across windows also increased performance, validating the non-stationarity hypothesis.",
+    "Many cross-validation approaches initially gave overly optimistic AUC scores, highlighting the severity of the data leak."
+  ],
+  "what_did_not_work": [
+    "Logistic regression led to slightly lower performance depending on the feature set.",
+    "Generating thousands of features without careful selection introduced too much noise and correlated features.",
+    "Most initial cross-validation approaches gave overly optimistic AUC scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/alexandrebarachant/kaggle-seizure-prediction-challenge-2016",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Classification of covariance matrices using a Riemannian-based kernel for BCI applications.",
+      "url": "",
+      "arxiv_id": null
+    },
+    {
+      "title": "EEG-based neonatal seizure detection with support vector machines",
+      "url": "",
+      "arxiv_id": null
+    },
+    {
+      "title": "Performance assessment for EEG-based neonatal seizure detectors",
+      "url": "",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/melbourne-university-seizure-prediction/discussion/26310"
+}

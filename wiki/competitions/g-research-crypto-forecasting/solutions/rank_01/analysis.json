@@ -1,0 +1,69 @@
+{
+  "summary": "The author achieved 1st place by engineering a dual-target approach to handle a dynamic switching mechanism in the competition's API, splitting predictions into a pure forward return model and a beta-component model. They combined 17 lagged and timestamp-averaged features with strategic binning, training ensembles of LightGBM and Keras neural networks. External data from multiple crypto exchanges was used to provide a consistent marginal improvement, and a robust time-based cross-validation strategy was critical for reliable benchmarking in a noisy leaderboard environment.",
+  "extensive_summary": "## Target Engineering & Prediction Switching\nA crucial insight was recognizing that the competition's target dynamically switches between two components depending on asset availability. The author split the target into `TargetZero` (pure 15-minute forward return) and `TargetBeta` (forward return plus a beta component calculated from other assets' returns). By training separate models (`ModelZero` and `ModelBeta`) on these recreated targets, predictions could be dynamically routed based on whether an asset was missing from an iteration, which would zero out the beta component for the next 3750 timestamps. This dual-target approach added roughly 0.01 to the score.\n\n## Feature Engineering & Processing\nThe feature set consisted of 17 features: 8 lagged features (a mixture of EMAs, historical returns, and historical volatility over various lookback periods) and 8 timestamp-averaged versions of those lags, plus `Asset_ID`. Continuous features were binned to 500-1000 unique values using rounding and memory reduction functions to suit the LightGBM model. The author avoided pandas during inference, using lists and numpy for speed, completing submission in ~7 hours.\n\n## Models & Frameworks\nThe final solution relied on an ensemble of LightGBM and a Keras neural network (heavily influenced by Lucas Morin's notebook). LightGBM used the weighted correlation evaluation metric with out-of-the-box hyperparameters, as tuning proved inconsistent across time periods. The NN architecture was kept simple and worked well out of the box. External data from multiple exchange APIs (Binance, FTX, Coinbase, Kucoin) was incorporated, with specific currencies like XRP and ZEC providing consistent marginal gains.\n\n## Validation & Ensembling\nGiven the unreliable public leaderboard, a robust time-based CV framework was constructed with expanding training folds and distinct validation/test folds across different market regimes. The best single model was surprisingly a NN trained on only the first fold. Ensembling the LGBM and NN predictions added ~0.005, leveraging their predictive diversity, while other GBMs (CatBoost, XGBoost) were excluded due to high correlation with the base models.",
+  "rank": 1,
+  "competition_flow": "Raw time-series crypto data is processed into 17 lagged and averaged features, which are binned and fed into separate LightGBM and Keras NN models trained on dual-target splits, with predictions dynamically routed based on asset availability before being ensembled for submission.",
+  "data_reading": [
+    "Custom list/numpy-based inference pipeline avoiding pandas; external exchange data downloaded via APIs"
+  ],
+  "data_processing": [
+    "Binned continuous features to 500-1000 unique values using rounding and memory reduction functions",
+    "Split target into `TargetZero` and `TargetBeta` components",
+    "Incorporated external crypto data from Binance, FTX, Coinbase, and Kucoin APIs"
+  ],
+  "features_engineering": [
+    "17 features: 8 lagged features (mixture of EMAs, historical returns, and historical volatility over various lookback periods), 8 timestamp-averaged versions of those lags, and Asset_ID"
+  ],
+  "models": [
+    "LightGBM",
+    "Keras Neural Network"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "keras",
+    "numpy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Expanding time-based folds with non-overlapping validation windows across different market regimes to avoid overfitting to a single period.",
+  "ensembling": "Ensembled LightGBM and Keras NN predictions to leverage their predictive diversity, with dynamic model routing applied based on whether the beta component of the target was zeroed out due to missing asset data.",
+  "insights": [
+    "Handling the competition's dynamic target switching via a dual-target approach is critical for capturing signal accurately.",
+    "Incorporating external data from uncategorized cryptocurrencies like XRP and ZEC provides consistent marginal improvements across timeframes.",
+    "Simple out-of-the-box hyperparameters often outperform extensive tuning in this noisy, regime-shifting domain.",
+    "Predictive diversity between neural networks and gradient boosting models is more valuable for ensembling than adding more correlated GBMs."
+  ],
+  "critical_findings": [
+    "A neural network trained on only the earliest training fold surprisingly outperformed models trained on expanded historical data.",
+    "The competition's target dynamically switches between a pure forward return and a beta-relative return, requiring separate model architectures to avoid confusion.",
+    "Extensive hyperparameter tuning for LightGBM proved inconsistent and unnecessary compared to using out-of-the-box settings."
+  ],
+  "what_did_not_work": [
+    "Layering extra data from different exchanges for the same asset",
+    "Framing the problem as classification",
+    "Hyperparameter tuning LightGBM",
+    "PCA features",
+    "Using all 14 assets features per row / predicting on 14 targets",
+    "Meta modelling GB and NN predictions"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Recreating target calculation",
+      "url": "https://www.kaggle.com/alexfir/recreating-target"
+    },
+    {
+      "description": "Analysis of inaccurate target",
+      "url": "https://www.kaggle.com/gengdaiziwang/are-we-training-models-on-an-inaccurate-target"
+    },
+    {
+      "description": "Target engineering implementation",
+      "url": "https://www.kaggle.com/tomforbes/target-engineering"
+    },
+    {
+      "description": "Online feature NN loss SHAP reference",
+      "url": "http://https://www.kaggle.com/lucasmorin/online-fe-nn-loss-shap"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/g-research-crypto-forecasting/discussion/313386"
+}

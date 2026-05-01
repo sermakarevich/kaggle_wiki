@@ -1,0 +1,51 @@
+{
+  "summary": "The author achieved 13th place by ensembling two SeResNext101 and two EfficientNet B5 models trained on a combination of the current competition's stratified folds and an older 2015 dataset. A key insight was recognizing and leveraging severe image size/shape leakage in the test set rather than attempting to eliminate it. The pipeline heavily relied on divergent preprocessing pipelines for each architecture, stratified 5-fold validation, and two types of pseudo-labeling (soft and hard) to boost generalization and final scores.",
+  "extensive_summary": "## Overview & Challenge\nThe solution secured 13th place by addressing severe image size/shape leakage, train/test distribution shifts, and an unstable QWK metric. The core strategy revolved around a 4-model ensemble (2 SeResNext101, 2 EfficientNet B5) combined with pseudo-labeling and strategic data usage.\n\n## Preprocessing & Data Strategy\nThe author identified that the test set contained a strong correlation between image dimensions and diagnosis scores, likely due to admin cropping to prevent meta-feature cheating. Instead of fighting this leakage, they leveraged it. Two distinct preprocessing pipelines were used to diversify the models:\n- **SeResNext101**: `BensCrop`, random horizontal/vertical flips, and `RandomRotation((-120, 120))`.\n- **EfficientNet B5**: `Resize`, horizontal/vertical flips, `Rotate`, `RandomContrast(0.5)`, and `IAAAdditiveGaussianNoise(p=0.25)`.\nImage sizes were set to 320 for SeResNext and 256\u2192320 for EfficientNet. The dataset was split into 5 stratified folds, with training on 4/5 folds plus the 2015 competition dataset, and validation on the remaining 1/5 fold. External data (Messidor and IEEE) was occasionally used.\n\n## Training & Pseudo-Labeling\nSeResNext101 was trained with RMSE loss, while EfficientNet B5 used MSE loss. EfficientNet underwent a 2-step training process: pre-training on 2015 data (256px) followed by fine-tuning on 2015 + 2019 data (320px). Pseudo-labeling was applied in two ways: generating soft labels for the test set to re-train from scratch, and generating hard labels to fine-tune existing models. Both methods significantly boosted scores.\n\n## Results & Ensembling\nSingle models reached LB 0.827 (SeResNext) and 0.830 (EfficientNet) before pseudo-labeling. After applying pseudo-labeling and ensembling, the final submission combined specific model checkpoints (No.2, No.5, No.18, No.19, and No.16). The author noted that pseudo-labeling with both model types yielded a private LB of 0.931, surpassing the final submission.",
+  "rank": 13,
+  "competition_flow": "Raw images were split into 5 stratified folds and combined with a 2015 dataset, processed through architecture-specific augmentation pipelines, trained with RMSE/MSE losses, refined via soft and hard pseudo-labeling, and finally averaged into a 4-model ensemble for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Architecture-specific augmentations (BensCrop, RandomRotation, Resize, Horizontal/Vertical Flip, RandomContrast, IAAAdditiveGaussianNoise)",
+    "Image resizing to 320px (SeResNext) and 256->320px (EfficientNet)",
+    "Soft pseudo-labeling for test set to re-train from scratch",
+    "Hard pseudo-labeling for test set to fine-tune existing models",
+    "Inclusion of 2015 competition data and external Messidor/IEEE datasets"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SeResNext101",
+    "EfficientNet B5"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "RMSE",
+    "MSE"
+  ],
+  "cv_strategy": "Stratified K-Fold (5 folds); train on 4/5 folds + 2015 dataset, validate on 1/5 fold.",
+  "ensembling": "Averaged predictions from 4 models (2 SeResNext101, 2 EfficientNet B5) trained with divergent preprocessing and pseudo-labeling strategies; final submission combined specific model checkpoints (No.2, No.5, No.18, No.19, and No.16).",
+  "insights": [
+    "Leveraging image size/shape leakage outperformed attempts to eliminate it.",
+    "Divergent preprocessing pipelines between architectures effectively diversify ensemble members.",
+    "Pseudo-labeling significantly boosts generalization and final scores.",
+    "Incorporating older competition data (2015) improves model performance."
+  ],
+  "critical_findings": [
+    "Admin likely cropped the public test set to prevent LGBM meta-feature cheating, creating strong image size/diagnosis correlation.",
+    "Rotation angle sensitivity is extreme; changing from 120 to 90 or 180 degrees caused significant LB score drops.",
+    "Pseudo-labeling using both SeResNext and EfficientNet predictions outperformed using only one model's labels."
+  ],
+  "what_did_not_work": [
+    "Zoom, circle crop, and corner cut to eliminate image size leakage failed.",
+    "Using 90 or 180 degree rotations caused significant LB score drops.",
+    "Focusing on eliminating image size/shape leakage initially hurt performance."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kernel discussing image size leakage and private score evidence",
+      "url": "https://www.kaggle.com/taindow/be-careful-what-you-train-on"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/aptos2019-blindness-detection/discussion/107944"
+}

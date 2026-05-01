@@ -1,0 +1,85 @@
+{
+  "summary": "The author achieved 4th place in a blood vessel segmentation competition by combining 2D multiview and 3D segmentation models. Key technical choices included using EfficientNet-B5 with a UNet++ decoder for the 2D model and a MONAI DynUNet for the 3D model, both optimized with Boundary DoU Loss. The pipeline relied heavily on stack-wise percentile normalization, sparsity-weighted sampling, and careful pseudo-labeling from external datasets. Final predictions were ensembled with equal weights and refined using ROI-based post-processing and D4 test-time augmentation.",
+  "extensive_summary": "## Approach Overview\nThe solution combines 2D multiview and 3D segmentation models, ensembled with equal weights. The author emphasizes that validation strategy and loss function choice were critical to the final score, with Boundary DoU Loss proving decisive.\n\n## Data Preparation & Normalization\nTraining data included `kidney_1_dense`, `kidney_2`, `kidney_3_dense`, `kidney_3_sparse`, and pseudo labels from an external atlas. The author switched from slice-wise to stack-wise normalization based on percentiles, which proved more effective. For the 2D model, images were stacked into tensors and sliced along different axes. A weighted sampling strategy was applied based on sparsity percentages (e.g., dense samples weighted at 1, sparse at 0.65-0.85).\n\n## Model Architecture & Training\nThe 2D model utilized EfficientNet-B5 with a UNet++ decoder and SCSE attention from `segmentation_models_pytorch`, outperforming ResNet50, SEResNeXt, and Transformers. It was trained for 30 epochs with a Cosine LR scheduler (3e-4 to 1e-6). The 3D model used DynUNet from `monai`, trained for 500 epochs with SGD and Cosine Annealing LR (0.01). Both models used Boundary DoU Loss, which the author found superior to BCE and Focal Loss.\n\n## Augmentations & Inference\n2D training used CutMix (50% probability) followed by Albumentations transforms (padding, non-empty cropping, ShiftScaleRotate, flips, RandomRotate90, brightness/gamma adjustments) with a 512x512 crop. The 3D model used D4 augmentations and random crops (192\u00b3) with a 50% chance of empty masks to mitigate false positives outside the kidney. Inference employed MONAI's sliding window (800px for 2D, 256px with 0.25 overlap for 3D) and D4 TTA via `ttach`.\n\n## Pseudo-labeling & Post-processing\nExternal data was used to generate pseudo labels via an ensemble of EfficientNet-B5/B6 models. A key post-processing step involved extracting bounding polygons from 2D slice masks to create an ROI mask, which was multiplied with 3D predictions to suppress false positives. Ensembling 2D and 3D predictions equally boosted the LB score. An attempt to use Canny filters for kidney segmentation failed on the private leaderboard.",
+  "rank": 4,
+  "competition_flow": "Raw 3D/2D medical volumes are normalized stack-wise, trained on 2D multiview EfficientNet and 3D DynUNet models with Boundary DoU Loss, pseudo-labeled with external data, ensembled equally, and refined via ROI masking and D4 TTA before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Stack-wise percentile normalization (replaced slice-wise)",
+    "Sparsity-weighted sampling for training data",
+    "CutMix (50% prob) + Albumentations pipeline (padding, non-empty cropping, ShiftScaleRotate, flips, RandomRotate90, brightness/gamma adjustments) for 2D",
+    "D4 augmentations + random crops (192\u00b3) for 3D",
+    "Pseudo-label generation from external atlas data",
+    "ROI bounding polygon extraction for post-processing",
+    "D4 TTA via ttach"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B5",
+    "UNetPlusPlus",
+    "SCSE attention",
+    "DynUNet",
+    "EfficientNet-B6"
+  ],
+  "frameworks_used": [
+    "segmentation_models_pytorch",
+    "monai",
+    "ttach",
+    "albumentations",
+    "cv2"
+  ],
+  "loss_functions": [
+    "Boundary DoU Loss"
+  ],
+  "cv_strategy": "2-fold setup with kidney_2 (fold 1) and kidney_3_dense (fold 0) as validation sets; kidney_1 was excluded from training after experiments showed performance degradation.",
+  "ensembling": "Equal weights (1 and 1) were applied to combine 2D and 3D predictions, followed by ROI-based post-processing (multiplying 3D outputs with 2D-derived bounding polygons) and D4 TTA; a Canny filter post-processing attempt was also tested but failed on the private LB.",
+  "insights": [
+    "Stack-wise percentile normalization proved more effective than slice-wise normalization for medical volumes.",
+    "Sparsity-weighted sampling was essential for balancing dense and sparse vessel distributions during training.",
+    "Boundary DoU Loss was the most impactful component, significantly outperforming standard segmentation losses.",
+    "Careful validation scheme design and fold selection were more critical to final performance than model architecture complexity."
+  ],
+  "critical_findings": [
+    "Removing kidney_1 from training unexpectedly degraded both CV and LB scores, contradicting initial data quality assumptions.",
+    "The 3D model generated false positives outside the kidney volume when processing empty masks, requiring a custom ROI masking step.",
+    "Canny filter post-processing boosted the public LB score but catastrophically failed on the private LB, highlighting severe CV/LB leakage risks."
+  ],
+  "what_did_not_work": [
+    "nnUnet out of the box",
+    "BCE and Focal Loss",
+    "Transformers in both 2D and 3D models",
+    "Zoom and brightness augmentations for 3D images",
+    "Pseudo-labeling on top of sparse datasets",
+    "Additional projections from 3D stacks for 2D models",
+    "Auxiliary outputs like distance transform or center of mass",
+    "Initial validation setup"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/burnmyletters/blood-vessel-segmentation-public",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "BoundaryDOULoss",
+      "url": "https://arxiv.org/pdf/2308.00220.pdf",
+      "arxiv_id": "2308.00220"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Pseudo labels dataset",
+      "url": "https://www.kaggle.com/datasets/igorkrashenyi/50um-ladaf-2020-31-kidney-pag-0-01-0-02-jp2"
+    },
+    {
+      "description": "Inference code notebook",
+      "url": "https://www.kaggle.com/code/igorkrashenyi/4th-place-solution/notebook"
+    },
+    {
+      "description": "Forked inference code",
+      "url": "https://www.kaggle.com/code/igorkrashenyi/fork-of-multiview-2-5-sennet-hoa-inference-v3"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/475052"
+}

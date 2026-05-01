@@ -1,0 +1,53 @@
+{
+  "summary": "This notebook implements ThermoNet v2, a 3D convolutional neural network designed to predict changes in protein thermodynamic stability upon point mutations. It improves upon a baseline by training on a larger dataset filtered exclusively for destabilizing mutations, introducing differential voxel features to highlight structural changes, and employing a multi-task loss with an auxiliary target. The author demonstrates a complete training pipeline including hyperparameter optimization via Optuna and W&B sweeps, and shows how to combine the model's predictions with public submissions. Readers should learn how differential features and targeted data filtering can significantly boost performance in protein stability prediction tasks.",
+  "purpose": "training",
+  "competition_flow": "Loads precomputed 3D voxel features and mutation targets from CSV/NumPy files, trains a multi-task 3D CNN with GroupKFold and hyperparameter optimization, generates per-mutation predictions, and blends them with public submissions to produce a final ensemble score.",
+  "data_reading": [
+    "Reads training metadata from a CSV file containing mutation details and paths to .npy feature files, which are loaded into memory using np.load.",
+    "Filters samples based on data source and target availability, and loads test data from test.csv and a precomputed .npy features file."
+  ],
+  "data_processing": [
+    "Filters the training set to retain only destabilizing mutations (\u0394\u0394G < 0 and/or \u0394T < 0).",
+    "Computes differential features by subtracting wildtype voxel channels from mutant voxel channels.",
+    "Explicitly handles NaN targets during loss computation to prevent training crashes.",
+    "No data augmentation is applied (AUGMENT_DESTABILIZING_MUTATIONS flag is False)."
+  ],
+  "features_engineering": [
+    "Constructs differential voxel features by subtracting wildtype channels from mutant channels to directly encode structural differences.",
+    "Uses precomputed 16x16x16 voxel grids containing hydrophobicity, aromaticity, hydrogen bond properties, ionizability, and occupancy."
+  ],
+  "models": [
+    "ThermoNet v2 (custom 3D CNN with configurable convolutional depth, MaxPool3d, and dual fully-connected regression heads)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "optuna",
+    "wandb",
+    "numpy",
+    "pandas",
+    "scipy",
+    "plotly",
+    "Levenshtein"
+  ],
+  "loss_functions": [
+    "Multi-task MSE loss: L = MSE(y_\u0394\u0394G, \u0177_\u0394\u0394G) + 0.01 * MSE(y_\u0394T, \u0177_\u0394T), with explicit NaN masking."
+  ],
+  "cv_strategy": "GroupKFold(n_splits=10) grouped by protein sequence for final training; GroupKFold(n_splits=5) grouped by sequence for hyperparameter optimization.",
+  "ensembling": "Averages predictions across 10 cross-validated model folds, then blends them with top public submissions using rank-based weighting (0.7 for RMSD submission, 0.3 for others) and adds Rosetta scores via rank addition.",
+  "insights": [
+    "Filtering training data to match the test distribution (destabilizing mutations) yields measurable performance gains.",
+    "Providing differential features directly to the CNN reduces the model's burden of learning structural differences from raw concatenations.",
+    "Multi-task learning with a strongly correlated auxiliary target acts as an effective regularizer for the primary regression task.",
+    "Hyperparameter optimization via Optuna and W&B sweeps is critical for maximizing the capacity of 3D CNNs on this dataset."
+  ],
+  "critical_findings": [
+    "The competition test set is generated from random mutations of the wildtype protein, making destabilizing mutations the natural majority and justifying the training filter.",
+    "Precomputed mutant PDB structures via Rosetta are computationally expensive and license-restricted, making them impractical to generate within Kaggle environments.",
+    "Using \u0394T as the primary target instead of \u0394\u0394G fails due to insufficient training data for the auxiliary target."
+  ],
+  "what_did_not_work": [
+    "Using \u0394T as the main target and \u0394\u0394G as an auxiliary target, which likely failed due to insufficient \u0394T data in the training set."
+  ],
+  "source_url": "https://www.kaggle.com/code/vslaykovsky/nesp-thermonet-v2",
+  "votes": 472
+}

@@ -1,0 +1,53 @@
+{
+  "summary": "The author addressed a severe train-test distribution shift by restricting mel spectrograms to the 1-8kHz range and injecting synthetic and real test noise during training to match test conditions. Instead of processing fixed 5s segments, they modeled entire audio sequences (20s/40s during training, full files during inference) as sequences of frequency dimensions and applied multi-head self-attention blocks to capture global context. Predictions were aggregated via logsumexp pooling and refined through a threshold-based post-processing pipeline that selected global and chunk predictions while enforcing neighbor consistency. An ensemble with teammates' traditional models improved the public leaderboard score to 0.628.",
+  "extensive_summary": "## Data Analysis & Preprocessing\nThe author identified that test data likely had a 16kHz sampling rate, evidenced by a frequency gap above 8kHz in the test spectrograms. To prevent the model from learning spurious high-frequency features, they constructed mel spectrograms using only the 1-8kHz range with 128 mels. Recognizing that test data was significantly noisier than training data, they implemented a noise injection strategy: adding white noise and incorporating background noise extracted from test data. They also scaled the training signal by an exponential random variable (lambda 0.25, clipped to [0.1, 1]) and added random test noise chunks to better simulate test conditions.\n\n## Model Architecture & Training\nDeparting from the common 5s segment approach, the author processed longer sequences (20s and 40s during training, full audio during inference). They collapsed the frequency dimension of the mel spectrogram into a sequence dimension and applied multi-head self-attention blocks, treating the spectrogram like a transformer input. This allowed the model to capture global context and noise characteristics across the entire sequence. Training used global labels with a focal loss adapted for soft labels. The backbone architecture was ResNeXt50.\n\n## Inference & Post-processing\nDuring inference, the model produced sequence-wise predictions with a ~0.3s stride. These were aggregated using logsumexp pooling to generate both global predictions and 5s chunk predictions. A complex, test-finetuned post-processing pipeline was applied: global predictions above a threshold were selected, followed by chunk predictions that exceeded their local average. Predictions not in the global set were dropped. A teammate's suggestion to add neighboring chunk predictions if they matched provided a minor boost.\n\n## Validation & Insights\nThe author noted a severe train-test distribution shift, where high cross-validation scores (~0.80-0.83) did not translate to test performance. They emphasized that validation should mimic test conditions by adding noise and filtering frequencies above 8kHz. The final public LB score was 0.628 via an ensemble of their sequence-based models and teammates' traditional chunk-based models.",
+  "rank": 39,
+  "competition_flow": "Raw audio was converted to 1-8kHz mel spectrograms, augmented with synthetic/test noise, fed into a ResNeXt50 backbone with multi-head self-attention for sequence modeling, and predictions were aggregated via logsumexp pooling and refined through a threshold-based post-processing pipeline before ensembling.",
+  "data_reading": [],
+  "data_processing": [
+    "Mel spectrograms (128 mels, 1-8kHz range)",
+    "Noise augmentation: white noise, test background noise from @theoviel, signal scaling via exponential random variable (lambda 0.25, clipped to [0.1, 1])",
+    "Train-time augmentations: MixUp, time stretch, temporal dropout",
+    "External data: images beyond 100 examples",
+    "Secondary labels with 0.1 contribution"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50",
+    "multi-head self-attention blocks"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Focal loss (corrected for soft labels)"
+  ],
+  "cv_strategy": "Initially used a 4-fold train/val split, but later shifted to using test examples as validation due to severe distribution shift; recommends generating a validation set from training data with added noise and frequencies above 8kHz filtered out.",
+  "ensembling": "An ensemble of the author's sequence-based models and teammates' traditional chunk-based models boosted the public LB to 0.628, with post-processing involving threshold-based global and chunk prediction selection, logsumexp pooling, and a neighboring chunk consistency rule.",
+  "insights": [
+    "Restricting the frequency range to 1-8kHz prevented the model from learning spurious features absent in the test set.",
+    "Simulating test noise levels during training via signal scaling and external noise injection was critical for generalization.",
+    "Processing entire audio sequences with self-attention allowed the model to leverage global context and noise characteristics for better predictions.",
+    "Cross-validation must closely mimic test conditions (noise and frequency filtering) to avoid misleadingly high scores that fail on the leaderboard."
+  ],
+  "critical_findings": [
+    "High cross-validation scores (~0.80-0.83) were completely misleading because the model predicted nearly nothing on actual test data due to distribution shift.",
+    "Frequencies above 8kHz showed high coefficient of variation in training but were absent in test data, making them a misleading feature to rely on.",
+    "Training on longer sequences (20s/40s) instead of 5s chunks helped mitigate the issue of sampling 'nocall' segments and improved test performance."
+  ],
+  "what_did_not_work": [
+    "Initially relying on a standard 4-fold train/val split without noise/frequency filtering led to a ~0.80 CV score that failed to translate to test predictions.",
+    "Using the full frequency range (including >8kHz) caused the model to learn spurious features not present in the test data."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Test background noise data",
+      "url": "https://www.kaggle.com/theoviel/bird-backgrounds"
+    },
+    {
+      "description": "Basic kernel showing training on 5s chunks",
+      "url": "https://www.kaggle.com/iafoss/cornell-birdcall"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183258"
+}

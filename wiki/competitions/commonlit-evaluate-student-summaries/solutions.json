@@ -1,0 +1,99 @@
+{
+  "overall_summary": "This competition focused on predicting student wording quality from text prompts and summaries, heavily favoring transformer-based architectures and extensive data augmentation. Winning approaches consistently leveraged DeBERTa variants, prioritized synthetic data diversity via LLM generation, and employed robust cross-validation strategies to mitigate leaderboard instability. Successful pipelines typically combined careful sequence length management, specialized pooling techniques, and optimized ensembling to maximize generalization.",
+  "competition_flows": [
+    "Raw text formatted with custom prompt variations and LLM-augmented questions, processed through DeBERTa with head masking and pseudo-labels, averaged across a five-model ensemble.",
+    "Raw text tokenized into multiple DeBERTa-v3 variants with varying max lengths and pooling strategies, combined via hill-climb-optimized simple mean ensemble.",
+    "Raw text augmented with LLM-generated topics/summaries, processed through 3-round meta-pseudo labeling, fed into two-stage training for a single DeBERTa-v3-large model, followed by length-sorted inference.",
+    "Raw text split into summary/prompt components, tokenized, passed through custom two-DeBERTa-v3-large and LSTM architecture, aggregated via three-seed ensemble.",
+    "Raw text fields fed into frozen DeBERTa v3 large and LightGBM, combined via Nelder-Mead optimized weighted averaging.",
+    "Raw text cleaned by merging similar essays, processed through DeBERTa with EMA and differential learning rates using CLS+mean pooling, submitted as blend of 5 models across 10 best checkpoints.",
+    "Fine-tuned multiple DeBERTa variants with custom formatting and layer freezing, blended averaged predictions with LightGBM, submitted weighted ensemble.",
+    "Raw text processed through multiple DeBERTa models for out-of-fold predictions, combined with ~80 hand-crafted features to train per-fold LightGBM models, submitted as token-count-weighted average of Transformer and LightGBM outputs."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "LLM-generated prompt question variations for training augmentation",
+    "Pseudo labels from Feedback 3.0 competition models for auxiliary targets",
+    "Dynamic maximum sequence length scheduling",
+    "Custom head masking during mean pooling",
+    "Added spaces after punctuation to fix tokenizer splitting",
+    "Concatenated text/prompt with [SEP] or custom prefixes",
+    "Varied training and inference maximum sequence lengths",
+    "Layerwise learning rate decay and early stopping",
+    "LLM-generated topic prompts and summaries",
+    "3-round meta-pseudo labeling",
+    "Two-stage training strategy",
+    "Sorting input text by length for inference efficiency",
+    "Direct concatenation of summary/question/title/prompt_text without preprocessing",
+    "Merging highly similar essays via Levenshtein distance",
+    "\"Reverse autocorrect\" augmentation"
+  ],
+  "features_engineering": [
+    "Jaccard coefficients between question/prompt_text and summary_text",
+    "TF-IDF averages focusing on summary-specific words",
+    "Cosine similarities of average TF-IDF/BoW per prompt",
+    "Sentence Transformer embedding features with cosine similarities",
+    "Standard deviations of sentence-level cosine similarities",
+    "kNN-based features using summary_text embeddings",
+    "Text similarity metrics (BERT Score, ROUGE, BLEU)",
+    "Word2Vec cosine similarities trained on prompt_text",
+    "Feedback 3.0 model predictions",
+    "Pyreadability features",
+    "Average word frequency differences between summary_text and prompt_text",
+    "Dynamic token-count-based weight adjustments",
+    "Counting \"hard words\" from external word difficulty lists",
+    "Dale-Chall readability score calculation"
+  ],
+  "models": [
+    "DeBERTa-v3-large",
+    "DeBERTa-v3-base",
+    "DeBERTa-v3-large-squad2",
+    "DeBERTa-v2-xlarge",
+    "DeBERTa-large",
+    "OpenAssistant/reward-model-deberta-v3-large-v2",
+    "LightGBM",
+    "LSTM",
+    "MeanPooling",
+    "CustomModel",
+    "pre-trained transformer",
+    "CommonLit Readability Challenge models",
+    "Sentence Transformer",
+    "Word2Vec"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Weighted combination of primary and auxiliary loss",
+    "ArcFace",
+    "SmoothL1Loss",
+    "MSELoss",
+    "LogLoss"
+  ],
+  "cv_strategies": [
+    "Grouped k-fold cross-validation",
+    "4-fold CV transitioning to full-dataset training without CV",
+    "GroupKFold grouped by prompt_id (tested including/excluding outlier prompts)",
+    "Single-fold hyperparameter tuning applied across folds",
+    "4-fold CV with 10 seeds per fold using out-of-fold predictions"
+  ],
+  "ensembling": [
+    "Five-model DeBERTa ensemble with varying pooling heads averaged for inference",
+    "Simple mean ensemble of 7 models optimized via hill climbing",
+    "Single model submission without ensembling",
+    "Three-seed ensemble on full dataset",
+    "Weighted average of DeBERTa and LightGBM optimized via Nelder-Mead",
+    "Blend of 5 models averaged across 10 best checkpoints",
+    "Weighted average of two seeds per model blended with LightGBM",
+    "Token-count-weighted average of Transformer and LightGBM outputs optimized via Nelder-Mead"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st: A brief review...): Data diversity is the most critical factor for LLM-based competitions, as the original dataset's limited topic coverage was a major bottleneck.",
+    "rank 4 (4th place solution): Extending inference max length beyond training max length significantly improves validation and public scores.",
+    "rank 9 (9th Place Solution): A specific prompt_id (814d6b) exhibited a notably different distribution, and including it in training improved the private score.",
+    "rank 19 (19th place solution): Dynamic weight adjustment based on token count effectively mitigates accuracy drops when prompt_text exceeds the Transformer's context window.",
+    "rank 7 (7th Solution): The public leaderboard only contains 13% of the test data, making local CV the primary optimization target rather than LB score chasing.",
+    "rank 3 (3rd place solution): A sequence length of 1500 is more efficient and effective than 1024 or 2048 for inference."
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "summary": "The author achieved 3rd place by training a Graph Neural Network (GNN) on computational graphs extracted from protobufs. Key techniques included extracting detailed structural features from protobufs, applying graph pruning strategies to reduce complexity, and using a hybrid architecture combining SAGE convolutions with Linformer attention and learnable positional encodings. The solution involved training on multiple XLA collections simultaneously, followed by collection-specific fine-tuning, with different pruning strategies optimized per collection.",
+  "extensive_summary": "## Architecture & Core Design\nThe solution centers on a Graph Neural Network (GNN) designed to predict model runtime from computational graphs. The GNN architecture combines SAGE convolutions with Linformer attention layers and learnable positional encodings. SAGE convolutions process both input and output nodes with distinct weights, using a message dimension equal to half the input dimension. The Linformer dimension was set to 128 (or 256 in some experiments), and the network heavily utilizes Sigmoid Linear Units (SiLU) activations and extensive layer normalization.\n\n## Feature Engineering & Input Processing\nThe author utilized all 140 provided input features, applying a log transform after shifting values to ensure they are at least 1. Beyond the base features, the author parsed protocol buffers to extract highly specific structural flags and sequences: `has_dynamic_com`, `is_root_of_com`, `indices_are_sorted`, and detailed dimension sequences for `dot` and `gather` operations (contracting/batch dimensions, offset/collapsed dims, slice sizes), all padded to fixed lengths with -1. Input shapes for `dot` and `conv` operations were added as 16-dimensional features (including sums and products), carefully ordered to help the network learn reduction dimensions. Additionally, 30-dimensional features were transformed via modulus 128 and true divide operations with normalization to align with TPU register sizes. OP codes were mapped to 128-dimensional embeddings.\n\n## Graph Modifications & Positional Encoding\nThree graph pruning strategies were tested: isolating only the configurable node, isolating configurable nodes with their inputs/outputs, and merging non-configurable nodes until no further merges were possible. A virtual output node was added to connect all output-producing nodes. Positional encodings were generated using Random Walk Positional Encodings (RWPE) from directed (16D) and undirected (112D) adjacency matrices, totaling 128D, and computed on the full graph regardless of pruning.\n\n## Training & Submission Strategy\nTraining employed the Adam optimizer with a cosine annealing scheduler. The author experimented with batch sizes of 8, 16, and 32, using 5, 8, or 10 configs alongside a pairwise hinge-loss. The pipeline involved training on all collections simultaneously, followed by fine-tuning on individual collections. The final submission combined models trained with the second pruning strategy on `xla:random` and `nlp` collections, and the third pruning strategy on `xla:default`. A separate, simpler GNN with 5 SAGE convolutions, no extra features, and no positional encodings was used for the tile dataset.",
+  "rank": 3,
+  "competition_flow": "Raw protobufs and input features were parsed and transformed into node/edge features and positional encodings, fed into a pruned computational graph, processed by a hybrid SAGE-Linformer GNN, and trained with Adam/cosine annealing on pairwise hinge-loss before collection-specific fine-tuning and submission.",
+  "data_reading": [
+    "Parsed from protocol buffers to extract structural flags and dimension sequences; 140 provided input features used directly."
+  ],
+  "data_processing": [
+    "Log transform after shifting features to be >= 1",
+    "Padding integer sequences to fixed lengths with -1",
+    "Ordering input shapes consistently",
+    "Modulus 128 and true divide transformations with normalization",
+    "Graph pruning (dropping/merging nodes)",
+    "Adding virtual output node",
+    "Computing RWPE on full graph"
+  ],
+  "features_engineering": [
+    "has_dynamic_com, is_root_of_com, indices_are_sorted flags",
+    "Padded dimension sequences for dot and gather operations",
+    "Input shapes (6D) for dot/conv ops with sums/products",
+    "Modulus 128 and true divide transformations of 30D features",
+    "128D OP code embeddings",
+    "128D RWPE (16D directed + 112D undirected)"
+  ],
+  "models": [
+    "Graph Neural Network (GNN)",
+    "SAGE convolutions",
+    "Linformer",
+    "MLP",
+    "Tile Network"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "pairwise hinge-loss"
+  ],
+  "cv_strategy": "null",
+  "ensembling": "The final submission combined predictions from multiple GNNs trained with different pruning strategies across specific XLA collections, with no explicit threshold tuning or calibration mentioned.",
+  "insights": [
+    "Parsing protobufs to extract explicit operation dimensions and batch/contracting dimensions significantly aids the network in learning reduction orders.",
+    "Transforming tensor dimensions via modulus 128 and true divide operations helps the model align with TPU register sizes.",
+    "Computing positional encodings on the full graph before pruning preserves global structural information for the GNN.",
+    "Training on all collections simultaneously followed by collection-specific fine-tuning improves generalization and final performance."
+  ],
+  "critical_findings": [
+    "Merging non-configurable nodes until no further merges are possible yields the best cross-validation results for the xla:default collection, outperforming simpler pruning strategies.",
+    "Using a simple GNN with 5 SAGE convolutions, zero extra features, and no positional encodings is sufficient for the tile dataset, contrasting with the complex feature engineering required for the layout dataset."
+  ],
+  "what_did_not_work": [
+    "Node dropout and test-time augmentations with the dropout.",
+    "Using the full graph without pruning.",
+    "Replacing Linformers with standard Transformers due to memory constraints.",
+    "Some self-implemented attention mechanisms with configs and features."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jafluri/kaggle_tpu_graph",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion link referenced for TPU register size context",
+      "url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/437673"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/456377"
+}

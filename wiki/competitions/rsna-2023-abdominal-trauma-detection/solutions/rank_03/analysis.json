@@ -1,0 +1,58 @@
+{
+  "summary": "The author secured 3rd place by implementing a two-stage pipeline that combines 3D organ segmentation with a 2.5D+3D classification architecture. They first generated segmentation masks using averaged ResNet-18 and ResNet-50 models, then slightly enlarged these masks to preserve contextual trauma information before cropping organ-specific cubes. These crops were converted into 2.5D slice sequences and processed through 2D CNNs followed by pooling or sequence layers (LSTM/GRU). Key technical decisions included training on all targets simultaneously to exploit inter-organ injury correlations, using a custom sampler for mixed-resolution batches, and applying mask-based noise reduction specifically for the liver.",
+  "extensive_summary": "## Overview & Segmentation\nThe solution centers on a two-stage pipeline: 3D organ segmentation followed by multi-organ classification. The author adapted Qishen's 3D segmentation code, utilizing ResNet-18 and ResNet-50 backbones. The averaged outputs of these models generated segmentation masks, which were then slightly enlarged to retain crucial contextual information around the organs before cropping them into cube-shaped regions of interest.\n\n## Classification Architecture & Training Strategy\nClassification models followed a 2.5D + 3D structure. Multiple 2D slices were extracted from each organ crop and fed into a 2D CNN to generate feature maps. These features were then processed through various pooling strategies (average, max) or sequence models (LSTM, GRU). The input tensor shape was standardized as `(batch_size, num_images, channels, height, width)`, specifically `(8, 15, 3, 128, 128)` in the author's setup. The author extensively experimented with multiple variables: image sizes, slice counts, pooling/sequence methods, crop patterns, backbones (ConvNeXt, SE-ResNeXt, MaxViT, CAFormer, XCiT), augmentation sets, and training targets.\n\n## Key Technical Choices & Insights\nA major insight was treating the problem as a multiclass task using essentially all targets to leverage correlations between organ injuries. To handle varying crop sizes and slice counts across organs, a custom sampler was implemented to ensure only boxes of the same organ appeared in a single batch, enabling simultaneous training at different resolutions. For the liver specifically, applying the segmentation mask directly to the cropped box (`box*mask`) significantly reduced noise due to the organ's irregular shape. Additionally, some models were initialized with weights pre-trained on image-level bowel/extravasation labels, and training ran for multiple epochs without early stopping.\n\n## Ensemble & Post-Processing\nFinal predictions were generated via a simple weighted average across models for each target. The author explicitly tested stacking (directly optimizing the metric) but found it slightly worse due to overfitting. Post-processing involved further weighting of predictions, aligning with the public notebook's approach. The final cross-validation log loss was 0.3316, with target-specific scores detailed in the writeup.",
+  "rank": 3,
+  "competition_flow": "Raw CT data is segmented into organ-specific cubes using averaged 3D ResNet masks, cropped with enlarged bounding boxes, converted into 2.5D slice sequences, classified via 2D CNNs combined with pooling/LSTM/GRU layers, and finally aggregated through weighted averaging and post-processing.",
+  "data_reading": [],
+  "data_processing": [
+    "Slightly enlarged segmentation masks before cropping organ cubes",
+    "Generated 2.5D slice sequences from organ boxes",
+    "Applied box*mask to liver crops to reduce noise",
+    "Used custom sampler to group same-organ boxes in the same batch for mixed-resolution training",
+    "Applied multiple augmentation sets"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-18",
+    "ResNet-50",
+    "ConvNeXt",
+    "SE-ResNeXt",
+    "MaxViT",
+    "CAFormer",
+    "XCiT",
+    "LSTM",
+    "GRU",
+    "2D CNN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Simple weighted average across models for each target, followed by additional prediction weighting; stacking was tested but discarded due to overfitting.",
+  "insights": [
+    "Leveraging inter-organ injury correlations by training on all targets simultaneously significantly improved performance.",
+    "Applying segmentation masks directly to cropped liver regions effectively reduced noise caused by the organ's irregular shape.",
+    "Using a custom sampler to group same-organ boxes in the same batch enabled stable multi-resolution training.",
+    "Training for multiple epochs without early stopping proved beneficial for convergence."
+  ],
+  "critical_findings": [
+    "Stacking models to directly optimize the metric resulted in slightly worse performance than simple weighted averaging due to overfitting.",
+    "The liver's irregular shape makes it highly susceptible to noise when cropped with a simple bounding box, necessitating mask-based noise reduction."
+  ],
+  "what_did_not_work": [
+    "Stacking (directly optimizing the metric) resulted in slightly worse performance than simple post-processing due to overfitting."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/yujiariyasu/rsna_2023_abdominal_trauma_detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Qishen's 3D segmentation code referenced for the segmentation stage",
+      "url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/362607"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion/447464"
+}

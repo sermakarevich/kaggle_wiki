@@ -1,0 +1,49 @@
+{
+  "summary": "The author secured 2nd place by implementing a three-stage pipeline combining a modified YOLO detector, an InceptionResNetV2 relationship predictor, and a LightGBM scorer. Key innovations included stripping the confidence term from YOLO\u2019s loss to enable class masking for unchecked ground-truth categories, and applying class weights to handle severe class imbalance. The relationship model constructed training samples by pairing bounding boxes and extracting hand-crafted spatial and categorical features to predict material and relational attributes. Finally, a LightGBM model calibrated the relationship predictions against the detector\u2019s outputs to determine final validity scores.",
+  "extensive_summary": "## Model 1: Modified YOLO Object Detection\nThe author adapted YOLO for object detection by fundamentally altering its loss function. Specifically, the confidence term was removed from the objective function, allowing class probabilities to double as confidence scores. This modification enabled effective class masking: unchecked classes in the ground truth were masked to prevent false penalties, while child classes were masked only when they overlapped with parent classes. To address the severe imbalance across 500 classes, the author removed duplicate images and introduced class weights.\n\n## Model 2: Visual Relationship Prediction\nA separate InceptionResNetV2 model was trained to predict visual relationships. Training data was constructed by mapping ground-truth relational CSV data to all combinations of human-labeled bounding boxes. Two distinct objectives were handled:\n- **Relation 'is'**: Predicted material attributes (e.g., wooden, plastic) using cropped images, bounding box classes, and positional features.\n- **Triplet Relationships**: Predicted relational predicates (e.g., hold, at, on) by creating all valid pairs of bounding boxes within an image. Features included cropped images with bounding box lines, label names, center coordinates, sizes, aspect ratios, coordinate differences, center differences, and IoU.\n\n## Model 3: Score Prediction\nA LightGBM model was used to validate the relationship predictions. It mapped the relational data to the predicted bounding boxes from Model 1. The model ingested features from both the detector (bounding box classes, scores, positions, sizes) and the relationship model (predicted relationships and their probabilities) to output a binary score indicating whether the relationship prediction was true. The author noted that Models 2 and 3 could theoretically be merged into a single neural network, but kept them separate in this solution.",
+  "rank": 2,
+  "competition_flow": "Raw bounding box and relational CSV files are mapped into paired feature sets, processed through a modified YOLO detector, an InceptionResNetV2 relationship model, and a LightGBM scorer to generate final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Mapping ground-truth bounding boxes to relational CSV data",
+    "Constructing training samples by combining cropped images with bounding box coordinates, sizes, aspect ratios, and coordinate differences",
+    "Handling class imbalance by removing duplicate images and applying class weights",
+    "Applying class masking for unchecked and child classes during YOLO training"
+  ],
+  "features_engineering": [
+    "Cropped images with bounding box lines",
+    "Label names",
+    "Center coordinates (X/Y)",
+    "Sizes",
+    "Aspect ratios",
+    "Coordinate differences",
+    "Center differences",
+    "IoU for bounding box pairs"
+  ],
+  "models": [
+    "YOLO",
+    "InceptionResNetV2",
+    "LightGBM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "YOLO objective function with confidence term removed"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Masking unchecked classes in the loss function prevents false penalties when the model detects objects that were not verified in the ground truth.",
+    "Removing the confidence term from YOLO's loss allows class probabilities to double as confidence scores, enabling effective class masking.",
+    "Parent-child class hierarchies require careful masking strategies since child classes can overlap spatially with parent classes."
+  ],
+  "critical_findings": [
+    "The dataset contains many unchecked classes per image, which would normally cause false penalties if detected by the model.",
+    "Bounding boxes for different classes rarely occupy the exact same spatial area, but child classes can overlap with parent classes, necessitating selective masking.",
+    "Class imbalance across 500 classes was addressed by removing duplicate images and introducing class weights."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-ai-open-images-visual-relationship-track/discussion/64651"
+}

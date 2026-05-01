@@ -1,0 +1,52 @@
+{
+  "summary": "The author fine-tuned BERT-large for the GAP pronoun disambiguation task using a custom output layer instead of standard statistical features. The input pipeline sorts character offsets for pronouns P, A, and B, splits the text into four segments, and applies WordPiece tokenization with a specific truncation strategy. The model extracts 1024-dimensional sequence embeddings for each pronoun, computes element-wise multiplication to create \"probability embeddings\" (PA, PB, AB-PP), and projects them to scalar probabilities via trainable weight tensors. Ensembling six models via simple averaging improved the stage 1 score to 0.275.",
+  "extensive_summary": "## Model Architecture & Output Layer\nThe solution centers on fine-tuning a vanilla BERT-large model with a custom, rudimentary output layer, deliberately avoiding additional statistical features. The core innovation lies in how the 1024-dimensional sequence embeddings for the target pronouns (P, A, B) are transformed into classification probabilities. Instead of standard pooling or attention heads, the author computes three \"probability embeddings\" via element-wise multiplication: PA, PB, and AB \u2013 PP. These vectors are intended to capture abstract similarity relationships between the pronouns. Each 1024-dimensional embedding is then projected to a scalar probability using a trainable (1024, 1) weight tensor, with a softmax applied to produce the final logits. A shared weight tensor is used for both A and B predictions to prevent the model from learning positional biases related to the order of \"True\" or \"False\" labels.\n\n## Input Processing & Truncation Strategy\nThe input pipeline required significant modifications to the standard BERT `run_classifier.py` script. The author sorts the three character offsets corresponding to P, A, and B, stores the permutation, and splits the input text into four segments at these offsets. Each segment undergoes WordPiece tokenization, and the resulting token segments are truncated to fit a maximum sequence length of 64 tokens. The author emphasizes that the choice of truncation algorithm had a substantial impact on performance, noting that sentence-level truncation might yield further improvements. Token offsets are calculated as cumulative sums, sorted back into P, A, B order, and used to generate binary mask features for pronoun positions.\n\n## Training & Ensembling\nThe model was trained on a TPU, which necessitated a workaround for `tf.boolean_mask()` since it lacks TPU support. The architecture proved somewhat unstable with respect to random initialization, leading to a performance range of 0.30 to 0.38 on the corrected GAP stage 1 data for a single model. To stabilize and improve results, the author ensembled predictions from six independently trained models using simple averaging, achieving a final stage 1 score of 0.275.",
+  "rank": 5,
+  "competition_flow": "Raw GAP text data is split into segments at pronoun offsets, WordPiece tokenized, and fed into a fine-tuned BERT-large model with a custom element-wise multiplication output layer, followed by TPU training and simple averaging of six model predictions for the final submission.",
+  "data_reading": [
+    "Modified BERT `run_classifier.py` input methods for GAP data."
+  ],
+  "data_processing": [
+    "Text split into four segments at sorted character offsets for P, A, and B; WordPiece tokenization applied; token segments truncated to 64 tokens using a custom algorithm; token offsets calculated as cumulative sums and sorted back to P, A, B order to generate binary mask features for positions."
+  ],
+  "features_engineering": [
+    "Binary mask features for P, A, B positions derived from sorted token offsets; element-wise multiplication of 1024-dimensional embeddings to create PA, PB, and AB-PP \"probability embeddings\"."
+  ],
+  "models": [
+    "BERT-large"
+  ],
+  "frameworks_used": [
+    "TensorFlow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from six independently trained models were combined via simple averaging to stabilize results and achieve a stage 1 score of 0.275.",
+  "insights": [
+    "The choice of truncation algorithm significantly impacted model performance, and sentence-level truncation may yield further gains.",
+    "Using a shared trainable weight tensor for both A and B predictions prevents the model from learning positional biases related to label order.",
+    "The custom element-wise multiplication output layer effectively captures abstract similarity relationships between pronouns without requiring additional statistical features."
+  ],
+  "critical_findings": [
+    "The architecture exhibited notable instability with respect to random initialization, causing a wide performance range (0.30 to 0.38) for single models.",
+    "`tf.boolean_mask()` lacks TPU support, requiring a multi-hour workaround to scale the model to BERT-large on TPUs."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/isikkuntay/AIND",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/kenkrige/BERT-Fine-tune-for-GAP",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Short kernel illustrating input preparation for the GAP dataset",
+      "url": "https://www.kaggle.com/kenkrige/bert-example-prep"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/gendered-pronoun-resolution/discussion/90668"
+}

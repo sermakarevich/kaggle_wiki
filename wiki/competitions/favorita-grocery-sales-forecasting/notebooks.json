@@ -1,0 +1,140 @@
+{
+  "overall_summary": "The top-voted notebooks collectively focus on retail sales forecasting, blending comprehensive exploratory data analysis with robust baseline and training pipelines. They heavily emphasize time-series feature engineering\u2014such as multi-scale lagged/rolling aggregations, decay-weighted promotional signals, and hierarchical store-item groupings\u2014alongside practical data handling techniques like log-transforms and perishability-based sample weighting. Architecturally, the community converges on training separate models per forecast horizon using either LightGBM regressors or custom LSTM networks, validated via fixed temporal holdouts.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "training"
+  ],
+  "competition_flows": [
+    "Loads retail sales and metadata CSVs, constructs extensive multi-scale time-series and hierarchical aggregation features, trains 16 separate LightGBM regressors with perishability weighting, and outputs clipped predictions for a 16-day forecast horizon.",
+    "Loads the training data (sampled) and five supplementary CSV files, inspects them for missing values and distributions, and generates static and interactive visualizations to identify temporal, geographic, and categorical patterns relevant to sales forecasting.",
+    "Loads raw train/test CSVs, reshapes sales and promotion data into wide format, generates rolling mean and promotion features, trains 16 horizon-specific LightGBM regression models with early stopping and perishability weighting, predicts future sales, clips outputs, and exports a formatted submission CSV.",
+    "Loads train and test CSVs, computes log-transformed sales and temporal group statistics, applies a multiplicative scaling formula to generate predictions, and saves the submission CSV.",
+    "Loads raw transactional and metadata CSVs, constructs extensive temporal and aggregated features, normalizes them, trains 16 separate LSTM-based neural networks (one per forecast horizon), applies inverse log-transform and clipping, and exports a formatted submission file.",
+    "Loads 2017 Walmart sales data, engineers rolling sales and promotion features, trains 16 separate LightGBM models for each forecast horizon, and outputs a clipped CSV submission.",
+    "Loads historical sales and promotion data, engineers rolling temporal features and day-of-week aggregations, trains a sequence of 16 LSTMs (one per forecast day) with perishability-based sample weights, and outputs a clipped submission file for the competition.",
+    "Loads raw CSV files, optimizes memory via dtype casting and date splitting, aggregates sales metrics across multiple granularities, merges with metadata, and visualizes distributions to understand sales patterns and store/item characteristics."
+  ],
+  "data_reading": [
+    "pd.read_csv with usecols, dtype casting (bool for promotion/onpromotion), converters (log1p for unit_sales), parse_dates, and skiprows to load only 2017 data.",
+    "Metadata files loaded separately and indexed by item_nbr and store_nbr.",
+    "nrows=6000000 used to load a subset of the large training file.",
+    "pd.read_csv with explicit dtype dictionary, usecols, and parse_dates; split into two parts to handle memory limits."
+  ],
+  "data_processing": [
+    "Label encoding for categorical metadata",
+    "Unstacking/pivoting long-format data to wide matrices",
+    "Grouping by item and store-class for aggregated features",
+    "Handling missing promotions with fillna(False)",
+    "Clipping final predictions to [0, 1000]",
+    "Inverse log transformation (expm1)",
+    "Dropping/null handling in oil data",
+    "Checking missing values with missingno and .isnull().any()",
+    "Grouping and pivoting for visualization",
+    "Converting holiday data to JSON",
+    "Applying log1p transformation to target/unit_sales",
+    "Expanding dataset to complete item-store-date grid via MultiIndex reindexing",
+    "Filling missing values with zero",
+    "Applying StandardScaler across train/val/test",
+    "Reshaping inputs for LSTM compatibility (3D tensors)",
+    "Casting columns to smaller dtypes (uint8, uint32, float16/float32, int8, uint16)",
+    "Converting date to datetime and splitting into Year/Month/Day",
+    "Imputing missing onpromotion with 0",
+    "Splitting data by year to avoid memory overflow",
+    "Merging aggregated sales with metadata CSVs",
+    "Clipping negative sales to zero"
+  ],
+  "features_engineering": [
+    "Multi-scale lagged features (means, medians, mins, maxs, stds, diffs) over 1-140 day windows",
+    "Decay-weighted/exponentially decayed promotional and sales sums",
+    "Promotional exposure features (sums, days since/first promo, active counts)",
+    "Day-of-week rolling averages and indicators",
+    "Future/past promotion binary flags (next 16 days)",
+    "Hierarchical aggregations at item and store-class levels",
+    "Moving averages over multiple lookback windows (1, 3, 7, 14, 28, 56, 112 days) and their median",
+    "Static categorical encodings (item family, store city/state/type)",
+    "Cumulative sales aggregations (day-store, day-item, store-item)",
+    "Store age derivation from transaction date ranges",
+    "Top-N item/family/class rankings per store type",
+    "Item perishability status used as sample weights"
+  ],
+  "models": [
+    "LightGBM (regression)",
+    "LightGBM",
+    "LightGBM (16 separate models, one per forecast step)",
+    "LSTM(512)",
+    "Dense(256)",
+    "Dense(128)",
+    "Dense(64)",
+    "Dense(32)",
+    "Dense(16)",
+    "Dense(1)",
+    "LSTM(32) -> Dropout(0.1) -> Dense(32) -> Dropout(0.2) -> Dense(1)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn",
+    "plotly",
+    "squarify",
+    "missingno",
+    "IPython.display",
+    "keras",
+    "subprocess",
+    "gc"
+  ],
+  "loss_functions": [
+    "mse"
+  ],
+  "cv_strategies": [
+    "Temporal holdout validation (training on data up to 2017-06-14, validating on 2017-07-26, predicting for 2017-08-16)",
+    "Temporal holdout validation using a fixed 16-day forecast window from July 26, 2017",
+    "Holdout validation on a single date (2017-07-26)",
+    "Holdout split by date: training on 6 weekly steps from May 31, 2017; validation on July 26, 2017; test on August 16, 2017"
+  ],
+  "ensembling": [
+    "Trains 16 independent models (one per forecast horizon/day) and stacks their predictions"
+  ],
+  "insights": [
+    "Decay-weighted promotional features effectively capture the diminishing impact of past promotions on sales.",
+    "Hierarchical aggregation (item-level and store-class-level) provides robust contextual signals for sparse or noisy item-store combinations.",
+    "Training separate models per forecast day allows the algorithm to adapt to day-specific temporal patterns without cross-day interference.",
+    "Oil prices showed a general downward trend from 2013 to mid-2014, aligning with external economic factors.",
+    "Ecuadorian holidays have a complex structure with transferred, bridge, and work day types that require careful handling to avoid label noise.",
+    "Daily transaction counts exhibit strong periodic spikes around late December and mid-May, suggesting seasonal promotional effects.",
+    "Tree-based models can effectively handle multi-step time series forecasting when structured as independent regression tasks per horizon.",
+    "Rolling window aggregations and future promotion flags serve as strong predictive features for sales.",
+    "Log-transforming skewed sales data and using multiplicative scaling with temporal group statistics effectively captures seasonality without complex modeling.",
+    "A relatively shallow LSTM with dense layers and PReLU activations can outperform more complex architectures when paired with strong feature engineering.",
+    "Training separate models per forecast horizon captures step-specific temporal dynamics better than a single multi-output model.",
+    "Memory optimization via dtype casting and date splitting reduces dataset size by approximately 50%.",
+    "Store cluster 14 generates the highest cumulative sales despite having only four stores.",
+    "New Year closures vary significantly by year, with 2016 seeing all stores closed."
+  ],
+  "critical_findings": [
+    "The author explicitly uses a sample weight based on item perishability (perishable * 0.25 + 1) to adjust the model's focus during training.",
+    "Zero-sales days are handled by explicitly masking them in promotional and sales mean calculations to prevent bias.",
+    "The training dataset contains approximately 125 million rows, necessitating sampling for initial exploration.",
+    "Only the oil dataset contains missing values, which must be handled before time-series analysis.",
+    "Holiday events include transferred dates that act as normal days, warning against treating all holiday rows as positive sales signals.",
+    "The target variable requires log1p transformation during loading and np.expm1 during post-processing to handle skewed sales distributions.",
+    "Perishable items are explicitly weighted (0.25 multiplier) to address prediction difficulty and class imbalance.",
+    "The unit_sales column contains negative values and decimals, requiring careful dtype selection.",
+    "Pandas datetime operations are non-vectorized, making date splitting both a memory and performance optimization.",
+    "Local holidays cause inconsistent store closures without a predictable pattern."
+  ],
+  "what_did_not_work": [
+    "A direct groupby aggregation on the full dataset caused the kernel to hang due to memory constraints, necessitating a year-by-year split.",
+    "Seaborn's automatic sorting of categorical x-axes in barplots disrupted the intended visualization order."
+  ],
+  "notable_individual_insights": [
+    "votes 700 (1st Place LGB Model(public:0.506, private:0.511)): Decay-weighted promotional features effectively capture the diminishing impact of past promotions on sales.",
+    "votes 502 (Comprehensive Python and D3.js Favorita analytics): Ecuadorian holidays have a complex structure with transferred, bridge, and work day types that require careful handling to avoid label noise.",
+    "votes 268 (Log MA and  Days of Week Means (LB: 0.529)): Averaging multiple moving average windows and taking their median provides robust smoothing for sparse retail time-series data.",
+    "votes 262 (1st Place NN Model(public:0.507, private:0.513)): A relatively shallow LSTM with dense layers and PReLU activations can outperform more complex architectures when paired with strong feature engineering.",
+    "votes 160 (Memory optimization and EDA on entire dataset): Memory optimization via dtype casting and date splitting reduces dataset size by approximately 50%."
+  ]
+}

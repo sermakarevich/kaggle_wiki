@@ -1,0 +1,48 @@
+{
+  "summary": "The author developed a first-place solution that leverages deep metric learning to detect dataset citations in academic text. By masking dataset titles in a support set and using a shared BERT model, they extracted semantic context embeddings. These embeddings were compared via cosine similarity to token embeddings from a query set, with the similarity scores feeding into a Named Entity Recognition (NER) model trained with binary cross-entropy loss. The final submission combined predictions from SciBERT and BioMedRoBERTa, applying a frequency threshold of 2 to filter spurious matches.",
+  "extensive_summary": "## Core Approach\nThe solution centers on extracting semantic context to generalize beyond simple keyword matching in dataset titles. The author argues that while some approaches rely solely on dataset titles, incorporating full semantic context is essential for robust citation detection.\n\n## Training Pipeline\nInputs are randomly split into a Support Set and a Query Set. In the Support Set, all dataset titles are replaced with a `<MASK>` token. A shared BERT model processes both sets to extract `<MASK>`/`NoMASK` embeddings for the support set and sequence token embeddings for the query set. These embeddings are passed through an ArcFace metric learning layer. The `<MASK>` embedding, representing pure semantic context, is used to compute L2 norm cosine similarity against every token embedding from the query set. This similarity score is scaled to (-10, 10) and passed through a sigmoid activation to train a NER model using BCE loss.\n\n## Inference & Post-Processing\nDuring inference, `<MASK>` embeddings are pre-extracted from the training set. K embeddings are randomly selected and averaged to form a robust semantic context vector. The same similarity and sigmoid pipeline is applied. To reduce false positives, the author applies a threshold frequency of 2, requiring a dataset title to be detected at least twice. This threshold was chosen because training data contains many titles mentioned only 1-2 times, and a higher threshold improved both public and private leaderboard scores.\n\n## Final Submission\nThe submission is an ensemble of `allenai/scibert` and `allenai/biomed_roberta`. Implementation was done in TensorFlow 2.4 on AWS EC2 V100s. String-based rules were tested but had minimal impact on the final score.",
+  "rank": 1,
+  "competition_flow": "Raw text inputs are split into support and query sets, processed through a shared BERT model to extract masked and token embeddings, compared via cosine similarity, fed into a NER model with BCE loss, and finally ensembled across SciBERT and BioMedRoBERTa with a frequency threshold of 2 for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Random splitting of inputs into Support and Query sets",
+    "Masking dataset titles with `<MASK>` token in the Support Set",
+    "Scaling cosine similarity to (-10, 10) and applying sigmoid activation",
+    "Thresholding detected citations at a frequency of 2"
+  ],
+  "features_engineering": [],
+  "models": [
+    "BERT",
+    "allenai/scibert",
+    "allenai/biomed_roberta"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [
+    "ArcFace Loss",
+    "BCE loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission is an ensemble of allenai/scibert and allenai/biomed_roberta, with post-processing applying a threshold frequency of 2 to filter out spurious dataset title matches.",
+  "insights": [
+    "Semantic context is critical for generalizing dataset citation detection beyond simple title keywords.",
+    "A frequency threshold of 2 effectively balances public and private leaderboard performance by filtering out single-mention false positives.",
+    "String-based rule methods provided negligible improvement over the deep learning approach."
+  ],
+  "critical_findings": [
+    "Training data contains many dataset titles mentioned only 1-2 times, making a higher frequency threshold necessary to avoid overfitting to spurious matches in the private test set."
+  ],
+  "what_did_not_work": [
+    "String rules-based methods were tested but did not significantly affect the final result."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel",
+      "url": "https://www.kaggle.com/dathudeptrai/biomed-roberta-scibert-base"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/coleridgeinitiative-show-us-the-data/discussion/248253"
+}

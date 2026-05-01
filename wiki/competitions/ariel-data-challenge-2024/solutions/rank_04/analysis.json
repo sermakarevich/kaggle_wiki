@@ -1,0 +1,78 @@
+{
+  "summary": "The author developed a 4th place solution for the Ariel Data Challenge 2024 by evolving a crude derivative-based baseline into a sophisticated polynomial fitting and regression pipeline. The core innovation involved splitting signals to fit separate 2nd-degree polynomials for ingress and egress, optimizing start/end points via binary search, and weighting ingress predictions higher due to their superior accuracy. The approach was later upgraded to a joint 2D polynomial regression model in TensorFlow that simultaneously optimizes signal reduction parameters and polynomial coefficients across time and wavelength. Final predictions were refined through adaptive smoothing, fluctuation injection, and ensembling three distinct models.",
+  "extensive_summary": "## Baseline Evolution & Polynomial Fitting\nThe solution began with a crude baseline that estimated ingress/egress via signal derivatives and applied fixed per-star corrections. Recognizing the limitations of derivative-based detection on noisy signals, the author split each signal in half and fitted two 2nd-degree polynomials connected by a line, optimizing the connection points via a multi-stage binary search. This allowed separate, precise predictions for the ingress and egress phases. The author found that ingress calculations were consistently more accurate and assigned them a higher weight (1.9:1). Further refinements included weighting predictions by curvature/slope similarity and replacing fixed corrections with a linear regression derived from the correlation between mean(predictions) and mean(targets - predictions), which was later identified as foreground interference.\n\n## 2D Polynomial Regression in TensorFlow\nTo leverage cross-wavelength correlations, the author reformulated the problem as a joint regression task. A TensorFlow model was constructed to simultaneously optimize the signal reduction per wavelength and the coefficients of a 2D polynomial (time and wavelength). The loss was defined as the RMSE between the fitted polynomial and the signal, with the middle shifted by the predicted reduction. Wavelengths were normalized by subtracting their pre/post-ingress means and dividing by a scaled mean to stabilize training. Data was binned (30 wavelengths, 3 time steps) and processed concurrently across 256 planets on GPU using AdamW and half-cosine LR decay. Two variants were trained: one using 2nd-degree polynomials in time, and another using 3rd-degree in time for the egress phase.\n\n## Post-Processing & Ensembling\nUncertainty (sigma) was estimated via a 2D polynomial fit using `std(pred)` and the absolute difference between ingress and egress predictions as features. Post-processing included adaptive smoothing (larger wavelength windows for lower `std(pred)`), adding controlled fluctuations to low-uncertainty predictions, and replacing noisy long-wavelength predictions with the mean. The final submission ensembled three models: the refined polynomial baseline, the 2D polynomial model (2nd-degree time), and the 2D polynomial model (3rd-degree time for egress). Weights were set to equal for spectrum predictions and 0.2:1:0 for sigma predictions based on training set performance.",
+  "rank": 4,
+  "competition_flow": "Raw spectral signals are preprocessed via dead pixel interpolation and binning, then ingress/egress points are estimated through split-signal polynomial fitting and binary search. Predictions and uncertainties are derived using separate 1D polynomial fits and a joint 2D polynomial regression model in TensorFlow, followed by adaptive smoothing, fluctuation injection, and ensembling of three models for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Interpolated dead pixels along the time-axis using the average of adjacent pixels",
+    "Binned data in wavelength (30) and time (3) to accelerate computation",
+    "Normalized wavelengths by subtracting the mean before/after ingress/egress and dividing by a scaled mean",
+    "Applied rolling window averaging on the wavelength axis (window size 30) and time axis (window size 3)",
+    "Masked noisy long wavelengths (>230) by replacing them with mean predictions",
+    "Averaged signals in larger wavelength windows for lower std(pred) predictions"
+  ],
+  "features_engineering": [
+    "Computed 'diff' as max(pred)-min(pred) or std(pred) up to wavelength 220 to gate per-wavelength vs mean predictions",
+    "Derived linear correction factors from the correlation between mean(pred) and mean(target-pred)",
+    "Calculated curvature/slope similarity metrics to dynamically weight ingress/egress predictions",
+    "Maintained separate ingress and egress prediction values for sigma estimation and weighting"
+  ],
+  "models": [
+    "2nd-degree polynomial fitting",
+    "3rd-degree polynomial fitting",
+    "2D polynomial regression model (TensorFlow)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "numba",
+    "numpy"
+  ],
+  "loss_functions": [
+    "RMSE",
+    "MAE (attempted but not used in final)",
+    "custom RMSE loss for joint regression between fitted polynomial and shifted signal"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Ensembled three models (refined polynomial baseline, 2D polynomial model with 2nd-degree time, and 2D polynomial model with 3rd-degree time for egress) with equal weights for spectrum predictions and 0.2:1:0 weights for sigma predictions based on training set performance.",
+  "insights": [
+    "Ingress predictions are inherently more accurate than egress and should be weighted higher.",
+    "Long wavelengths are too noisy and should default to mean predictions regardless of diff thresholds.",
+    "Time drift correlates across wavelengths but varies in slope/curvature, making 2D polynomial fitting highly effective.",
+    "Normalizing wavelengths by their pre/post-ingress means stabilizes the joint regression training.",
+    "Binning data drastically improves computation speed without sacrificing prediction accuracy."
+  ],
+  "critical_findings": [
+    "The systematic bias where mean predictions were lower than targets was caused by foreground interference, resolvable via linear correction.",
+    "Fitting 2nd-degree polynomials separately on start+middle and middle+end is mathematically equivalent to fitting a single 3rd-degree polynomial on the entire signal.",
+    "A weak but exploitable correlation exists between mean sigma and the absolute difference between ingress and egress predictions, enabling effective 2D sigma estimation."
+  ],
+  "what_did_not_work": [
+    "1D deep learning model on the predicted spectrum to refine it",
+    "Deep learning model with many augmentations to predict the spectrum from the signals",
+    "Fitting polynomials only on parts of the signals (excluding the outer edge or ingress/egress area)",
+    "Using median fitting (MAE loss) instead of mean fitting (RMSE loss)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/shlomoron/NeurIPS---Ariel-Data-Challenge-2024-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Introductory notebook used for preprocessing pipeline",
+      "url": "https://www.kaggle.com/code/ambrosm/adc24-intro-training"
+    },
+    {
+      "description": "Notebook that inspired improved fitting/prediction method",
+      "url": "https://www.kaggle.com/code/sergeifironov/ariel-only-correlation"
+    },
+    {
+      "description": "1st place solution discussion referencing drift modeling",
+      "url": "https://www.kaggle.com/competitions/ariel-data-challenge-2024/discussion/544317"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ariel-data-challenge-2024/discussion/544471"
+}

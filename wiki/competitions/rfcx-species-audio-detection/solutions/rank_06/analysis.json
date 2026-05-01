@@ -1,0 +1,50 @@
+{
+  "summary": "The author presents a 6th place solution for an audio classification competition by treating per-class cropped spectrograms as images and feeding them into a lightweight pretrained image classifier backbone. Key innovations include fixed-size time/frequency cropping to inject domain-specific inductive biases, appending relative frequency coordinates as extra channels, and a custom \"MixOver\" augmentation to balance highly imbalanced positive and negative samples. The pipeline leverages external Xeno Canto recordings with weak labels (0.1) and pseudolabeling to enrich training data, culminating in a rank ensemble of the main architecture and SED models.",
+  "extensive_summary": "## Input Representation & Data Processing\nThe core of the solution is a custom input representation that replaces standard MEL spectrograms with linear-frequency spectrograms, based on the insight that rainforest species vocalizations have not evolved alongside human auditory systems. For each positive (TP) or false positive (FP) sample, the spectrogram is cropped in both time and frequency dimensions using fixed, per-class bounds (e.g., class 0: 5906.25\u20138250 Hz, 1.29s duration). This effectively stretches the time/frequency axes relative to the network's receptive field, injecting domain-specific inductive biases. The original 24 classes are expanded to 26 by splitting species that produce two distinct songs.\n\n## Model Architecture & Training\nThe model is a straightforward image classifier outputting 26 logits. A key architectural tweak is appending relative positional coordinates along the frequency axis (inspired by CoordConv) to provide explicit frequency context. The backbone is instantiated via `timm` with pretrained weights. Training employs a custom `MixOver` augmentation, adapted from Mixup, which combines unbalanced TPs and FPs (treated as TNs) with controlled interpolation (alpha/beta=4, clipped to 0.2/0.8). The mixed labels are computed via logical OR and linear interpolation, followed by a custom sampling strategy to ensure balanced class distributions in each batch.\n\n## Data Augmentation & External Data\nStandard augmentations include 10% time jitter and 3 dB white noise. To address class imbalance and domain shift, the team incorporated external Xeno Canto recordings (A-M and N-Z splits). Recognizing the 10:1 species ratio between external data and the competition, they weakly labeled these samples as 0.1 instead of 0 to inject jungle/rainforest diversity while tolerating minor label noise. Additionally, OOF models were used to pseudolabel unlabeled training segments, with the resulting pseudo-TPs manually balanced.\n\n## Loss, Validation & Ensembling\nThe model was trained with masked Focal loss, though the author notes this was an accidental remnant and believes balanced BCE would theoretically perform better. Validation used a standard 5-fold split. The final submission combines two model types via rank ensembling: 97% of the weight goes to the main image classifier architecture, and 3% to an ensemble of SED (Sound Event Detection) models.",
+  "rank": 6,
+  "competition_flow": "Raw audio is converted to spectrograms, cropped per-class to fixed time/frequency bounds, augmented with frequency coordinates, and fed into a pretrained image classifier backbone trained with masked focal loss and custom MixOver balancing, ultimately rank-ensembled with SED models for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Spectrogram generation (non-MEL)",
+    "Per-class fixed-size time/frequency cropping and stretching",
+    "Class expansion from 24 to 26",
+    "Weak labeling of external Xeno Canto data (0.1)",
+    "Pseudolabeling unlabeled training data with manual balancing",
+    "10% time jitter",
+    "3 dB white noise"
+  ],
+  "features_engineering": [],
+  "models": [
+    "timm image classifier backbone (architecture unspecified)",
+    "SED models"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fastai",
+    "timm"
+  ],
+  "loss_functions": [
+    "masked focal loss",
+    "BCE"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "Rank ensemble combining 97% of the main image classifier architecture with 3% of an ensemble of SED models.",
+  "insights": [
+    "Using non-MEL spectrograms better captures rainforest species vocalizations than human-audition-inspired MEL scales.",
+    "Fixed-size per-class cropping effectively injects time and frequency restrictions as inductive biases.",
+    "Appending relative positional coordinates to the frequency axis provides crucial context for the network.",
+    "Balancing highly imbalanced audio data requires custom interpolation and sampling strategies like MixOver rather than standard mixup."
+  ],
+  "critical_findings": [
+    "Accidentally leaving masked focal loss in the training loop yielded strong results, though the author suspects balanced BCE would be theoretically superior.",
+    "Weakly labeling external Xeno Canto data as 0.1 (instead of 0) successfully injected environmental diversity without degrading performance.",
+    "Expanding the target classes from 24 to 26 by splitting dual-song species improved model discrimination."
+  ],
+  "what_did_not_work": [
+    "Masked focal loss was retained as a remnant of a failed experiment; the author explicitly notes it was a mistake and believes balanced BCE should work better."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220446"
+}

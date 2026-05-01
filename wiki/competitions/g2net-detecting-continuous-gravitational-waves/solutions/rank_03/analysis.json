@@ -1,0 +1,73 @@
+{
+  "summary": "The authors achieved 3rd place by combining an ensemble of deep learning models with a novel \"creative denoising\" technique that exploits the frequency overlap of real-world noise in the test set. They addressed background noise statistics by implementing an infinite training approach that dynamically generates noise matching each test image's distribution and injects frequency-matched signal templates. The pipeline leverages synchronized spectrograms, specialized normalization, and CNN/ViT architectures with auxiliary denoising heads. Final predictions are combined through hierarchical stacking and Bayesian averaging, then refined using a post-processing denoising step that cancels noise via bin matching.",
+  "extensive_summary": "## Data Generation & Training Strategy\nThe team recognized that background noise follows a chi-square distribution, with independent Gaussian real and imaginary parts. To prevent overfitting to specific noise patterns, they implemented an \"infinite training approach.\" During training, they dynamically sample a test image, generate noise with matching statistics, and inject signals from a bank of 32k-128k templates generated via `pyfstat`. This ensures the model sees almost infinite background noise patterns while preserving frequency dependency.\n\n## Preprocessing & Normalization\nSpectrograms from two detectors are temporally synchronized and resized using averaged bins (128-720). Two normalization strategies were employed: global normalization (subtract mean, divide by std) and column-wise sqrt normalization (apply sqrt to approximate a normal distribution, then normalize per column to mitigate nonstationary noise).\n\n## Architectures & Losses\nThe solution uses a variety of CNN and ViT backbones (EfficientNetB7, ResNeXt50, Inception v4, Xception65, ConvNeXt base, ViT). Key modifications include large-kernel denoising layers, AE denoising pretraining, and auxiliary heads (Segformer-style decoder with MSE loss, UNet segmentation decoder with dice loss). Signal depth scheduling and frequency/statistics features are incorporated into the output heads. Specific implementations include a ViT-large model fused with frequency embeddings, a UNet-EfficientNetB7 hybrid with combined BCE and dice loss, and a matched-filter-like classifier using randomly sampled signals as convolution kernels.\n\n## Validation & Ensembling\nValidation is generated with a 1-to-1 correspondence to the test set, maintaining a 0.66 positive ratio and signal depths of 25-50. Predictions are combined via hierarchical stacking (separating stationary/nonstationary noise, grouping by training settings, and applying two-stage ridge regression) and a Bayesian-like approach averaging weights from 8192 linear models across 2048 random splits. The final submission is a rank average of these ensembles.\n\n## Post-Processing Denoising\nA critical discovery revealed that nonstationary test noise was generated from a single real detector noise chunk with integer Hz frequency shifts. By matching overlapping frequency bins across samples and computing `abs1 - abs2`, they extracted noise-free signals. Signal origin was determined via positive/negative area thresholds on time-averaged spectrograms. Predictions were interpolated based on frequency coverage, boosting the private LB score significantly.",
+  "rank": 3,
+  "competition_flow": "Raw spectrogram data is synchronized and normalized, then processed through an ensemble of CNN/ViT models trained with dynamic noise injection, with predictions combined via hierarchical stacking and Bayesian averaging, followed by a post-processing denoising step that exploits test data generation quirks to cancel noise and interpolate final labels.",
+  "data_reading": [],
+  "data_processing": [
+    "Temporally synchronized spectrograms from two detectors",
+    "Resized using temporally averaged bins (128-720)",
+    "Global normalization (subtract mean, divide by std)",
+    "Column-wise sqrt normalization (sqrt input for normal distribution approximation, then per-column mean/std normalization)",
+    "Dynamic online noise generation matching test statistics",
+    "Signal injection from frequency-matched template banks",
+    "Train-time augmentations: H/V flip, time/freq masking, random amplifier",
+    "Post-processing interpolation based on frequency coverage"
+  ],
+  "features_engineering": [
+    "Frequency information and statistics-based features added to the output head",
+    "Signal depth scheduling",
+    "Embedding of frequency/statistics features combined with image features for ViT input"
+  ],
+  "models": [
+    "EfficientNetB7",
+    "ResNeXt50",
+    "Inception v4",
+    "Xception65",
+    "Convnext base",
+    "ViT",
+    "ViT large patch16 224 in21k",
+    "UNet EfficientNet-b7",
+    "Segformer style decoder",
+    "Matched filter-like classifier (EfficientNet-b0 head)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "MSE loss",
+    "dice loss",
+    "BCE loss",
+    "BCE loss x 0.7 + dice loss x 0.3",
+    "Ridge regression"
+  ],
+  "cv_strategy": "Validation set generated using infinite training approach with one-to-one correspondence to test set; positive ratio of 0.66; signal depth ranged from 25 to 50; showed good correlation with public LB.",
+  "ensembling": "Predictions are combined via hierarchical stacking (two-stage ridge regression grouped by noise type and training settings) and a Bayesian-like approach averaging weights from 8192 linear models across 2048 random splits, with the final submission being a rank average of these ensembles and interpolated denoised predictions.",
+  "insights": [
+    "Background noise follows a chi-square distribution, enabling accurate online noise generation.",
+    "Frequency dependency of signals must be preserved during training to avoid overfitting.",
+    "Different noise types exhibit distinct prediction correlation patterns, necessitating separate handling.",
+    "Two-stage stacking effectively handles multicollinearity and prevents regression coefficients from collapsing to zero."
+  ],
+  "critical_findings": [
+    "Nonstationary test noise was generated from a single real detector noise chunk with integer Hz frequency shifts, allowing exact noise cancellation via bin matching.",
+    "The post-processing denoising step alone improved the private LB score from 0.801 to 0.826, equivalent to jumping from 5th to 3rd place."
+  ],
+  "what_did_not_work": [
+    "Noise to Noise denoising",
+    "Noise to Void denoising",
+    "Diffusion models",
+    "Advanced stacking of the models with adding extra features"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Fast online noise generation notebook",
+      "url": "https://www.kaggle.com/code/analokamus/fast-online-noise-generation/notebook?scriptVersionId=115544433"
+    },
+    {
+      "description": "Creative denoising part of top-3 solution notebook",
+      "url": "https://www.kaggle.com/code/iafoss/creative-denoising-part-of-top-3-solution/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/discussion/376233"
+}

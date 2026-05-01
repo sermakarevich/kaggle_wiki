@@ -1,0 +1,68 @@
+{
+  "summary": "The author developed a pure ensemble of BERT-family models, primarily DeBERTa variants, for a sequence labeling task. Key technical choices included preserving newlines by converting them to a `[BR]` token, appending a word-level LSTM on top of transformer outputs, and training with a multi-objective loss combining token and separator classification. They found that ensembling separately trained short-formers (512 length) alongside long-context models yielded strong results, with DeBERTa-V3-Large emerging as the best single backbone. Post-processing relied on per-word probability averaging and Optuna-optimized threshold tuning.",
+  "extensive_summary": "## Model Selection & Architecture\nThe author focused on a pure ensemble of transformer backbones, identifying **deberta-v3-large** as the strongest single model. Other backbones tested included deberta-v3-base, deberta-xlarge, deberta-large, longformer-large, bart-large, roberta-large, and deberta-v1-xlarge. The author notes that using the fast tokenizer for deberta-v3 is critical for performance. Context length experiments showed that longformers (maxlen >= 1024) improve performance, but shortformers (maxlen == 512) can help significantly when ensembled.\n\n## Training Strategy & Features\nTo handle tokenizer incompatibilities, the author converted all newlines (`\\n`) to a new `[BR]` token, preserving structural information. A word-level LSTM was added on top of the BERT outputs, which provided substantial gains. The training objective was multi-task: token classification (8 classes) combined with separator classification (binary). Lovasz loss was experimented with for the token classification head, yielding LB improvements but no PB gain.\n\n## Ensemble & Post-Processing\nThe final submission used a pure ensemble of 16 models. Predictions were combined via per-word probability mean, with model weights selected between 1 and 10 using Optuna. Post-processing involved rule-based splitting and threshold tuning, also optimized via Optuna. The author notes that while they initially attempted to use model recall for L2 reranking with LightGBM, that approach failed, leading to the simpler ensemble strategy.\n\n## Key Findings & Lessons\nDeBERTa-V3-Large consistently outperformed other backbones. Preserving newlines via tokenization is non-negotiable for robust performance. The word-level LSTM head is a highly effective architectural addition. Short-formers trained separately and ensembled can rival or exceed long-context models. Fast tokenizers are essential for DeBERTa-V3. Funnel-transformer-Large showed PB gains but no LB gains, so it was excluded from the final ensemble.",
+  "rank": 9,
+  "competition_flow": "Raw text is tokenized with custom newline handling, passed through multiple BERT-family models with optional word-level LSTM heads, trained via multi-objective classification, and combined via per-word probability averaging with Optuna-tuned weights before rule-based post-processing and submission.",
+  "data_reading": [
+    "Loaded from Kaggle input paths; tokenized using fast tokenizers (DeBERTa-V3) with custom newline handling."
+  ],
+  "data_processing": [
+    "Converted \\n to [BR] token to preserve newlines for tokenizer compatibility; used fast tokenizers; no explicit train-time augmentations or TTA mentioned."
+  ],
+  "features_engineering": [
+    "Added word-level LSTM on top of BERT outputs; multi-objective setup with token classification (8 classes) and separator classification (binary)."
+  ],
+  "models": [
+    "deberta-v3-large",
+    "deberta-v3-base",
+    "deberta-xlarge",
+    "deberta-large",
+    "longformer-large",
+    "bart-large",
+    "roberta-large",
+    "deberta-v1-xlarge"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "optuna"
+  ],
+  "loss_functions": [
+    "Lovasz loss",
+    "token classification loss",
+    "separator classification loss"
+  ],
+  "cv_strategy": "5-fold CV mentioned; local CV used for validation; best single model trained on all 15k samples.",
+  "ensembling": "Pure ensemble of 16 models using per-word probability mean with Optuna-tuned weights (1-10); post-processing included rule-based splitting and Optuna-optimized threshold tuning.",
+  "insights": [
+    "DeBERTa-V3-Large is the strongest single backbone for this task.",
+    "Preserving newlines by converting them to a [BR] token is critical for tokenizer compatibility.",
+    "Adding a word-level LSTM on top of BERT outputs significantly boosts performance.",
+    "Using fast tokenizers is essential for DeBERTa-V3 performance."
+  ],
+  "critical_findings": [
+    "Longformers (maxlen >= 1024) improve performance, but shortformers (maxlen == 512) can help a lot when ensembled.",
+    "Lovasz loss improved LB scores but provided no gain on PB.",
+    "Funnel-transformer-Large helped PB but not LB, so it was excluded from the final ensemble."
+  ],
+  "what_did_not_work": [
+    "Tried using recall of different models to do L2 reranking using LightGBM, but failed to make it work."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/chenghuige/feedback-prize-2021",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "QA NER hybrid inference notebook referenced for methodology",
+      "url": "https://www.kaggle.com/nbroad/qa-ner-hybrid-infer-nbme"
+    },
+    {
+      "description": "Corrected training CSV referenced for minor score improvements",
+      "url": "https://www.kaggle.com/nbroad/corrected-train-csv-feedback-prize"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313201"
+}

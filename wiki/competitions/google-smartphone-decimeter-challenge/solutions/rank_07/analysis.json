@@ -1,0 +1,82 @@
+{
+  "summary": "The author developed a 7th place solo solution for a GNSS positioning competition by improving a least-squares baseline, estimating relative positions via Doppler shift and IMU data, and applying extensive outlier rejection and post-processing. Key techniques included satellite elevation filtering, carrier smoothing with Accumulated Delta Range (ADR), and a LightGBM model to predict relative positions where data was missing. The pipeline concluded with Kalman smoothing, stop-period handling, cost minimization, position shifting, and weighted phone averaging, with hyperparameters tuned per area group.",
+  "extensive_summary": "## Baseline Improvement & Signal Filtering\nThe solution begins by rebuilding a least-squares baseline and applying a median filter for ISRBM per phone-sat. A critical preprocessing step involves filtering out satellites with low elevation angles, as their signals are highly susceptible to multipath and atmospheric errors. Carrier smoothing is applied using Accumulated Delta Range (ADR) to blend the original pseudorange with a relative ADR difference. This smoothing is strictly gated by `AccumulatedDeltaRangeState = 25` to prevent error accumulation from cycle slips.\n\n## Relative Position Estimation & ML Integration\nRelative velocity and position are derived from the Doppler shift (`PseudorangeRateMetersPerSecond`) combined with known satellite positions and vehicle distance. This Doppler-based relative position proves highly accurate and becomes a foundational component of the pipeline. Where Doppler data is missing, a LightGBM model supplements the gap using lag and rolling features of IMU and vehicle velocity.\n\n## Outlier Rejection & Post-Processing\nOutliers are systematically removed using three complementary strategies: filtering points with abnormally high speeds, leveraging ground truth proximity where train/test paths overlap, and computing a sliding-window reference point from accumulated relative positions to establish dynamic mean/std thresholds. The cleaned trajectory then undergoes Kalman smoothing, stop-period detection (replacing scattered stop coordinates with temporal averages), cost minimization for absolute coordinate refinement, and position shifting. Finally, multiple phones in the same collection are averaged with model-specific weights.\n\n## Area Grouping\nThe pipeline concludes with a kNN-based area grouping strategy that clusters collections by path-matching degree with the training data. Hyperparameters and processing order are independently tuned across five area groups to maximize generalization.",
+  "rank": 7,
+  "competition_flow": "Raw GNSS and IMU measurements are filtered by satellite elevation and smoothed with ADR to compute relative positions via Doppler shift and LightGBM; outliers are rejected using speed, ground truth, and sliding-window thresholds; the pipeline then applies Kalman smoothing, stop detection, cost minimization, position shifting, and weighted phone averaging, with area-grouped kNN tuning, to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Satellite elevation angle filtering",
+    "Median ISRBM per phone-sat",
+    "ADR carrier smoothing gated by AccumulatedDeltaRangeState = 25",
+    "Outlier removal via speed thresholds, ground truth proximity, and sliding-window relative position thresholds",
+    "Kalman smoothing",
+    "Stop-period detection and temporal averaging",
+    "Cost minimization for absolute coordinate refinement",
+    "Position shifting",
+    "Weighted phone averaging",
+    "Area grouping based on path matching degree"
+  ],
+  "features_engineering": [
+    "Lag features of IMU and vehicle velocity",
+    "Rolling features of IMU and vehicle velocity"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Multiple phones in the same collection are averaged with model-specific weights to improve coordinate accuracy.",
+  "insights": [
+    "Low-elevation satellite signals are highly error-prone and should be excluded from least-squares calculations.",
+    "Combining absolute pseudorange with relative ADR improves accuracy, but must be gated by AccumulatedDeltaRangeState = 25 to avoid cycle slip accumulation.",
+    "Doppler shift-derived relative velocity and position are highly accurate and serve as a critical foundation for the solution.",
+    "Train/test path overlap allows leveraging ground truth for outlier detection, but a sliding-window relative position method is necessary for non-overlapping test areas.",
+    "Absolute coordinates scatter significantly during vehicle stops, requiring dedicated stop prediction and temporal averaging."
+  ],
+  "critical_findings": [
+    "ADR can accumulate to zero due to cycle slips, making state-based gating essential for carrier smoothing.",
+    "The accuracy of sliding-window relative position estimates heavily depends on the starting point's absolute coordinates, but clipping handles rare starting outliers effectively.",
+    "Vehicle stop periods cause high coordinate scatter, necessitating a dedicated stop prediction model and temporal averaging."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline reproduction notebook",
+      "url": "https://www.kaggle.com/hyperc/gsdc-reproducing-baseline-wls-on-one-measurement"
+    },
+    {
+      "description": "ADR carrier smoothing explanation",
+      "url": "https://www.kaggle.com/gymf123/onepager-tip-acumulated-delta-range-adr"
+    },
+    {
+      "description": "Kalman filter demonstration",
+      "url": "https://www.kaggle.com/emaerthin/demonstration-of-the-kalman-filter"
+    },
+    {
+      "description": "EDA on stopping error",
+      "url": "https://www.kaggle.com/t88take/gsdc-eda-error-when-stopping"
+    },
+    {
+      "description": "Indoor post-processing by cost minimization",
+      "url": "https://www.kaggle.com/saitodevel01/indoor-post-processing-by-cost-minimization"
+    },
+    {
+      "description": "Position shift technique",
+      "url": "https://www.kaggle.com/wrrosa/gsdc-position-shift"
+    },
+    {
+      "description": "Weighted phones mean prediction",
+      "url": "https://www.kaggle.com/t88take/gsdc-phones-mean-prediction"
+    },
+    {
+      "description": "Area kNN prediction with train hand labels",
+      "url": "https://www.kaggle.com/columbia2131/area-knn-prediction-train-hand-label"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-smartphone-decimeter-challenge/discussion/261732"
+}

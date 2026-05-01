@@ -1,0 +1,38 @@
+{
+  "summary": "The author developed a multi-pipeline segmentation approach using U-Net variants to predict multiple classes from satellite imagery. Key techniques included hard negative mining, where low Jaccard score samples were selected each epoch to focus training on difficult cases, and class-specific augmentations to handle varying object scales. The author trained separate models across different pipelines using multi-scale and multi-channel inputs, validated on held-out image IDs or fixed pieces, and combined predictions with ZFTurbo for the final score.",
+  "extensive_summary": "## Approach Overview\nThe solution relies on a multi-pipeline strategy using U-Net architectures to segment satellite imagery into multiple classes. Instead of a single monolithic model, the author split the problem into four distinct pipelines, each targeting specific classes or input configurations.\n\n## Pipeline Details & Technical Choices\n**Pipeline 0** started with a modified n01z3 kernel, applying Conv + BN + ReLU blocks and hard negative mining. Hard negative mining involved predicting on the training set each epoch, selecting N samples per class with the lowest Jaccard score, and adding them to the next epoch's training set (~2700 samples total, with a third being hard negatives). Augmentations included vertical/horizontal flips and arbitrary angle rotations for large classes, narrowing to +/-20 degrees for small classes.\n\n**Pipeline 1** processed 12-channel images (RGB + P + M) resized from 1280x1280 to a 128x128 network input. It predicted the first 7 classes with water merged, trained on the full training set, and validated on a small ~30% frame piece.\n\n**Pipeline 2** used 4-channel images (RGB + P) at 3360x3360, downsampled to 160x160 for the network. It predicted the first 7 classes (water merged) and applied morphological closing (~size 10) and area-based region division per image ID as post-processing. Validation used pulled-out representative fixed pieces.\n\n**Pipeline 3** introduced a multi-input network architecture where three channels (RGB + P at 3584x3584, M at 896x896, A at 224x224) were fed into the network. Features were concatenated as the main branch decreased in size, with inputs resized to 224x224, 56x56, and 14x14. Training was restricted to 20 image IDs, with validation on 5 specific held-out IDs.\n\n## Final Submission\nThe final public LB score of 0.50165 was achieved by combining predictions from all pipelines using ZFTurbo. The author also noted that merging water classes and subtracting fast water predictions from slow water predictions improved water-related metrics.",
+  "rank": null,
+  "competition_flow": "Raw multi-channel satellite imagery is processed through multiple U-Net pipelines with specific input resolutions and channel combinations, trained with hard negative mining and class-specific augmentations, validated on held-out image IDs, and combined via ZFTurbo for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "12-channel RGB + P + M images resized from 1280x1280 to 128x128",
+    "4-channel RGB + P images resized from 3360x3360 to 160x160",
+    "Multi-scale inputs (RGB+P at 3584x3584, M at 896x896, A at 224x224) resized to 224x224, 56x56, 14x14",
+    "Hard negative mining: selecting low Jaccard score samples per class each epoch",
+    "Augmentations: vertical/horizontal flips, arbitrary angle rotation for large classes, +/-20 degrees for small classes",
+    "Morphological closing (~size 10) and area-based region division per image ID"
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net",
+    "multi-input U-Net variant"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Validation on a small piece (~30% of frame)",
+  "ensembling": "Final predictions from multiple pipelines were combined using ZFTurbo to produce the final submission.",
+  "insights": [
+    "Hard negative mining by selecting low Jaccard score samples per class each epoch effectively targeted model weaknesses.",
+    "Multi-scale inputs (combining high-resolution RGB/P with lower-resolution M/A) allowed the network to capture both fine details and broader context.",
+    "Class-specific augmentation angles (arbitrary rotation for large classes vs +/-20 degrees for small classes) were crucial for handling varying object scales."
+  ],
+  "critical_findings": [
+    "Merging water classes and subtracting fast water predictions from slow water predictions improved water-related metrics.",
+    "Concatenating features at decreasing branch sizes in a three-input network effectively handled varying spatial resolutions."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/dstl-satellite-imagery-feature-detection/discussion/29747"
+}

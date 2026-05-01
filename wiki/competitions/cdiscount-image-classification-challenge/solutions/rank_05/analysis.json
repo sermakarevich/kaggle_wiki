@@ -1,0 +1,58 @@
+{
+  "summary": "The author achieved 5th place by training an ensemble of convolutional neural networks and using their outputs as features for a multi-layer gradient boosting pipeline. Key insights included extracting top-5 probabilities and relevant classes from the CNNs, leveraging MD5 hash matching to handle duplicate images and derive additional categorical features, and converting a high-cardinality multiclass problem into a binary classification task. The pipeline was further refined with a third layer that incorporated global and local class frequency priors to mitigate dataset leakage. Averaging predictions across multiple layers and inference strategies yielded the final score.",
+  "extensive_summary": "## Core Architecture & Ensemble Strategy\nThe solution centers on a multi-layer stacking approach. The first layer consists of an ensemble of convolutional neural networks (Resnet50, Resnet101, Resnet152, InceptionResnetV2, DenseNet161), each trained independently. While individual CNNs achieved a local benchmark (LB) score of 74-75, simple averaging boosted this to 77.5. To push further, the authors constructed a second-layer model using features derived from the CNNs.\n\n## Feature Engineering & Data Transformation\nFor the second layer, a single Resnet-50 model trained with KFolds splits was used to extract TOP-5 probabilities and 5 relevant classes per image, yielding 5 categorical and 5 float features. A notable data quirk was identified: duplicate images existed in the dataset. The authors computed MD5 hashes for each picture and matched them to the most common class IDs, generating 10 additional features (5 TOP most common class IDs per hash and the count of images sharing that hash). This resulted in 80 raw features (40 numerical, 40 categorical). To handle the high cardinality (5270 classes) and simplify the task, they introduced a \"possible_class_id\" feature, transforming the multiclassification problem into a binary classification task: predicting whether a product has a specific class ID. The dataset was filtered to only include samples where the possible_class_id was either in the CNN's TOP-5 predictions or derived from the hash trick.\n\n## Multi-Layer Gradient Boosting & Leakage Mitigation\nThe second layer experimented with XGBoost, LightGBM, CatBoost, Random Forest, and Extra Trees, with averaging improving the score. A third layer was then introduced, combining the second-layer features, second-layer predictions (along with statistics over possible class IDs), and prior class frequencies. These priors were computed globally and locally (among the 50k closest products by ID), which proved crucial for mitigating a slight dataset leak. The third layer consisted of three LightGBM models and one XGBoost model, combined via weighted arithmetic mean.\n\n## Inference Strategies & Training Tricks\nTwo test prediction approaches were compared: averaging CNN probabilities first versus averaging CNN predictions after feature extraction. Both yielded similar scores, and their combination provided a slight improvement. Additional experiments included using test set predictions to train the CNN (improving single-model LB from 0.749 to 0.754) and a dynamic training strategy for the CNNs: starting with ImageNet pretrained weights, no frozen layers, and no augmentation, then adding augmentation and doubling the batch size once validation plateaued, repeating this cycle to drive sharp score improvements.",
+  "rank": 5,
+  "competition_flow": "Raw images are processed through an ensemble of CNNs to extract probabilities and hash-derived features, which feed into a multi-layer stacking pipeline of gradient boosting models that incorporate class priors and nearest-neighbor information to produce final binary classification predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Computed MD5 hashes to detect and handle duplicate images",
+    "Filtered dataset to only include samples where possible_class_id matches CNN TOP-5 predictions or hash-derived classes",
+    "Applied dynamic augmentation scheduling during CNN training (starting without augmentation, then adding it and doubling batch size when validation plateaus)"
+  ],
+  "features_engineering": [
+    "Extracted TOP-5 probabilities and 5 relevant classes from CNNs (5 categorical, 5 float features)",
+    "Computed MD5 hash matching to derive 5 TOP most common class IDs and image count per hash (10 features)",
+    "Introduced \"possible_class_id\" feature to transform multiclassification problem into binary classification",
+    "Calculated global and local (50k closest products by ID) class frequency priors",
+    "Computed statistics of second-layer predictions over possible class IDs"
+  ],
+  "models": [
+    "Resnet50",
+    "Resnet101",
+    "Resnet152",
+    "InceptionResnetV2",
+    "DenseNet161",
+    "XGBoost",
+    "LightGBM",
+    "CatBoost",
+    "Random Forest",
+    "Extra Trees"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "KFolds split for training the Resnet-50 model.",
+  "ensembling": "Predictions were combined via simple averaging across CNNs, averaging across multiple second-layer gradient boosting models, applying a weighted arithmetic mean to third-layer models, and finally averaging two distinct test inference strategies for a slight final improvement.",
+  "insights": [
+    "Converting a high-cardinality multiclass problem to a binary classification task using a possible_class_id feature simplifies modeling and improves performance.",
+    "Leveraging MD5 hashes to handle duplicate images provides valuable additional categorical features.",
+    "Incorporating local class priors based on the 50k closest products by ID effectively mitigates dataset leakage.",
+    "A dynamic CNN training strategy that introduces augmentation and increases batch size only after validation plateaus leads to sharper score improvements."
+  ],
+  "critical_findings": [
+    "Duplicate images exist in the dataset, which can be exploited via MD5 hashing to derive additional predictive features.",
+    "The dataset contains a slight leak that is effectively countered by computing class frequency priors among the 50k closest products by ID.",
+    "Using test set predictions to train the CNN improved single-model performance but negatively impacted downstream gradient boosting models, highlighting the importance of careful data leakage management across pipeline layers."
+  ],
+  "what_did_not_work": [
+    "Applying test set predictions to train the CNN improved the single CNN score but decreased the score of the third-layer model when applied to second-layer models, and the author stopped training after 1.5 epochs because it showed worse results when fed into XGBoost."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/chrischoy/fully-differentiable-deep-ndf-tf",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/cdiscount-image-classification-challenge/discussion/45733"
+}

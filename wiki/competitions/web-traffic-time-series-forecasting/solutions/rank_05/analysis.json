@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved 5th place by forecasting page view time series using polynomial autoregression combined with median regression to directly minimize MAE. The pipeline splits traffic into four components: a constant median baseline, a weekly median pattern, a nonlinear polynomial autoregression predicted via k-nearest neighbors on past median windows, and a yearly pattern model. These outputs are dynamically blended using a linear crossover function based on traffic volume and seasonal strength, then exponentiated and rounded for the final submission.",
+  "extensive_summary": "## Core Modeling Strategy\nThe solution centers on forecasting page view time series using **polynomial autoregression** combined with **median regression** to directly minimize **MAE**. Rather than relying on standard least squares, the author leverages the fact that median regression optimizes the MAE objective, which proved crucial for handling the skewed distribution of web traffic data.\n\n## Component Architecture & Mixing\nThe architecture is divided into four complementary components. First, a **constant, median-based prediction** handles low-volume pages where complex patterns are absent. Second, a **weekly pattern** is captured by computing medians for each day of the week over the last 35 days. Third, the core **nonlinear polynomial autoregression** predicts future **logp1** page views by mapping past medians (computed over 2, 4, 8, 16, 32, 64, and 128-day windows) to future polynomial regression coefficients (order 1) across a 62-day horizon using **150 nearest neighbors**. Fourth, pages exhibiting strong **yearly patterns** are handled by comparing last year's and the year-before's traffic using a normalized difference metric, predicting via polynomial coefficients of order 2. These components are dynamically blended using a **linear crossover function** that activates the median model during low traffic and the yearly pattern model when seasonal strength is high, with the remaining weight allocated to the nonlinear polynomial model.\n\n## Training & Post-Processing\nTraining employs a randomized split day per page (480 past, 62 future days), evaluated via **10-fold cross validation** with compiled functions for speed. Final tuning involved two passes of line searching, and the output is post-processed by adding the weekly pattern, exponentiating to reverse the log transform, and rounding to integers.",
+  "rank": 5,
+  "competition_flow": "Raw page view time series data is log-transformed, split into training windows per page, processed through a hybrid model combining constant medians, weekly patterns, and polynomial autoregression via k-nearest neighbors, dynamically mixed using a linear crossover function, exponentiated, and rounded to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Log-transformed page views (logp1)",
+    "Subtracted means from lists",
+    "Exponentiated predictions to invert the log transform",
+    "Rounded to the nearest whole number"
+  ],
+  "features_engineering": [
+    "Past medians of page view histories over lengths 2, 4, 8, 16, 32, 64, 128 days",
+    "Polynomial regression coefficients (order 1 and 2) over 62-day prediction periods",
+    "Yearly pattern strength metric using normalized difference between last year and year before",
+    "Weekly median patterns (7 numbers per page)"
+  ],
+  "models": [
+    "Polynomial median regression",
+    "k-nearest neighbors (150 neighbors)",
+    "constant median prediction"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Mean absolute error (MAE)",
+    "Median regression",
+    "SMAPE"
+  ],
+  "cv_strategy": "10-fold cross validation.",
+  "ensembling": "A 10x ensemble was created by varying the random stop day chosen for each page during training, with predictions dynamically mixed using a linear crossover function, exponentiated, and rounded.",
+  "insights": [
+    "Median regression is more effective than least squares for minimizing MAE on this task.",
+    "Low-volume pages are best served by a simple constant median prediction.",
+    "Dynamic model mixing via a linear crossover function outperforms a neural network for blending component predictions."
+  ],
+  "critical_findings": [
+    "Using a normalized difference metric instead of correlation coefficient to measure yearly pattern strength was faster and slightly better.",
+    "The random stop day used to split past/future data per page is the main source of variation for the ensemble."
+  ],
+  "what_did_not_work": [
+    "Training a neural network to learn the model mixing function was slow to train and did not yield better scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/naterm60/KaggleWebTrafficForecasting",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/web-traffic-time-series-forecasting/discussion/43603"
+}

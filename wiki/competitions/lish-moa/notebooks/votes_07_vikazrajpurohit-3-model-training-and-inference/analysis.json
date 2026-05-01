@@ -1,0 +1,41 @@
+{
+  "summary": "This notebook demonstrates a complete training and inference pipeline for a multi-label classification task on high-dimensional omics data. It implements extensive feature engineering, including quantile transformation, PCA, KMeans clustering, statistical aggregations, and interaction terms, to compress and enrich the input space. The author trains a custom 5-layer MLP and a TabNet model using a two-stage strategy: pretraining on all available targets followed by layer-wise fine-tuning on scored targets only. Cross-validation employs a custom drug-frequency-aware stratified split, and final predictions are averaged across 49 model instances to produce the submission.",
+  "purpose": "training",
+  "competition_flow": "Loads CSV omics and metadata files, applies quantile scaling, PCA, clustering, and statistical feature engineering, trains custom MLP and TabNet models using a two-stage pretrain-and-finetune strategy with drug-aware stratified CV, and averages predictions across 49 model instances for submission.",
+  "data_reading": [
+    "pd.read_csv for train_features.csv, train_targets_scored.csv, train_targets_nonscored.csv, train_drug.csv, test_features.csv, and sample_submission.csv."
+  ],
+  "data_processing": [
+    "QuantileTransformer on gene/cell features, VarianceThreshold to remove low-variance columns, pd.get_dummies on cp_time and cp_dose, filtering out ctl_vehicle samples, and min-max normalization to a [-10, 10] range."
+  ],
+  "features_engineering": [
+    "PCA components (600 for genes, 50 for cells), KMeans cluster labels (22 for genes, 4 for cells, 5 for PCA features) one-hot encoded, statistical aggregations (sum, mean, std, kurtosis, skewness) for genes, cells, and combined, specific cell-pair interaction products, and squared terms for selected genes and all cells."
+  ],
+  "models": [
+    "Custom 5-layer MLP with BatchNorm, Dropout, LeakyReLU, and weight_norm",
+    "TabNetRegressor"
+  ],
+  "frameworks_used": [
+    "torch",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "pytorch_tabnet"
+  ],
+  "loss_functions": [
+    "SmoothBCEwLogits (smoothing=0.001)",
+    "nn.BCEWithLogitsLoss",
+    "mean log_loss across targets"
+  ],
+  "cv_strategy": "MultilabelStratifiedKFold(n_splits=7) with custom stratification separating drugs with <=18 occurrences from those with >18 occurrences; 7 seeds used",
+  "ensembling": "Averages predictions across 7 folds and 7 seeds (49 models total) and employs a two-stage training approach where the model is first pretrained on all targets and then fine-tuned on scored targets only via layer-wise unfreezing.",
+  "insights": [
+    "Pretraining on all available targets before fine-tuning on scored targets improves generalization and final performance.",
+    "Stratifying cross-validation by drug frequency prevents data leakage and effectively handles imbalanced drug distributions.",
+    "Quantile transformation combined with PCA and variance thresholding effectively compresses high-dimensional omics data without losing predictive signal."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/vikazrajpurohit/3-model-training-and-inference",
+  "votes": 639
+}

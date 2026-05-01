@@ -1,0 +1,64 @@
+{
+  "summary": "The author secured 5th place by training a vanilla Transformer encoder on 3D hand, pose, and lip landmarks for fingerspelling recognition. The pipeline leverages Data2vec 2.0 self-supervised pretraining to learn data properties, followed by CTC-based temporal segmentation to enable temporal CutMix augmentation. To meet submission constraints, a large teacher model is distilled into a compact student model using knowledge distillation with separate task heads. The approach relies on carefully denormalized 3D rotation augmentations and a simple 5% holdout validation split to align cross-validation with the public leaderboard.",
+  "extensive_summary": "## Data & Preprocessing\nThe solution processes 3D landmark sequences from the left hand, right hand, pose, and lips. Instead of relying on raw 2D coordinates, the author denormalizes landmarks using an estimated aspect ratio (multiplying y-values by ~1.898) to preserve correct spatial scales before applying rotation augmentations. The dominant hand is selected by discarding the one with more NaN values. Spatial transformations (flip, rotation, shear, scale, shift) are applied per landmark group, while temporal augmentations include time flipping, random resampling, frame masking, frame noise, and feature masking.\n\n## Model & Pretraining\nA vanilla Transformer encoder with a convolutional stem, PreLN, and Rotary Position Embeddings (RoPE) serves as the backbone. LayerDrop is integrated to reduce overfitting. Due to the low inductive bias of standard Transformers on landmark data, the author employs Data2vec 2.0 for self-supervised pretraining. This involves masking 50% of sequences with 8 distinct masking patterns per batch. Two model sizes are pretrained: a Large variant (24L 1024d) and a Small variant (24L 256d), with training termination based on steps rather than epochs.\n\n## Segmentation, Augmentation & Finetuning\nA pre-trained Large model generates pseudo-aligned labels via CTC segmentation. These alignments enable temporal CutMix, which swaps segments between sequences to reduce overfitting (+0.02 gain). The Large model is retrained with CutMix and pseudo-labels in a noisy student fashion. For the final submission, knowledge distillation compresses the Large teacher into the Small student. Distinct heads are used for CTC and KD tasks to avoid performance degradation. The Small model is trained for 830 epochs to finalize the solution.",
+  "rank": 5,
+  "competition_flow": "Raw 3D landmark sequences are denormalized and augmented, pre-trained via Data2vec 2.0, aligned using a CTC model to generate pseudo-labels for temporal CutMix, and finally distilled into a compact Transformer Small model for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Denormalization of 3D landmarks using estimated aspect ratio",
+    "Dominant hand selection by discarding frames with more NaN values",
+    "Per-group spatial augmentations (HorizontalFlip, RandomInterpolatedRotation, RandomShear, RandomScale, RandomShift)",
+    "Temporal augmentations (TimeFlip, RandomResample, Truncate, Pad)",
+    "FrameBlockMask, FrameNoise, FeatureMask",
+    "CTC-based temporal CutMix augmentation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Vanilla Transformer encoder",
+    "Transformer Large (24L 1024d)",
+    "Transformer Small (24L 256d)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "CTC loss"
+  ],
+  "cv_strategy": "Simple 5% random train/test split (train_test_split with test_size=0.05, random_state=42)",
+  "ensembling": "",
+  "insights": [
+    "Using 3D landmarks with correct denormalization and rotation augmentation improves model robustness over 2D coordinates.",
+    "Incorporating auxiliary landmarks (pose, lips) alongside hands mitigates overfitting and improves generalization.",
+    "A simple 5% holdout split aligns better with the public leaderboard than GroupKFold for this competition.",
+    "Using distinct heads for CTC and KD tasks prevents performance degradation compared to sharing a single head."
+  ],
+  "critical_findings": [
+    "Applying rotation after normalizing coordinates is incorrect; coordinates must be denormalized, rotated, then normalized (or kept in original scale).",
+    "Supplemental external datasets degrade performance without CutMix but provide substantial gains when combined with CutMix.",
+    "Conformer and transformer encoder-decoder architectures underperformed compared to the vanilla transformer encoder."
+  ],
+  "what_did_not_work": [
+    "External datasets without CutMix degraded performance.",
+    "Prefix beam search was too slow in tflite.",
+    "RNN-like heads (stacked BiLSTM) provided no performance gain.",
+    "Conformer and transformer encoder-decoder models were not better than vanilla transformer.",
+    "RandAugment and TrivialAugment were outperformed by hand-crafted strong augmentations."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/affjljoo3581/Google-American-Sign-Language-Fingerspelling-Recognition",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lumaku/ctc-segmentation",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Data2vec 2.0",
+      "url": "https://arxiv.org/abs/2212.07525",
+      "arxiv_id": "2212.07525"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/asl-fingerspelling/discussion/434415"
+}

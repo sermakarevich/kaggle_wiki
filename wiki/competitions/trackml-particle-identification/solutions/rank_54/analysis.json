@@ -1,0 +1,67 @@
+{
+  "summary": "The author achieved a bronze medal by pivoting from deep learning to an unsupervised clustering pipeline after finding neural approaches too difficult to train. The final solution relies on DBSCAN clustering combined with helix unrolling, z-shifting, and track extension. Key technical choices include engineering specific geometric features (like `cos(a), sin(a), z/rt, z/r, x/r, y/r`), optimizing their weights via Bayesian optimization, and parallelizing the heavy DBSCAN computations across 11 z-shifts and multiple directions. The author emphasizes that focusing on feature engineering and clustering parameters yielded better results than attempting complex neural architectures.",
+  "extensive_summary": "## Approach Shift\nInitially, the author spent two months attempting deep learning solutions, including MLPs for triplet finding, PointNet for clustering, and word2vec-style embeddings for tracks. However, these approaches proved difficult to train and time-consuming, prompting a pivot in the final month to an unsupervised clustering-based pipeline.\n\n## Feature Engineering\nThe core of the solution relies on a set of geometric features derived from hit coordinates: `cos(a), sin(a), z/rt, z/r, x/r, y/r`. The angle `a` is computed as `arctan2(y, x) - arccos(mm * ii * rt)`, where `r` is the radial distance in 3D and `rt` is the radial distance in the xy-plane. These features were adapted from existing kernels. The author notes that adding `x/r` and `y/r` to the initial feature set significantly boosted the baseline score from 0.35 to 0.54 without any post-processing.\n\n## Clustering and Post-Processing\nThe final pipeline uses DBSCAN clustering with a simple merging strategy: hits are assigned to the longest track provided it has no more than 25 hits. To improve track continuity, the author applies 11 uniformly distributed z-shifts (searching +/- 5mm in 1mm steps plus the origin) and a modified helix unrolling technique. Track extension is applied for 6 rounds, as further rounds yielded diminishing returns while adding 1-2 minutes per event.\n\n## Optimization and Compute\nHyperparameters, including feature weights and DBSCAN's epsilon and iteration count, were tuned via Bayesian optimization. The final weights heavily prioritize `cos(aa)` and `sin(aa)` (1.7), followed by `z/rt` (0.8) and `z/r` (0.2), with `x/r` and `y/r` receiving minimal weight (0.015). The pipeline is computationally intensive, running 6600 iterations of DBSCAN per event. To manage this, the author utilizes a preemptible 96-core GCP VM and Python's `multiprocessing.Pool` to parallelize iterations within each event.",
+  "rank": 54,
+  "competition_flow": "Raw hit coordinates are transformed into geometric features, clustered using DBSCAN with optimized weights, then refined through 11 z-shifts, helix unrolling, and 6 rounds of track extension before parallelized computation across a 96-core VM.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "cos(a), sin(a), z/rt, z/r, x/r, y/r where a = arctan2(y, x) - arccos(mm * ii * rt), r = sqrt(x^2 + y^2 + z^2), rt = sqrt(x^2 + y^2)"
+  ],
+  "models": [
+    "DBSCAN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Shifting from deep learning to unsupervised clustering saved time and yielded better results.",
+    "Adding x/r and y/r to the feature set significantly improved the baseline score.",
+    "Focusing on feature engineering and clustering parameters was more effective than attempting complex neural architectures.",
+    "Parallelizing iterations within each event using multiprocessing helped manage computational overhead."
+  ],
+  "critical_findings": [
+    "Each further track extension round gave diminishing increases in score while adding 1-2 minutes.",
+    "Using 11 z-shifts increases running time by a factor of 11 but is necessary for coverage."
+  ],
+  "what_did_not_work": [
+    "MLP for triplet finding",
+    "PointNet for clustering",
+    "Word2vec-style embeddings for tracks"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jliamfinnie/kaggle-trackml",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/bkahn-github/TrackML",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kernel: mod-dbscan-x-100-parallel",
+      "url": "https://www.kaggle.com/sionek/mod-dbscan-x-100-parallel"
+    },
+    {
+      "description": "Kernel: 0-53x-clustering-using-hough-features-basic",
+      "url": "https://www.kaggle.com/khahuras/0-53x-clustering-using-hough-features-basic"
+    },
+    {
+      "description": "Discussion: Criteria for Good Features",
+      "url": "https://www.kaggle.com/c/trackml-particle-identification/discussion/61590"
+    },
+    {
+      "description": "Discussion: Heng's track extension post",
+      "url": "https://www.kaggle.com/c/trackml-particle-identification/discussion/58194"
+    },
+    {
+      "description": "Discussion: cpmp's parallelization post",
+      "url": "https://www.kaggle.com/c/trackml-particle-identification/discussion/62883"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/trackml-particle-identification/discussion/63259"
+}

@@ -1,0 +1,58 @@
+{
+  "summary": "The author secured 1st place by training an ensemble of SegFormer models using the MMSegmentation framework. Key to their success was addressing lung prediction instability through careful hand-labeling of alveoli from scratch and leveraging external datasets with pseudo-labeling. They optimized training under GPU constraints by using group normalization with a batch size of 1, switching to a 2-class segmentation task, and applying extensive stain augmentations. The final submission combined multiple SegFormer variants at different resolutions with TTA and organ-specific thresholds.",
+  "extensive_summary": "### Overview & Data Strategy\nThe solution leverages an ensemble of SegFormer models via the MMSegmentation framework. The author addresses data limitations by incorporating external datasets for spleen and lung, alongside pseudo-labeled HPA images for prostate and large intestine. A major focus was stabilizing lung predictions, which were previously unreliable. Instead of relying on low-threshold predictions, the author hand-labeled lung alveoli from scratch, experimenting with multiple annotation sets to find the optimal threshold. This external lung dataset, combined with pseudo-labeling, significantly improved the lung score and overall performance.\n\n### Model Architecture & Training Configuration\nThe core architecture consists of an ensemble of SegFormer variants (mit-b3, mit-b4, mit-b5) trained at various input resolutions (928x928 to 1024x1024). Due to limited GPU resources in Google Colab, the author trained with a batch size of 1 and replaced standard batch normalization with group normalization (num_groups=32) in the decoder, which proved superior to batch normalization in both cross-validation and leaderboard scores. The task was simplified from a 6-class to a 2-class segmentation problem, which consistently yielded better results, particularly for the lung class where multi-class setups caused area shrinkage.\n\n### Augmentations, Inference & Post-Processing\nTraining augmentations heavily emphasized stain variation using torchstain, alongside geometric transforms (crop, flip, random rotation, gamma, brightness) and multi-scale random cropping/resizing. Inference utilized whole-image processing with ignored pixels, combined with TTA across horizontal flips and multiple scales (~0.8x, 1.0x, 1.2x). The final submission applied distinct probability thresholds per organ (e.g., lung at 0.6, large intestine at 0.2) to optimize the metric. The author also notes the licensing shift of SegFormer/MiT from Apache 2.0 to non-commercial during the competition, which was clarified by the hosts.",
+  "rank": 1,
+  "competition_flow": "Raw HPA and external images were loaded and augmented with stain/geometric transforms, then fed into an ensemble of SegFormer models trained with group normalization and a 2-class loss, followed by multi-scale TTA and organ-specific thresholding to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "External dataset and pseudo labeling",
+    "Hand-labeling of lung from scratch",
+    "Stain augmentation via torchstain",
+    "Downscale for prostate",
+    "Crop, Flip, RandomRotate90, HueSaturationValue, RandomGamma, RandomBrightness",
+    "Multi-scale resize (480~1600)",
+    "RandomCrop to model input size",
+    "TTA with horizontal flip and scales (~0.8x, 1.0x, 1.2x)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SegFormer mit-b3",
+    "SegFormer mit-b4",
+    "SegFormer mit-b5"
+  ],
+  "frameworks_used": [
+    "MMSegmentation",
+    "Weight & Biases",
+    "torchstain"
+  ],
+  "loss_functions": [
+    "Cross-Entropy",
+    "LovaszLoss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission combines an ensemble of multiple SegFormer variants trained at different resolutions, applying multi-scale TTA and distinct probability thresholds per organ to optimize the final metric.",
+  "insights": [
+    "Switching from 6-class to 2-class segmentation consistently improved results, particularly for the lung class where multi-class setups caused area shrinkage.",
+    "Group normalization with batch size 1 outperformed batch normalization under limited GPU constraints.",
+    "Stain variation is critical for HPA datasets, necessitating dedicated stain augmentation tools like torchstain.",
+    "Hand-labeling external lung data with carefully probed thresholds significantly stabilized predictions compared to relying on low-threshold model outputs."
+  ],
+  "critical_findings": [
+    "Multi-class (6-class) segmentation caused the lung prediction area to shrink, making 2-class segmentation strictly superior for this organ.",
+    "Relying on low-threshold predictions for lung led to unstable results, whereas targeted hand-labeling and pseudo-labeling of external lung data provided a more reliable signal."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/open-mmlab/mmsegmentation",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/open-mmlab/mmcv",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-organ-segmentation/discussion/356201"
+}

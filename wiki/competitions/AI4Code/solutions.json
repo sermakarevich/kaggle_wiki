@@ -1,0 +1,106 @@
+{
+  "overall_summary": "This competition focused on sorting and structuring code and markdown cells within Jupyter notebooks, requiring models to capture long-range dependencies and cross-cell relationships. Winning approaches predominantly leveraged transformer-based architectures (notably DeBERTa and CodeBERT variants) with extended sequence lengths, custom loss functions aligned with the ranking metric, and strategic data handling like oversampling large notebooks or using auxiliary training heads. Success hinged on balancing architectural complexity with practical optimizations such as TPU-compatible pipelines, ground-truth-informed post-processing, and targeted ensembling.",
+  "competition_flows": [
+    "Pipeline loads code data, randomly samples up to 20 cells for global context, processes through baseline model, outputs predictions.",
+    "Encodes cells via CodeBERT/MPNet, processes through 1D convolutions and parallel TransformerDecoderLayers, optimizes with custom BCE loss, post-processes via probability minimization, averages across 4-fold ensemble.",
+    "Formats cells with [SEP]/[CLS], feeds into DeBERTa-v3-large with LSTM head, fine-tunes with MAE loss, post-processes by sorting based on ground truth.",
+    "Combines pre-tokenized markdown/code context with hand-crafted features, feeds into CodeBERT Base trained with L1 loss on TPUs, generates submission.",
+    "Tokenizes cells with explicit separators, passes through cell/notebook transformers with double-head loss, ensembles four backbones, applies code-order correction post-processing."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Random sampling of up to 20 code cells for global context",
+    "Direct use of unprocessed code/markdown cells",
+    "Variable-length notebook handling with batch size 1 and gradient clipping",
+    "Oversampling larger notebooks during training",
+    "Attempting external licensed notebook datasets",
+    "Formatting inputs with [SEP] and [CLS] tokens",
+    "Text shortening preprocessing for longer sequence handling",
+    "External pre-tokenization of markdown and code cells",
+    "Truncating/padding inputs to fixed lengths (e.g., 64 tokens for markdown, 23 per code cell)",
+    "Formatting inputs with explicit code/markdown separators",
+    "Using aggregation attention to normalize weights via softmax",
+    "Post-inference code order correction via cell swapping",
+    "No explicit train-time augmentations or TTA"
+  ],
+  "features_engineering": [
+    "Ratio of markdown cells to total cells",
+    "Cell type encoding (code=1, markdown=0)",
+    "Percentile rank among code cells",
+    "Fully connected layer expansion to match token embedding dimension",
+    "Concatenation of features with token embeddings"
+  ],
+  "models": [
+    "CodeBERT/CodeBERT Base",
+    "paraphrase-multilingual-mpnet-base-v2",
+    "TransformerDecoderLayer",
+    "1D convolution with zero padding",
+    "L2 encoder-only models",
+    "T5",
+    "DeBERTa-v3-large",
+    "LSTM",
+    "XLM-RoBERTa-large",
+    "mDeBERTa-v3-base",
+    "Nested Transformers",
+    "DeBERTa-large",
+    "DeBERTa-base",
+    "DistilBERT"
+  ],
+  "frameworks_used": [
+    "TensorFlow",
+    "PyTorch XLA"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "Custom weighted loss (avg_loss + 0.02 * max_loss + b * sum_loss)",
+    "MAE/L1 loss",
+    "Cross-entropy loss"
+  ],
+  "cv_strategies": [
+    "4-fold cross-validation"
+  ],
+  "ensembling": [
+    "Weighted averaging across folds and model variants (CodeBERT vs CodeBERT+MPNet) combined with L2 encoders",
+    "Ensemble of four transformer backbones (CodeBERT, DeBERTa-large, DeBERTa-base, DistilBERT) using pointwise head inference",
+    "No ensembling (relies on ground-truth-based sorting post-processing)"
+  ],
+  "insights": [
+    "Using a limited, randomly sampled global context (up to 20 code cells) can effectively capture cross-cell dependencies without overcomplicating the baseline architecture.",
+    "Oversampling larger notebooks significantly improves the final score due to their disproportionate impact on the competition metric.",
+    "Aligning the training objective with the evaluation metric via a proxy loss (minimizing wrong placement probability sums) yields better results than direct classification.",
+    "The competition metric heavily favors predictions with longer text, making extended sequence lengths critical.",
+    "Predicting both code and markdown simultaneously and sorting by ground truth yields more reasonable results than predicting markdown alone.",
+    "Translating PyTorch baselines to TensorFlow significantly improves TPU compatibility and training speed on Kaggle.",
+    "The auxiliary pairwise head significantly boosts validation scores despite being excluded from inference, suggesting it acts as a strong regularizer or provides useful gradient signals."
+  ],
+  "critical_findings": [
+    "Large notebooks contribute more to the final score because wrong predictions cause more position inversions, yet their error is averaged over many predictions, necessitating targeted oversampling.",
+    "The post-processing step that minimizes the sum of wrong placement probabilities across bins outperforms standard softmax argmax on the \"at bin\" output.",
+    "Using multilingual or alternative transformer variants like XLM-RoBERTa-large or mDeBERTa-v3-base significantly degraded performance compared to DeBERTa-v3-large.",
+    "Machine translation via mBART did not improve results, likely because the competition data is predominantly in English.",
+    "The pairwise head boosts validation scores by ~0.03 despite being excluded from inference, suggesting it acts as a strong regularizer or provides useful gradient signals.",
+    "Code order correction via swapping yields only marginal gains because the model already learns the code sequence well from the cell features alone."
+  ],
+  "what_did_not_work": [
+    "T5-based models underperformed compared to the transformer decoder approach.",
+    "GRU/LSTM architectures replaced transformers yielded worse results.",
+    "Different preprocessing strategies for code/markdown cells and various per-cell output combination methods (average, avg+max, special token) showed negligible impact.",
+    "Machine translation with facebook/mbart-large-50-many-to-one-mmt",
+    "Concatenating code rank information directly to dense layers",
+    "Extracting embeddings first and then training a separate transformer model",
+    "Using XLM-RoBERTa-large or mDeBERTa-v3-base instead of DeBERTa-v3-large",
+    "Attempting to speed up PyTorch public notebooks using PyTorch XLA resulted in ~9 hours per epoch, which was too slow for the competition timeline.",
+    "Using pairwise head predictions greedily with code order constraints.",
+    "Using pairwise head as a distance matrix solved via LKH for the Sequential Ordering Problem.",
+    "Training two cell transformer backbones end-to-end together and relying on aggregation attention to merge them."
+  ],
+  "notable_individual_insights": [
+    "rank null (Open sourcing my solution): Using a limited, randomly sampled global context (up to 20 code cells) can effectively capture cross-cell dependencies without overcomplicating the baseline architecture.",
+    "rank 2 (2nd place solution): Oversampling larger notebooks significantly improves the final score due to their disproportionate impact on the competition metric.",
+    "rank 2 (2nd place solution): Aligning the training objective with the evaluation metric via a proxy loss (minimizing wrong placement probability sums) yields better results than direct classification.",
+    "rank 1 (1st Place Solution): The competition metric heavily favors predictions with longer text, making extended sequence lengths critical.",
+    "rank 1 (1st Place Solution): Predicting both code and markdown simultaneously and sorting by ground truth yields more reasonable results than predicting markdown alone.",
+    "rank null (Open Sourcing Lightning Fast 0.8137 Model: Train Your CodeBert in 4 Hours): Translating PyTorch baselines to TensorFlow significantly improves TPU compatibility and training speed on Kaggle.",
+    "rank 11 (11th Place Solution: Nested Transformers): The auxiliary pairwise head significantly boosts validation scores despite being excluded from inference, suggesting it acts as a strong regularizer or provides useful gradient signals."
+  ]
+}

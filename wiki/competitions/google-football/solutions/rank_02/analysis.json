@@ -1,0 +1,63 @@
+{
+  "summary": "The team developed a reinforcement learning agent for the Google Football competition using distributed IMPALA within their custom RLEase framework. To overcome sparse rewards and limited compute, they combined curriculum learning (training against easy then hard bots) with self-play to develop both offensive and defensive skills. Key technical choices included multi-head vector inputs with relative features, dynamic action masking to reduce exploration, and extensive reward shaping experiments. Ultimately, abandoning action masks and relying on raw scoring and checkpoint rewards yielded the highest score.",
+  "extensive_summary": "## Algorithm & Framework\nThe solution leverages distributed IMPALA implemented in **RLEase**, a distributed reinforcement learning library from Netease Fuxi Lab. Due to limited compute, the team avoided training from scratch via self-play. Instead, they used a curriculum approach: first training against an easy bot (`difficulty_level = 0.05`) and then a hard bot (`difficulty_level = 1.0`) until convergence to learn basic offensive skills like dribbling and shooting. Self-play was then introduced to develop defensive capabilities and refine passing.\n\n## Feature Engineering & Network Architecture\nThe initial `simple115` wrapper proved to lack generalization. The team extended it to a **multi-head vector input** by incorporating relative information and grouping related features. They also applied **surgery** to inject extra features, mirroring techniques used in OpenAI Five. The policy network consists of several fully-connected layers processing these vector inputs.\n\n## Action Space & Masking\nTo reduce exploration, the team implemented dynamic action masking based on the `ball_owned_team` state (0, 1, or -1). For example, when the opponent has the ball, passing and shooting actions are masked as illegal. While this accelerated early learning, it prevented the agent from discovering advanced tactics like continuous passing without stopping the ball. In the final week, they trained a model **without legal action masks**, which achieved the highest score (1597.5) by learning more sophisticated ball-handling behaviors.\n\n## Reward Design\nPVE training relied on **scoring rewards** and **checkpoint rewards** (provided by the gfootball environment) to encourage forward progression. However, checkpoint rewards caused the agent to over-dribble. During self-play, checkpoint rewards were dropped to encourage complex behaviors. The team extensively experimented with shaping rewards (e.g., ball possession, passing success/failure) to induce different playstyles, but found them difficult to tune and misaligned with the ultimate goal of scoring.\n\n## Resource Constraints & Additional Experiments\nCompute was a major constraint, scaling from 80 CPU cores pre-competition to 1000-2500 cores during Kaggle. GPUs were unnecessary due to vector inputs. The team also tested ELO-based opponent selection (found similar to random newest opponent selection), curriculum learning for freekicks, imitation learning from the **Wekick** agent, Action Semantics Networks (ASN), behavior-tree macro actions leveraging the internal `eliza_controller` bot, and Graph Neural Networks (GCN/GAT) for feature extraction, though many remained in training due to compute limits.",
+  "rank": 2,
+  "competition_flow": "The pipeline involves processing multi-head vector observations from the gfootball environment, training distributed IMPALA agents via curriculum learning against bots and self-play with scoring/checkpoint rewards, and submitting the best-performing unmasked model.",
+  "data_reading": [
+    "Multi-head vector observations from the gfootball environment"
+  ],
+  "data_processing": [
+    "Extended simple115 wrapper to multi-head vector input with relative features and grouped related features",
+    "Applied feature surgery to inject additional inputs",
+    "Dynamic action masking based on ball_owned_team state"
+  ],
+  "features_engineering": [
+    "Multi-head vector inputs with relative information",
+    "Feature surgery additions"
+  ],
+  "models": [
+    "fully-connected layers",
+    "Action Semantics Network (ASN)",
+    "Graph Neural Networks (GCN)",
+    "Graph Neural Networks (GAT)"
+  ],
+  "frameworks_used": [
+    "RLEase"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Environment-based evaluation via episodes and self-play; no traditional cross-validation",
+  "ensembling": "",
+  "insights": [
+    "Curriculum learning against easy then hard bots is necessary to overcome sparse rewards and limited compute.",
+    "Dynamic action masking accelerates early learning but can prevent agents from discovering advanced tactics like continuous passing.",
+    "Reward shaping is difficult to tune and often misaligned with the ultimate scoring objective.",
+    "GPUs are unnecessary when using vector-based observations in this environment."
+  ],
+  "critical_findings": [
+    "Abandoning legal action masks in the final week yielded a higher score (1597.5) than masked models (1597.0) by enabling sophisticated ball-passing skills.",
+    "ELO-based opponent selection during self-play performed similarly to simply selecting the newest opponent 70% of the time.",
+    "The game version update from 2.6 to 2.8 changed kickoff guards to fronts, breaking a previously effective kicking-off strategy."
+  ],
+  "what_did_not_work": [
+    "The simple115 wrapper lacked generalization capabilities.",
+    "Checkpoint rewards caused the agent to over-dribble and develop easily exploitable policies.",
+    "Reward shaping (possession/passing) failed to train strong models due to tuning difficulty and misalignment with scoring.",
+    "ELO-based opponent selection offered no advantage over random selection.",
+    "ASN, behavior-tree macro actions, and GNNs remained untrained/unsuccessful due to compute limits."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Action Semantics Network (ASN)",
+      "url": "https://openreview.net/forum?id=ryg48p4tPH",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "liveinparis discussion",
+      "url": "https://www.kaggle.com/c/google-football/discussion/201376"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-football/discussion/202977"
+}

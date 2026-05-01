@@ -1,0 +1,38 @@
+{
+  "summary": "This notebook implements a local cross-validation pipeline to evaluate a candidate rerank model for the Otto recommender system competition. It constructs three GPU-accelerated co-visitation matrices (type-weighted, buy2buy, and time-weighted) using RAPIDS cuDF to capture item interaction patterns. These matrices, combined with user session history and global test popularity, feed into deterministic handcrafted reranking rules to generate top-20 predictions for clicks, carts, and orders. The pipeline concludes by computing a weighted recall metric against held-out test labels to track leaderboard progress locally. Readers should learn how to efficiently compute large-scale co-visitation matrices on GPU, design rule-based reranking logic for recommendation tasks, and establish a reliable local validation scheme that mirrors the competition metric.",
+  "purpose": "utility",
+  "competition_flow": "Loads parquet session data, computes three GPU-accelerated co-visitation matrices, applies handcrafted reranking rules to generate top-20 predictions per session, and calculates a weighted recall validation score against held-out test labels.",
+  "data_reading": [
+    "Reads parquet files from `../input/otto-validation/` using `pd.read_parquet` and `cudf.DataFrame`.",
+    "Converts timestamps to int32 and maps item types to integers (0, 1, 2).",
+    "Caches data in CPU RAM for repeated GPU processing."
+  ],
+  "data_processing": [
+    "Sorts sessions by timestamp descending and retains the last 30 interactions per session.",
+    "Creates self-joins to form item pairs within a time window (1 day or 14 days).",
+    "Applies type/time weighting, aggregates weights by item pairs, and filters to top N items per source item."
+  ],
+  "features_engineering": [
+    "Constructs three co-visitation matrices (type-weighted cart/order, buy2buy, time-weighted click).",
+    "Applies logarithmic decay weights to session history.",
+    "Incorporates global test popularity and uses deterministic reranking rules prioritizing recency, frequency, type, and co-visitation strength."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "cudf"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Time-based holdout validation using the first 3 weeks of original training data as 'new train' and the last 1 week as 'new test', with predictions evaluated against held-out test labels.",
+  "ensembling": "",
+  "insights": [
+    "GPU-accelerated co-visitation matrix computation via RAPIDS cuDF drastically reduces processing time compared to CPU pandas.",
+    "Deterministic reranking rules combining session history, co-visitation strength, and global popularity can effectively approximate model-based recommendations.",
+    "Local validation using a time-based holdout closely tracks leaderboard performance when the competition metric is weighted recall."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cdeotte/compute-validation-score-cv-565",
+  "votes": 566
+}

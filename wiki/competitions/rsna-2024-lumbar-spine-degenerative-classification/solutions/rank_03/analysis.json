@@ -1,0 +1,71 @@
+{
+  "summary": "The authors developed a two-stage pipeline for lumbar spine degenerative classification that first localizes anatomical landmarks before predicting disease severity. Stage 1 uses CenterNet-based keypoint detectors to locate disc levels and the spinal canal, enabling precise cropping of sagittal and axial MRI slices. Stage 2 employs separate Center and Side classifiers that process grouped slices via 2D encoders and attention mechanisms. Key insights include treating slice groups as independent samples to multiply training data, splitting and flipping left/right anatomy to double the dataset, and applying temperature scaling post-ensemble.",
+  "extensive_summary": "## Stage 1: Anatomical Localization & Cropping\nThe pipeline begins by extracting spatial context from raw MRI slices. Two CenterNet-based detectors are trained: one on sagittal images to locate disc levels (EfficientNetB6 backbone + FPN), and another on axial images to find the spinal canal (EfficientNetB4 backbone + FPN). Image coordinates are converted to real-world space, vertebral positions (L1-S1) are estimated from disc midpoints, and intersection points assign disc levels to axial slices. This enables precise cropping of sagittal images at each disc level and axial images centered on the spinal canal. Multiple cropping sizes and settings were tested, but yielded negligible accuracy differences.\n\n## Stage 2: Severity Classification\nThe task is split into a Center Classifier for Spinal Canal Stenosis and a Side Classifier for Neural Foraminal Narrowing and Subarticular Stenosis. Both use a 2D-Encoder + Attention architecture. For the Center Classifier, 15 sagittal T1/T2 slices and 10 axial T2 slices are fed into encoders, with features aggregated via attention. The Side Classifier processes left/right split data, applying horizontal flips to right-side images to standardize orientation. Crucially, the authors treat each slice group as an independent training sample, ignoring disc level and anatomical side boundaries. This decoupling allowed them to pool data across levels, effectively multiplying the training set by 5x for the center classifier and 10x for the side classifier.\n\n## Training & Ensemble Strategy\nTraining leverages a diverse set of 2D backbones (ResNet18, MNasNet-S, EfficientNet variants, ConvNeXt, MaxViT) with standard augmentations (RandomBrightnessContrast, Blur, Distortion, ShiftScaleRotate, CoarseDropout, Mixup). They use weighted Cross-Entropy loss, prioritizing the severe class, and incorporate auxiliary losses. Pseudo-labeling was explored for diversity but showed minimal accuracy impact. The final ensemble averages 30 models, followed by temperature scaling (0.91) on the center classifier's logits to sharpen probabilities.",
+  "rank": 3,
+  "competition_flow": "Raw MRI slices are processed through CenterNet-based keypoint detectors to locate disc levels and spinal canals, enabling precise anatomical cropping; cropped slice groups are then fed into separate Center and Side classifiers with 2D encoders and attention, ensembled, and calibrated via temperature scaling for final severity predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Cropping sagittal images at each disc level and axial images centered on the spinal canal using multiple sizes/settings",
+    "Converting image coordinates to real-world space and estimating vertebral positions to assign disc levels",
+    "Splitting sagittal/axial images into left/right sides and horizontally flipping right-side data to standardize orientation",
+    "Applying augmentations: RandomBrightnessContrast, Blur, Distortion, ShiftScaleRotate, CoarseDropout, Mixup (optional)",
+    "TTA via axial image flipping",
+    "Pseudo-labeling for model diversity"
+  ],
+  "features_engineering": [],
+  "models": [
+    "CenterNet (EfficientNetB6 backbone + FPN)",
+    "CenterNet (EfficientNetB4 backbone + FPN)",
+    "Center Classifier (ResNet18, MNasNet-S, EfficientNet-B4, EfficientNetV2-RW, EfficientNetV2-S, ConvNeXt-N, ConvNeXt-T, MaxViT-N)",
+    "Side Classifier (same encoders as Center Classifier)",
+    "2D-Encoder + Attention architecture"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Weighted Cross-Entropy ([1.0, 2.0, 4.0])",
+    "Auxiliary losses (severity of other conditions, slice-level predictions)",
+    "Increased loss weight for Severe class"
+  ],
+  "cv_strategy": "StratifiedKFold with `y` = number of moderate or higher severity cases per study, `groups` = `study_id`",
+  "ensembling": "Averaged 30 models (15 Center, 15 Side) with diverse inputs, architectures, augmentations, and pseudo-labels, followed by temperature scaling (0.91) on Spinal Canal Stenosis logits to sharpen probabilities.",
+  "insights": [
+    "Treating slice groups as independent samples regardless of disc level or side effectively multiplied the training data per condition by 5x to 10x.",
+    "Splitting anatomy into left/right sides and flipping right-side images allowed uniform handling and doubled the training dataset.",
+    "Pseudo-labels were primarily used to ensure model diversity rather than significantly boost accuracy."
+  ],
+  "critical_findings": [
+    "Manual correction of label noise was necessary despite using pseudo-labels.",
+    "Cropping settings and sizes had almost no impact on accuracy, suggesting the model is robust to spatial variations.",
+    "Focal loss and long training epochs negatively impacted performance."
+  ],
+  "what_did_not_work": [
+    "One-stage solution",
+    "Multi-level Multi-disease models",
+    "Multi-level Single-disease models",
+    "Models specialized for each disc level",
+    "Models specialized for each side of the body",
+    "3D-CNN",
+    "2.5D-CNN + Attention",
+    "2D-CNN + LSTM",
+    "Focal Loss",
+    "Long epochs"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Moyasii/Kaggle-2024-RSNA-Pub",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Coordinate Pretraining Dataset",
+      "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/524500"
+    },
+    {
+      "description": "Team Validation Strategy reference",
+      "url": "https://www.kaggle.com/code/artemtprv/lumbar-rsna-2024-eda-3d-visualization"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/539453"
+}

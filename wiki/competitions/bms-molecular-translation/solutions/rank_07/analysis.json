@@ -1,0 +1,51 @@
+{
+  "summary": "The team achieved 7th place by combining a transformer-to-transformer architecture with logit-level ensembling and RDKit-based post-processing. They shifted from CNN-LSTM/GRU baselines to ViT and Swin Transformer encoders paired with vanilla transformer decoders, using increasing resolution training and targeted augmentations to handle noisy images and long molecular chains. A key insight was analyzing validation INCHI strings to identify invalid predictions, which they corrected by fine-tuning a secondary model on long sequences and applying RDKit normalization. The final pipeline leveraged time-step logit ensembling and hard-voting across 11 submissions to resolve remaining invalid outputs.",
+  "extensive_summary": "## Model Architecture & Training Strategy\nThe team's solution evolved from standard CNN encoder with LSTM/GRU decoders to a transformer-to-transformer approach, heavily inspired by a baseline shared by @hengck23. Their final ensemble combined ViT 384 Base and Swin Transformer 384 encoders with vanilla transformer decoders. Training followed an increasing resolution strategy, starting at 224x224, fine-tuning at 384x384, and attempting 448x448. To combat overfitting on normal molecules and handle noisy images, they incorporated label smoothing and Cutout augmentations, alongside increased Random Scale augmentation. They also utilized lookahead optimizers and manual learning rate scheduling.\n\n## Logit-Level Ensembling & Post-Processing\nA major technical contribution was implementing logit-level ensembling at every time step. By ensuring all models shared compatible output shapes `(bs, vocab_size)`, they averaged predictions across ViT, Swin, and TNT models before argmax decoding. This was followed by RDKit-based INCHI normalization to fix chemically invalid predictions. They discovered that invalid INCHI strings strongly correlated with unusually long sequence lengths, prompting them to fine-tune a TNT model specifically on images producing INCHI strings longer than 150 characters. Finally, they applied hard-voting across 11 submissions to resolve the ~11k remaining invalid INCHI predictions that RDKit normalization could not fix.",
+  "rank": 7,
+  "competition_flow": "Raw images are passed through ViT/Swin encoders and transformer decoders to generate token sequences, which are then logit-ensembled across multiple models, post-processed with RDKit normalization to fix invalid INCHI strings, and finally resolved via hard-voting across 11 submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "increasing resolution training (224 -> 384 -> 448)",
+    "label smoothing",
+    "Cutout augmentation",
+    "increased Random Scale augmentation",
+    "RDKit INCHI normalization and validation",
+    "hard-voting across submissions for invalid INCHI resolution"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ViT 384 Base",
+    "Swin Transformer 384",
+    "Vanilla transformer",
+    "Transformer-in-Transformer (TNT)",
+    "EfficientNetB3 + GRU",
+    "EfficientNetB4 + LSTM",
+    "EfficientNetB7 + GRU"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "rdkit"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The team performed logit-level ensembling at every time step across multiple ViT, Swin, and TNT models, followed by RDKit-based INCHI normalization to replace invalid predictions, and concluded with hard-voting across 11 submissions to resolve remaining invalid outputs.",
+  "insights": [
+    "Increasing resolution training significantly boosted model performance across stages.",
+    "Label smoothing and Cutout effectively mitigated overfitting to normal molecules and handled noisy images.",
+    "Analyzing validation INCHI strings revealed that invalid predictions strongly correlated with unusually long sequence lengths.",
+    "Logit-level ensembling at each time step is viable when models share the same output shape constraints."
+  ],
+  "critical_findings": [
+    "Models consistently failed on very long chained molecules and noisy images, indicating a specific overfitting pattern to 'normal' structures.",
+    "Fine-tuning a TNT model exclusively on images producing INCHI strings longer than 150 characters dramatically improved validation scores.",
+    "Hard-voting across multiple submissions effectively resolved the ~11k remaining invalid INCHI predictions that RDKit normalization could not fix."
+  ],
+  "what_did_not_work": [
+    "Training with 448x448 image size did not perform as well and was excluded from the final ensemble.",
+    "Beam search for the transformer model was attempted but not implemented due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243779"
+}

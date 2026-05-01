@@ -1,0 +1,66 @@
+{
+  "summary": "The author combined a previous 1st place solution with their own ideas to formulate GNSS observations (pseudorange, pseudorange-rate/doppler, ADR) and trajectory smoothing as a single optimization problem. This approach automatically accounts for satellite constellation accuracy and enables robust positioning even when satellite counts drop. They implemented a custom solver using TensorFlow (not for neural networks) to handle equality constraints via the augmented Lagrangian method, optimizing position, velocity, acceleration, and jerk in ECEF coordinates. Device-specific time discrepancies and multi-base station ensembling were key to final accuracy.",
+  "extensive_summary": "## Core Optimization Framework\nThe solution treats GNSS trajectory estimation as a unified optimization problem rather than a machine learning task. The author discretized state equations in the ECEF coordinate system, assuming piecewise constant jerk, which allows the smartphone's position and velocity to be accurately calculated via third-order Hermite interpolation. The trajectory is computed by minimizing the residual between calculated satellite-to-smartphone distances (and their derivatives) and the actual GNSS observations.\n\n## Smoothing and Global Optimization\nInitial smoothing is performed via quadratic programming, minimizing the sum of squares of position residuals and jerks. This step only uses pseudorange data to generate initial values for the subsequent global optimization. The global optimization is implemented as a computation graph in TensorFlow (explicitly noted as not being used for neural networks). Unknown variables include position, velocity, acceleration, jerk, and inter-signal range biases per SignalType. Equality constraints from the state equations are handled using the augmented Lagrangian method, alternating between Adam optimization of the augmented Lagrangian and dual variable updates.\n\n## Data Corrections and Workarounds\nExtensive geodetic corrections were applied: ionospheric and tropospheric delays were corrected for both base stations and the smartphone, satellite positions were interpolated from precise ephemeris, and base station locations were averaged over the test period. A critical device-specific workaround addressed a ~0.5-second time discrepancy in XiaomiMi8 pseudorange-rate data by adding a learnable time delta parameter and an acceleration \u00d7 time delta correction to the velocity term. Double precision floating point was enforced throughout to eliminate rounding errors, necessitating CPU-based computation.\n\n## Ensembling\nMultiple base station solutions were processed by correcting ionospheric and tropospheric delay differences at each station's location. Rather than interpolating based on baseline length, the author found that simply averaging the solutions was more accurate due to inherent pseudorange noise. The median of these averaged solutions was used as the final submission.",
+  "rank": 5,
+  "competition_flow": "Raw GNSS logs and external geodetic/atmospheric data are preprocessed and corrected for delays, then fed into a state-space trajectory model that is smoothed via quadratic programming and globally optimized using an augmented Lagrangian solver in TensorFlow, followed by device-specific velocity corrections and multi-base station ensembling to produce the final submission.",
+  "data_reading": [
+    "Parsed raw GNSS log (supplemental/gnss_log.txt) into a DataFrame, adding columns for null lines in device_gnss.csv",
+    "Loaded UNAVCO 15-second rate observation data for base stations",
+    "Loaded GNSS IGS MGEX Products for precise ephemeris",
+    "Loaded Nevada Geodetic Laboratory time series for base station locations",
+    "Loaded CDDIS atmospheric products for ionospheric delay data",
+    "Used host-provided WlsPosition in device_gnss.csv"
+  ],
+  "data_processing": [
+    "Corrected ionospheric and tropospheric delays for both base stations and smartphone",
+    "Calculated residuals between base station pseudorange and satellite-base station distance",
+    "Interpolated satellite positions from precise ephemeris",
+    "Used average base station location over the test period (2021/4/28 - 2022/4/25)",
+    "Pre-computed Sagnac effect, ionospheric, and tropospheric delays using host-provided smoothed baseline locations",
+    "Applied double precision floating point to eliminate rounding errors",
+    "Excluded IMU sensor data entirely"
+  ],
+  "features_engineering": [
+    "Inter-signal range biases shared across all times for each SignalType",
+    "Time delta parameter for velocity correction",
+    "Weighting residuals by ReceivedSvTimeUncertaintyNanos, PseudoRangeUncertaintyMetersPerSecond, and AccumulatedDeltaRangeUncertaintyMeters"
+  ],
+  "models": [],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [
+    "sum of squares of position residuals and jerks",
+    "augmented Lagrangian evaluation function",
+    "weighted residuals by ReceivedSvTimeUncertaintyNanos, PseudoRangeUncertaintyMetersPerSecond, AccumulatedDeltaRangeUncertaintyMeters"
+  ],
+  "cv_strategy": "null",
+  "ensembling": "Averaged solutions from multiple base stations, then took the median of these solutions as the final submission after correcting ionospheric and tropospheric delay differences.",
+  "insights": [
+    "Formulating GNSS observations and trajectory smoothing as a single optimization problem automatically accounts for satellite constellation accuracy and enables positioning with fewer satellites.",
+    "Using a deep learning framework like TensorFlow for custom physics-based optimization (rather than neural networks) provides valuable flexibility for rapid prototyping of computation graphs and constraint handling."
+  ],
+  "critical_findings": [
+    "A ~0.5-second time discrepancy in XiaomiMi8 pseudorange-rate data significantly impacts velocity estimation, requiring a learnable time delta parameter and acceleration correction term that notably improved public LB scores.",
+    "The correlation between baseline length and position error was unclear, making simple averaging of multiple base station solutions more accurate than spatial interpolation.",
+    "IMU sensor data proved too noisy and irregular to contribute to score improvements, despite extensive prior signal processing work on it."
+  ],
+  "what_did_not_work": [
+    "Adding velocity and acceleration terms to the quadratic programming evaluation function (used in the previous year's competition) did not contribute to accuracy improvement in this iteration.",
+    "Interpolating solutions from multiple base stations based on location was less accurate than simple averaging.",
+    "IMU sensor data was noisy and irregular, providing no score improvement despite extensive prior work on signal processing."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "1st place solution from last year competition",
+      "url": "https://www.kaggle.com/competitions/google-smartphone-decimeter-challenge/discussion/262406"
+    },
+    {
+      "description": "Author's 5th place solution from last year competition",
+      "url": "https://www.kaggle.com/competitions/google-smartphone-decimeter-challenge/discussion/261959"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/smartphone-decimeter-2022/discussion/340692"
+}

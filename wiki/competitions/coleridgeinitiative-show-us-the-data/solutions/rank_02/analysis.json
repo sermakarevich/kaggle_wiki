@@ -1,0 +1,42 @@
+{
+  "summary": "The author developed a hybrid search-and-classify pipeline for dataset name extraction instead of using an end-to-end Transformer model. Key insights included ignoring semantic context, leveraging the Schwartz-Hearst algorithm to efficiently find LONG-FORM (ACRONYM) patterns, and avoiding external scraped data. A fine-tuned RoBERTa-base binary classifier filtered Schwartz-Hearst candidates, while document frequency thresholding and dynamic table lookups improved recall. This approach drastically reduced inference time while maintaining high public leaderboard accuracy.",
+  "extensive_summary": "## TL;DR: Search + Classify\n\nThe solution abandons end-to-end Transformer approaches for long documents in favor of a lightweight, heuristic-driven pipeline. The author identifies three core insights that shaped the final architecture. First, injecting semantic context into models degraded public LB accuracy, likely due to noisy annotation processes, so the focus shifted to identifying datasets purely by their title-like structures. Second, academic papers frequently follow a regular naming convention: mixed-case words followed by an acronym in parentheses (e.g., \u201cBaltimore Longitudinal Study of Aging (BLSA)\u201d). To efficiently capture these patterns without heavy computation, the author adopted the Schwartz-Hearst algorithm, a non-learning string search method that acts as an advanced regex for this specific format. Third, external scraped data proved unnecessary; the author hypothesized that negative examples were more valuable than positive ones and that external lists might not align with the annotators' definition of a dataset.\n\n## Putting it all together\n\nThe pipeline begins with Schwartz-Hearst extracting candidate named entities from the text. Because these candidates include false positives like organization names, a fine-tuned roberta-base binary classifier filters them using a miniature, manually annotated corpus derived entirely from the training data. To handle cases where only the LONG-FORM is mentioned without the acronym, the author generates a dynamic table of identified datasets and searches documents for the LONG-FORM, applying a minimum document frequency threshold to reduce spurious matches. The intuition is that true dataset references appear across multiple documents, making frequency a strong signal. Finally, thresholding the classifier output and combining results from both acronym and LONG-FORM searches yields the final predictions. This hybrid strategy cut inference time from over an hour to roughly 10 minutes while effectively navigating the competition's validation challenges by relying on the public LB.",
+  "rank": 2,
+  "competition_flow": "Raw documents are processed by the Schwartz-Hearst algorithm to extract candidate LONG-FORM (ACRONYM) patterns, which are filtered by a fine-tuned RoBERTa binary classifier and cross-referenced against a dynamically built table of dataset names using document frequency thresholds to generate final predictions.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "roberta-base"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Public LB used for validation due to inability to perform clean local validation.",
+  "ensembling": "No model ensembling was used; predictions were post-processed by applying a 0.9 probability threshold on the classifier, a minimum document frequency threshold of 50, and combining matches from both acronym and LONG-FORM searches.",
+  "insights": [
+    "Injecting semantic context into models degraded public LB accuracy, so the approach focused purely on title-like structures.",
+    "Academic papers frequently follow a regular naming convention of mixed-case words followed by an acronym in parentheses.",
+    "External scraped data was unnecessary and potentially misaligned with the annotators' dataset definition."
+  ],
+  "critical_findings": [
+    "Applying a minimum document frequency threshold to candidate matches significantly improved public LB accuracy by filtering out spurious finds."
+  ],
+  "what_did_not_work": [
+    "End-to-end Transformer solutions with minimal text processing were problematic and unsuited for long document sequences, ultimately requiring heavy preprocessing and postprocessing to perform well."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/leecming/kaggle_coleridge",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Schwartz-Hearst algorithm",
+      "url": "https://psb.stanford.edu/psb-online/proceedings/psb03/schwartz.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/coleridgeinitiative-show-us-the-data/discussion/248296"
+}

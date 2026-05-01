@@ -1,0 +1,82 @@
+{
+  "summary": "The authors achieved 3rd place by building an ensemble of 2D-CNN and 1D-CNN/Squeezeformer models for EEG classification. A key insight was reverse-engineering the competition's data generation process to filter out augmented and redundant samples, retaining only ~6,350 high-quality rows for validation and training. They implemented custom on-the-fly GPU preprocessing, including a specific double-banana montage ordering, bandpass filtering, and targeted augmentations tailored to each architecture. The final submission leveraged a learned neural network blend of 23 base models with class-specific bias terms to correct prediction distribution shifts.",
+  "extensive_summary": "## Cross-Validation and Data Filtering\nThe authors emphasized that a robust cross-validation scheme was critical to their success. They implemented a 4-fold validation split by patient ID, but the most impactful step was filtering the dataset to retain only rows with more than 9 votes. By reverse-engineering the competition's data generation process (which involved shifting EEG segments to create redundant samples with identical labels), they isolated the original \"true\" data points, reducing the training/validation set to just 6,350 rows. This filtering drastically improved CV/LB correlation.\n\n## Data Preprocessing and Augmentations\nRaw EEG data was processed on the fly using `torchaudio`'s GPU implementation to generate Mel spectrograms, avoiding disk I/O bottlenecks. The authors adopted a specific double-banana montage ordering to mitigate neighbor interaction artifacts in the 16-channel stack. Signal conditioning involved a Scipy butter bandpass filter (order 2, lowpass 0-1.5 Hz, highpass 20-30 Hz) and a custom normalization scheme (`x.clip(-1024, 1024) / 32`) instead of batch/sample-wise normalization. Augmentations were tailored to model type: 2D models used zero-overwrite on mel nodes, dynamic bandpass filtering, and temporal shifts, while 1D models added time-wise flipping and left-right brain hemisphere swapping.\n\n## Modeling Approaches\nTwo parallel modeling strategies were employed. The first approach fed Mel spectrograms into pretrained 2D-CNN backbones (MixNet variants). A major improvement involved generating 16 individual Mel spectrograms per electrode and concatenating them, rather than grouping electrodes into regions. They also introduced a \"zooming\" technique that magnified a 10-second center window with varying hop lengths to increase diversity. The second approach used a custom 1D-CNN architecture inspired by lightweight seizure detection models, followed by Squeezeformer blocks. This architecture used grouped convolutions for temporal processing and channel-wise convolutions for cross-node interaction, replacing an original CBAM attention block with Squeezeformer layers and adding pointwise convolutions for stability.\n\n## Training and Ensembling\nTraining involved cosine decay learning rates, with specific batch sizes and drop path rates tailored to each architecture. The 1D models were trained from scratch on varying vote-count subsets, with a decaying loss weight applied to lower-quality (3-8 votes and 1-2 votes) samples to mitigate noise. The final ensemble combined 23 base models (18 MixNet 2D-CNNs and 5 1D-CNNs) using a simple learned neural network to optimize blend weights. A crucial post-processing step added class-specific bias terms to the logits, which corrected a distribution mismatch and significantly boosted the public leaderboard score.",
+  "rank": 3,
+  "competition_flow": "Raw EEG data was filtered by vote count and processed on-the-fly with GPU-accelerated Mel spectrograms and custom bandpass filtering, then fed into an ensemble of 2D-CNN and 1D-CNN/Squeezeformer models trained with decaying loss weights for noisy data, finally blended via a learned neural network with class-specific bias terms for submission.",
+  "data_reading": [
+    "Raw EEG data processed on-the-fly using torchaudio's GPU implementation for Mel spectrogram generation; no disk preprocessing was performed."
+  ],
+  "data_processing": [
+    "Filtered dataset to retain only rows with >9 votes (reducing to ~6,350 rows) to remove augmented/redundant samples.",
+    "Applied double-banana montage ordering for 16-channel stacking.",
+    "Used Scipy butter bandpass filter (order 2, lowpass 0-1.5 Hz, highpass 20-30 Hz) and custom normalization (x.clip(-1024, 1024) / 32).",
+    "Augmentations included zero-overwrite on mel nodes, dynamic bandpass filtering, temporal window shifting, time-wise flipping, and left-right brain hemisphere swapping."
+  ],
+  "features_engineering": [],
+  "models": [
+    "MixNet",
+    "MixNet-L",
+    "MixNet-XL",
+    "1D-CNN",
+    "Squeezeformer"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchaudio",
+    "timm",
+    "huggingface",
+    "albumentations",
+    "scipy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4-fold validation split by patient ID, with a strict filter retaining only rows having more than 9 votes for both validation and training.",
+  "ensembling": "Blended 23 base models (18 MixNet 2D-CNNs and 5 1D-CNNs) using a simple learned neural network to optimize weights, followed by adding class-specific bias terms to the logits to correct prediction distribution shifts.",
+  "insights": [
+    "Reverse-engineering the data generation process to filter out augmented/redundant samples significantly improved cross-validation reliability.",
+    "Processing Mel spectrograms directly on the GPU via torchaudio eliminated disk I/O bottlenecks and allowed greater experimental flexibility.",
+    "Avoiding batch-wise or sample-wise normalization and using a fixed clip/scale normalization was crucial for model stability.",
+    "Using a learned neural network to optimize ensemble weights combined with class-specific bias terms effectively corrected distribution mismatches between training and test sets."
+  ],
+  "critical_findings": [
+    "The training dataset contained massive redundancy due to shift-like augmentations applied during data creation, making raw filtering essential for clean validation.",
+    "Pseudo-labeling provided no benefit and was explicitly abandoned after extensive experimentation.",
+    "Using low-vote (noisy) data in the 1D models actually helped performance when paired with a decaying loss weight schedule, contrary to typical expectations of discarding noisy labels."
+  ],
+  "what_did_not_work": [
+    "Pseudo-labeling was tried extensively but provided no benefit.",
+    "Using 10-minute spectrograms did not yield major improvements for the 2D models.",
+    "Increasing the hidden dimension or adding more layers to the 1D model did not help."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/bdsp-core/IIIC-SPaRCNet",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ThreePoundUniverse/2023JNE",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ChristofHenkel/kaggle-asl-fingerspelling-1st-place-solution",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/darraghdog/kaggle-hms-3rd-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "SPaRCNet paper",
+      "url": "https://github.com/bdsp-core/IIIC-SPaRCNet/blob/main/IIIC_Classification-Supplemental.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel",
+      "url": "https://www.kaggle.com/code/darraghdog/3rd-place-solution"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492471"
+}

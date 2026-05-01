@@ -1,0 +1,74 @@
+{
+  "summary": "The author achieved 4th place in the Avito Demand Prediction competition by focusing heavily on advanced feature engineering, particularly leveraging price statistics relative to granular text groupings. They constructed a LightGBM stacker that combined base models (LightGBM, LSTM neural networks, sparse neural networks, and Ridge regression) with nonlinear stacking. Key insights included using matrix factorization on user text to capture semantics, applying HashingVectorizer for memory-efficient text aggregation, and storing features relationally to speed up iteration. Despite initially underestimating image features, they incorporated simple visual metrics and meta-textual statistics to finalize the model.",
+  "extensive_summary": "## Approach & Core Model\nThe solution centers on a LightGBM stacker trained on multiple base models (LightGBM, LSTM neural networks, sparse neural networks, and Ridge regression) with nonlinear stacking and dedicated stacking features. The author's primary contribution was a single LightGBM model scoring .2175 public and .2213 private, driven by ~800 tabular features and 100k TF-IDF features for title, description, and param_1.\n\n## Feature Engineering & Insights\nThe core strategy revolved around extracting price distribution information across various aggregation bases. The author computed price statistics (20th percentile, median, max, standard deviation, skew) and relative price ratios (row divided by aggregate stats) for groupings like category, city, user_id, and image_top_1. A major breakthrough was applying these price statistics to granular textual groupings: title nouns, title nouns with adjectives, and text clusters derived from SVD and mini-batch k-means on TF-IDF features. The author hypothesizes this captures keyword search ranking effects, where sorting by price heavily influences deal probability.\n\n## User Semantics & Text Processing\nTo capture user characteristics, the author concatenated text fields across all user rows and applied a HashingVectorizer followed by a TfidfTransformer and 300-component SVD. This matrix factorization approach proved highly effective for modeling user semantics. Meta-textual features, such as the percentage of capital letters in titles and descriptions, were also aggregated per user_id to capture stylistic patterns.\n\n## Workflow & Technical Choices\nThe author emphasized a relational workflow for feature engineering, storing aggregate features in feather files and merging them on demand to save processing time and disk space. Greedy forward feature selection was used to rapidly iterate on feature sets, leveraging the low variance (<.0002) between validation folds to test features on a single fold. While image features initially seemed unimportant, adding blurness, color histogram SVD components, and NIMA activations/scores/stds provided a marginal but consistent boost. The author also noted that smart price imputation (via groupby-averages or a dedicated model) improved neural network performance, whereas standard imputation strategies failed.",
+  "rank": 4,
+  "competition_flow": "Raw tabular and text data were processed with lemmatization, TF-IDF, HashingVectorizer, and SVD to generate granular price statistics and user semantics, which were merged into a relational feature store and fed into a LightGBM stacker alongside base models for final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Dropped duplicate item_ids",
+    "Lemmatized title and description",
+    "Applied TfidfVectorizer with Russian stop words, lowercase, ngram_range (1,3), max_features 50000, and sublinear_tf",
+    "Used HashingVectorizer (n_features=200000) followed by TfidfTransformer for user text",
+    "Computed SVD (500 components) and mini-batch k-means (30k clusters) for text clustering",
+    "Extracted meta-textual features (e.g., percentage of caps)",
+    "Added image features (color channels, size, blurness, color histograms, NIMA activations/score/stds)",
+    "Stored features in feather files for relational merging"
+  ],
+  "features_engineering": [
+    "Price statistics (20th percentile, median, max, std, skew) and relative price ratios aggregated by category, city, user_id, image_top_1, title nouns, title nouns+adjectives, and text clusters",
+    "User semantics via matrix factorization on concatenated user text",
+    "Meta-textual aggregates (pct caps) per user",
+    "Image features (blurness, color histograms, NIMA)",
+    "Lat/long + clusters",
+    "Avg days active per user"
+  ],
+  "models": [
+    "LightGBM",
+    "LSTM neural networks",
+    "Sparse neural networks",
+    "Ridge regression",
+    "biGRU neural network with category embeddings and dense layers"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "RMSE"
+  ],
+  "cv_strategy": "K-fold cross-validation (exact number unspecified), with low inter-fold variance allowing single-fold evaluation for feature selection.",
+  "ensembling": "A LightGBM stacker was trained on multiple base models (LightGBM, LSTM, sparse NN, Ridge) with nonlinear stacking and dedicated stacking features to combine predictions.",
+  "insights": [
+    "Price distribution statistics relative to granular text groupings effectively capture search ranking effects that drive deal probability.",
+    "Matrix factorization on concatenated user text fields successfully models user semantics and characteristics.",
+    "HashingVectorizer offers a highly memory-efficient alternative to standard TF-IDF for large-scale text aggregation.",
+    "Storing engineered features in relational feather files and merging them on demand significantly speeds up iteration and saves disk space.",
+    "Greedy forward feature selection is a fast and reliable method for evaluating feature contributions during iteration."
+  ],
+  "critical_findings": [
+    "Image features initially appeared to be a red herring, providing only a negligible ~0.0003 boost when added late, contrary to other competitors' significant gains.",
+    "Standard imputation strategies for null values in aggregate features failed for neural networks, but smart price imputation via groupby-averages or a dedicated model improved NN scores by ~0.001.",
+    "Aggregate stats on unique occurrences created many null values that disproportionately harmed neural network performance compared to LightGBM, highlighting model-specific sensitivity to engineered features."
+  ],
+  "what_did_not_work": [
+    "Standard imputation strategies for null values in aggregate features did not work well for the neural network."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/titu1994/neural-image-assessment",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/src-d/kmcuda",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion thread referenced for workflow tips",
+      "url": "https://www.kaggle.com/c/avito-demand-prediction/discussion/56986#330023"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/avito-demand-prediction/discussion/59881"
+}

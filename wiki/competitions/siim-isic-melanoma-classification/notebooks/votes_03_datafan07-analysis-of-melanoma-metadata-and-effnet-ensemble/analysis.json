@@ -1,0 +1,61 @@
+{
+  "summary": "This notebook provides a comprehensive baseline pipeline for the SIIM-ISIC Melanoma Classification competition, combining tabular metadata analysis with deep learning. It begins with extensive EDA to understand patient demographics, anatom sites, and image characteristics, then extracts hand-crafted image features (size, resolution, RGB channels) and patient-level aggregations. An XGBoost model is trained on these features, followed by adversarial validation to detect and remove train-test distribution shifts caused by image metadata. The pipeline concludes by transitioning to a TensorFlow/Keras EfficientNet model trained on images via TPU with custom augmentations and TTA. Readers should learn how to systematically identify data leakage/distribution shifts, leverage both tabular and visual signals, and build robust baselines for medical imaging tasks.",
+  "purpose": "training",
+  "competition_flow": "Loads CSV metadata and TFRecord images, extracts tabular and image-derived features, trains an XGBoost model with adversarial validation to filter biased features, and trains an EfficientNet model on TPU with custom augmentations and TTA to generate predictions.",
+  "data_reading": [
+    "CSV files (train.csv, test.csv, sample_submission.csv) loaded via pandas.read_csv.",
+    "Images loaded from TFRecords using tf.io.parse_single_example with custom parsing functions for labeled and unlabeled data.",
+    "External landscape and metrics features loaded via pandas from Kaggle datasets."
+  ],
+  "data_processing": [
+    "Missing values imputed: median for age, mode for sex, 'unknown' for anatom_site_general_challenge.",
+    "Train/test split with stratification (test_size=0.2).",
+    "Adversarial validation used to identify and drop biased features (image size, color, resolution, patient scan counts).",
+    "Images resized to 384x384, normalized to [0,1], and augmented with random rotation, shear, zoom, shift, horizontal flip, saturation, contrast, and brightness adjustments."
+  ],
+  "features_engineering": [
+    "Extracted image size (file bytes), width, height, resolution string, RGB channel means, mean color, total pixels.",
+    "Aggregated patient-level features: age_min, age_max, n_images (scan count per patient).",
+    "Loaded external landscape/metrics features from Kaggle datasets.",
+    "One-hot encoded sex and anatom_site_general_challenge.",
+    "Dropped image-related features based on adversarial validation results to mitigate distribution shift."
+  ],
+  "models": [
+    "XGBoost (xgb.XGBClassifier)",
+    "EfficientNet (via efficientnet.tfkeras)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "plotly",
+    "xgboost",
+    "scikit-learn",
+    "tensorflow",
+    "tensorflow.keras",
+    "efficientnet.tfkeras",
+    "kaggle_datasets",
+    "tqdm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42) for XGBoost; train_test_split(test_size=0.2, stratify=y, random_state=42) for holdout validation.",
+  "ensembling": "",
+  "insights": [
+    "Older age correlates with higher malignancy probability, with a notable spike after age 60.",
+    "Image resolution and color distributions differ significantly between train and test sets, indicating systematic sampling bias.",
+    "Patient scan count correlates with malignancy, likely due to clinical follow-up scans rather than disease progression.",
+    "Adversarial validation effectively identifies and removes features that cause train-test distribution shift, improving model robustness."
+  ],
+  "critical_findings": [
+    "The test set contains a 'mysterious' subset of 1920x1080 images not present in training, with distinct color distributions and younger patient demographics.",
+    "High correlation between image size/resolution and target in training data likely causes overfitting and poor generalization to unseen test distributions.",
+    "Adversarial validation achieved ~90% AUC initially, confirming severe train-test distribution shift, which was mitigated by dropping image-related features."
+  ],
+  "what_did_not_work": [
+    "The initial XGBoost model using all extracted image features scored ~85% on LB but likely overfitted due to train-test distribution shifts.",
+    "Adversarial validation revealed that image size/color features were the primary drivers of this shift, leading to their removal for a more robust model."
+  ],
+  "source_url": "https://www.kaggle.com/code/datafan07/analysis-of-melanoma-metadata-and-effnet-ensemble",
+  "votes": 869
+}

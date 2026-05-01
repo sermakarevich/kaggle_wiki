@@ -1,0 +1,68 @@
+{
+  "summary": "The authors achieved a top-5 public / top-2 private ranking on the CAFA5 protein function prediction competition by combining gradient boosting, logistic regression, and neural networks with a graph convolutional network (GCN) stacker. They leveraged sequence embeddings (T5, ESM2, Ankh) concatenated with taxonomic features, and introduced a novel conditional probability modeling approach that utilizes the OBO graph structure during inference to handle missing training terms. The pipeline culminates in a stacking ensemble where base model predictions are aggregated via a GCN, followed by graph-aware post-processing to enforce biological propagation rules and improve consistency.",
+  "extensive_summary": "## Sequence Embeddings and Taxonomic Features\nThe pipeline begins with protein sequence embeddings, primarily utilizing T5, with some models concatenating T5 and ESM2 or Ankh-large embeddings. To enrich these representations, the authors concatenated one-hot taxonomic features, selecting approximately 30 well-represented taxa while merging the rest into a single group.\n\n## Base Modeling and Conditional Probabilities\nThe core modeling strategy relies on Gradient Boosting Decision Trees (GBDT) implemented via a custom GPU-only library called `py-boost`, alongside a 13k-output Logistic Regression and a slightly modified neural network blend. A key methodological shift involved predicting conditional probabilities rather than standard multi-label targets. By masking NaN values in the target matrix during training (indicating missing parent terms), the models output the probability of a term existing given at least one parent exists. During inference, these conditional probabilities are transformed back to raw probabilities using the OBO graph structure and an independence assumption for parent probabilities.\n\n## Stacking with GCN and Graph-Aware Post-Processing\nBase predictions are aggregated using a Graph Convolutional Network (GCN) trained for node classification, where nodes represent terms and proteins form graphs sharing the same adjacency matrix. Node features combine base model predictions, freshly trained node embeddings, and GO annotations. The authors also discovered that shuffling model IDs during inference and averaging predictions acts as an effective test-time augmentation. Finally, predictions are post-processed using the OBO graph to enforce biological propagation rules, calculating the final term probability as the average of the raw prediction, maximum propagated children probability, and minimum propagated parents probability.",
+  "rank": 2,
+  "competition_flow": "Raw protein sequences are converted into T5/ESM/Ankh embeddings concatenated with taxonomic features, which feed into a diverse ensemble of GBDTs, logistic regressions, and neural networks trained with a conditional probability formulation; these base predictions are then aggregated via a GCN stacker and refined through graph-aware post-processing to enforce biological propagation rules before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Taxonomic features were filtered for train/test representation and merged into a single group for rare taxa.",
+    "Electronic GO annotation labels were separated from experimental ones and used as features (with ~30% conversion rate observed).",
+    "Test-time augmentation was applied by averaging predictions across shuffled model IDs during inference."
+  ],
+  "features_engineering": [
+    "One-hot taxonomic features concatenated to sequence embeddings.",
+    "Electronic GO annotation labels converted to experimental labels as features.",
+    "Manually engineered node embeddings trained from scratch for the GCN stacker."
+  ],
+  "models": [
+    "py-boost",
+    "Logistic Regression",
+    "T5",
+    "esm2-large",
+    "ankh-large",
+    "GCN"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "keras"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Simple 5-fold cross-validation.",
+  "ensembling": "The final submission combines two GBDTs, two logistic regressions, and a single blended neural network via a GCN stacker, with test-time augmentation applied by averaging predictions across shuffled model IDs, followed by graph-aware post-processing that averages raw predictions with propagated children and parents probabilities.",
+  "insights": [
+    "Utilizing the OBO graph during inference enables predictions for terms absent from the training set.",
+    "Estimating the conditional probability of a term given its ontology exists yields a more accurate evaluation target than standard multi-label probabilities.",
+    "Converting electronic GO annotation labels to experimental labels before using them as features significantly improves performance compared to using raw labels."
+  ],
+  "critical_findings": [
+    "Shuffling model IDs during inference and averaging outputs unexpectedly improves the score, acting as an effective test-time augmentation.",
+    "Standard ML models violate biological propagation rules, but manually enforcing parent/child probability constraints via post-processing stabilizes predictions and boosts the leaderboard score.",
+    "Electronic GO labels should be probabilistically converted to experimental labels rather than used raw, as only ~30% actually correspond to experimental findings."
+  ],
+  "what_did_not_work": [
+    "Other cross-validation schemes beyond simple 5-fold CV resulted in lower leaderboard scores.",
+    "Adding raw labelling from the external GO dataset provided negligible score improvement."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/sb-ai-lab/Py-Boost",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/BioComputingUP/CAFA-evaluator",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/btbpanda/CAFA5-protein-function-prediction-2nd-place",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Public notebook referenced for the neural network blend architecture",
+      "url": "https://www.kaggle.com/code/alexandervc/pytorch-keras-etc-3-blend-cafa-metric-etc"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/cafa-5-protein-function-prediction/discussion/434064"
+}

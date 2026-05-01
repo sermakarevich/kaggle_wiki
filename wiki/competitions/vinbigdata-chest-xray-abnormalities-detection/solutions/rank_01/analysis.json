@@ -1,0 +1,63 @@
+{
+  "summary": "The team secured first place by implementing a complex ensembling strategy across multiple object detection models trained under inconsistent validation regimes. They leveraged the public leaderboard as a proxy validation set and introduced a modified Weighted Box Fusion variant (`p_det_weight_psum`) to simulate radiologist consensus, which significantly improved recall and mAP. A key insight was realizing there is no penalty for adding more bounding boxes, allowing them to combine high-mAP and high-recall models to boost overall performance. The authors also documented several failed attempts, including multi-label classifiers, bbox filters, and external dataset pretraining, highlighting the importance of contextual information and careful validation weighting.",
+  "extensive_summary": "## Validation Strategy\nDue to starting as separate teams with different CV splits, the authors lacked a unified validation scheme. They ultimately used the public LB as an extra validation dataset to better align with the test dataset's consensus method. Models were categorized into three stages: Fully Validated, Partially Validated, and Not Validated (validated only on Public LB). Some models were retrained on a common split, though this approach alone did not yield the best private LB score.\n\n## Ensembling & Fusion\nThe core of the solution was a heavy ensembling procedure using ZFTurbo's Weighted Boxes Fusion repository. They implemented a modified blending technique called `p_det_weight_psum`, which sums detection probabilities for overlapping boxes to simulate radiologist consensus. This was paired with `p_det_weight_pmean` (averaging probabilities) and standard WBF. The \"Not Validated Stage\" was heavily weighted in the final submission, which improved the Public LB score but caused overfitting on the Private LB.\n\n## Key Insights & Findings\nThe authors discovered there is no penalty for adding more bounding boxes. By combining a high-mAP model with a high-recall model and merging non-overlapping boxes, they extended recall tails beyond 0.8 without degrading precision. They also noted that improved submissions consistently boosted performance across all classes, including rare ones. However, they found that over-relying on the Public LB-validated stage led to a worse private score (0.314 vs 0.321), demonstrating the risk of LB overfitting.\n\n## Failed Attempts\nSeveral approaches were explicitly tested and discarded. A multi-label classifier with sigmoid activation and PCAM pooling reduced performance. An EfficientNetB6 bbox filter on cropped regions failed to distinguish diseases due to lack of whole-image context. Pretraining backbones on the external NIH dataset yielded no appreciable improvement. Finally, class-wise models with custom anchors showed mixed CV results and were deemed unreliable for the final ensemble.",
+  "rank": 1,
+  "competition_flow": "Raw chest X-ray images were processed through multiple object detection models (Detectron2, YOLOv5, EfficientDet), predictions were fused using a modified Weighted Box Fusion technique simulating radiologist consensus, and the final ensemble was submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized to 512x512 or 640x640; applied Test Time Augmentation (TTA) to select models."
+  ],
+  "features_engineering": [],
+  "models": [
+    "Detectron2 Resnet101",
+    "YoloV5",
+    "EffDetD2",
+    "Detectron2 Resnet50",
+    "EfficientNetB6"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Used the public LB as a proxy validation dataset due to inconsistent splits across teams, categorizing models into Fully Validated, Partially Validated, and Not Validated stages, with some models retrained on a common validation split.",
+  "ensembling": "Fused predictions using a modified Weighted Box Fusion (WBF) technique (`p_det_weight_psum`) to simulate radiologist consensus by summing detection probabilities for overlapping boxes, combined with standard WBF (`p_det_weight_pmean`) and varying model weights across validation stages.",
+  "insights": [
+    "There is no penalty for adding more bounding boxes, allowing the combination of high-mAP and high-recall models to boost overall recall and mAP.",
+    "Using the public LB as a validation proxy helped the ensemble better align with the consensus method used in the test dataset.",
+    "Simulating radiologist consensus via probability summation effectively prioritizes boxes where multiple models agree."
+  ],
+  "critical_findings": [
+    "Overweighting the 'Not Validated Stage' (validated only on Public LB) caused overfitting, resulting in a worse private LB score (0.314) compared to a different ensemble configuration (0.321).",
+    "Multi-label classifiers and bbox filters failed to improve performance, likely because cropped regions lacked sufficient contextual information for disease differentiation."
+  ],
+  "what_did_not_work": [
+    "Multi-label classifier with sigmoid activation and PCAM pooling.",
+    "Bbox filter using EfficientNetB6 on cropped regions.",
+    "External NIH dataset for backbone pretraining.",
+    "Class-wise models with separate anchors."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/jfhealthcare/Chexpert",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "fatihozturk's competition path post",
+      "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229724"
+    },
+    {
+      "description": "cdeotte's explanation on bounding box penalty",
+      "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229637"
+    },
+    {
+      "description": "nxhong93's YOLOv5 512 kernel",
+      "url": "https://www.kaggle.com/nxhong93/yolov5-chest-512"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/discussion/231511"
+}

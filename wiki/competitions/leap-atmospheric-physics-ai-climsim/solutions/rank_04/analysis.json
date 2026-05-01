@@ -1,0 +1,79 @@
+{
+  "summary": "The team developed a multi-model ensemble for a climate simulation prediction task, heavily relying on neural networks adapted for 1D sequential feature data. They experimented with ConvNeXt and Transformer architectures alongside 1D U-Net and LSTM models, applying extensive feature engineering and specialized normalization techniques. Key technical choices included tailored learning rate schedulers, model-size-dependent SmoothL1Loss beta tuning, and post-processing formulations grounded in physical equations. The final submission aggregated 30 models via Nelder-Mead weight optimization and a 1D-CNN stacking meta-learner to achieve a 4th place finish.",
+  "extensive_summary": "## Kurupical's Approach\nThe author focused on adapting ConvNeXt and Transformer architectures for 1D sequential inputs. Features were engineered using differences and mean/diff calculations across similar columns, then standardized and clipped to [-100, 100]. Scalar values were repeated 60 times to form time series sequences. The ConvNeXt variant replaced LayerNorm with BatchNorm and used stride=1/padding=same to preserve dimensions. The Transformer incorporated positional encoding and a CNN-head for sequential features. Training relied on polynomial decay schedulers, with higher weight decay for ConvNeXt to prevent overfitting and lower decay for Transformers to avoid divergence. SmoothL1Loss beta was tuned based on model size: smaller models benefited from Huber-like values, while larger models preferred L1-like values.\n\n## Kami's Approach\nThis section utilized 1D U-Net based models reshaped to (batch, 60, dim) to explicitly capture height relationships. Normalization was performed per height, with log1p applied to exponentially changing features (q0001/2/3). Physical feature engineering included relative humidity (using Bolton's method), ice rate, cloud water, and categorical height embeddings. The architecture followed a height MLP \u2192 shallow 1D Unet \u00d72 \u2192 height MLP structure, with skip connections for related features. Outputs for specific targets used an x1.exp() - x2.exp() formulation to align with the Clausius-Clapeyron equation. Training employed the Adan optimizer, cosine scheduling, and EMA for inference.\n\n## Takoi's Approach\nExternal data from LEAP/ClimSim_low-res was incorporated for training. The author built LSTM-based models (LeapRnnModel) that processed numerical embeddings and 1D CNN additions. Features were divided into time series (length 60) and scalar components, with StandardScaler applied. Training used AdamW, cosine scheduling, and SmoothL1Loss.\n\n## Ensemble & Stacking\nThe final submission combined 30 models. Ensemble weights were optimized per target group using Nelder-Mead. A separate 1D-CNN stacking meta-learner (10-folds) refined the predictions. Post-processing scaled specific q0002 values and zeroed out labels with zero weight in the sample submission.",
+  "rank": 4,
+  "competition_flow": "Raw row-less datasets and external LEAP/ClimSim data were normalized and engineered into 60-step time series features, fed into diverse neural architectures (ConvNeXt, Transformer, 1D U-Net, LSTM), trained with specialized schedulers and losses, and finally aggregated via Nelder-Mead optimization and a 1D-CNN stacking meta-learner to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Standard Scaler for features and labels (calculated on combined train/test)",
+    "Clipped standardized features to [-100, 100]",
+    "Repeated scalar values 60 times to create time series shape",
+    "Height-based standardization across all heights",
+    "log1p normalization for q0001, q0002, q0003",
+    "EMA for prediction inference"
+  ],
+  "features_engineering": [
+    "Differences: x[i] - x[i-1] and x[i] - x[i-2]",
+    "Mean and diff_mean for similar features (q0002, q0003, state_u, state_v, pbuf_*)",
+    "Relative humidity using Bolton's method",
+    "Ice rate: q0002 / (q0002 + q0003)",
+    "Cloud water: q2 + q3",
+    "Categorical height embeddings (0-59) and zero/non-zero flags for q0002/q0003",
+    "Sum of state_q0001, state_q0002, and state_q0003"
+  ],
+  "models": [
+    "ConvNeXt (1D adapted)",
+    "Transformer (with CNN-head)",
+    "1D U-Net",
+    "LSTM (LeapRnnModel)",
+    "1D-CNN (stacking/meta-learner)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers"
+  ],
+  "loss_functions": [
+    "SmoothL1Loss(beta=0.01)",
+    "SmoothL1Loss(beta=1)",
+    "SmoothL1Loss(beta=0.005)",
+    "SmoothL1Loss(beta=0.004)"
+  ],
+  "cv_strategy": "Holdout validation using the last 639,744 rows (skipping every 7 instances) and 10-fold cross-validation for the stacking meta-learner.",
+  "ensembling": "Combined 30 models using Nelder-Mead optimization for per-target-group weights and a 1D-CNN stacking meta-learner with 10-fold cross-validation, followed by post-processing scaling and zeroing weight-0 labels.",
+  "insights": [
+    "Proper learning rate scheduling was crucial and required extensive tuning across different model types.",
+    "Larger models converged faster but required fewer epochs and careful hyperparameter adjustments to avoid overfitting.",
+    "Polynomial decay schedulers paired with high weight decay effectively stabilized ConvNeXt training and improved CV scores.",
+    "Attaching a CNN-head and adding positional encoding significantly improved Transformer performance on this task."
+  ],
+  "critical_findings": [
+    "Hyperparameters that worked on small datasets (n=1.8m/9m) frequently failed to generalize to the full dataset (n=70m).",
+    "SmoothL1Loss beta performance was highly model-size dependent, with smaller models preferring Huber-like values and larger models preferring L1-like values.",
+    "The Clausius-Clapeyron equation's exponential relationship necessitated an x1.exp() - x2.exp() output formulation to meaningfully improve scores."
+  ],
+  "what_did_not_work": [
+    "LayerNorm was ineffective for the ConvNeXt variant, requiring a switch to BatchNorm.",
+    "Large Transformer models (512x4 and above) showed no significant improvement over 512x4, likely due to hyperparameter limits or dataset sufficiency.",
+    "The referenced paper's saturation vapor pressure calculation method did not align with E3SM results, requiring a switch to Bolton's method."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/ConvNeXt",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Climate-invariant machine learning",
+      "url": "https://www.science.org/doi/10.1126/sciadv.adj7250",
+      "arxiv_id": null
+    },
+    {
+      "title": "Climate-invariant machine learning supplementary material",
+      "url": "https://pog.mit.edu/src/beucler_climate_invariant_ml_supplement_2024.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/523042"
+}

@@ -1,0 +1,161 @@
+{
+  "overall_summary": "The community's top-voted notebooks primarily establish strong baselines for the GAP coreference resolution task by leveraging frozen or lightly fine-tuned BERT embeddings alongside traditional machine learning and deep learning architectures. Authors extensively experiment with feature engineering techniques, including hand-crafted positional/distance metrics, dependency parsing features, and custom token tagging strategies. Additionally, several notebooks explore architectural variations like MLPs, CNNs, coattention mechanisms, and RNNs, while others provide practical utilities for data visualization and submission formatting.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "training",
+    "utility"
+  ],
+  "competition_flows": [
+    "Downloads GAP dataset files, extracts contextual embeddings for target words using a frozen pre-trained BERT model, trains a regularized MLP classifier via 5-fold cross-validation, and generates a submission file with predicted probabilities.",
+    "Downloads the GAP coreference dataset and a pre-trained BERT model, extracts and averages token embeddings for the pronoun and two candidate spans, trains a logistic regression classifier on the pooled features, and generates a probability submission file.",
+    "Loads GAP dataset TSV files, extracts BERT contextual embeddings and hand-crafted distance/URL features, trains a custom Keras scoring network with 5-fold cross-validation, and generates a submission CSV.",
+    "Loads GAP TSV files, extracts mention-pair embeddings and positional features via spaCy, trains four non-RNN deep learning models, selects the best by validation loss, and outputs a CSV submission with class probabilities.",
+    "Downloads GAP dataset TSV files, tokenizes them with custom entity/pronoun tags, trains a frozen BERT-large model with a trainable MLP head using PyTorch, and generates a CSV submission with predicted coreference labels.",
+    "Downloads the GAP coreference dataset, tokenizes text with BERT, extracts spans using a custom head, trains a 5-fold KFold model with a cyclic learning rate, averages the fold predictions, and generates a CSV submission.",
+    "Reads a pre-computed CSV of predictions, computes a complementary category column, and exports the result as a CSV submission file.",
+    "Loads the GAP coreference dataset and test file, engineers positional and spaCy-based syntactic features, trains a Random Forest classifier on a holdout split, and outputs a CSV submission with predicted probabilities.",
+    "Loads a small subset of GAP development data, extracts BERT-large embeddings for specific layers, reduces dimensionality with PCA and t-SNE, and generates 2D scatter plots to analyze token representation patterns.",
+    "Loads GAP train/dev/test TSV files, extracts positional and sentence features using Spacy, builds a custom Keras Bi-GRU attention model with auxiliary features, trains it with Nadam and sparse categorical crossentropy, and generates a submission CSV for the gendered pronoun resolution task."
+  ],
+  "data_reading": [
+    "pd.read_csv with sep='\\t' for TSV files",
+    "pd.read_json for loading saved BERT embeddings",
+    "pd.read_table() on TSV files downloaded from GitHub, using index_col='ID' and resetting the index.",
+    "Downloads gap-development.tsv, gap-test.tsv, and gap-validation.tsv from GitHub using wget, then reads them with pandas using a tab delimiter; also loads sample_submission_stage_1.csv for ID mapping.",
+    "Loads TSV files directly via wget and pd.read_csv with a tab delimiter.",
+    "Reads 10 examples from gap-development.tsv using pd.read_csv with a tab separator and nrows=10."
+  ],
+  "data_processing": [
+    "Manual offset calculation to map target words to BERT tokens",
+    "Averaging embeddings for multi-token words",
+    "Dropping/zeroing rows with NaN values where offsets exceed max_seq_length",
+    "One-hot encoding labels",
+    "Running official BERT extract_features.py script and mapping embeddings to character offsets",
+    "Using spaCy (en_core_web_lg) for tokenization, character offset mapping, and dependency parsing",
+    "Binning mention distances and checking URL presence",
+    "Zero-padding for missing context words and logarithmic bucketing for distance/position features",
+    "Injecting explicit [A], [B], and [P] tokens at exact character offsets with custom padding and collation",
+    "Preserving [CLS]/[SEP] tokens and adjusting span offsets for the [CLS] token",
+    "Casting columns to integers and computing complementary probability columns",
+    "Replacing target nouns with placeholders and calculating character offsets/distances",
+    "Applying PCA and t-SNE for dimensionality reduction and outlier filtering",
+    "Clipping sentences to a fixed token length and building a vocabulary with pre-trained embeddings",
+    "Indexing and embedding POS tags"
+  ],
+  "features_engineering": [
+    "Concatenated contextual embeddings for target words A, B, and Pronoun",
+    "Averaged token-level BERT embeddings for pronoun and candidate spans",
+    "Binned mention distances (D_PA, D_PB)",
+    "URL presence indicator (IN_URL)",
+    "Mention-pair word embeddings (head word, dependency parent, first/last word, preceding/following words, sentence-level average)",
+    "Dependency parsing features",
+    "Bucketed one-hot positional encodings (absolute position, inverse position, relative distance)",
+    "Character offsets, min/max offset ranges, and absolute distances between pronouns and nouns",
+    "spaCy dependency counts for possessive markers on placeholder nouns",
+    "Hand-crafted positional features (relative distance, absolute/inverse position) one-hot encoded via custom buckets",
+    "Indexed and embedded POS tag sequences"
+  ],
+  "models": [
+    "BERT-base-uncased (frozen)",
+    "BERT-large-uncased",
+    "Multi-layer Perceptron (MLP)",
+    "LogisticRegression (scikit-learn)",
+    "Custom Keras scoring network (End2End_NCR)",
+    "Multi-Channel CNN",
+    "Inter-Mention-Pair Coattention CNN",
+    "Intra-Mention-Pair Coattention CNN",
+    "EndpointSpanExtractor",
+    "RandomForestClassifier (wrapped in OneVsRestClassifier)",
+    "Custom Bi-GRU with Attention"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "tqdm",
+    "spacy",
+    "nltk",
+    "matplotlib",
+    "IPython",
+    "pytorch",
+    "pytorch_pretrained_bert",
+    "allennlp",
+    "seaborn",
+    "scipy"
+  ],
+  "loss_functions": [
+    "categorical_crossentropy",
+    "sparse_categorical_crossentropy",
+    "CrossEntropyLoss"
+  ],
+  "cv_strategies": [
+    "KFold(n_splits=5, shuffle=True, random_state=3)",
+    "KFold with early stopping (patience=100) and model checkpointing based on validation loss",
+    "Holdout split using gap-test.tsv for training and gap-validation.tsv for validation",
+    "Single train/validation split using provided GAP development/validation TSV files",
+    "StratifiedKFold(n_splits=5, random_state=191)",
+    "train_test_split with 20% holdout validation"
+  ],
+  "ensembling": [
+    "Averages prediction probabilities across 5 cross-validation folds before generating the final submission",
+    "Selects single best model from 5 folds based on lowest validation loss",
+    "Trains four models independently and selects the single best model based on lowest validation loss",
+    "Averages softmax probabilities from 5 folds with probability clamping (1e-4 to 1-1e-4)",
+    "None (single model/no ensembling)"
+  ],
+  "insights": [
+    "Using frozen BERT embeddings with a simple MLP provides a strong and stable baseline for coreference resolution.",
+    "Reducing MLP capacity and increasing regularization (dropout and L2) effectively lowers prediction variance without degrading mean CV score.",
+    "Manually averaging embeddings across multiple BERT tokens correctly handles multi-word target spans.",
+    "Dropping or zeroing rows where target word offsets exceed BERT's max sequence length is a practical workaround for positional truncation.",
+    "Frozen BERT embeddings can be effectively pooled over specific text spans to capture contextual information without fine-tuning.",
+    "A simple logistic regression on top of averaged BERT span embeddings serves as a strong and computationally efficient baseline for coreference resolution.",
+    "Character offset mapping allows precise alignment of BERT token embeddings to arbitrary text spans in the original input.",
+    "Combining pre-trained BERT embeddings with simple distance and URL features can form a strong baseline for coreference resolution.",
+    "Aggregating token-level BERT embeddings by averaging over candidate spans effectively captures contextual information for the task.",
+    "Using binned distances instead of raw distances helps the model generalize across different text lengths.",
+    "Contextual word embeddings and dependency parsing provide strong coreference signals without requiring sequence models.",
+    "Bucketed positional features effectively capture relative distance patterns between pronouns and candidates.",
+    "Coattention mechanisms explicitly model pairwise interactions, improving representation quality over simple concatenation.",
+    "Systematic architecture comparison on a holdout split is a practical way to establish a strong baseline before attempting complex ensembles or fine-tuning.",
+    "Injecting explicit positional tags into the text allows the model to precisely extract and concatenate entity/pronoun representations without relying on [CLS] pooling.",
+    "Freezing the pre-trained BERT encoder and training only a small MLP head is an effective parameter-efficient strategy for this task.",
+    "TriangularLR scheduler provides stable convergence over short training runs (5 epochs).",
+    "Using the second-to-last BERT layer prevents bias from the model's pre-training objectives (MLM/NSP).",
+    "A simple endpoint span extractor is more effective than self-attention for this specific dataset size.",
+    "Freezing the BERT encoder and only training the head is a viable compute-saving strategy for initial baselines.",
+    "Submission files often require specific column names and probability distributions that sum to one across categories.",
+    "Pre-computed or external answer files can sometimes be directly formatted for submission without additional modeling.",
+    "Simple positional offsets and spaCy dependency counts can effectively capture coreference relationships without complex neural architectures.",
+    "Multiclass coreference can be decomposed into binary classification tasks using OneVsRestClassifier.",
+    "Replacing target nouns with placeholders prevents data leakage and simplifies feature extraction.",
+    "BERT layers encode both lexical similarity and positional context, which can be observed by clustering patterns in the t-SNE plots.",
+    "Deeper layers like -5 are better suited for coreference resolution than earlier layers, as evidenced by higher validation scores when concatenating layers -5 and -6.",
+    "t-SNE visualizations provide a practical way to inspect how specific tokens and their coreferents are represented in the embedding space.",
+    "Positional information can be effectively captured by bucketing relative and absolute mention distances into one-hot vectors.",
+    "Custom Keras layers enable flexible integration of auxiliary features and attention mechanisms without relying on high-level APIs.",
+    "Clipping sentences to a fixed length around mentions is sufficient for this task and simplifies sequence modeling."
+  ],
+  "critical_findings": [
+    "Target word offsets can exceed BERT's max_seq_length, resulting in NaN embeddings that must be explicitly handled.",
+    "The original paper's MLP hyperparameters are not optimal for the GAP dataset, necessitating custom regularization and architecture choices.",
+    "The last hidden layer of BERT is too close to its pre-training targets and may introduce bias, making the second-to-last layer preferable for downstream tasks."
+  ],
+  "what_did_not_work": [
+    "The initial version with a larger MLP (two hidden layers of sizes [59,31]) exhibited high variance, which was resolved by switching to a single hidden layer of size 37 with higher dropout and L2 regularization.",
+    "Using only the last BERT layer was noted as a limitation, with the author suggesting future experiments with mixed layer outputs or full fine-tuning.",
+    "SelfAttentiveSpanExtractor underperformed compared to the simpler EndpointSpanExtractor, likely due to the small dataset size."
+  ],
+  "notable_individual_insights": [
+    "votes 396 (Taming the BERT - a baseline): Reducing MLP capacity and increasing regularization effectively lowers prediction variance without degrading mean CV score.",
+    "votes 260 (Simple logistic regression & BERT [0.27 LB]): Character offset mapping allows precise alignment of BERT token embeddings to arbitrary text spans.",
+    "votes 198 (Coref By MLP, CNN, Coattention): Coattention mechanisms explicitly model pairwise interactions, improving representation quality over simple concatenation.",
+    "votes 124 ([PyTorch] BERT Baseline): Injecting explicit positional tags into the text allows the model to precisely extract and concatenate entity/pronoun representations without relying on [CLS] pooling.",
+    "votes 105 ([PyTorch] BERT + EndpointSpanExtractor + KFold): Using the second-to-last BERT layer prevents bias from the model's pre-training objectives (MLM/NSP).",
+    "votes 86 (Visualizing BERT embeddings with t-SNE): Deeper layers like -5 are better suited for coreference resolution than earlier layers, as evidenced by higher validation scores when concatenating layers -5 and -6.",
+    "votes 91 (ML Model Example with Train & Test): Replacing target nouns with placeholders prevents data leakage and simplifies feature extraction."
+  ]
+}

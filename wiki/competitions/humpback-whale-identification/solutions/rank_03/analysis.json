@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved 3rd place in the Humpback Whale Identification competition by implementing an ArcFace-based metric learning approach using a modified DenseNet-121. They leveraged external bounding box and landmark annotations, training across 5 folds with a custom embedding head (flatten -> BN -> dropout -> FC -> BN). Key improvements came from using the centroid of multiple bounding box embeddings per identity, carefully tuning the new-whale threshold to match the validation distribution, and strategically handling data augmentation and gradient flow during horizontal flipping.",
+  "extensive_summary": "## Dataset & Validation Strategy\nThe validation set was constructed by randomly sampling 400 identities (each with 2 images) plus 110 new whales, yielding a new whale proportion of ~0.276. The training set consisted of all images except those belonging to new whales. The author employed a 5-fold cross-validation strategy.\n\n## Model Architecture & Training\nThe core approach followed the ArcFace metric learning framework. A DenseNet121 backbone was used, with the layers following the last convolution replaced by a custom head: flattening -> BatchNorm -> dropout -> fully connected -> BatchNorm. Hyperparameters included m=0.5 (ArcFace margin), weight decay of 0.0005, and dropout of 0.5. Training utilized the Adam optimizer with a learning rate schedule decaying from 0.00025 to 0.000125 to 0.0000625.\n\n## Data Processing & Augmentation\nExternal annotations for bounding boxes and landmarks (IOU: 0.93) were integrated. Augmentations included average blur, motion blur, add/multiply/grayscale transforms, and geometric operations (scale, translate, shear, rotate). The author experimented with both aligned and non-aligned crops, ultimately using non-aligned images due to poor annotation quality. To augment the dataset, identities were doubled via horizontal flip, but logits for flipped images were explicitly zeroed to prevent gradient leakage.\n\n## Inference & Iterative Improvements\nDuring inference, multiple feature vectors were generated per image using five bounding boxes and landmarks. The centroid of these vectors per identity served as the final embedding. Similarity was computed via cosine similarity, and a threshold was tuned to match the ~0.276 new whale proportion. Iterative experiments showed that including single-image identities, applying weight decay, and using feature centroids significantly boosted scores. Alignment accelerated training but did not improve final performance, while poor bounding box/landmark quality necessitated abandoning strict alignment.",
+  "rank": 3,
+  "competition_flow": "Raw whale images were split into training and validation sets, annotated with bounding boxes and landmarks, and processed through a 5-fold ArcFace metric learning pipeline on DenseNet-121 to generate embeddings, which were then matched via cosine similarity with a threshold tuned to predict new whales.",
+  "data_reading": [],
+  "data_processing": [
+    "Used external bounding box and landmark annotations (IOU 0.93)",
+    "Applied augmentations including average/motion blur, add/multiply/grayscale, scale/translate/shear/rotate, and alignment variations",
+    "Doubled identities via horizontal flip while zeroing flipped logits to block gradient flow",
+    "Used non-aligned images due to poor annotation quality"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet121",
+    "ArcFace"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFace"
+  ],
+  "cv_strategy": "5 fold CV",
+  "ensembling": "Not explicitly described; the author aggregated embeddings across five bounding boxes and landmarks per image rather than ensembling multiple models, followed by cosine similarity matching and a threshold tuned to ~0.276 for new whales.",
+  "insights": [
+    "Using the centroid of multiple bounding box embeddings per identity significantly improved validation scores.",
+    "Including identities with only one image in the training set boosted performance.",
+    "Horizontal flipping effectively doubled the dataset but required zeroing out logits for flipped images to prevent gradient leakage."
+  ],
+  "critical_findings": [
+    "Image alignment accelerated training but did not improve final scores.",
+    "Poor bounding box and landmark annotations hindered score improvements, necessitating the use of non-aligned images.",
+    "The new whale threshold was explicitly tuned to match the validation set's new whale proportion (~0.276)."
+  ],
+  "what_did_not_work": [
+    "Aligning images trained faster but did not improve scores.",
+    "Excluding identities with only one image initially resulted in lower scores compared to including them."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pudae/kaggle-humpback",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "ArcFace",
+      "url": "https://arxiv.org/pdf/1801.07698.pdf",
+      "arxiv_id": "1801.07698"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Paul Johnson's annotation discussion",
+      "url": "https://www.kaggle.com/c/humpback-whale-identification/discussion/78699"
+    },
+    {
+      "description": "Radek Osmulski's annotation discussion",
+      "url": "https://www.kaggle.com/c/humpback-whale-identification/discussion/76281"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/humpback-whale-identification/discussion/82484"
+}

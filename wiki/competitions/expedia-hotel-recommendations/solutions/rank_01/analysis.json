@@ -1,0 +1,47 @@
+{
+  "summary": "The author achieved 1st place by combining distance matrix completion, factorization machines, and a learn-to-rank approach for a hotel recommendation task. Key ideas included mapping users and hotels to a sphere to leverage distance leaks, using separate factorization machines per hotel cluster to capture high-cardinality interactions, and structuring the problem as an XGBoost pairwise ranking task. A strict time-based validation scheme prevented leakage by generating features only from historical data.",
+  "extensive_summary": "The solution tackles a recommendation problem by focusing on three main components: distance matrix completion, factorization machines, and a learn-to-rank model. To exploit distance information, the author mapped users and hotels to locations on a sphere using gradient descent on the spherical law of cosines. Two location tuples were tested, with the final model relying on the more effective one. Convergence was slow, requiring Nesterov momentum and a gradual shift from squared to absolute error over 10^11 iterations.\n\nFor categorical interactions, 100 separate factorization machine models were built using LIBFFM, one per hotel cluster. These models captured user-hotel preferences and provided a notable lift over base click/book rates. The core ranking model used XGBoost in `rank:pairwise` mode. Training data was structured by \"bursting\" each booking into 100 rows (one per cluster), with features computed relative to each cluster's historical metrics and the distance completion scores.\n\nValidation was strictly time-based to prevent leakage: the model was trained on data from July 1, 2014, onward, but features were generated using only pre-July 2014 data. For test scoring, features were refreshed with all available data. The final submission selected the top 5 scoring clusters per booking instance.",
+  "rank": 1,
+  "competition_flow": "Raw booking and location data is split temporally, enriched with sphere-mapped distance features and factorization machine scores, then fed into an XGBoost pairwise ranking model that bursts bookings into cluster-specific rows to predict the top 5 hotel clusters per user.",
+  "data_reading": [],
+  "data_processing": [
+    "Time-based feature generation (pre-July 2014 data for training, all data for test)",
+    "\"Bursting\" each booking into 100 rows per cluster",
+    "Computing historical click and book rates",
+    "Calculating distance differences between predicted and original values"
+  ],
+  "features_engineering": [
+    "Sphere-mapped distance features via gradient descent",
+    "Factorization machine interaction scores",
+    "Historical click and book rates per cluster",
+    "Distance difference features"
+  ],
+  "models": [
+    "XGBoost (rank:pairwise)",
+    "Factorization Machines (LIBFFM)"
+  ],
+  "frameworks_used": [
+    "XGBoost",
+    "LIBFFM"
+  ],
+  "loss_functions": [
+    "Squared error transitioning to absolute error (for distance matrix completion)"
+  ],
+  "cv_strategy": "Time-based split using data from '2014-07-01' onward for training and validation, with features generated exclusively from pre-'2014-07-01' data to prevent leakage; a subset of user_ids from that date served as validation.",
+  "ensembling": "",
+  "insights": [
+    "Mapping users and hotels to a sphere allows leveraging distance information beyond observed pairs.",
+    "Factorization machines effectively capture interactions between high-cardinality categorical variables.",
+    "Strict temporal feature generation is critical to prevent data leakage in time-sensitive recommendation tasks."
+  ],
+  "critical_findings": [
+    "Distance matrix completion convergence was extremely slow, requiring 10^11 iterations and 36 hours with Nesterov momentum and a gradual loss transition.",
+    "The H1 location tuple yielded significantly lower distance errors (1.8 miles) compared to H2 (3.7 miles).",
+    "Factorization machines added approximately 0.002 to validation map@5, providing substantial lift over base click and book rates."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/expedia-hotel-recommendations/discussion/21607"
+}

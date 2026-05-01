@@ -1,0 +1,59 @@
+{
+  "summary": "The author secured 3rd place in a bird call identification competition by focusing on three core components: aggressive data augmentation, specific ResNeXt/ResNest architectures, and a custom post-processing pipeline. The approach heavily leverages external audio data and modified mixup to bridge the train-test gap, while employing thresholding and window-based aggregation to refine predictions. A key takeaway is that a single 5-fold ResNeXt-50 model outperformed the final ensemble, highlighting the volatility of the validation scheme.",
+  "extensive_summary": "## Data Augmentation\nThe solution prioritizes reducing train-test discrepancy through aggressive augmentation. Raw audio is randomly cropped to 5 seconds, then augmented with Gaussian noise (SNR up to 0.5) and background noise sourced from an external Kaggle dataset. A modified mixup strategy is applied with 50% probability, using a beta distribution parameter of 5 to keep mixing weights near 0.5. Instead of classical mixup objectives, targets are unioned to force the model to predict multiple labels simultaneously. Cropping is further optimized by selecting windows based on out-of-fold confidence rather than purely random selection.\n\n## Modeling\nFour models are trained: ResNeXt-50, ResNeXt-101, and two instances of ResNest-50. Models are trained for 30-40 epochs using a linear scheduler with 0.05 warmup. Learning rates are set to 0.001 (batch size 64) for smaller models, halved for ResNeXt-101 to fit on a single 2080Ti. External audio data is incorporated to improve generalization. Due to the lack of a reliable validation strategy, predictions are made on the first 5 seconds of validation audio across stratified 5 folds.\n\n## Post-Processing & Ensembling\nPredictions are thresholded at 0.5, with lower values zeroed out. Window aggregation follows site-specific rules: neighboring windows are summed for sites 1 and 2, while the maximum is used for site 3. Finally, the top-k most likely birds above the threshold are retained (k=3 for sites 1/2, length-dependent for site 3). The final blend combines all four models, though the author notes the single 5-fold ResNeXt-50 actually yielded the best private LB score.",
+  "rank": 3,
+  "competition_flow": "Audio data is cropped into 5-second segments, augmented with noise and modified mixup, fed into ResNeXt/ResNest models, and post-processed via thresholding, window aggregation, and top-k selection to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Random 5-second audio cropping",
+    "Gaussian noise augmentation (SNR up to 0.5)",
+    "External background noise injection",
+    "Modified mixup with unioned targets (beta parameter 5, probability 0.5)",
+    "Confidence-based cropping",
+    "Thresholding at 0.5",
+    "Window aggregation (sum for sites 1/2, max for site 3)",
+    "Top-k selection"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt-50",
+    "ResNeXt-101",
+    "ResNest-50"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Stratified 5 folds; predictions made on the first 5 seconds of validation audios.",
+  "ensembling": "Blend of 4 models (ResNeXt-50, ResNeXt-101, two ResNest-50s) followed by thresholding, window aggregation, and top-k selection.",
+  "insights": [
+    "Aggressive data augmentation and external audio data are critical for reducing train-test discrepancy.",
+    "Modified mixup with unioned targets effectively forces the model to learn multi-label relationships.",
+    "Confidence-based cropping can improve data utilization compared to random selection."
+  ],
+  "critical_findings": [
+    "Both ResNest models overfitted to the public leaderboard.",
+    "The best submission was actually a single 5-fold ResNeXt-50 model, not the ensemble.",
+    "The absence of a reliable validation strategy made the private LB score essentially a coinflip."
+  ],
+  "what_did_not_work": [
+    "Overfitting to the public leaderboard with ResNest models.",
+    "Lack of a reliable validation strategy."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/TheoViel/kaggle_birdcall_identification",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel",
+      "url": "https://www.kaggle.com/theoviel/inference-theo?scriptVersionId=42527667"
+    },
+    {
+      "description": "Training kernel",
+      "url": "https://www.kaggle.com/theoviel/training-theo-3"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183199"
+}

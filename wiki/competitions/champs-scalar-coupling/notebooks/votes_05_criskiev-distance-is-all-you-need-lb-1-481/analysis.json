@@ -1,0 +1,44 @@
+{
+  "summary": "The notebook demonstrates a geometry-driven approach to predicting scalar coupling constants, arguing that pattern matching based on relative distances is more effective than raw Cartesian coordinates or complex physics. It constructs a translation and rotation-invariant feature set by calculating distances from a local center point to the nearest surrounding atoms. A LightGBM regressor is trained independently for each coupling type using these hand-crafted features. Readers should learn how to stabilize molecular representations for machine learning and how to efficiently implement per-class models in a regression pipeline.",
+  "purpose": "baseline",
+  "competition_flow": "Loads molecular structure and coupling data, constructs a rotation/translation-invariant distance-based feature representation, trains a separate LightGBM regressor for each coupling type using cross-validation, and generates a submission file.",
+  "data_reading": [
+    "Loads train.csv, test.csv, structures.csv, and sample_submission.csv using pd.read_csv with explicit dtype specifications (e.g., int8, float32, category) and strips molecule name prefixes to extract integer indices."
+  ],
+  "data_processing": [
+    "Downcasts numerical columns to float32/int8 for memory efficiency, fills missing values with 0, merges structure data via molecule/atom indices, and maps categorical atom types to atomic numbers."
+  ],
+  "features_engineering": [
+    "Computes the midpoint between the two core atoms, identifies the n-nearest surrounding atoms to that midpoint, and calculates Euclidean distances between the 4 core atoms and all other atoms. This creates a fixed-length, translation/rotation-invariant feature vector per coupling pair."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "MAE (Mean Absolute Error)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=128) applied separately per coupling type.",
+  "ensembling": "Averages predictions across 3 folds per coupling type to produce the final submission.",
+  "insights": [
+    "Cartesian coordinates are unstable for pattern matching due to arbitrary molecular positioning in space.",
+    "Distance-based representations relative to a local center are translation and rotation invariant, making them highly suitable for tree-based models.",
+    "Atom types contribute less to the final prediction than expected, with distances being the dominant signal.",
+    "Training separate models per coupling type allows tuning the number of neighbor atoms optimally for each specific interaction."
+  ],
+  "critical_findings": [
+    "The fixed-distance representation fails on *JHC coupling types because the 3rd and 4th nearest atoms often lie at identical distances, causing the feature vector to randomly jitter between configurations."
+  ],
+  "what_did_not_work": [
+    "The author notes that the distance-based representation fails badly on *JHC coupling types due to distance ties causing random feature jittering, and suggests a compiled handcrafted KNN might outperform LightGBM but was not implemented."
+  ],
+  "source_url": "https://www.kaggle.com/code/criskiev/distance-is-all-you-need-lb-1-481",
+  "votes": 399
+}

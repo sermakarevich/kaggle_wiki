@@ -1,0 +1,66 @@
+{
+  "summary": "The author secured 3rd place in the M5 Forecasting - Uncertainty track by extending their Accuracy track submission into a probabilistic forecasting pipeline. Shifting away from time-series RNNs, they framed the problem as a regression task, blending LightGBM and Keras models for point forecasts. They then aggregated these forecasts across 12 hierarchical levels and estimated quantiles by tuning coefficient multipliers combined with statistical sales quantiles, particularly refining the most granular level. The approach highlights the critical role of accurate point predictions and careful multiplier calibration in hierarchical uncertainty forecasting.",
+  "extensive_summary": "## Accuracy Modeling and Regression Shift\nThe author initially attempted a classic RNN approach but abandoned it due to the hierarchical nature of the outcome, deciding instead to treat the problem as a regression task. They trained 10 LightGBM models (one per store) using 70 features and all available data, alongside 3 Keras models with categorical embeddings trained on the last 17*28=476 days using only 19 features. Point forecasts were combined via a weighted geometric mean: `((Lgbm ** 3) * KerasSimpleAverageOf3Models) ** (1/4)`. A row-wise exponential weighted mean (com=0.04) was applied to smooth the 28-day forecasts.\n\n## Uncertainty and Quantile Estimation\nFor the Uncertainty track, the author aggregated point predictions across all 12 hierarchical levels. Moving from the median to full quantile estimation relied heavily on tuning coefficient multipliers. They observed that higher aggregation levels allowed for lower multipliers (closer to 1) due to increased confidence in point predictions. Normal distributions were applied to levels 1\u20139, while skew-normal distributions were used for levels 10\u201312 to account for right-skewness in sales data. The 99.5% quantile received an additional multiplier (1.02 or 1.03).\n\n## Level-Specific Blending and Multiplier Sensitivity\nLevel 12 (item-level) required statistical calculations over rolling windows (364 days, 28 days, 13*28 days, 3*28 days) to compute sales and weekly quantiles. These were blended with tuned multipliers using fixed weights (e.g., `0.2*coefficient tuning + 0.7 * sales quantiles + 0.1 * weekly sales quantiles`). The author noted extreme sensitivity to multiplier values across folds, prompting a strategy to amplify all tuned multipliers by 0.5% away from 1 to reduce volatility. Weaker Keras models surprisingly boosted overall accuracy, and better accuracy directly translated to superior uncertainty estimations.",
+  "rank": 3,
+  "competition_flow": "Raw hierarchical sales data is processed into regression features, fed into LightGBM and Keras models for point forecasts, post-processed with exponential smoothing, aggregated across 12 hierarchical levels, and finally blended with statistical quantiles and tuned coefficient multipliers to produce probabilistic predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Used all available data for LightGBM; trained Keras models on the last 17*28=476 days.",
+    "Applied row-wise exponential weighted mean (com=0.04) to accuracy predictions.",
+    "Aggregated point forecasts across 12 hierarchical levels for uncertainty estimations."
+  ],
+  "features_engineering": [
+    "70 features for LightGBM, 19 for Keras.",
+    "Calculated sales quantiles over rolling windows (364 days, 28 days, 13*28 days, 3*28 days) and weekly sales quantiles.",
+    "Weighted averaged quantiles with weights [1, 1.75]."
+  ],
+  "models": [
+    "LightGBM",
+    "Keras (with categorical embeddings)"
+  ],
+  "frameworks_used": [
+    "keras",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "3-fold validation for Accuracy track model weighting; single-fold tuning for Uncertainty track coefficient multipliers.",
+  "ensembling": "Weighted geometric mean of LightGBM and averaged Keras predictions for point forecasts; blended tuned coefficient multipliers with statistical sales quantiles using fixed weights for quantile estimation.",
+  "insights": [
+    "Better accuracy results directly improve uncertainty estimations.",
+    "Weaker Keras models surprisingly increased overall accuracy performance.",
+    "Final submissions are highly sensitive to coefficient multipliers, requiring amplification by small amounts to reduce volatility."
+  ],
+  "critical_findings": [
+    "Keras models failed on the last day's prediction due to an NBA finals outlier, necessitating exclusive use of LightGBM for that day.",
+    "Higher aggregation levels yield more confident point predictions, allowing lower coefficient multipliers closer to 1.",
+    "Sales data exhibits right-skewness across all levels, requiring skew-normal distribution for levels 10-12 and an extra multiplier for the 99.5% quantile."
+  ],
+  "what_did_not_work": [
+    "Classic RNN approach failed due to the hierarchical nature of the outcome.",
+    "Recurrent implementations never reached appropriate maturity for inclusion in the final blend."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/IoannisNasios/M5_Uncertainty_3rd_place",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Blending gradient boosted trees and neural networks for point and probabilistic forecasting of hierarchical time series",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0169207022000012",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "M5 Accuracy track discussion",
+      "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/164685"
+    },
+    {
+      "description": "M5 Uncertainty track discussion",
+      "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/133467#864904"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/m5-forecasting-uncertainty/discussion/166875"
+}

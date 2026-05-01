@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 4th place by identifying a distribution incompatibility between persuade and non-persuade training data, hypothesizing that their score collection methods were fundamentally different. They mitigated this by prepending source tags to inputs, adding a data source classification head, and using separate classification heads per source during training. For inference, they assumed all test samples were non-persuade and submitted a large ensemble averaging 45 predictions across three models, five folds, and three random seeds. Thresholds were optimized on out-of-fold predictions, and training efficiency was improved via dynamic micro-batch collation and a custom DeBERTa implementation.",
+  "extensive_summary": "## Key Data Insight\nThe training dataset contained a significant imbalance and incompatibility between persuade (12,875 samples) and non-persuade (4,432 samples) subsets. The author hypothesized that the scores for these two sources were collected via different mechanisms, making them incompatible for joint training. Adding explicit data source tags (`[A]` for non-persuade, `[B]` for persuade) to the `full_text` field improved validation scores, confirming that explicitly conditioning the model on data source helped it fit better.\n\n## Test Set Assumption\nThrough adversarial validation (AUC ~0.65-0.67) and probing discussions, the author concluded that the test set likely contains only non-persuade samples. This aligned with the observation that test prompts matched the non-persuade distribution in the training set. Consequently, all submission predictions were treated as non-persuade, and early stopping was strictly based on non-persuade validation scores.\n\n## Modeling & Training Strategy\nTraining involved tagging inputs, adding a data source classification head to force feature separation, and using different classification heads for each data source in certain models. To handle variable text lengths and reduce padding overhead, the author implemented dynamic micro-batch collation, splitting batches by a token limit and using gradient accumulation. They also modified the DeBERTa implementation in `transformers` to reduce memory usage and speed up training/inference by 15-30%.\n\n## Final Submission\nThe submission was a large ensemble averaging 45 predictions, derived from 3 models (`microsoft/deberta-large`, `microsoft/deberta-v3-large`, `Qwen/Qwen2-1.5B-Instruct`), 5 folds, and 3 random seeds. Thresholds were searched on out-of-fold predictions, yielding an OOF score of 0.818 for non-persuade samples, improving to 0.827 after threshold tuning. The author also experimented with pseudo-labeling and distillation using swapped tags, noting a slight improvement but not submitting it in time.",
+  "rank": 4,
+  "competition_flow": "Raw text data was tagged with source identifiers, processed with dynamic micro-batch collation, and trained on three transformer models with source-specific heads across five folds and three seeds; predictions were averaged, threshold-tuned on OOF data, and submitted assuming all test samples were non-persuade.",
+  "data_reading": [],
+  "data_processing": [
+    "Prepended `[A]` or `[B]` tags to `full_text` to mark data sources",
+    "Dynamic micro-batch collation by token limit to reduce padding overhead",
+    "Early stopping based on non-persuade validation scores",
+    "Threshold search on out-of-fold predictions"
+  ],
+  "features_engineering": [
+    "Data source tags (`[A]`, `[B]`) prepended to text",
+    "Data source classification head added to force feature separation",
+    "Separate classification heads used per data source in some models"
+  ],
+  "models": [
+    "microsoft/deberta-large",
+    "microsoft/deberta-v3-large",
+    "Qwen/Qwen2-1.5B-Instruct"
+  ],
+  "frameworks_used": [
+    "transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation with early stopping based on non-persuade validation scores; threshold tuning performed on out-of-fold predictions.",
+  "ensembling": "Averaged 45 predictions across 3 models, 5 folds, and 3 random seeds, with thresholds optimized on out-of-fold predictions.",
+  "insights": [
+    "Mixing persuade and non-persuade data harms model fitting due to incompatible score collection methods, which can be mitigated by tagging sources and using separate classification heads.",
+    "Test set distribution can be reliably inferred via adversarial validation and prompt analysis, allowing targeted inference assumptions.",
+    "Dynamic micro-batch collation by token limit effectively stabilizes memory and accelerates training for variable-length text."
+  ],
+  "critical_findings": [
+    "Adversarial validation AUC between 0.65 and 0.67 strongly indicated that the test set contains almost exclusively non-persuade samples.",
+    "The training data's persuade and non-persuade subsets were collected via different scoring mechanisms, making them fundamentally incompatible for joint training without explicit source conditioning."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Adversarial Validation Probe discussion",
+      "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/501319"
+    },
+    {
+      "description": "Probing discussion on test set prompts",
+      "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/499959#2802315"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/516639"
+}

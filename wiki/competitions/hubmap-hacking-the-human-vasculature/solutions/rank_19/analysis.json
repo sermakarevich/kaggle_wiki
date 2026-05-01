@@ -1,0 +1,60 @@
+{
+  "summary": "The author developed a multi-stage repeated pseudo-labeling pipeline for instance segmentation, leveraging datasets with varying annotation quality. By initially training Cascade Mask R-CNN on high-quality labeled data, they iteratively generated and filtered pseudo-labels for unlabeled tiles using progressively stricter confidence thresholds. Each pseudo-labeling stage was followed by fine-tuning the model to align its outputs with expert-reviewed annotations. The final submission relied on a single ConvNeXt-tiny model combined with multi-scale test-time augmentation and non-maximum suppression, demonstrating that iterative pseudo-label refinement and strict annotation filtering are highly effective for this task.",
+  "extensive_summary": "## Pipeline Overview\nThe solution centers on a four-phase repeated pseudo-labeling strategy designed to bridge the gap between high-quality expert annotations and sparse/unlabeled data. Rather than relying on complex model ensembles, the author progressively refines a single Cascade Mask R-CNN architecture through iterative fine-tuning and confidence-based label extraction.\n\n## Data & Annotation Strategy\nThe author explicitly prioritizes Dataset 1 due to its expert-reviewed annotations, which match the test set quality. Dataset 2 (sparse, unreviewed) and Dataset 3 (unlabeled) are utilized only after initial model training. Only the `blood_vessel` annotation type is retained; `unsure` and `glomerulus` categories are entirely excluded to prevent noise. Training employs random scale augmentation across eight resolutions (640x640 to 1536x1536), while inference uses multi-scale TTA at three specific resolutions.\n\n## Training & Inference Details\nPhase 1 trains Cascade Mask R-CNN with ConvNeXt-tiny, ResNext-101, and ResNet-50 backbones on Datasets 1 and 2, generating pseudo-labels for Dataset 3 at a 0.5 confidence threshold with TTA and NMS. Phase 2 fine-tunes the ConvNeXt-tiny model on Datasets 1, 2, and the Phase 1 pseudo-labels. Phase 3 further aligns the model with Dataset 1's annotation quality by fine-tuning on Dataset 1 alone, then extracts high-confidence pseudo-labels (\u22650.95) for Datasets 2 and 3. Phase 4 performs final fine-tuning on Dataset 1 combined with the high-confidence pseudo-labeled data. Inference applies multi-scale TTA and NMS to the final model.\n\n## Key Takeaways\nLarger architectures and certain augmentations (dilation, flips, WBF, smooth edge inference) degraded performance, likely due to overfitting or implementation quirks. Trusting the annotation quality of Dataset 1 and iteratively applying pseudo-labeling with strict thresholds proved decisive. Multi-scale TTA combined with NMS provided significant gains without requiring additional model ensembles.",
+  "rank": 19,
+  "competition_flow": "Train Cascade Mask R-CNN on high-quality labeled data, iteratively generate and filter pseudo-labels for unlabeled data across multiple fine-tuning stages, then infer on test tiles using multi-scale TTA and NMS.",
+  "data_reading": [],
+  "data_processing": [
+    "Random scale augmentation during training (scales: 640x640 to 1536x1536)",
+    "Pseudo-label filtering with confidence thresholds (0.5 and \u22650.95)",
+    "Multi-scale TTA during pseudo-labeling and inference (scales: 1024x1024, 1280x1280, 1536x1536)",
+    "NMS applied during pseudo-labeling and inference",
+    "Annotation filtering: only `blood_vessel` used; `unsure` and `glomerulus` excluded",
+    "No dilation applied"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Cascade Mask R-CNN (Backbone: ConvNeXt-tiny)",
+    "Cascade Mask R-CNN (Backbone: ResNext-101)",
+    "Cascade Mask R-CNN (Backbone: ResNet-50)"
+  ],
+  "frameworks_used": [
+    "mmdetection 3.x"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Validation set constructed by selecting tiles from Source WSI == 1 & dataset == 1; training set includes all other tiles; tiles from Source WSI == 1 & dataset != 1 excluded from CV. At submission, all data was used for training.",
+  "ensembling": "Multi-scale TTA ensemble combined with NMS during both pseudo-labeling and final inference; no explicit model ensembling used in the final submission.",
+  "insights": [
+    "Iteratively applying pseudo-labeling with progressively stricter confidence thresholds aligns model outputs with high-quality expert annotations.",
+    "Trusting the annotation quality of Dataset 1 and excluding lower-quality or unreviewed annotation types prevents performance degradation.",
+    "Multi-scale TTA combined with NMS significantly boosts instance segmentation accuracy without requiring complex model ensembles."
+  ],
+  "critical_findings": [
+    "Larger parameter models like Mask2Former and ConvNeXt-small underperformed, likely due to insufficient tuning or overfitting on pseudo-labels.",
+    "Applying dilation or flip augmentation decreased the leaderboard score, contrary to typical segmentation expectations.",
+    "Using raw Dataset 2 for training improved the LB, but relying solely on Dataset 1 during later fine-tuning phases was necessary to match test-set annotation quality."
+  ],
+  "what_did_not_work": [
+    "Models with large parameter sizes (Mask2Former, ConvNeXt-small)",
+    "Use unsure and glomerulus for training",
+    "Dilation",
+    "Flip Data Augmentation",
+    "Weighted Boxes Fusion (WBF)",
+    "Smooth inference around edges",
+    "Ensemble with other models"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/moritake04/hubmap-2023",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Reference for smooth inference around edges",
+      "url": "https://www.kaggle.com/competitions/hubmap-kidney-segmentation/discussion/238013"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/428327"
+}

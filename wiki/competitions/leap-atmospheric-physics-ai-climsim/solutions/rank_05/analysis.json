@@ -1,0 +1,62 @@
+{
+  "summary": "The author achieved 5th place by training an ensemble of lightweight (~20M parameter) models centered around bidirectional LSTMs. They structurally separated input data into column and global components, standardized them, and applied targeted log-transforms or physical feature engineering depending on the data mix. Training strategies were highly tailored, using Huber loss for low-res/aqua-planet data and weighted MAE/MSE for low-res/high-res data, with fine-tuning via SWA and checkpoint averaging to maximize ensemble diversity. Final predictions were combined via experimentally determined weights and a critical post-processing step on specific state variables to ensure physical plausibility.",
+  "extensive_summary": "## Data Preparation and Architecture\nThe solution centers on an ensemble of lightweight models (~20M parameters each) built around bidirectional LSTMs. The input data, consisting of 556 elements, was structurally separated into column inputs (60x9) and global inputs (1x16). Global inputs were repeated 60 times and concatenated to form a (60x25) matrix. All inputs and outputs were standardized using mean and standard deviation. For the Low-Res-High-Res-Mixed variant, specific state variables (`state_q0001`, `state_q0002`, `state_q0003`, `pbuf_ozone`, `pbuf_CH4`, `pbuf_N2O`) underwent log-transformation before standardization, while outputs were predicted directly without normalization.\n\n## Model Variants and Engineering\nTwo primary data mixing strategies were employed. For the Low-Res-Aqua-Mixed setup, models used a simple MLP encoder-decoder to process inputs before feeding them into a wide (hidden dim 512), shallow (3 layers) bidirectional LSTM, followed by a single bidirectional GRU layer and a final MLP. Several models in this group incorporated hand-crafted physical features, such as liquid partition ratios, moisture calculations, temperature/humidity ratios, and temporal differences for temperature, state variables, and wind components. The Low-Res-High-Res-Mixed variant utilized deeper bidirectional LSTMs (6 layers, hidden dims 256-320) combined with FFNNs. These models expanded the input dimension, applied 1D average pooling and mean layers to the LSTM output, and concatenated these with the original input before passing them through linear layers. Two models also implemented a softmax-based attention mechanism for flattened outputs.\n\n## Training and Ensembling\nTraining strategies were highly tailored to the data mix. The Low-Res-Aqua-Mixed models used a batch size of 4000-5000 and a Huber loss function with delta=1, which notably improved performance. Models were trained to completion and then fine-tuned with varying SWA and checkpoint averaging parameters to maximize ensemble diversity. The Low-Res-High-Res-Mixed models processed mixed batches per step, using a weighted combination of MAE and MSE losses (heavily weighted toward low-res MAE). These models leveraged EMA and larger batch sizes (~7000). The final submission combined predictions from both model families using experimentally determined weights that slightly favored the high-res mixed models. A critical post-processing step was applied to variables `q0001`, `q0002`, and `q0003`, taking the maximum of the predicted value and `-state/1200` to ensure physical plausibility.",
+  "rank": 5,
+  "competition_flow": "Raw climate simulation data is split into column and global components, standardized, and optionally log-transformed or augmented with physical features before being fed into lightweight bidirectional LSTM/GRU/MLP architectures trained with tailored loss functions and fine-tuned via SWA/checkpoint averaging, with final predictions combined via experimental weighting and a targeted post-processing step on specific state variables.",
+  "data_reading": [],
+  "data_processing": [
+    "Inputs separated into column (60x9) and global (1x16) components; global inputs repeated 60 times and concatenated to form (60x25) matrix.",
+    "All inputs and outputs standardized using mean and standard deviation.",
+    "Specific state variables (`state_q0001`, `state_q0002`, `state_q0003`, `pbuf_ozone`, `pbuf_CH4`, `pbuf_N2O`) log-transformed for the high-res mix.",
+    "Outputs predicted directly without normalization."
+  ],
+  "features_engineering": [
+    "liq_partition: STATE_Q0002 / (STATE_Q0002 + STATE_Q0003)",
+    "imbalance: (STATE_Q0002 - STATE_Q0003) / (STATE_Q0002_IDX + STATE_Q0003)",
+    "moisture: (STATE_Q0001) * (STATE_U)**2 + (STATE_V)**2",
+    "air_total: PBUF_OZONE + PBUF_CH4 + PBUF_N2O",
+    "temp_humid: STATE_T / STATE_Q0001",
+    "temp_diff1: STATE_T_i - STATE_T_IDX_{i+1}",
+    "temp_diff2: STATE_Q0001_i - STATE_Q0001_IDX_{i+1}",
+    "wind_diff1: STATE_U_i - STATE_U_{i+1}",
+    "wind_diff2: STATE_V_i - STATE_V_{i+1}"
+  ],
+  "models": [
+    "Bidirectional LSTM",
+    "Bidirectional GRU",
+    "MLP encoder-decoder",
+    "FFNN (Feedforward Neural Network)",
+    "1D average pooling layer",
+    "Mean layer",
+    "Softmax attention layer"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "Huber loss (delta=1)",
+    "MSE",
+    "MAE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions from multiple model variants were combined using experimentally determined weights that slightly favored the high-res mixed models, followed by a post-processing step on variables q0001, q0002, and q0003 taking the maximum between the predicted value and -state/1200.",
+  "insights": [
+    "Using a Huber loss function with delta=1 noticeably improves the model's performance on the low-res/aqua-planet mix.",
+    "Training models to completion and then fine-tuning them with varying SWA and checkpoint averaging parameters effectively creates distinct models that ensemble well.",
+    "The low-res/high-res mixed models perform slightly better than the aqua-planet mix, justifying their slightly larger weights in the final ensemble."
+  ],
+  "critical_findings": [
+    "A targeted post-processing step on variables q0001, q0002, and q0003, taking the maximum between the predicted value and -state/1200, was essential for achieving the final score.",
+    "The optimal ensemble weighting was determined experimentally rather than analytically, relying on the intuition that high-res mixed models should carry more weight."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/YusefAN/leap-climsim-kaggle-5th",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/523040"
+}

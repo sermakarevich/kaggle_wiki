@@ -1,0 +1,89 @@
+{
+  "summary": "The author trained a single SE-ResNeXt50 model on the entire Bengali handwriting dataset to avoid data scarcity issues caused by unseen graphemes in K-fold splits. They replaced standard global average pooling with a component-wise sSE Block to capture spatial dependencies for each prediction head. Training employed cosine annealing over three cycles and snapshot ensembling of checkpointed models to improve generalization. Data augmentation relied on RandomErasing rather than CutMix/MixUp, which the author hypothesized better preserved the natural interdependence of handwriting components.",
+  "extensive_summary": "## Approach & Data Strategy\nThe author initially attempted multi-label stratified group K-fold splitting but abandoned it due to the \"unseen graphemes problem,\" where rare components only appeared in a few graphemes, making fold-based training unstable. Instead, they trained a single model on the full training dataset to guarantee all components were represented, accepting the risk of overfitting but mitigating it through training schedule and ensembling strategies.\n\n## Model Architecture\nThe backbone is SE-ResNeXt50, modified specifically at the pooling stage. Rather than applying standard Global Average Pooling (GAP) to create a shared representation for all prediction heads, the author implemented a component-wise **sSE Block** (Concurrent Spatial and Channel Squeeze & Excitation). This allows each of the three prediction heads (grapheme root, vowel diacritic, consonant diacritic) to receive spatially-aware pooled features tailored to its specific component, addressing the hypothesis that each component exhibits distinct spatial dependence.\n\n## Training & Augmentation\nTraining utilized SGD with Nesterov momentum (0.9) and weight decay (1e-04) over 105 epochs with a batch size of 64. The learning rate followed a 3-cycle cosine annealing schedule (max 1.5e-02, min 0.0, 35 epochs per cycle). The loss function was a weighted average of softmax cross-entropy losses for the three components (weights: 2:1:1). Data augmentation was implemented via `albumentations` and strictly avoided CutMix/MixUp. The pipeline involved padding, rotation, resizing, random scaling, random cropping, and **RandomErasing** (mask ratio 0.02\u20130.4, p=0.5), followed by channel-wise normalization.\n\n## Inference & Ensembling\nInference applied a simplified transform pipeline (padding, resize, normalization) without augmentation. The final submission leveraged **snapshot ensembling** by averaging the softmax outputs of models checkpointed at epochs 35, 75, and 105, followed by component-wise argmax decoding. Late-stage ablations compared variants without RandomErasing, without the sSE module, and with a common sSE module, confirming the superiority of the component-wise sSE approach. The author also noted a highly effective post-processing adjustment (\"Chris's Magic\") that shifted predictions by specific offsets per component.",
+  "rank": 10,
+  "competition_flow": "Raw Bengali handwriting images are padded, resized, and augmented with RandomErasing before being fed into a single SE-ResNeXt50 model with component-wise sSE pooling heads, trained via cosine annealing over 105 epochs, with final predictions obtained by snapshot ensembling of cycle checkpoints and component-wise argmax decoding.",
+  "data_reading": [],
+  "data_processing": [
+    "Padding (137x236 to 140x245)",
+    "Rotation (limit=5, p=0.8)",
+    "Resize (to 128x224)",
+    "RandomScale (limit=0.1, p=1.0)",
+    "RandomCrop (to 128x224, p=1.0)",
+    "RandomErasing (mask-ratio-min=0.02, mask-ratio-max=0.4, p=0.5)",
+    "Channel-wise normalization using training data mean/std",
+    "Inference pipeline: Padding, Resize, Normalization (no augmentation)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SE-ResNeXt50",
+    "sSE Block (Concurrent Spatial and Channel Squeeze & Excitation)"
+  ],
+  "frameworks_used": [
+    "albumentations"
+  ],
+  "loss_functions": [
+    "Softmax cross entropy (weighted average: grapheme_root:vowel_diacritic:consonant_diacritic = 2:1:1)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Snapshot ensembling of models at epochs 35, 75, and 105 by averaging their softmax outputs per component, followed by component-wise argmax decoding; late submissions also tested a post-processing adjustment referred to as \"Chris's Magic\" (-0.6,-0.6,-0.4 and -0.8,-0.8,-0.7 offsets).",
+  "insights": [
+    "Training on all available data with snapshot ensemble is preferable to K-fold splitting when dealing with unseen graphemes and rare components.",
+    "Component-wise spatial-squeeze-excitation (sSE) pooling captures spatial dependencies better than standard global average pooling for multi-component prediction heads.",
+    "RandomErasing is more effective than CutMix/MixUp for preserving the interdependence of original handwriting components.",
+    "Snapshot ensemble mitigates overfitting when training a single model on the entire dataset."
+  ],
+  "critical_findings": [
+    "The single model trained on all data with snapshot ensemble achieved a significantly better private score than the best individual training cycle, despite the latter having a higher public score.",
+    "Standard global average pooling fails to account for spatial dependence across different prediction components, necessitating a per-component pooling strategy.",
+    "MixUp and CutMix, while popular, may disrupt the natural interdependence of Bengali handwriting components, making simple masking like RandomErasing superior."
+  ],
+  "what_did_not_work": [
+    "Multi-label stratified group K-fold splitting initially failed because some components only appeared in one or a few graphemes, making it impossible to train successfully.",
+    "CutMix and MixUp augmentations were found to be less effective than RandomErasing for preserving component interdependence in this task."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/uoguelph-mlrg/Cutout",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/zhunzhong07/Random-Erasing",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/tawatawara/kaggle-bengaliai-cv19",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Concurrent Spatial and Channel Squeeze & Excitation in Fully Convolutional Networks",
+      "url": "https://arxiv.org/abs/1803.02579",
+      "arxiv_id": "1803.02579"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Comment on passing 1-channel images to pre-trained models",
+      "url": "https://www.kaggle.com/c/bengaliai-cv19/discussion/136815#781819"
+    },
+    {
+      "description": "Discussion on CutMix/MixUp limitations",
+      "url": "https://www.kaggle.com/c/bengaliai-cv19/discussion/137029"
+    },
+    {
+      "description": "Discussion on sSE Block visualization",
+      "url": "https://www.kaggle.com/c/bengaliai-cv19/discussion/137552"
+    },
+    {
+      "description": "Notebook visualizing sSE Block attention",
+      "url": "https://www.kaggle.com/ttahara/visualize-10th-place-model-where-sse-block-looks"
+    },
+    {
+      "description": "Discussion on \"Chris's Magic\" post-processing",
+      "url": "https://www.kaggle.com/c/bengaliai-cv19/discussion/136021"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136815"
+}

@@ -1,0 +1,55 @@
+{
+  "summary": "The author developed a two-stage pipeline for cervical spine fracture detection and classification. First, a 3D DeepLabV3+ model with an X3D backbone segments C1-C7 vertebrae, which are then cropped into 3D cubes. Stage 1 uses a modified 3D CNN (X3D-L) to classify fractures per vertebra and extract 432-D features. Stage 2 employs a TD-CNN (2D CNN feature extractor + transformer head) trained via a novel pseudolabeling method called \"class activation sequence\" to extract 256-D features. Finally, a 3-layer transformer fuses these sequences for exam-level classification, with the final submission ensembling outputs from three separate transformer models.",
+  "extensive_summary": "## Segmentation & Data Preparation\nThe pipeline begins with 3D cervical spine segmentation using a DeepLabV3+ encoder-decoder architecture with an X3D 3D CNN backbone, trained at 192x192x192 resolution to segment C1-C7. Models were initially trained on 87 provided semantic segmentation labels, then used to pseudolabel the remaining studies before retraining on the full dataset. Extracted vertebra cubes inevitably contain some overlap with adjacent levels due to scan orientation.\n\n## Stage 1: 3D CNN Feature Extraction\nFor each extracted vertebra cube (64x288x288), a modified X3D-L 3D CNN performs binary fracture classification. The architecture is altered so the z-stride is 1 across all layers, preventing downsampling of the first dimension until final pooling. This model yields 432-D features per vertebra, representing each study as a 7x432 sequence.\n\n## Stage 2: TD-CNN & Pseudolabeling Strategy\nA TD-CNN combines a 2D CNN feature extractor with a sequence model head (2-layer transformer). To train the 2D CNN component without image-level labels, the author introduces a \"class activation sequence\" method. Using the trained 3D CNN, 3D class activation maps are generated per vertebra by removing pooling/classification layers and computing a weighted average of feature maps using classification weights. Max values along the z-axis convert the 3D map to a 1D sequence, which is rescaled to [0, 1] and resampled to the original slice count. Overlapping vertebra sequences are averaged, and values are thresholded at 0.5 to generate pseudolabels. The TD-CNN is trained stepwise: first the TF-EfficientNetV2-S feature extractor on pseudolabels (288x288), then the transformer head is added and trained with the extractor frozen, and finally the entire model is fine-tuned end-to-end (32x288x288). This produces 256-D features per vertebra (7x256 sequence).\n\n## Stage 2: Transformers & Ensembling\nThe extracted sequences are fed into a 3-layer transformer for final exam-level classification. Three separate inputs are used: the 7x432 sequence from the 3D CNN, the 7x256 sequence from the TD-CNN, and a fused 7x688 sequence combining both. The final submission ensembles the outputs of these three models with weights of 0.25, 0.25, and 0.5 respectively.",
+  "rank": 6,
+  "competition_flow": "Raw 3D cervical spine scans are segmented into C1-C7 vertebra cubes using a 3D DeepLabV3+ model, which are then processed by a modified 3D CNN and a TD-CNN to extract per-vertebra feature sequences, finally fused and classified by a 3-layer transformer with weighted ensembling for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "3D segmentation at 192x192x192 resolution",
+    "Extraction of 3D cubes per vertebra (64x288x288 for 3D CNN, 32x288x288 for TD-CNN)",
+    "Pseudolabeling of the entire dataset using class activation sequences",
+    "Averaging overlapping vertebra sequences",
+    "Thresholding at 0.5 for binary pseudolabels",
+    "Rescaling to [0, 1]"
+  ],
+  "features_engineering": [
+    "Per-vertebra feature sequences extracted from stage 1 models (432-D from 3D CNN, 256-D from TD-CNN)",
+    "Concatenation into 7x432 and 7x256 sequences per study",
+    "Fusion of sequences into a 7x688 sequence"
+  ],
+  "models": [
+    "DeepLabV3+",
+    "X3D",
+    "X3D-L",
+    "TD-CNN",
+    "TF-EfficientNetV2-S",
+    "3-layer transformer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "The final submission ensembles the outputs from three transformer models (trained on 3D CNN features, TD-CNN features, and fused features) with weights of 0.25, 0.25, and 0.5 respectively.",
+  "insights": [
+    "Preserving the z-dimension resolution until final pooling in the 3D CNN improves feature representation for vertebra-level classification.",
+    "The class activation sequence method provides a robust way to generate image-level pseudolabels for training the 2D CNN component without relying on provided labels.",
+    "Modeling data as vertebra-level sequences rather than slice-wise features yields better performance for cervical spine fracture detection."
+  ],
+  "critical_findings": [
+    "Incorporating the segmentation mask as an additional image channel or masking non-segmented regions provided no performance benefit.",
+    "A slice-wise feature extraction approach combined with a 2D-CNN and sequence model underperformed compared to the vertebra-level pipeline."
+  ],
+  "what_did_not_work": [
+    "Adding mask as separate channel in image",
+    "Masking out the non-segmented parts of the image",
+    "Extracting slice-wise features and training a 2D-CNN + sequence model on study-wise features"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/i-pan/kaggle-rsna-cspine",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/362651"
+}

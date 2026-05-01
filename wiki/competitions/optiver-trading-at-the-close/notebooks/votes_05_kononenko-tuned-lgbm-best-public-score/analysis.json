@@ -1,0 +1,37 @@
+{
+  "summary": "This notebook demonstrates a tuned LightGBM baseline for the Optiver Trading at the Close competition, emphasizing market microstructure feature engineering and temporal validation. It extracts extensive imbalance, spread, and momentum features from order book data, optimizes memory usage, and trains a gradient boosting model using a purged time-based split. The author shows how exponential fold weighting and simple post-processing yield a slight public leaderboard improvement over the original fork. Readers should learn how to handle temporal leakage, engineer domain-specific features efficiently, and structure a robust tabular ML pipeline for financial time series.",
+  "purpose": "baseline",
+  "competition_flow": "Loads Optiver order book CSV data, generates extensive microstructure and temporal features, trains a LightGBM regressor using a purged time-based cross-validation scheme, and generates a submission via weighted fold ensembling and mean-centered clipping.",
+  "data_reading": [
+    "Reads /kaggle/input/optiver-trading-at-the-close/train.csv using pandas, drops rows with NaN target values, and resets the index."
+  ],
+  "data_processing": [
+    "Downcasts numeric columns to reduce memory footprint, replaces infinite values with zero, applies frequent garbage collection, and clips final predictions to [-64, 64]."
+  ],
+  "features_engineering": [
+    "Computes liquidity/matched/size imbalances, pairwise price imbalances, Numba-accelerated triplet imbalances, stock-weighted WAP, momentum, spread intensity, price/depth pressure, micro_price, relative_spread, statistical aggregations over prices/sizes, lagged shifts and pct_changes across windows [1,3,5,10], rolling mean/std of diffs via Polars, harmonic imbalance, temporal features, and global stock-level statistics."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)"
+  ],
+  "frameworks_used": [
+    "lightgbm, scikit-learn, polars, numba, pandas, numpy, tensorflow, optiver2023"
+  ],
+  "loss_functions": [
+    "mean_absolute_error"
+  ],
+  "cv_strategy": "Time-based split using date_id ranges with a 5-day purge gap to prevent leakage, implemented manually in a loop (equivalent to PurgedGroupTimeSeriesSplit with n_splits=5).",
+  "ensembling": "Predictions from 5 folds are combined using an exponentially decaying weight function, then mean-subtracted and clipped to [-64, 64] before submission.",
+  "insights": [
+    "Temporal data requires explicit purge gaps to prevent look-ahead bias in lagged features.",
+    "Memory optimization and vectorized computations are essential for scaling feature engineering on large order book datasets.",
+    "Exponential fold weighting and simple mean-centering can outperform complex zero-sum adjustments in this competition."
+  ],
+  "critical_findings": [
+    "Outlier day filtering and high-correlation feature dropping were tested but commented out, indicating they did not improve the score.",
+    "The author notes that subtracting the mean of predictions works better than the competition's recommended zero-sum adjustment."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/kononenko/tuned-lgbm-best-public-score",
+  "votes": 952
+}

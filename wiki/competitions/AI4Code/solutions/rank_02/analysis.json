@@ -1,0 +1,52 @@
+{
+  "summary": "The author achieved 2nd place by implementing a bi-encoder/poly-encoder architecture that processes code and markdown cells individually using CodeBERT and multilingual BERT. Activations are passed through a 1D convolution and positional encoding before entering parallel TransformerDecoderLayers that model cross-attention between code and markdown sequences. The model outputs three matrices for bin placement and intra-bin sorting, optimized with a custom BCE loss and weighted sampling strategy. Post-processing selects markdown positions by minimizing the sum of wrong placement probabilities rather than using standard softmax argmax. The final submission is a weighted average of predictions from a 4-fold ensemble of two model variants plus separate L2 encoder models.",
+  "extensive_summary": "## Architecture & Model Design\nThe solution employs a bi-encoder/poly-encoder style approach where each code and markdown cell is individually encoded. The author experimented with two encoder configurations: a shared CodeBERT for both modalities, and a hybrid setup using CodeBERT for code and `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` for markdown. Token activations are averaged per cell, then passed through a 1D convolution with zero padding to map N code cell positions to N+1 inter-cell bins. Absolute and relative positional encodings are added before feeding the sequences into parallel TransformerDecoderLayers (2 or 6 layers). These decoders use self-attention and cross-attention (memory queries) to model interactions between code and markdown cells.\n\n## Output & Loss Formulation\nThe decoder outputs are combined via matrix multiplication to produce three prediction matrices: markdown cell i before code bin j, markdown cell i at code bin j, and markdown cell i before markdown cell j. Training uses BCE loss. To align with the competition metric, the author introduced a custom loss weighting scheme (`avg_loss + 0.02 * max_loss + b * sum_loss`) and oversampled larger notebooks, as they contribute more to the final score due to higher inversion counts. Gradient clipping was applied due to variable notebook lengths in batch size 1.\n\n## Post-Processing & Ensembling\nInstead of using the \"at bin\" output with softmax/argmax, the author selects the markdown bin by minimizing the sum of wrong placement probabilities across all bins. This proxy approach significantly improved results. The final ensemble averages predictions across 4 folds and 2 model variants (CodeBERT vs CodeBERT+MPNet), supplemented by faster L2 encoder-only models trained on L1 per-cell predictions. Predictions are combined via simple weighted averaging.\n\n## External Data & Lessons Learned\nAn external dataset of properly licensed notebooks was attempted but integrated too late for full retraining, though it improved individual encoder models. The multilingual MPNet variant reduced the performance gap for non-English notebooks but lowered the overall score, confirming that English-heavy data dominates the metric. T5, GRU/LSTM hybrids, and various per-cell output combination strategies were tested but underperformed or showed negligible gains.",
+  "rank": 2,
+  "competition_flow": "Raw notebook cells are encoded via CodeBERT/MPNet, processed through 1D convolutions and parallel TransformerDecoderLayers, optimized with a custom BCE loss and notebook sampling strategy, post-processed via probability minimization for bin placement, and finally averaged across a 4-fold ensemble of two model variants plus L2 encoders.",
+  "data_reading": [],
+  "data_processing": [
+    "Unprocessed code and markdown cells used directly without additional preprocessing.",
+    "Variable-length notebooks handled with batch size 1 and gradient clipping.",
+    "Larger notebooks oversampled during training to address score impact.",
+    "External dataset of properly licensed notebooks attempted for additional training."
+  ],
+  "features_engineering": [],
+  "models": [
+    "CodeBERT",
+    "paraphrase-multilingual-mpnet-base-v2",
+    "TransformerDecoderLayer",
+    "1D convolution with zero padding",
+    "L2 encoder-only models",
+    "T5"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE loss",
+    "Custom weighted loss (avg_loss + 0.02 * max_loss + b * sum_loss)"
+  ],
+  "cv_strategy": "4-fold cross-validation (exact fold count and grouping key not specified)",
+  "ensembling": "Weighted averaging of predictions across 4 folds and two model variants (CodeBERT vs CodeBERT+MPNet), combined with separate L2 encoder models, using simple weighted averaging where weights slightly favored better-performing models.",
+  "insights": [
+    "Oversampling larger notebooks significantly improves the final score due to their disproportionate impact on the competition metric.",
+    "Aligning the training objective with the evaluation metric via a proxy loss (minimizing wrong placement probability sums) yields better results than direct classification.",
+    "Multilingual encoders reduce cross-lingual performance gaps but hurt overall scores when the dataset is predominantly English."
+  ],
+  "critical_findings": [
+    "Large notebooks contribute more to the final score because wrong predictions cause more position inversions, yet their error is averaged over many predictions, necessitating targeted oversampling.",
+    "The post-processing step that minimizes the sum of wrong placement probabilities across bins outperforms standard softmax argmax on the \"at bin\" output."
+  ],
+  "what_did_not_work": [
+    "T5-based models underperformed compared to the transformer decoder approach.",
+    "GRU/LSTM architectures replaced transformers yielded worse results.",
+    "Different preprocessing strategies for code/markdown cells and various per-cell output combination methods (average, avg+max, special token) showed negligible impact."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pdima/kaggle_ai4code_solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/AI4Code/discussion/343659"
+}

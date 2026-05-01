@@ -1,0 +1,129 @@
+{
+  "overall_summary": "The top-voted notebooks collectively focus on exploratory data analysis (EDA) and baseline modeling for a meteorological rainfall prediction competition. They emphasize parsing messy, string-encoded radar sensor data, aggregating time-series features, and discretizing continuous targets into classification bins. Key technical contributions include leveraging XGBoost for tabular performance, converting discrete probabilities into continuous distributions via CDFs for CRPS evaluation, and identifying systematic sensor faults through distributional visualization.",
+  "common_purposes": [
+    "eda",
+    "tutorial",
+    "baseline"
+  ],
+  "competition_flows": [
+    "Loads polarimetric radar CSVs, aggregates time-series features, discretizes the rainfall target into 70 classes, trains XGBoost and Random Forest classifiers, and generates cumulative probability submissions.",
+    "Loads train_2013.csv.zip, computes mean absolute RR1 values after filtering missing codes, bins them into percentiles, calculates rainfall probability distributions across these bins, and saves cumulative and non-cumulative facet plots.",
+    "Loads a zipped CSV containing radar and target data, parses string columns into numerical features, bins the target variable, and generates KDE/scatter plots to visualize feature distributions across rain categories.",
+    "Reads the Expected rainfall column from a zipped CSV, bins the values into 1mm intervals, and generates a log-scaled histogram saved as an image.",
+    "Loads radar and expected label data from a CSV, extracts two numerical features, aggregates continuous labels into discrete classes, trains a multi-class XGBoost model on a 50/50 holdout split, converts predictions to probability distributions via CDFs, and evaluates performance using CRPS.",
+    "Loads radar reflectivity and expected rainfall data, parses and aggregates features and labels, trains an XGBoost classifier, converts class probabilities into component CDFs for continuous predictions, and evaluates the result using CRPS.",
+    "Sets up the Python environment and lists available input files to prepare for unzipping and exploring the rainfall dataset.",
+    "Loads the training CSV, parses the TimeToEnd string to estimate radar scan counts, partitions and filters the target variable, and generates partitioned histograms to visualize label distributions."
+  ],
+  "data_reading": [
+    "Loaded via pd.read_csv() from train_2013.csv and test_2014.csv",
+    "Reads train_2013.csv.zip using zipfile.ZipFile and pd.read_csv, selecting only the RR1 and Expected columns.",
+    "Reads train_2013.csv from a local zip file using pd.read_csv with usecols=['Expected','Reflectivity','DistanceToRadar'].",
+    "Uses Python's zipfile to open train_2013.csv.zip and pd.read_csv with usecols=['Expected'] to extract the target column.",
+    "Reads train_2013.csv.zip via zipfile and pd.read_csv, selecting only the Expected and Reflectivity columns.",
+    "Reads train_2013.csv.zip via pd.read_csv with zipfile, selecting only the Expected and Reflectivity columns.",
+    "Uses subprocess.check_output to list files in the ../input/ directory.",
+    "Reads train_2013.csv.zip using Python's zipfile module and pd.read_csv, selecting only the Expected and TimeToEnd columns."
+  ],
+  "data_processing": [
+    "Replaces radar-specific missing codes (-99900, -99901, -99903, 999.0) with 0",
+    "Drops rows where Expected > 69",
+    "Converts continuous Expected values to discrete integer classes 0-69",
+    "Filters missing values using a predefined list of codes, splits space-separated strings in RR1, computes the mean of absolute non-missing values, bins RR1 values into percentiles using np.percentile and np.digitize, and bins Expected values into 70mm ranges to calculate probability distributions.",
+    "Parses space-separated string columns into floats, replaces values below -5000 with NaN, computes row-wise means, drops NaN rows, rounds the Expected target to the nearest integer using np.ceil, and creates a new categorical column based on threshold binning.",
+    "Discretizes continuous rainfall values into 1mm bins using np.digitize and applies a logarithmic scale to the histogram counts for better visualization of skewed distributions.",
+    "Parses the Reflectivity string to count radar scans and compute mean reflectivity; filters rows with fewer than 18 scans; aggregates continuous Expected labels into integer ranges mapped to classes 8-11; splits data into a 50/50 train/validation holdout by index.",
+    "Parses space-separated radar scan strings into numeric arrays, replaces values below -5000 with NaN, computes mean reflectivity and scan counts, filters for 7 to 18 scans, aggregates continuous labels into discrete bins, and splits data 50/50 by row index.",
+    "Counts spaces in the TimeToEnd string to estimate scan counts, partitions data into three scan ranges, rounds target labels up with np.ceil, filters out extreme values (Expected < 70), and normalizes histogram bins for visualization."
+  ],
+  "features_engineering": [
+    "Mean aggregation of time-series features (RR1, RR2, RadarQualityIndex, ReflectivityQC, HybridScan) across time points",
+    "Derives number of radar scans from TimeToEnd string spacing",
+    "Computes row-wise mean of reflectivity and distance-to-radar from raw string columns; bins the continuous Expected target into three categorical rain amount groups ('0mm to 15mm', '15mm to 200mm', 'Greater than 200mm').",
+    "num_scans (count of radar scans derived from string spacing)",
+    "mean_reflectivity (mean of scan values in the string)",
+    "num_scans (count of radar scans derived from whitespace) and mean_reflectivity (mean of parsed scan values).",
+    "Derives num_radar_scans by counting whitespace characters in the TimeToEnd string."
+  ],
+  "models": [
+    "XGBClassifier",
+    "RandomForestClassifier",
+    "XGBoost (multi:softprob)",
+    "XGBoost (multi-class classifier)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "seaborn",
+    "matplotlib",
+    "scikit-learn",
+    "xgboost",
+    "wordcloud",
+    "chardet"
+  ],
+  "loss_functions": [
+    "mlogloss",
+    "multi-class log loss (mlogloss)"
+  ],
+  "cv_strategies": [
+    "Holdout split (50% train, 50% validation by index)",
+    "Simple holdout split (50% train, 50% validation) based on row index cutoff."
+  ],
+  "ensembling": [
+    "The author proposes weighted averaging (0.8 XGBoost + 0.2 RF) but notes it did not improve results and leaves the code commented out.",
+    "None; single XGBoost model with CDF-based probabilistic post-processing.",
+    "Converts point predictions into full probability distributions using precomputed cumulative distribution functions (CDFs) to enable CRPS evaluation."
+  ],
+  "insights": [
+    "Aggregating time-series radar features via mean effectively captures rainfall patterns.",
+    "Discretizing the continuous target into 70 classes simplifies probabilistic prediction.",
+    "XGBoost consistently outperforms Random Forest on this tabular dataset.",
+    "Domain-specific missing value codes must be explicitly mapped to 0 to avoid data corruption.",
+    "The distribution of rainfall varies significantly across different percentile bins of RR1, indicating RR1 is a strong predictor for rainfall intensity.",
+    "Missing values in RR1 are encoded with specific numeric codes that must be explicitly filtered out to avoid skewing statistical calculations.",
+    "Computing the mean of absolute values in RR1 effectively summarizes the predictor for distribution analysis and feature engineering.",
+    "Binning the target variable reveals distinct distributional patterns in radar features that are not apparent in the raw continuous target.",
+    "The KDE plots highlight specific distance ranges where sensor readings are disproportionately noisy or erroneous.",
+    "Visualizing reflectivity across rain categories shows that extreme rain values cluster near zero reflectivity, indicating a likely mechanical or calibration fault in the gauge.",
+    "Visualizing target distributions with log-scaled counts quickly reveals class imbalance or heavy skewness that linear scales might obscure.",
+    "Binning continuous labels into fine increments simplifies the visualization of high-resolution meteorological data.",
+    "Simple aggregated features (mean reflectivity and scan count) were sufficient and outperformed using the full raw Reflectivity string.",
+    "Converting point predictions to full probability distributions via CDFs enables direct CRPS evaluation for ordinal or continuous targets.",
+    "Label aggregation into discrete classes (8-11) allows standard multi-class classification to approximate a regression or ordinal task.",
+    "Converting discrete class probabilities into component CDFs enables continuous probabilistic predictions suitable for CRPS evaluation.",
+    "Aggregating fine-grained rainfall labels into broader bins simplifies the classification task while preserving distributional information.",
+    "A fast, vectorized CRPS calculation can be implemented using threshold-based CDF comparisons without explicit sampling.",
+    "The number of radar scans can be inferred directly from the TimeToEnd string by counting spaces.",
+    "Filtering out extreme label values (>= 70) is necessary to reduce noise that negatively impacts model performance.",
+    "Rounding target labels up is required to adapt the regression target for classification tasks."
+  ],
+  "critical_findings": [
+    "87.6% of training samples have zero rainfall, indicating severe class imbalance.",
+    "Training examples with rainfall > 69mm are removed as outliers to match the submission format.",
+    "Learning rates of 0.3 and 0.9 significantly worsen XGBoost performance compared to 0.1.",
+    "The RR1 column contains specific missing value codes (e.g., -99900.0, -99901.0) that must be manually filtered to avoid skewing the mean calculation.",
+    "The Expected column represents rainfall in millimeters, which is binned into 70 ranges for probability estimation rather than treated as a continuous variable.",
+    "Large target values (>200mm) correspond to reflectivity values closer to 0mm than to the 15mm range, suggesting these extreme readings are caused by a faulty mechanism rather than actual weather conditions.",
+    "Specific distances show anomalously high densities of bad rain gauge readings, pointing to systematic spatial sensor errors.",
+    "Using a larger feature set (the full Reflectivity string) did not improve the validation score, suggesting potential overfitting or noise in the raw string data.",
+    "Early stopping functionality was broken in the Python 3.4 environment used, requiring manual round control.",
+    "Radar reflectivity values below -5000 are treated as invalid and replaced with NaN.",
+    "A more complex feature engineering approach was explicitly tested but abandoned because it did not improve the final score.",
+    "Large rain gauge readings (>= 70) are identified as primarily noise that hurts scoring.",
+    "The TimeToEnd column contains space-separated values that directly correspond to the number of radar scans."
+  ],
+  "what_did_not_work": [
+    "Including the RR3 feature degraded model performance.",
+    "Ensembling XGBoost and Random Forest via weighted averaging did not improve scores over XGBoost alone.",
+    "Using the full Reflectivity string as features did not improve the score.",
+    "Early stopping did not work in Python 3.4.",
+    "A faster feature engineering function was tested but explicitly noted as not improving the score, so it was excluded from the final solution."
+  ],
+  "notable_individual_insights": [
+    "votes 32 (Predicting rainfall): Aggregating time-series radar features via mean effectively captures rainfall patterns.",
+    "votes 32 (Rainfall of RR1 percentile bins): The distribution of rainfall varies significantly across different percentile bins of RR1, indicating RR1 is a strong predictor for rainfall intensity.",
+    "votes 24 (Kde and Scatter plot): Large target values (>200mm) correspond to reflectivity values closer to 0mm than to the 15mm range, suggesting these extreme readings are caused by a faulty mechanism rather than actual weather conditions.",
+    "votes 21 (Fiddling with XGB): Converting point predictions to full probability distributions via CDFs enables direct CRPS evaluation for ordinal or continuous targets.",
+    "votes 9 (Component cdf's and sample predictions): A fast, vectorized CRPS calculation can be implemented using threshold-based CDF comparisons without explicit sampling."
+  ]
+}

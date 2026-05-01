@@ -1,0 +1,96 @@
+{
+  "overall_summary": "This competition focused on predicting seizures from raw EEG signals, requiring robust handling of non-stationary physiological data and careful mitigation of data leaks in cross-validation. Winning approaches consistently relied on segmenting raw signals into optimized short epochs, extracting a diverse suite of hand-crafted spectral, statistical, and correlation-based features, and training them on tree-based or kernel classifiers. Success was driven less by complex deep learning architectures and more by meticulous feature engineering, strategic window aggregation, and rigorous validation schemes to ensure leaderboard stability.",
+  "competition_flows": [
+    "Raw EEG signals were segmented into short non-overlapping windows, filtered and downsampled, enriched with hand-crafted spectral/time-domain/information-theoretic features, trained on tree and kernel classifiers, and aggregated via maximum probability across windows before ranking-based blending.",
+    "Raw EEG data is segmented into 75-second windows, resampled to 100Hz, transformed via real FFT, and processed into multi-domain statistical and spectral features, which are then fed into a gradient boosting classifier for prediction.",
+    "Raw signal files are split into 30-second epochs, from which spectral, correlation, and kernel-derived features are extracted and fed into XGBoost/scikit-learn models for prediction."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Segmentation into non-overlapping windows (20s, 30s, 50s, or 75s)",
+    "Butterworth filtering (0.1-180 Hz or 0.5-128 Hz with 60 Hz notch)",
+    "Demeaning the EEG signal",
+    "Downsampling (to 100Hz, 256Hz, or by factors of 2/8)",
+    "No artifact rejection / No filtration applied to raw signals",
+    "Aggregation of window predictions via maximum probability",
+    "Real FFT applied to extract 0-50Hz frequency spectrum",
+    "Features squared and appended"
+  ],
+  "features_engineering": [
+    "Normalized log power in frequency bands via Welch's method",
+    "Signal statistics (mean, min, max, variance, percentiles)",
+    "AR error coefficients (order 5 and 1-9)",
+    "Petrosian and Higuchi fractal dimensions",
+    "Hurst exponent",
+    "Auto-correlation matrices projected to Riemannian tangent space",
+    "Cross-frequency coherence matrices",
+    "Standard deviation and average spectral power in delta/theta/alpha/beta/low gamma/high gamma bands",
+    "Time/frequency domain correlation with eigenvalues",
+    "Per-channel features (peak freq, spectral edge freq, log-filterbank energies, wavelet energy, curve length, maxima/minima, RMS, Hjorth params, zero crossings, skewness, kurtosis, nonlinear energy, variance, mean freq, bandwidth, Shannon/SVD/Fisher/spectral entropy)",
+    "Cross-channel features (lag of max cross correlation, correlation, brain asymmetry, synchrony index, coherence, freq of max coherence across montages)",
+    "Feature selection via XGBoost importance for top N features",
+    "Power of equally spaced frequency bands (0.67-46.67 Hz)",
+    "Channel correlation matrix and eigenvalues (time-domain and frequency-domain)",
+    "Power and entropy across delta/theta/alpha/beta/low-gamma bands",
+    "Spectral edge power at 50% up to 50Hz",
+    "Squared features",
+    "Deep's kernel features",
+    "Tony Reina's kernel features",
+    "Correlation between all channels",
+    "Correlation between spectrums of all channels",
+    "Spectral features (total energy, energy in delta/theta/alpha/beta bands, ratios to total energy, low/high gamma bands, mean energy, PSD divided into 1 Hz ranges)"
+  ],
+  "models": [
+    "XGBoost",
+    "K-Nearest Neighbors (KNN)",
+    "Linear SVM",
+    "Logistic Regression (L2 penalty)",
+    "GLM (Glmnet)",
+    "Gradient Boosting Classifier",
+    "scikit-learn models"
+  ],
+  "frameworks_used": [
+    "Python",
+    "scikit-learn",
+    "pyRiemann",
+    "XGBoost",
+    "mne-python",
+    "pandas"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "2-Fold CV (time-based split of preictal data) and 26-Fold CV (preserving 1-hour segment integrity for both preictal and interictal data), using only \"safe\" data to avoid overly optimistic scores due to a known data leak."
+  ],
+  "ensembling": [
+    "The final submission blends 11 models using an average of ranked predictions with equal weights (weight of 1 for all models) to reduce overfitting and improve robustness."
+  ],
+  "insights": [
+    "Simple weighted blending of a few well-chosen models can achieve high AUC scores (>0.8).",
+    "Generating thousands of features without careful selection introduces too much noise and correlation, damaging classifier performance.",
+    "Constructing a reliable cross-validation procedure is extremely difficult in this domain, especially after data leaks.",
+    "Seizure-predictive patterns are likely non-stationary over long 10-minute windows, justifying window-based aggregation strategies.",
+    "The engineered feature set yields highly stable performance, evidenced by the minimal gap between public and private leaderboard scores.",
+    "Training exclusively on data labeled as \"safe\" (label=1) was sufficient to achieve the top submission.",
+    "Using 30-second epochs yielded better performance than 15 or 60-second windows.",
+    "Extensive feature set experimentation was necessary, but only a curated subset of features ultimately contributed to the final model."
+  ],
+  "critical_findings": [
+    "Using the maximum probability across sliding windows to aggregate predictions for 10-minute segments significantly outperformed using the mean probability.",
+    "Using the standard deviation of probabilities across windows also increased performance, validating the non-stationarity hypothesis.",
+    "Many cross-validation approaches initially gave overly optimistic AUC scores, highlighting the severity of the data leak."
+  ],
+  "what_did_not_work": [
+    "Logistic regression led to slightly lower performance depending on the feature set.",
+    "Generating thousands of features without careful selection introduced too much noise and correlated features.",
+    "Most initial cross-validation approaches gave overly optimistic AUC scores.",
+    "15-second and 60-second epoch lengths produced worse results than the chosen 30-second windows."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (Winning solution (1st)): Aggregating sliding window predictions using the maximum probability rather than the mean better captured non-stationary seizure patterns.",
+    "rank 1 (Winning solution (1st)): Constructing a reliable cross-validation scheme is extremely difficult due to data leaks that cause overly optimistic scores.",
+    "rank 1 (Winning solution (1st)): Generating thousands of features without careful selection introduces too much noise and correlation, damaging classifier performance.",
+    "rank 4 (Solution(4th place)): Training exclusively on data labeled as \"safe\" (label=1) was sufficient to achieve a top submission.",
+    "rank 4 (Solution(4th place)): The engineered feature set yields highly stable performance, evidenced by the minimal gap between public and private leaderboard scores.",
+    "rank 5 (Solution (5th place)): Using 30-second epochs yielded better performance than 15 or 60-second windows, highlighting the importance of epoch length optimization."
+  ]
+}

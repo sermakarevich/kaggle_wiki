@@ -1,0 +1,115 @@
+{
+  "overall_summary": "This competition focused on detecting Personally Identifiable Information (PII) in educational text, where top solutions relied heavily on ensembling diverse DeBERTa variants trained on a mix of official and LLM-generated synthetic data. Winning approaches prioritized architectural diversification, rigorous rule-based postprocessing, and careful handling of tokenizer quirks over complex model modifications. Ultimately, bridging the cross-validation to leaderboard gap was achieved through meticulous data curation, probability scaling, and targeted regex corrections rather than novel architectures alone.",
+  "competition_flows": [
+    "Raw educational text augmented with LLM-generated essays, tokenized (1600-2048), fed into diverse DeBERTa variants with knowledge distillation, refined via Optuna-tuned postprocessing and regex fallbacks.",
+    "Raw text augmented with Mixtral 8x7b synthetic examples and manually corrected labels, processed through DeBERTa for token-level NER, followed by strict character-aligned postprocessing rules.",
+    "Pre-split substrings tokenized with `is_split_into_words=True`, mixed with external data, fed into six DeBERTa-v3-large models with varied lengths/lr, followed by BIO reconstruction, class propagation fixes, and probability scaling.",
+    "Raw text augmented with external PII datasets, tokenized with varying max lengths and sliding window strides, trained on DeBERTa-v3-large with class-weighted loss, post-processed with regex/rules, and aggregated via logit averaging and voting."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "External data augmentation using Mistral/Mixtral-generated essays, custom datasets, and contributor datasets",
+    "Manual correction of mislabeled training instances",
+    "Dynamic/train-time name swapping",
+    "Sequence tokenization with varying max lengths (1600-2048) and sliding window strides",
+    "Stripping B-/I- prefixes to reduce target classes",
+    "Averaging token probabilities for multi-token words",
+    "Ignoring/forcing whitespace/newline substrings during tokenization",
+    "Scaling down class O probabilities for threshold tuning",
+    "Multi-step rule-based postprocessing (label-specific thresholds, format/length filtering, token propagation, span repair, regex fallbacks)",
+    "Title casing enforcement and filtering",
+    "Prefix consistency checks and multi-reference unification",
+    "Relabeling length-1 and non-title-cased substrings to O",
+    "Overlap strategies for training/evaluation"
+  ],
+  "features_engineering": [
+    "Absolute position and related position features"
+  ],
+  "models": [
+    "DeBERTa",
+    "DeBERTa-v3-large",
+    "DeBERTa-v2-xlarge-LoRA",
+    "Multi-Sample Dropout Custom Model",
+    "BiLSTM layer Custom Model",
+    "DeBERTa-v3-large+LSTM",
+    "DeBERTa-v3-large-with-layer-drop-and-multisample-dropout"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "pytorch",
+    "optuna"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss",
+    "KLDivLoss",
+    "Custom weighted distillation loss (alpha=0.5, temperature=3)",
+    "Class-weighted CrossEntropyLoss (O=1, Others=10)",
+    "Weighted non-'O' loss (5x multiplier)"
+  ],
+  "cv_strategies": [
+    "4 folds based on document % 4, followed by 1-2 full-fit runs; ensemble weights and voting thresholds tuned via Optuna on out-of-fold predictions.",
+    "4-fold cross-validation for hyperparameter tuning, followed by training on the full dataset.",
+    "4/5 train, 1/5 validation split."
+  ],
+  "ensembling": [
+    "Weighted voting ensemble of 10 models across 7 groups with Optuna-tuned thresholds, followed by multi-step rule-based postprocessing and regex fallbacks.",
+    "Combination of three DeBERTa variants without detailed weighting mechanisms.",
+    "Averaged predictions from six DeBERTa-v3-large models with varied sequence lengths/hyperparameters, followed by scaling down class O probabilities by 0.02-0.03 and applying argmax.",
+    "Logit averaging before softmax combined with simple voting across 12 models from three members, with post-processing including whitespace removal, prefix consistency enforcement, and regex-based false positive filtering."
+  ],
+  "insights": [
+    "Using different thresholds for each PII label significantly improved performance over a uniform threshold.",
+    "Knowledge distillation between models trained on disparate datasets effectively improved both CV and LB scores.",
+    "Propagating NAME_STUDENT predictions across all matching tokens within a single document reduced false negatives.",
+    "Diversifying the ensemble through architectural variations and training on different data splits was crucial for robustness.",
+    "Using different DeBERTa versions with different tokenizers requires mapping token-level predictions to characters and taking the maximum over the final spacy token's characters.",
+    "Dynamic name swapping during training via a callback improves model robustness to specific entity names.",
+    "Careful postprocessing and token alignment debugging are critical for NER tasks, often taking more time than model training.",
+    "Stripping BIO prefixes and leveraging natural whitespace separators allows precise reconstruction of entity boundaries without complex sequence labeling constraints.",
+    "Data augmentations that initially improved public LB and CV scores did not translate to leaderboard gains and were ultimately excluded.",
+    "Artificial data modification quirks (like newline characters in addresses) can be exploited through targeted post-processing to fix prediction holes.",
+    "Varying sequence lengths across ensemble members effectively increased model diversity and improved generalization.",
+    "Longer context windows (e.g., 1536/4096) proved more beneficial for private leaderboard performance than shorter ones.",
+    "Rule-based post-processing for specific PII types (names, URLs, emails) significantly cleaned up false positives without adding model complexity.",
+    "B- and I- tags should be handled via rules rather than learned by the model, as they are not data-driven."
+  ],
+  "critical_findings": [
+    "Initializing the BiLSTM layer and disabling safetensors resolved NaN loss issues during training.",
+    "Converting PHONE_NUM predictions with 9 or more digits to ID_NUM corrected systematic misclassifications.",
+    "Removing non-title-cased NAME_STUDENT predictions or those containing digits/underscores eliminated a major source of false positives.",
+    "The gap between CV and LB scores was primarily bridged by meticulous postprocessing rather than model architecture changes alone.",
+    "The competition's original train.json contained ~30 mislabeled instances that required manual correction to improve training quality.",
+    "DeBERTa v2 and v3 use incompatible tokenizers, necessitating a character-level mapping strategy to unify predictions across models.",
+    "The tokenizer skipping newline characters created prediction holes in addresses, which were resolved by explicitly forcing those substrings to predict as STREET_ADDRESS.",
+    "Data augmentations that initially boosted public LB and CV scores provided no benefit to the final leaderboard submission.",
+    "A single well-tuned model sometimes achieved scores equal to or higher than complex ensemble methods, suggesting some PII patterns are inherently difficult for ML models to learn.",
+    "Using longer max_lengths during training improved private leaderboard scores despite performing worse on CV and public LB.",
+    "A 2nd-stage model designed to remove false positives for NAME_STUDENT yielded negligible gains (0.0005 CV improvement) and was abandoned to avoid pipeline complexity."
+  ],
+  "what_did_not_work": [
+    "MLM pretraining",
+    "Freezing layers",
+    "Trying to repair I-URL_PERSONAL predictions",
+    "CausalLM inference (too slow)",
+    "Training/Inference with Stride",
+    "Longformer/LLM models",
+    "Label specific model (training only on one PII label while masking others)",
+    "Augmenting the dataset with rare/multinational names",
+    "Pseudo-labelling the test data",
+    "Alternative model backbones performed worse on both cross-validation and the leaderboard.",
+    "Data augmentations that initially looked promising on public LB and CV did not contribute to the final top score.",
+    "2nd-Stage Model for removing NAME_STUDENT false positives via masking and binary classification.",
+    "AWP (Adversarial Weight Perturbation).",
+    "Label Smoothing and Online Label Smoothing.",
+    "GRU layers following DeBERTa.",
+    "Layer Reinitialization."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution - Ensemble of diverse Deberta architectures and postprocessing): The gap between CV and LB scores was primarily bridged by meticulous postprocessing rather than model architecture changes alone.",
+    "rank 9 (9th place solution): DeBERTa v2 and v3 use incompatible tokenizers, necessitating a character-level mapping strategy to unify predictions across models.",
+    "rank 2 (2nd place solution): The tokenizer skipping newline characters created prediction holes in addresses, which were resolved by explicitly forcing those substrings to predict as STREET_ADDRESS.",
+    "rank 5 (5th place solution): Using longer max_lengths during training improved private leaderboard scores despite performing worse on CV and public LB.",
+    "rank 2 (2nd place solution): Data augmentations that initially boosted public LB and CV scores provided no benefit to the final leaderboard submission.",
+    "rank 1 (1st place solution - Ensemble of diverse Deberta architectures and postprocessing): Knowledge distillation between models trained on disparate datasets effectively improved both CV and LB scores."
+  ]
+}

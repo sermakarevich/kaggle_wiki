@@ -1,0 +1,136 @@
+{
+  "overall_summary": "The BirdCLEF 2021 competition focused on audio classification and sound event detection, requiring participants to identify bird species and detect non-calling periods from long audio recordings. Winning approaches consistently decoupled nocall detection from species classification, leveraged mel spectrograms processed by diverse CNN and Vision Transformer backbones, and relied heavily on sophisticated post-processing and ensemble blending strategies to align with the competition's asymmetric F1 metric.",
+  "competition_flows": [
+    "GPU mel spectrogram conversion -> CNN backbones -> simple mean aggregation -> binary classifier & percentile thresholding.",
+    "Short clip mel spectrograms -> nocall classifier (FreeField1010) -> species predictor on weighted labels -> LightGBM fusion with metadata -> ternary search thresholding.",
+    "Log-mel spectrograms -> SED model ensemble on short segments -> global-context inference -> double-thresholding & spatial-temporal masking.",
+    "First/last 5s mel spectrograms -> EfficientNet-B3 & DeiT ViT with time-slice patching -> thresholding & blending.",
+    "Mel spectrograms -> binary nocall detector & ResNeSt classifier -> frame-level probabilities + metadata -> LightGBM -> threshold tuning & nocall injection.",
+    "5-7s clip mel spectrograms (varying hop lengths) -> diverse CNN backbones -> custom weighted post-processing with spatial/temporal aggregations.",
+    "Log-mel spectrograms -> EfficientNet ensemble with focal loss & pseudo-labeling -> Optuna-optimized weighted blending -> dual thresholds & location masking.",
+    "5s log-mel spectrograms -> SED CNN ensemble -> segment-to-clip probability boosting & geometric/arithmetic mean fusion -> threshold tuning."
+  ],
+  "data_reading": [
+    "torchaudio for GPU-based mel spectrogram transformation",
+    "TorchAudio MelSpectrogram extraction",
+    "Melspectrograms extracted from audio files",
+    "Tabular metadata and weak labels loaded from train_short_audio and train_metadata",
+    "Log-mel spectrograms generated via torchaudio (n_fft=2048, sr=32000, hop_length=512, n_mels=256/320)"
+  ],
+  "data_processing": [
+    "Mel spectrogram extraction (GPU-based, log-mel, varying hop lengths/resolutions, first/last 5s, 5s clips)",
+    "Audio clip segmentation (30-sec crops, 5-7 sec snippets, 40s inference chunks)",
+    "Mixup augmentation (between recordings, within segments, probability 0.2\u20130.5)",
+    "Background/Noise augmentation (white, pink, band, rain, conversations, no-call clips, past years)",
+    "Label smoothing & weighting (rating-based, Stage 1 nocall predictions, soft labels 0.3)",
+    "Spectrogram manipulation (contrast power scaling 0.5-3, raising to different powers, high-frequency attenuation, normalization via per-image means/variances)",
+    "Waveform augmentations (speed up/slow down, volume control, pitch shift, random Gaussian/uniform noise)",
+    "Pseudo-labeling strategies for label noise mitigation",
+    "Spatial/temporal masking & filtering (site proximity, monthly occurrence, metadata counts)",
+    "Test-time augmentation (overlapping 40s chunks, squeezing test soundscapes width by 2-5%)",
+    "Custom validation scoring (F1 formula alignment, ternary search threshold tuning)"
+  ],
+  "features_engineering": [
+    "Top 5 species predictions combined with metadata",
+    "Temporal features (year, month, adjacent frame probabilities, rank, seconds, num_appear, site counts/ratios)",
+    "Spatial features (latitude, longitude, bird_id, site proximity counts)",
+    "Probability aggregations (sum_prob, mean_prob, max_prob, prob_diff)"
+  ],
+  "models": [
+    "ResNet variants (ResNet34, SEResNeXt, ResNeSt)",
+    "EfficientNet variants (EfficientNet, EfficientNetV2)",
+    "DenseNet121",
+    "ECANetFNet-L0",
+    "FreeField1010",
+    "LightGBM",
+    "SED models",
+    "Attention modules",
+    "Vision Transformers (ViT, DeiT)",
+    "Binary nocall detector",
+    "CNNs with SED heads"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "torchaudio",
+    "timm",
+    "neptune.ai",
+    "scipy",
+    "optuna"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "BCE with logits",
+    "BCEFocal2WayLoss",
+    "Combined clipwise and segmentwise BCE with logits"
+  ],
+  "cv_strategies": [
+    "Bootstrapped validation on train soundscapes with nocall song removal and sampling for public/private emulation.",
+    "Direct use of train soundscapes as validation set for all stages.",
+    "Out-of-fold loss on validation segments matching training duration.",
+    "5-fold CV with custom weighted F1 metric (0.54 * nocall + 0.46 * call) to align with leaderboard.",
+    "Out-of-fold pseudo-labeling for two-stage training with weighted validation metric.",
+    "Validation exclusively on train_soundscapes files rather than individual training records."
+  ],
+  "ensembling": [
+    "Simple mean/average of predictions from multiple models (9-62), followed by percentile thresholding and binary classifier refinement.",
+    "Combining top candidates from multiple models, fusing with metadata via LightGBM, and optimizing thresholds via ternary search.",
+    "Hard voting tested but yielded negligible gains compared to averaging.",
+    "Bagging models with different seeds, blending with a DeiT model, and attempting late-stage stacking.",
+    "Sequential pipeline chaining rather than traditional ensembling, relying on post-processing (nocall injection) for refinement.",
+    "Maximizing ensemble diversity via varied inputs/backbones/augmentations, followed by custom weighted post-processing instead of meta-estimators.",
+    "Optuna-optimized weighted blending of 29 models (joint weight/threshold tuning), followed by dual thresholds and location masking.",
+    "Custom geometric/arithmetic mean fusion formula across 14 models, followed by a 1% threshold reduction."
+  ],
+  "insights": [
+    "Percentile-based thresholding is more stable than hard thresholds when blending models.",
+    "Decoupling nocall detection from species classification proved to be a key differentiator from other teams.",
+    "Using global context (30s segments) to crop and predict short 5s clips significantly improves Sound Event Detection performance.",
+    "Vision Transformers can handle non-square input grids if position embeddings are adjusted accordingly.",
+    "Multiplying nocall detector probabilities with weak labels effectively corrects label noise.",
+    "Ensemble diversity is more critical than individual model complexity for robust predictions.",
+    "The public leaderboard's nocall ratio requires a custom validation metric (`0.54 * nocall_f1 + 0.46 * call_f1`) rather than standard F1.",
+    "Manipulating spectrogram contrast power effectively separates background noise from bird calls."
+  ],
+  "critical_findings": [
+    "Test and validation sets have different nocall/call proportions, making validation threshold optimization unreliable for LB.",
+    "Artificially reducing the nocall percentage to 54% performed worse than leaving it unchanged.",
+    "Training larger models on short segments (10s) introduces noisy labels, which can be partially mitigated by finetuning only the Attention module on longer 30s segments.",
+    "The public leaderboard contains sites and bird classes absent from `train_soundscape`, as verified by a submission probe that dropped the score from 0.71 to 0.58.",
+    "Modifying position embeddings allows ViTs to process non-square grids like 12x48 or 16x36.",
+    "Nocalls dominate the dataset (~64% train, ~54% test), making their accurate detection crucial.",
+    "A custom weighted post-processing rule outperformed meta-estimators like LightGBM and Random Forest, likely due to overfitting.",
+    "Squeezing test soundscapes by 2-5% effectively reversed far-field audio effects.",
+    "PitchShift and mixup improve performance but are too computationally expensive to include in the final ensemble.",
+    "Location information (via OHE encoding or location-wise models) did not improve scores despite initial promise.",
+    "Increasing background noise levels boosts recall but reduces precision.",
+    "Filtering training data to only include birds from the recording's region of origin yielded no score improvement."
+  ],
+  "what_did_not_work": [
+    "TTA with mel spectrograms",
+    "pseudo-tagging",
+    "Reducing the nocall percentage to 54% during post-processing performed worse than leaving it unchanged.",
+    "Soft labels (e.g., 0.5) for secondary labels",
+    "Hard voting in ensembling",
+    "Initial ViT and DeiT attempts with 384x384 mel spectrograms yielded disappointing results.",
+    "Delaying ensembling until late in the competition was a strategic mistake.",
+    "A stacking model attempted on the last day was too late to impact the final rank.",
+    "Initially attempting to use the nocall detector to strictly eliminate nocalls before predicting birds on the remaining frames did not work.",
+    "Using the last word of a bird's common name as an additional label.",
+    "Adding attention mechanisms to backbone feature maps on short clips.",
+    "Scaling to larger models (EfficientNet-B2/B4) due to convergence and resource constraints.",
+    "Manual labeling and class balancing for rare bird species.",
+    "OHE encoding for location information.",
+    "Training location-wise models using a species-location mapping table.",
+    "Including PitchShift and mixup in the final ensemble due to CPU load.",
+    "Other modeling approaches failed due to excessive training times."
+  ],
+  "notable_individual_insights": [
+    "rank 2 (2nd place solution): Percentile-based thresholding is more stable than hard thresholds when blending models.",
+    "rank 1 ([1st Place] Quick Solution): Decoupling nocall detection from species classification proved to be a key differentiator from other teams.",
+    "rank 4 (4th place solution): Using global context (30s segments) to crop and predict short 5s clips significantly improves Sound Event Detection performance.",
+    "rank 11 (My journey (11th solution, with code)): Vision Transformers can handle non-square input grids if position embeddings are adjusted accordingly.",
+    "rank 1 ([1st Place] Detailed Solution): Multiplying nocall detector probabilities with weak labels effectively corrects label noise.",
+    "rank 9 (9th Place solution): Ensemble diversity is more critical than individual model complexity for robust predictions.",
+    "rank 8 (8th place writeup): The public leaderboard's nocall ratio requires a custom validation metric (`0.54 * nocall_f1 + 0.46 * call_f1`) rather than standard F1."
+  ]
+}

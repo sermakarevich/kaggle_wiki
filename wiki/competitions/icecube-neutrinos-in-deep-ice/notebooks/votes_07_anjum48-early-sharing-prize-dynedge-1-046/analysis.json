@@ -1,0 +1,59 @@
+{
+  "summary": "This notebook demonstrates a complete training and inference pipeline for the IceCube Neutrino direction reconstruction task using a custom dynamic graph neural network (DynEdge). It handles irregular sensor data by dynamically building KNN graphs, incorporates domain-specific physics features like ice transparency and quantum efficiency, and employs a multi-task loss for azimuth and zenith angles. The author shows how to integrate PyTorch Lightning for training, apply test-time augmentation via rotational symmetry, and ensemble multiple checkpoints for final predictions. Readers should learn how to adapt GNNs for sparse, irregular detector data and effectively handle directional regression with specialized losses.",
+  "purpose": "training",
+  "competition_flow": "Loads IceCube pulse and sensor geometry data, constructs dynamic graphs, trains a DynEdge GNN to predict neutrino direction angles, applies rotational TTA and model averaging, and outputs a submission CSV.",
+  "data_reading": [
+    "Reads sensor geometry and quantum efficiency from sensor_geometry.csv",
+    "Loads ice transparency (scattering/absorption lengths) from ice_transparency.txt",
+    "Loads pulse data from batch_{batch_id}.parquet files",
+    "Reads event metadata from *_meta.parquet"
+  ],
+  "data_processing": [
+    "Scales sensor coordinates by 500 and normalizes quantum efficiency based on DOM string position",
+    "Interpolates depth-dependent ice scattering/absorption lengths per pulse",
+    "Log-scales charge, shifts time, and converts auxiliary flags",
+    "Downsamples events exceeding 300 pulses via random sampling",
+    "Dynamically builds KNN graphs (k=8) using KNNGraphBuilder during forward passes"
+  ],
+  "features_engineering": [
+    "Depth-interpolated ice scattering and absorption lengths per pulse",
+    "Position-based quantum efficiency adjustments for veto/core DOM regions",
+    "Global graph variables (homophily, mean features, log10 pulse count) distributed to nodes",
+    "Dynamic edge recomputation based on latent feature subsets after each convolution"
+  ],
+  "models": [
+    "DynEdge",
+    "AzimuthReconstructionWithKappa",
+    "ZenithReconstruction"
+  ],
+  "frameworks_used": [
+    "pytorch_lightning",
+    "torch",
+    "torch_geometric",
+    "graphnet",
+    "scipy",
+    "sklearn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "VonMisesFisher2DLoss",
+    "nn.L1Loss",
+    "angular_dist_score (cosine loss, added after epoch 0)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions across multiple trained model checkpoints and applies test-time augmentation by rotating input coordinates by 0 and 180 degrees, then computing the circular mean for azimuth and arithmetic mean for zenith.",
+  "insights": [
+    "Dynamic edge convolution (recomputing KNN edges after each layer) effectively captures local geometric relationships in irregular detector data.",
+    "Combining VonMisesFisher loss for azimuth with L1 loss for zenith stabilizes directional regression.",
+    "Rotational TTA leverages the cylindrical symmetry of the IceCube detector to improve prediction robustness."
+  ],
+  "critical_findings": [
+    "Quantum efficiency varies significantly across DOM strings and must be manually adjusted based on veto/core regions.",
+    "Ice transparency (scattering/absorption) is depth-dependent and requires per-pulse interpolation.",
+    "Large events must be downsampled to 300 pulses to manage memory and compute constraints."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/anjum48/early-sharing-prize-dynedge-1-046",
+  "votes": 215
+}

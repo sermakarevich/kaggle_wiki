@@ -1,0 +1,51 @@
+{
+  "summary": "The author developed a first-place solution for a Jane Street competition by training a supervised autoencoder jointly with a multi-layer perceptron (MLP) within each cross-validation fold to prevent label leakage. Key technical choices included purged group time-series splitting, forward-filling missing values, and using the mean absolute response as sample weights to prioritize high-variance samples. The final submission blended this deep learning model with teammates' XGBoost models, leveraging hyperparameter optimization and seed averaging for robustness.",
+  "extensive_summary": "## Approach Overview\nThe solution centers on a supervised autoencoder MLP architecture, trained jointly within each cross-validation fold to avoid the label leakage that occurs when autoencoders are pre-trained on the full dataset before splitting. This joint training forces the autoencoder to generate features highly relevant to the target while providing a gradient shortcut for backpropagation.\n\n## Data Processing & Feature Engineering\nRaw features undergo temporal filtering, with the first 85 days removed due to differing variance characteristics. Missing values are handled via forward-filling. The regression targets (resp, resp_1 through resp_4) are transformed into multi-label classification actions. To address class imbalance and focus on high-impact samples, the mean of the absolute target values is used as sample weights during training. The autoencoder's bottleneck layer outputs are concatenated with the original features to form the MLP input.\n\n## Model Architecture & Training\nThe network employs a Gaussian noise layer for augmentation, Swish activations to mitigate dead neurons and smooth gradients, and Batch Normalization with Dropout in the MLP head. Training is optimized using Hyperopt, with early stopping monitored solely on the MLP's BCE loss. To stabilize predictions, three models are trained per fold with different random seeds, averaging their outputs. Only models from the final two folds are retained for inference, as they benefit from the largest training windows.\n\n## Ensembling & Final Submission\nThe deep learning pipeline is combined with teammates' XGBoost models via a simple blend. Inference aggregates predictions across seeds and folds, with the mean of predicted actions serving as the final probability output.",
+  "rank": 1,
+  "competition_flow": "Raw time-series data is cleaned via forward-filling and temporal filtering, targets are converted to multi-label actions with absolute-mean sample weights, features are augmented via a jointly trained supervised autoencoder, and predictions are blended with XGBoost for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Remove first 85 days for training since they have different feature variance",
+    "Forward-fill the missing values",
+    "Transfer all resp targets (resp, resp_1, resp_2, resp_3, resp_4) to action for multi-label classification",
+    "Use the mean of the absolute values of all resp targets as sample weights for training so that the model can focus on capturing samples with large absolute resp"
+  ],
+  "features_engineering": [
+    "Use autoencoder to create new features, concatenating with the original features as the input to the downstream MLP model"
+  ],
+  "models": [
+    "Supervised Autoencoder MLP",
+    "MLP",
+    "XGBoost"
+  ],
+  "frameworks_used": [
+    "hyperopt"
+  ],
+  "loss_functions": [
+    "BCE loss"
+  ],
+  "cv_strategy": "5-fold 31-gap purged group time-series split",
+  "ensembling": "The final submission blends the supervised autoencoder MLP with teammates' XGBoost models, while predictions across three random seeds per fold are averaged to reduce variance.",
+  "insights": [
+    "Using the mean of the absolute values of all resp targets as sample weights effectively forces the model to focus on samples with large absolute responses.",
+    "Using Swish activation instead of ReLU prevents dead neurons and smooths the gradient flow.",
+    "Only using models trained in the last two CV splits leverages the larger training windows for better generalization."
+  ],
+  "critical_findings": [
+    "Pre-training the supervised autoencoder on the full dataset before cross-validation introduces label leakage that overfits the validation set, necessitating joint training within each fold."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's training notebook",
+      "url": "https://www.kaggle.com/gogo827jz/jane-street-supervised-autoencoder-mlp?scriptVersionId=73762661"
+    },
+    {
+      "description": "Initial proposal of the supervised autoencoder approach",
+      "url": "https://www.kaggle.com/aimind/bottleneck-encoder-mlp-keras-tuner-8601c5"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/jane-street-market-prediction/discussion/224348"
+}

@@ -1,0 +1,93 @@
+{
+  "summary": "The author approached the Severstal Steel Defect Detection competition by treating each of the four defect classes as an independent task rather than predicting all masks simultaneously. They implemented a two-stage pipeline where a ResNet34 classifier filters and augments training data per class to handle severe imbalance, followed by independent EfficientNet-B2 + FPN segmentation models. To maximize performance under compute constraints, they trained segmentation models using a multi-crop augmentation strategy across different resolutions and optimized with a two-phase loss schedule (BCE followed by Lovasz-Hinge). This class-independent, stability-focused approach ultimately secured 9th place.",
+  "extensive_summary": "## Pipeline Strategy & Independence\nThe author argues against the common competition assumption of predicting 4 masks from a single image simultaneously. Instead, they treat each defect class as an independent task. This separation allows for distinct training data, metrics, and post-processing per class, which naturally handles class imbalance and improves overall solution stability.\n\n## Metrics & Loss Optimization\nA critical realization was that the competition metric (Dice coefficient) is calculated per ImageId and ClassId pair. Predicting zero pixels for an empty ground truth yields a perfect score, making it essential to filter out empty masks. For training, the author used a two-phase loss schedule: starting with Binary Cross-Entropy (BCE) to establish a baseline, then switching to Lovasz-Hinge loss for better segmentation performance, as BCE's loss decreased while metrics stalled.\n\n## Model Architecture & Training Workflow\nThe classifier was a ResNet34 trained in 4 folds. For segmentation, the author tested Unet, ResNet50, and DenseNet before settling on EfficientNet-B2 with FPN. To combat overfitting and leverage limited compute, they implemented a novel multi-crop augmentation strategy during training: training on 256x256, 416x256, and 608x256 crops with separate DataLoaders, while validating on full-size images. They also used a ReduceLROnPlateau scheduler, adjusting learning rates between stages (1e-3 for BCE, 1e-4 for Lovasz).\n\n## Class Imbalance & Thresholding\nClass imbalance was addressed by using the classifier's predictions to augment the training set for each segmentation model. They combined ground truth masks with classifier predictions above a threshold (starting at 0.5, final at 0.01). Final submission thresholds were tuned per class for both classification (0.1-0.3) and segmentation (0.5-0.7), with a minimum mask size filter of 1000 pixels applied during post-processing.",
+  "rank": 9,
+  "competition_flow": "Raw images are passed through a 4-fold ResNet34 classifier to filter and augment training data per defect class, followed by independent EfficientNet-B2 + FPN segmentation models trained with multi-crop augmentation and a BCE-to-Lovasz loss schedule, with class-specific thresholds and minimum mask size filtering applied before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Multi-crop augmentation during training (256x256, 416x256, 608x256 crops)",
+    "Validation on full-size images",
+    "Classifier predictions used to augment training data for segmentation (union of GT masks and classifier outputs above threshold)",
+    "Minimum mask size filtering (1000 pixels) during post-processing"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34",
+    "EfficientNet-B2",
+    "FPN",
+    "Unet",
+    "ResNet50",
+    "DenseNet"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "TensorFlow",
+    "Keras",
+    "NVIDIA Apex"
+  ],
+  "loss_functions": [
+    "Binary Cross-Entropy (BCE)",
+    "Lovasz-Hinge loss",
+    "Lovasz-Softmax"
+  ],
+  "cv_strategy": "4-fold cross-validation for the classifier; standard train/validation split for segmentation models.",
+  "ensembling": "The author ensembles 5-fold segmentation models per defect class and applies class-specific pixel thresholds and a minimum mask size filter of 1000 pixels during post-processing.",
+  "insights": [
+    "Treating each defect class as an independent task improves solution stability and simplifies handling class imbalance.",
+    "The competition metric is calculated per ImageId and ClassId pair, making empty mask predictions highly rewarded and necessitating careful filtering.",
+    "Using a classifier to filter and augment training data for segmentation models effectively addresses class imbalance.",
+    "Multi-crop augmentation during training helps prevent overfitting and improves generalization compared to training on full-size images alone."
+  ],
+  "critical_findings": [
+    "Predicting zero pixels for an empty ground truth yields a perfect Dice score, so filtering empty masks is crucial.",
+    "Training on multiple crop resolutions simultaneously acts as a stronger regularization and augmentation technique than standard finetuning on larger inputs.",
+    "Cheap local GPUs with smaller VRAM can cause overfitting due to forced smaller batch sizes, which PyTorch's flexibility helped mitigate."
+  ],
+  "what_did_not_work": [
+    "Predicting all 4 masks simultaneously with softmax.",
+    "Finetuning segmentation models on progressively larger input sizes without improvement.",
+    "Using float16 and gradient accumulation in PyTorch due to time constraints and implementation issues."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/NVIDIA/apex",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Porto Seguro discussion reference",
+      "url": "https://www.kaggle.com/c/porto-seguro-safe-driver-prediction/discussion/44659#251185"
+    },
+    {
+      "description": "Pipeline strategies discussion",
+      "url": "https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/106099#610085"
+    },
+    {
+      "description": "Metrics clarification discussion",
+      "url": "https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/107182"
+    },
+    {
+      "description": "Segmentation models usage guide",
+      "url": "https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/103367#latest-649639"
+    },
+    {
+      "description": "EfficientNet information thread",
+      "url": "https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/111110#640168"
+    },
+    {
+      "description": "GPU time limit discussion",
+      "url": "https://www.kaggle.com/general/108481#624663"
+    },
+    {
+      "description": "GPU memory and overfitting discussion",
+      "url": "https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/109185"
+    },
+    {
+      "description": "Crop vs full size discussion",
+      "url": "https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/111110#648254"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/discussion/114297"
+}

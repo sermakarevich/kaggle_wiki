@@ -1,0 +1,85 @@
+{
+  "summary": "The author achieved 9th place by constructing three distinct tabular pipelines combined with predictions from three diverse image model backbones. Key to the approach was prioritizing diversity across pipelines and architectures, alongside careful feature engineering and negative sampling strategies. The author also discovered that augmentation order critically impacted performance, specifically noting that A.Resize must precede normalization. Final predictions were optimized using a hill-climbing algorithm to blend pipeline outputs with both positive and negative weights.",
+  "extensive_summary": "## Tabular Pipelines & Feature Engineering\nThe solution revolves around three separate tabular pipelines, each leveraging different model combinations (LGBM, Catboost, XGBoost) and feature sets. Pipeline 1 focused on extracting contextual features from patient data, including Z-score, range, skewness, kurtosis, and feature/max(feature), while subsampling negatives at a 0.02 ratio. Pipeline 2 incorporated groupby features like `n_images_per_location` (counted over `patient_id` and `tbp_lv_location_simple`) and integrated SwinTransformer predictions as an image feature. Pipeline 3 introduced rank features, additional groupby aggregations, and a 0.05 negative sampling ratio to maximize ensemble diversity.\n\n## Image Models & Training Setup\nTo complement the tabular pipelines, three diverse image backbones were trained: two EfficientNet-B0 models (256x256), one SwinV2-Tiny (window8, 256x256), and one ConvNeXtV2-Tiny (fcmae_ft_in22k_in1k, 224x224). Training was intentionally kept short (3 epochs) with a 5% negative sampling ratio and 10x positive upsampling. Optimizers used Adam with a constant learning rate of 1e-4 for EfficientNet and Swin, while ConvNeXt used a StepLR scheduler (step_size=1, gamma=0.1). The loss function was strictly BCE.\n\n## Augmentation Strategy & Critical Bug Fix\nTrain-time augmentations followed a strict Albumentations pipeline: vertical/horizontal flips, brightness/contrast adjustments, blur/noise, distortion, CLAHE, HSV shifts, shift/scale/rotate, coarse dropout, resizing, and ImageNet normalization. TTA was applied to the EfficientNet models. A major breakthrough came from fixing an augmentation ordering bug: `A.Resize` was initially placed at the start of the transform list, which stalled scores at 14.8. Moving it to the end, immediately before normalization, instantly improved scores to the 15.4-15.5 range.\n\n## Validation & Ensembling\nAll experiments used a 5-fold StratifiedGroupKfold validation scheme. Features were iteratively tested across 5 seed combinations and only retained if they improved both CV and public LB scores. Final predictions were blended using a hill-climbing algorithm to optimize weights across all pipeline outputs. The optimal blend included both positive and negative coefficients, yielding a CV of 18.2 and LB of 18.7.",
+  "rank": 9,
+  "competition_flow": "Raw patient and image data were processed through three distinct tabular pipelines and three diverse image backbones, with predictions blended via a hill-climbing algorithm to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Subsampled negatives at 0.02 and 0.05 ratios",
+    "Upsampled positives by 10x",
+    "Resized images to 224x224 or 256x256",
+    "Applied Albumentations transforms (flips, brightness/contrast, blur/noise, distortion, CLAHE, HSV, shift/scale/rotate, coarse dropout, normalization)",
+    "Used TTA for EfficientNet models"
+  ],
+  "features_engineering": [
+    "Z-score",
+    "range",
+    "skewness",
+    "kurtosis",
+    "feature/max(feature)",
+    "mean of efficientnet predictions",
+    "n_images_per_location (grouped by patient_id and tbp_lv_location_simple)",
+    "rank features",
+    "groupby features"
+  ],
+  "models": [
+    "LGBM",
+    "Catboost",
+    "XGBoost",
+    "EfficientNet-B0",
+    "SwinV2-Tiny",
+    "ConvNeXtV2-Tiny"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "catboost",
+    "xgboost",
+    "pytorch",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCE"
+  ],
+  "cv_strategy": "5-fold StratifiedGroupKfold",
+  "ensembling": "Blended predictions from three tabular pipelines and image backbones using a hill-climbing algorithm to optimize weights, including negative coefficients for some models.",
+  "insights": [
+    "Prioritizing diversity across tabular pipelines and image backbones yielded better ensemble results than focusing on a single pipeline.",
+    "Careful ordering of augmentation transforms is critical, as placing A.Resize at the start of the pipeline severely degraded performance.",
+    "Limiting training to 3 epochs and using specific negative sampling ratios produced more consistent CV/LB scores than longer training or more complex setups."
+  ],
+  "critical_findings": [
+    "Moving A.Resize from the beginning to the end of the augmentation pipeline immediately improved image model scores from 14.8 to the 15.4-15.5 range.",
+    "Training image models for more than 3 epochs consistently degraded performance.",
+    "Focal loss underperformed BCE across all experiments."
+  ],
+  "what_did_not_work": [
+    "Many features",
+    "Hard negatives",
+    "Focal loss",
+    "Mixup",
+    "Stacking ExtraTreeClassifier/LogisticRegression",
+    "Scaling predictions with **0.5 or rank ensemble",
+    "Fixing tbv_lv_y",
+    "Dullrazor algorithm for hair removal",
+    "Hair augmentations",
+    "Sample weights based on lesion id",
+    "Training image models from scratch with dataset mean&std instead of imagenet init"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Tabular-only baseline notebook referenced for feature inspiration",
+      "url": "https://www.kaggle.com/code/greysky/isic-2024-only-tabular-data"
+    },
+    {
+      "description": "Hill-climbing implementation source",
+      "url": "https://www.kaggle.com/code/cdeotte/public-lb-1st-place-solution"
+    },
+    {
+      "description": "Baseline notebook with initial feature extraction",
+      "url": "https://www.kaggle.com/code/snnclsr/lgbm-baseline-with-new-features"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/isic-2024-challenge/discussion/532577"
+}

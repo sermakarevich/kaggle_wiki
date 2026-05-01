@@ -1,0 +1,54 @@
+{
+  "summary": "The author secured 12th place in the Human Protein Atlas competition by prioritizing validation stability and model diversity. Key strategies included removing image duplicates to stabilize validation metrics, applying a learnable gamma correction layer to handle dark exposures, and analyzing F1-Precision/Recall curves to identify and mitigate overfitting. The final submission utilized a hybrid ensembling approach that combined class-specific expert models with threshold-tuned top predictions from a diverse set of CNNs.",
+  "extensive_summary": "## Preprocessing & Data Handling\nDuplicate removal was prioritized using the `imagehash` library to stabilize the validation set and improve class threshold estimation. The pipeline incorporated multi-scale resolution images, extensive data augmentation, and variations in class balance, crop sizes, and yellow channel usage. A critical preprocessing step involved handling data leaks by explicitly excluding or including them across different model runs.\n\n## Base Architecture & Training\nThe core models were ResNet50 and DenseNet121 architectures trained in PyTorch with float16 precision, SGD optimizer, weight decay, gradient clipping, and BCE loss. To address dark image exposures, half of the models included an initial learnable gamma correction layer. Instead of complex context-aware extraction, the author used the simplest approach: independent gamma parameters per channel initialized at 1 without activation. This converged to values around [0.6-0.65], effectively clearing dark images without harming noisy ones.\n\n## Overfitting Detection & Model Diversity\nA major focus was distinguishing genuine generalization from overfitting. The author observed that overfitting models exhibited F1-Score peaks in zones where Precision heavily dominated Recall, indicating memorization of training-specific features (e.g., microscope artifacts). Models showing this pattern were either threshold-lowered or discarded. Eleven models were trained with varied seeds, data leak settings, and resolutions to ensure diversity.\n\n## Ensembling Strategy\nRather than standard averaging or stacking, a hybrid approach was used. \"Expert models\" were manually assigned to specific classes based on validation F1-curves, public leaderboard performance, and domain knowledge. For the remaining models, a \"one vote ensembling with top predictions\" strategy boosted recall by applying a heuristic threshold adjustment: `T_opt = T_opt + (1 - T_opt) * 0.3`.\n\n## Lessons & Failures\nRare classes proved difficult, likely due to data leaks eliminating most samples. Training 2048x2048 images failed due to small batch sizes, and complex architectures like Multi Head Attention modules or GapNet-style Feature Pyramids yielded no benefits in this setup.",
+  "rank": 12,
+  "competition_flow": "Raw images were deduplicated via imagehash, passed through diverse CNN architectures with learnable gamma correction and heavy augmentation, then combined via a hybrid expert-model and threshold-tuned top-prediction ensembling strategy to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed duplicates using imagehash library",
+    "Applied multi-scale resolution training",
+    "Applied extensive data augmentation",
+    "Added learnable gamma correction layer per channel",
+    "Varied class balance, crop sizes, and yellow channel usage",
+    "Explicitly included/excluded data leaks across runs"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet50",
+    "DenseNet121",
+    "ResNet18",
+    "Multi Head Attention Module",
+    "GapNet style/Feature Pyramid"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "imagehash",
+    "XGBoost",
+    "Logistic Regression"
+  ],
+  "loss_functions": [
+    "BCE loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Hybrid strategy combining class-specific expert models with a one-vote ensembling approach that boosts recall by applying a heuristic threshold adjustment to non-expert models' top predictions.",
+  "insights": [
+    "Removing duplicates is essential for stabilizing validation sets and accurately determining class thresholds.",
+    "Analyzing F1-Score zones where Precision dominates Recall is a reliable indicator of overfitting to training-specific artifacts.",
+    "Learning independent gamma parameters per channel initialized at 1 effectively corrects dark exposures without requiring complex context-aware layers.",
+    "Diverse model settings (seeds, crops, data leak handling) are crucial for building a robust ensemble when individual models score similarly."
+  ],
+  "critical_findings": [
+    "All learned gamma values converged to a narrow range [0.6-0.65], indicating most images were already cleared but dark ones specifically benefited.",
+    "The best single model achieved 0.628 public and 0.553 private scores, highlighting the difficulty of the competition.",
+    "Rare classes were likely eliminated by data leaks, making the detection of even a single sample critically important for the final score."
+  ],
+  "what_did_not_work": [
+    "Training a Multi Head Attention Module from crop predictions to focus spatial attention.",
+    "Training GapNet style/Feature Pyramid with ResNet18 as backbone.",
+    "Training with 2048x2048 images due to insufficient batch size and negligible resolution benefits for most samples."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/discussion/77325"
+}

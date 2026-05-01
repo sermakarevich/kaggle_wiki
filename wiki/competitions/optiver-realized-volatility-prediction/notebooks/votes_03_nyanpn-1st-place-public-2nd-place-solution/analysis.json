@@ -1,0 +1,60 @@
+{
+  "summary": "This notebook details a winning solution for the Optiver Realized Volatility Prediction competition, focusing on a robust feature engineering pipeline and multi-model ensembling. It constructs base order book and trade features, then derives advanced nearest-neighbor aggregations across both time and stock dimensions to capture local market dynamics. The author reconstructs the true chronological order of time_id using t-SNE to enable a realistic time-series cross-validation strategy. Finally, it trains LightGBM, MLP, CNN, and TabNet models, selects the best variants per architecture based on validation RMSPE, and averages their predictions to generate the final submission.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads raw order book and trade data, engineers base and nearest-neighbor features, reconstructs chronological time-id ordering for time-series CV, trains LightGBM, MLP, CNN, and TabNet models, selects top performers by validation score, and averages predictions for submission.",
+  "data_reading": [
+    "pd.read_csv for train/test CSVs",
+    "pd.read_parquet for stock-specific book and trade data via glob and stock_id paths",
+    "pd.read_feather for precomputed feature caches"
+  ],
+  "data_processing": [
+    "min-max scaling for neighbor pivots",
+    "rank normalization across time_id",
+    "log(1+x) transforms for skewed features",
+    "mean imputation for neighbor pivots",
+    "standard scaling for NN inputs",
+    "PCA for numerical features",
+    "null indicator columns for specific volatility features"
+  ],
+  "features_engineering": [
+    "WAP1/WAP2, log returns, price/volume spreads, volume imbalance",
+    "Aggregations (sum, mean, std, realized volatility) over full and partial time buckets (450, 300, 150s)",
+    "Time-id and stock-id nearest-neighbor features using multiple metrics (canberra, mahalanobis, l1, l2, random) with aggregations (mean, min, max, std)",
+    "Rank normalization, rolling averages by volume, LDA stock embeddings",
+    "Tau features (inverse sqrt of trade count), real_price derived from tick size"
+  ],
+  "models": [
+    "LightGBM",
+    "MLP (custom PyTorch)",
+    "CNN (custom PyTorch)",
+    "TabNet"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "torch",
+    "scikit-learn",
+    "pytorch_tabnet",
+    "joblib"
+  ],
+  "loss_functions": [
+    "RMSPE (Root Mean Squared Percentage Error) - custom implementations for LightGBM (feval_RMSPE) and PyTorch (rmspe_loss, RMSPELoss_Tabnet)"
+  ],
+  "cv_strategy": "Time-series split reconstructed via t-SNE on price data (time_id_order), or GroupKFold(n_splits=4) by time_id/stock_id. Uses fixed fold borders based on ordered time IDs.",
+  "ensembling": "Averages predictions from multiple LightGBM models, top-N best-performing MLP/CNN models (selected by validation RMSPE threshold), and optionally TabNet models using a mean aggregation strategy.",
+  "insights": [
+    "Reconstructing the true chronological order of time_id via t-SNE is critical for valid time-series cross-validation and preventing data leakage.",
+    "Nearest-neighbor features across time and stock dimensions effectively capture local market dynamics and improve model generalization.",
+    "Rank normalization stabilizes features that exhibit large temporal shifts across different trading days.",
+    "RMSPE loss requires careful handling of small target values and benefits from weighted training samples to prioritize accuracy on lower volatility stocks."
+  ],
+  "critical_findings": [
+    "The time_id column in the raw data is not chronologically ordered and must be reconstructed to prevent data leakage in CV.",
+    "Tick size varies across stocks and time, requiring dynamic real_price calculation rather than assuming a fixed value.",
+    "Using random index neighbors as a baseline helps validate that actual metric-based neighbors provide meaningful signal over chance."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/nyanpn/1st-place-public-2nd-place-solution",
+  "votes": 1334
+}

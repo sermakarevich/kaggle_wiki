@@ -1,0 +1,75 @@
+{
+  "summary": "The author developed a sequence-based audio classification model for the BirdCLEF competition, specifically targeting domain mismatch with noisy test data and a long-tail class distribution. Key technical choices included replacing mel-spectrograms with Constant Q-transform (CQT) spectrograms, implementing a multistep pseudo-labeling training pipeline with heavy noise augmentation, and applying weighted sampling for rare classes. The architecture combined pretrained ResNeXt50 and MiT-B2 backbones with a custom attention pooling head, ultimately achieving strong leaderboard scores through temperature-scaled attention weighting and carefully tuned low thresholds.",
+  "extensive_summary": "## Data & Preprocessing\nThe solution addresses two primary challenges: significant domain mismatch with highly noisy test audio and a long-tail class distribution. To handle the noise, the author employs a traditional pseudo-label (PL) 2-step training approach. During the second pass, heavy noise is injected using rainforest data, pink noise, and signal weakening. For the long-tail distribution, the model is pretrained on a combined 2021+2022 BirdCLEF dataset, then fine-tuned on 2022 data with the backbone frozen. Unscored classes are mapped to an \"unknown\" label, and weighted sampling is applied during fine-tuning with probability conditioned on class sample counts as `w~N^0.5`.\n\n## Model Architecture\nA novel feature of this solution is the use of Constant Q-transform (CQT1992v2 via nnAudio) instead of traditional mel-scale spectrograms or PCEN. The CQT output undergoes a log transformation (`x = (64*x + 1).log()`) to produce spectrograms with lower noise impact, high-frequency detail, and easier mapping for sequence models. The backbone uses semisupervised pretrained ResNeXt50 or MiT-B2 transformers. After the final convolutional layer, feature maps are collapsed into a sequence of vectors (nemb=1024) and passed through a custom `AttHead` (attention pooling head) followed by a Transformer layer and output head. The author notes that while MiT-B2 was initially chosen for its large receptive field, it performed nearly identically to ResNeXt50, confirming that the attention pooling head is the critical component for sequence modeling.\n\n## Training Strategy\nTraining follows a four-step multistage process: (1) pretrain on 2021+2022 data and generate PL; (2) train with high noise and segmentation loss based on PL; (3) freeze the backbone, fine-tune on 2022 data with weighted sampling, and generate new PL; (4) repeat step 3 with noise and segmentation losses. MixUp augmentation (alpha=2, label max) is applied to waveforms throughout. The pipeline starts with 5s chunks (32 epochs) and transitions to 10-15s chunks. Focal loss (gamma=1) is used for optimization.\n\n## Inference & Post-processing\nInference runs on full audio files split into 5s chunks. The model outputs sequence-level predictions, and class predictions are selected when the maximum output exceeds a threshold. Post-processing applies temperature rescaling and a custom weighting formula: `x = (torch.softmax(3*attn,-2)*torch.sigmoid(3*cla))`. The author emphasizes weighting along the class dimension rather than the sequence dimension to enhance signals where the model pays more attention. Low thresholds are deliberately chosen because the competition scoring prioritizes classification over call/nocall separation.",
+  "rank": 7,
+  "competition_flow": "Raw audio files are converted to CQT spectrograms, processed through a pretrained CNN/Transformer backbone with a custom attention pooling head, trained via multistep pseudo-labeling with heavy noise and weighted sampling, and finally inferred on full clips with temperature-scaled attention weighting and low thresholds for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Constant Q-transform (CQT1992v2) spectrogram generation with log transformation `x = (64*x + 1).log()`",
+    "Heavy noise augmentation using rainforest data, pink noise, and signal weakening",
+    "MixUp augmentation (alpha=2, label max) applied to waveforms",
+    "Weighted sampling (w ~ N^0.5) for long-tail class distribution",
+    "Unscored classes mapped to \"unknown\" label",
+    "Chunking: 5s clips during early training, 10-15s clips during fine-tuning",
+    "Inference on full audio files split into 5s chunks"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNeXt50",
+    "MiT-B2",
+    "SegFormer backbone",
+    "custom AttHead (attention pooling head)"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "nnAudio"
+  ],
+  "loss_functions": [
+    "Focal loss (gamma=1)",
+    "segmentation loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission averages predictions from two models (MiT-B2 and ResNeXt50), with post-processing applying temperature rescaling and class-dimension attention weighting, and uses very low thresholds to maximize score since call/nocall separation is unpenalized.",
+  "insights": [
+    "CQT spectrograms provide superior high-frequency detail and noise robustness compared to mel-spectrograms for sequence models.",
+    "Freezing the backbone during fine-tuning while applying weighted sampling effectively handles long-tail class distributions.",
+    "Attention pooling heads significantly improve sequence modeling performance regardless of the underlying CNN or Transformer backbone.",
+    "Temperature scaling and weighting attention scores by class dimension enhances signal extraction in highly noisy audio."
+  ],
+  "critical_findings": [
+    "Despite expectations, the MiT-B2 transformer backbone performed nearly identically to ResNeXt50, contradicting the assumption that a large receptive field is strictly necessary for comparing bird calls across time.",
+    "The competition scoring heavily favors low thresholds for classification, meaning optimizing for call/nocall separation actually degrades the final LB score by ~0.05."
+  ],
+  "what_did_not_work": [
+    "Incorporation of ArcFace loss into attention pooling head (dealing with sequence and global labels).",
+    "Performing metric learning and clustering to address the issue with a few training examples for rare classes"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/semi-supervised-ImageNet1K-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/NVlabs/SegFormer",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "BirdCLEF 2021 paper",
+      "url": "http://ceur-ws.org/Vol-2936/paper-141.pdf",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "BirdCLEF 2021 discussion",
+      "url": "https://www.kaggle.com/competitions/birdclef-2021/discussion/243343"
+    },
+    {
+      "description": "2020 Cornell Birdcall discussion",
+      "url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183258"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2022/discussion/326973"
+}

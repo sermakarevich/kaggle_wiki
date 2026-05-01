@@ -1,0 +1,49 @@
+{
+  "summary": "The author achieved 2nd place by exploiting strong correlations between targets that share the same anchor. They engineered context by grouping related targets and anchors, and later incorporated quantized OOF scores as tokens to enrich the input. Training leveraged adversarial training (FGM), exponential moving averages, and knowledge distillation from ensemble OOF predictions. A 5-fold StratifiedGroupKFold grouped by anchor enabled reliable OOF-based validation and linear regression ensembling.",
+  "extensive_summary": "## Key Insight & Context Engineering\nThe core breakthrough was recognizing strong correlations between targets under the same anchor. To exploit this, the author grouped targets from the same anchor and context, adding them directly into the input context. In stage 2, they further enhanced this by incorporating OOF scores from stage 1 models, multiplying them by 100 to treat them as tokens. During inference, train and test sets were concatenated to handle overlapping anchors across splits.\n\n## Training Techniques\nSeveral techniques significantly boosted performance. FGM (adversarial training) with epsilon 0.1 improved CV by 0.002-0.005. EMA with a decay of 0.999 added another 0.001-0.003. Knowledge distillation was used to transfer soft labels from ensemble OOF predictions to single models, allowing them to match ensemble performance efficiently. The author emphasized using only corresponding fold labels during distillation to prevent leakage and noted that distilling from later rounds distorted CV, so only first-round distillation was used.\n\n## Validation & Ensembling\nA 5-fold StratifiedGroupKFold grouped by anchor (seed 42) was used, enabling reliable OOF scores. These OOF scores were leveraged for both feature engineering and ensembling. Linear regression was preferred over Optuna for calculating ensemble weights due to speed, and the author noted that CV and LB correlated perfectly once enough models were included.",
+  "rank": 2,
+  "competition_flow": "Raw data is split via StratifiedGroupKFold by anchor; stage 1 models generate OOF scores which are quantized and grouped into context features for stage 2 models; stage 2 models are trained with FGM, EMA, and knowledge distillation, then ensembled via linear regression on OOF scores for final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Grouping targets and anchors into context strings",
+    "Multiplying OOF scores by 100 to treat as tokens",
+    "Concatenating train and test sets during inference to handle overlapping anchors"
+  ],
+  "features_engineering": [
+    "Grouped targets from same anchor/context added to context",
+    "Quantized OOF scores (multiplied by 100) added as tokens to context"
+  ],
+  "models": [
+    "Deberta-v3-large",
+    "Bert-for-patents",
+    "Deberta-large"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "5-fold StratifiedGroupKFold grouped by anchor (seed 42)",
+  "ensembling": "Linear regression was used to compute ensemble scores and model weights from OOF predictions, while knowledge distillation transferred soft labels from the ensemble OOF to single models.",
+  "insights": [
+    "Strong correlations exist between targets under the same anchor, making grouped context highly effective.",
+    "Quantizing OOF scores by multiplying by 100 allows them to be treated as tokens in the context.",
+    "CV and LB correlate perfectly when enough models are used in the ensemble.",
+    "Knowledge distillation from first-round ensemble OOF allows single models to match ensemble performance without extra diversity."
+  ],
+  "critical_findings": [
+    "Concatenating train and test sets during inference is necessary to correctly group overlapping anchors across splits.",
+    "Distilling from second or later rounds distorts CV, so only first-round OOF should be used for knowledge distillation."
+  ],
+  "what_did_not_work": [
+    "BCE Loss",
+    "MLM",
+    "Post processing"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion on adversarial training in NLP",
+      "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/discussion/143764"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332234"
+}

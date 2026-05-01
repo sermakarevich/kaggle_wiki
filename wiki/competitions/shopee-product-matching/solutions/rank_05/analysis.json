@@ -1,0 +1,57 @@
+{
+  "summary": "The author developed a product matching solution using separate representation learning models for images and text titles, abandoning an initial joint embedding approach that showed no validation improvement. They introduced a weighted database augmentation technique to regularize vectors by leveraging known matches, followed by cuML-based nearest neighbor matching. The pipeline relied on a two-stage XGBoost model to predict match probabilities, which were processed through a threshold-based agglomerative clustering strategy to handle train/test distribution shifts and produce final product clusters.",
+  "extensive_summary": "## Representation Learning & Augmentation\nThe team initially attempted joint image-text representation learning but found no significant validation improvement, so they switched to separate models. For text, English and Indonesian DistilBERT models generated title vectors. For images, ViT, Swin Transformers (size 384 with heavy augmentations), and EffNet B4 (size 512) were trained. These image models were ensembled via vector concatenation. A novel \"Weighted Database Augmentation\" step updated vectors by taking a weighted mean of themselves and their closest matches, with weights derived from cosine distances, effectively regularizing the embeddings.\n\n## Matching & Feature Engineering\nMatching was performed using cuML's NearestNeighbors with a distance threshold. For the second stage, features were extracted from matched unique pairs: `img_dist`, `text_dist`, `dist`, `dist_rank`, `cos_sim`, and `cos_sim2` (TF-IDF cosine similarities with different parameters). To address distribution shifts caused by the test set being larger than the training fold (leading to more false positives), a second XGBoost model was trained on percentage rank features and ensembled with the first. Additionally, \"FP Features\" using closest match distances from the training set were added, which significantly boosted CV scores.\n\n## Post-Processing & Clustering\nInstead of a simple threshold, the team used agglomerative clustering on sorted match probabilities. Pairs above 0.8 probability merged clusters, unmatched postings could join clusters above 0.7, and form new pairs above 0.3. This allowed confident clusters and looser pairings. A teammate also experimented with different image models and an MLP on title char2grams.",
+  "rank": 5,
+  "competition_flow": "Raw product data is processed through separate image and text representation models, augmented via weighted database matching, filtered with cuML nearest neighbors, scored by a two-stage XGBoost pipeline, and finally grouped into product clusters using probability-thresholded agglomerative clustering.",
+  "data_reading": [],
+  "data_processing": [
+    "Heavy image augmentations",
+    "Resizing to 384 and 512",
+    "Vector concatenation",
+    "Weighted mean update based on cosine distances",
+    "TF-IDF cosine similarity with varying parameters",
+    "Agglomerative clustering with probability thresholds (0.8, 0.7, 0.3)"
+  ],
+  "features_engineering": [
+    "img_dist",
+    "text_dist",
+    "dist",
+    "dist_rank",
+    "cos_sim",
+    "cos_sim2",
+    "percentage rank features",
+    "closest match distances from training set for false positive estimation"
+  ],
+  "models": [
+    "ViT",
+    "Swin Transformers",
+    "EffNet B4",
+    "English Distilbert",
+    "Indonesian Distilbert",
+    "XGB",
+    "MLP"
+  ],
+  "frameworks_used": [
+    "cuML",
+    "XGBoost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "2 folds for representation learning (fold 1 for training, fold 2 for evaluation), GroupKFold for 2nd stage models on fold 2.",
+  "ensembling": "Image models (ViT, Swin Transformers, EffNet B4) are ensembled via vector concatenation; two XGBoost models (standard features vs. percentage rank features) are ensembled to mitigate train/test distribution shifts.",
+  "insights": [
+    "Separate modality models outperformed joint embedding spaces.",
+    "Weighted database augmentation effectively regularizes vectors by leveraging known matches.",
+    "Handling train/test size mismatches via percentage rank features is crucial for generalization."
+  ],
+  "critical_findings": [
+    "Joint image-text representation learning showed no significant validation improvement.",
+    "Training set closest match distances improved CV significantly but had minimal LB impact due to train/test size differences."
+  ],
+  "what_did_not_work": [
+    "Joint representation learning for images and texts in the same space yielded no significant improvement and was abandoned."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238078"
+}

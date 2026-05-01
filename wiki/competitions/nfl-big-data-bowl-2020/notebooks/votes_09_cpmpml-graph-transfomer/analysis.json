@@ -1,0 +1,60 @@
+{
+  "summary": "This notebook demonstrates a custom Transformer-based architecture for predicting rushing yards in the NFL Big Data Bowl 2020. It focuses on modeling player interactions through a pairwise distance matrix and leverages kinematic equations to augment training data across multiple future time steps. The author highlights how field reorientation, standardizing speed/acceleration, and applying inverse-squared distance normalization significantly improve model performance. Readers should understand how to adapt Transformer architectures for tabular/sequential sports data, implement custom Keras layers for attention and output distributions, and apply rigorous cross-validation that respects temporal splits. The notebook serves as a comprehensive baseline showing that careful data engineering and attention mechanisms can yield competitive results without complex feature engineering.",
+  "purpose": "baseline",
+  "competition_flow": "Loads NFL play-by-play CSV data, reorients and augments it using kinematic equations, computes pairwise distance matrices, trains a custom Keras Transformer model with distance and multi-head attention, and generates a CRPS-optimized submission via isotonic post-processing and time-step averaging.",
+  "data_reading": [
+    "pd.read_csv on train.csv from ../input/nfl-big-data-bowl-2020",
+    "kaggle.competitions.nflrush.make_env() for inference"
+  ],
+  "data_processing": [
+    "Field reorientation (handling play direction, team abbreviations, yardline standardization)",
+    "Kinematic simulation for velocity/acceleration vectors",
+    "Speed scaling (S = 10 * Dis) and acceleration imputation for 2017",
+    "Time-step augmentation (0, 0.3, 0.6s) using forward kinematics",
+    "StandardScaler normalization",
+    "Pairwise distance matrix computation via Numba JIT",
+    "Inverse-squared distance normalization per play"
+  ],
+  "features_engineering": [
+    "X_dir, Y_dir, X_S, Y_S, X_A, Y_A (velocity/acceleration components)",
+    "PlayerHeight (converted to inches), BMI, Energy (weight * speed\u00b2)",
+    "IsRusher, IsOnOffense, YardLine_std, ToLeft flags",
+    "Pairwise distance matrix",
+    "Inverse-squared normalized distance matrix"
+  ],
+  "models": [
+    "Custom Transformer architecture (Keras Functional API) with distance attention, multi-head self/outer attention, position-wise feed-forward network with Squeeze-and-Excitation, custom ScaleLayer for logistic distribution parameters"
+  ],
+  "frameworks_used": [
+    "keras",
+    "tensorflow",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "numba",
+    "matplotlib",
+    "seaborn",
+    "tqdm",
+    "kaggle.competitions.nflrush"
+  ],
+  "loss_functions": [
+    "mse"
+  ],
+  "cv_strategy": "KFold(n_splits=12) on non-2017 data; 2017 data excluded from validation folds and downweighted by 0.5; augmented samples grouped with original plays in the same fold.",
+  "ensembling": "Averages predictions across multiple KFold models and time-step augmentations (TTA); applies isotonic regression to enforce non-decreasing probability distributions and clips to valid yardline bounds.",
+  "insights": [
+    "Kinematic simulation across multiple time steps effectively augments training data for player movement prediction.",
+    "Inverse-squared distance normalization provides better attention focus than simple inverse distance.",
+    "Layer normalization is more stable than batch normalization for this Transformer variant.",
+    "Isotonic regression post-processing is necessary to ensure valid probability distributions for the CRPS metric.",
+    "Temporal data splitting (excluding 2017 from validation) prevents data leakage and improves generalization."
+  ],
+  "critical_findings": [
+    "Averaging acceleration values for 2017 and scaling speed by 10x improved CV score by ~0.00025.",
+    "2017 season data has distinct distribution characteristics, requiring exclusion from validation folds and sample weighting.",
+    "Squared inverse distance normalization outperformed other distance transforms for player attention weights."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cpmpml/graph-transfomer",
+  "votes": 395
+}

@@ -1,0 +1,92 @@
+{
+  "summary": "The author achieved 9th place in a whale fluke identification competition by treating fluke recognition as a face identification problem. They leveraged lightweight architectures (ResNet34, BNInception, DenseNet121) trained in a two-stage resolution pipeline, combined with CosFace and ArcFace losses to optimize cosine similarity spaces. Key innovations included weighted sampling for rare classes, distillation for \"new_whale\" images, and pseudo-labeling test data into training. The solution emphasizes that extensive augmentations and careful loss selection outweighed complex architectural modifications.",
+  "extensive_summary": "## Problem Framing & Model Selection\nThe author approached whale fluke identification by drawing a direct analogy to human face recognition, leveraging established face identification techniques. Initial experiments with heavy encoders like InceptionV4 and SEResNeXt50 resulted in severe overfitting, prompting a shift to lightweight networks (ResNet34, BNInception, DenseNet121). The author notes that light encoders are less prone to overfitting rare classes and label noise, which proved crucial for this dataset.\n\n## Training Pipeline & Resolution Strategy\nTo enable rapid hypothesis testing, the pipeline initially restricted images to 256x256 and limited training to 64 epochs, allowing models to train in ~2 hours on a 1080ti/2080ti. After establishing a baseline, image sizes were increased to 1024 (ResNet34), 512 (BNInception), and 640 (DenseNet121) for an additional 64 epochs. To boost performance, CoordConv and GAPNet modifications were applied to ResNet34, though they were not tested on other architectures.\n\n## Loss Functions & Optimizers\nThe training focused on softmax-based losses, specifically CosFace and ArcFace, which pull same-class examples together and push different classes apart in cosine similarity space. The final classification loss was CrossEntropy. Optimizer tuning favored Adam with Cosine annealing over AdamW, SGD, and SGDW. CosFace parameters were set to S=32.0, M=0.35, while ArcFace used M1=1.0, M2=0.4, M3=0.15.\n\n## Augmentations & Handling New Classes\nExtensive augmentations were derived from the AutoAugment paper and implemented via Albumentations and Augmentor, including HorizontalFlip, Rotate, ShiftScaleRotate, RandomBrightnessContrast, RandomGamma, Blur, Perspective transform, Shear, MotionBlur, GridDistortion, ElasticTransform, and Cutout. These were deemed essential to prevent overfitting in zero/few-shot scenarios. For \"new_whale\" images, the author initially used weighted sampling with a uniform 1/5004 probability but later switched to distillation using softmax predictions from a trained ensemble, arguing it better handled label distribution differences than pseudo-labeling. Pseudo-labeled test images were also added to training, enabling a single model to reach 0.958 via snapshot ensembling.\n\n## Validation & Lessons Learned\nValidation was constructed by sampling ~1000 images from classes with >3 instances plus ~1000 new_whale images, showing good local-to-public LB correlation. However, the new_whale threshold proved biased, requiring a heuristic adjustment to maintain a ~30% top-1 new_whale rate. The author concludes that optimizing training dynamics and augmentation strategies yielded greater returns than architectural tinkering, and that TTA and mixed precision provided no benefit.",
+  "rank": 9,
+  "competition_flow": "Raw whale fluke images are resized to 256x256 for initial lightweight model training, fine-tuned at higher resolutions (512-1024) with CosFace/ArcFace losses, augmented extensively, and processed through weighted sampling, new_whale distillation, and pseudo-labeling before final snapshot ensembling and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Images resized to 256x256 initially, then up to 1024 (ResNet34), 512 (BNInception), and 640 (DenseNet121).",
+    "Training augmentations include HorizontalFlip, Rotate (16\u00b0), ShiftScaleRotate (16\u00b0), RandomBrightnessContrast, RandomGamma, Blur, Perspective transform, Shear, MotionBlur, GridDistortion, ElasticTransform, and Cutout, implemented via Albumentations and Augmentor."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34",
+    "BNInception",
+    "DenseNet121",
+    "CoordConv",
+    "GAPNet"
+  ],
+  "frameworks_used": [
+    "albumentations",
+    "Augmentor"
+  ],
+  "loss_functions": [
+    "CosFace",
+    "ArcFace",
+    "CrossEntropy",
+    "cosine similarity"
+  ],
+  "cv_strategy": "Stratified sampling of ~1000 images from classes with >3 instances (one per class) plus ~1000 new_whale images; validation threshold for new_whale adjusted to ~30% top-1 rate due to bias.",
+  "ensembling": "Snapshot ensembling on a single model achieved 0.958, but ensembling multiple models trained with pseudo-labels and distillation yielded no improvement, and TTA was ineffective.",
+  "insights": [
+    "Lightweight encoders prevent overfitting to rare classes and label noise, often boosting scores when data is limited.",
+    "A two-stage training pipeline starting at low resolution and fine-tuning at high resolution significantly improves performance.",
+    "Extensive augmentations are critical to prevent overfitting in zero and few-shot learning scenarios.",
+    "Distillation outperforms pseudo-labeling for new_whale images due to fundamental label distribution differences."
+  ],
+  "critical_findings": [
+    "Heavy encoders like InceptionV4 and SEResNeXt50 severely overfit on this task, making lightweight networks superior.",
+    "Adding sophisticated attention blocks (SE, CBAM) wasted time without improving scores.",
+    "The validation threshold for new_whale was inherently biased and unreliable, requiring heuristic adjustment."
+  ],
+  "what_did_not_work": [
+    "Test Time Augmentation (TTA)",
+    "Mixed precision learning",
+    "Ensembling models trained with pseudo-labels and distillation",
+    "Adding sophisticated convolution blocks (SE, CBAM)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/mdbloice/Augmentor",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "comprehensive survey of state-of-the-art face identification techniques",
+      "url": "https://arxiv.org/abs/1804.06655",
+      "arxiv_id": "1804.06655"
+    },
+    {
+      "title": "Cosface",
+      "url": "https://arxiv.org/abs/1801.09414",
+      "arxiv_id": "1801.09414"
+    },
+    {
+      "title": "Arcface",
+      "url": "https://arxiv.org/abs/1801.07698",
+      "arxiv_id": "1801.07698"
+    },
+    {
+      "title": "CoordConv",
+      "url": "https://arxiv.org/abs/1807.03247",
+      "arxiv_id": "1807.03247"
+    },
+    {
+      "title": "GapNet architecture",
+      "url": "https://openreview.net/forum?id=ryl5khRcKm",
+      "arxiv_id": null
+    },
+    {
+      "title": "AutoAugment paper",
+      "url": "https://arxiv.org/abs/1805.09501",
+      "arxiv_id": "1805.09501"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/humpback-whale-identification/discussion/82427"
+}

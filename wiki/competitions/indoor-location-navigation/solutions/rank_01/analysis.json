@@ -1,0 +1,67 @@
+{
+  "summary": "The authors won 1st place in the Indoor Location Navigation competition by treating trajectory prediction as a discrete optimization problem rather than relying on iterative continuous optimization with grid snapping. They combined WiFi and sensor data predictions into a custom Beam Search procedure that evaluates trajectory-level penalties across procedurally generated waypoints. Key insights included using rotation-invariant sensor models to handle device calibration offsets, leveraging time/device data leaks to dynamically weight sensor uncertainty, and ensembling across multiple generated waypoint grids to prevent trajectory shifting while preserving accuracy.",
+  "extensive_summary": "## Approach Overview\nThe solution treats indoor navigation as a discrete optimization problem at the trajectory level, combining WiFi and sensor data predictions. Instead of the common iterative continuous optimization and grid snapping, the authors used all-out discrete optimization restricted to training waypoints and procedurally generated candidates. This enabled a customized Beam Search that efficiently finds the best trajectory by combining multiple penalty functions.\n\n## Base Models\nFor WiFi data, the final pipeline used LightGBM and K-Nearest Neighbors (kNN), assuming the floor is known. LightGBM models (100+ per site/level) predicted X and Y coordinates, with a performance boost from taking the maximum signal strength in a \u00b18s window. The kNN model used a custom distance function combining average RSSID strength difference for shared devices, the fraction of shared devices, and time-delay weighting, achieving a distance error of 5.8. kNN was preferred for its ability to handle highly nonlinear penalty functions without overfitting.\n\nSensor data was modeled by predicting trajectory segments between waypoints. Three models were trained: one for relative movement coordinates (MAE 1.04), one for rotation-invariant relative movement (passing two consecutive segments and rotating the second to align with the first's prediction), and one for distance between waypoints (RMSE 0.92). The rotation-invariant approach addressed device calibration issues where the predicted movement direction was biased but the magnitude/direction relative to the previous segment remained consistent.\n\n## Data Leaks & Waypoint Generation\nThe authors leveraged publicly shared time and device leaks to identify unreliable sensor periods and group device IDs by observation timing. This allowed dynamic weighting of sensor penalties based on uncertainty. For waypoint generation, they built a procedural grid from floor map GeoJSONs, identifying wall-aligned points, filling gaps using distance statistics, and resolving overlaps via local clustering. A hierarchy of filtering prioritized known waypoints, corners, wall points, and inner points.\n\n## Optimization & Ensembling\nThe core optimization used Beam Search over up to 2000 trajectory candidates and 100 next-step waypoints, evaluating seven penalty types: WiFi signal similarity, relative movement angle/coordinates, pairwise integrated relative movement, distance consistency, time leak agreement, and off-grid penalties. Hyperparameters were tuned via Bayesian optimization. Finally, they ensembled predictions across three different generated waypoint grids (sparse wall, sparse wall + inner, dense wall + inner), selecting the trajectory with the lowest optimization penalty per grid to avoid shifting trajectories while maintaining accuracy.",
+  "rank": 1,
+  "competition_flow": "Raw WiFi and sensor trajectory data is processed through LightGBM and kNN models for absolute positioning, alongside Conv1d+GRU sensor models for relative segment movement, with procedurally generated waypoints fed into a custom Beam Search optimizer that combines seven penalty types and ensembles across multiple grid configurations to produce the final trajectory submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtering outliers in sensor observation times",
+    "Computing maximum WiFi signal strength in a \u00b18s window",
+    "Rotating sensor prediction coordinates to align with previous segment direction",
+    "Generating procedural waypoints from floor map GeoJSONs with distance-statistic gap filling and local clustering for overlap resolution",
+    "Applying proximity-based filtering hierarchy to waypoint candidates"
+  ],
+  "features_engineering": [
+    "Maximum WiFi signal strength over \u00b18s windows",
+    "Fraction of shared WiFi devices and time-delay weighting for kNN distance",
+    "Cosine similarity between predicted segment vectors and WiFi best-guess vectors",
+    "Distance-to-wall and inter-point distance statistics for procedural waypoint generation"
+  ],
+  "models": [
+    "LightGBM",
+    "K-Nearest Neighbors",
+    "Conv1d + GRU + Conv1d"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Fixed holdout set created by randomly sampling from longer training trajectories.",
+  "ensembling": "Predictions were generated across three procedurally generated waypoint grids (sparse wall, sparse wall + inner, dense wall + inner), and the final submission selected the trajectory with the lowest optimization penalty from each grid configuration.",
+  "insights": [
+    "Discrete optimization at the trajectory level outperforms iterative continuous optimization with grid snapping.",
+    "Device calibration issues can be mitigated by predicting relative movement in a rotation-invariant coordinate system aligned with the previous segment.",
+    "Leveraging time and device leaks allows dynamic weighting of sensor predictions based on uncertainty.",
+    "Ensembling across multiple waypoint grids prevents trajectory shifting while preserving accuracy."
+  ],
+  "critical_findings": [
+    "The predicted angle of movement direction is consistently biased but never off by more than \u03c0/2 radians, indicating a fixed device calibration offset rather than random noise.",
+    "The relative movement model underestimates traveled distance (6.65 vs 6.91 average), prompting a dedicated distance-prediction model with lower bias.",
+    "Probing the public leaderboard revealed the private test set contains significantly harder trajectories, requiring distribution-aware validation strategies."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/ttvand/Indoor-Location-Navigation-Public",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Snap to grid post-processing",
+      "url": "https://www.kaggle.com/robikscube/indoor-navigation-snap-to-grid-post-processing"
+    },
+    {
+      "description": "Cost minimization post-processing",
+      "url": "https://www.kaggle.com/saitodevel01/indoor-post-processing-by-cost-minimization"
+    },
+    {
+      "description": "Forum discussion referencing prophecy",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/235328#1288198"
+    },
+    {
+      "description": "Data leaks discussion",
+      "url": "https://www.kaggle.com/c/indoor-location-navigation/discussion/234543"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/indoor-location-navigation/discussion/240176"
+}

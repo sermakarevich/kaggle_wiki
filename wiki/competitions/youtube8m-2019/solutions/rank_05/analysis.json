@@ -1,0 +1,41 @@
+{
+  "summary": "The author presents a partial solution for a video classification competition that integrates three distinct modeling approaches. The pipeline combines a video-level network leveraging last year's top solution, a 5-frame network using DBoF and VLAD models fine-tuned on annotated fragments, and a label-conditioned localization network built with an LSTM. These components are merged via a weighted geometric mean of log-probabilities to rank video fragments per class. The author notes that time constraints limited exploration of more complex methods, and the final submission ultimately used a ranked sum ensemble.",
+  "extensive_summary": "## Technical Components\nThe solution is structured around three parallel prediction streams. The video-level network (P_V) builds upon last year's 1st placed solution, incorporating predictions derived from the entire video sequence for each fragment. The 5-frame network (P_5) trains three models (one DBoF and two VLAD variants) on sequences sampled from the 2nd year dataset, specifically extracting 5 frames per sequence, and subsequently fine-tunes them on this year's annotated fragments. The localization network (P_L) conditions frame prediction on specific target labels by passing the label through an embedding layer and concatenating it with the frame sequence before processing it through an LSTM. Non-annotated frames are explicitly masked out during this process to prevent noise.\n\n## Probability Aggregation\nCombining these outputs required careful probability aggregation. The author found that multiplying probabilities via a weighted geometric mean yielded the strongest results. The final fragment-class score is computed as `p(fc) = Log(P_v) + 2/3 Log(P_5-VLAD1) + 2/3 Log(P_5-VLAD2) + 2/3 Log(P_5-DBoF) + Log(P_l(*|c))`. Fragments are then sorted by this score, and the top candidates are reported for each class. While this writeup details the partial solution, the author notes that the actual final submission utilized a ranked sum ensemble, and time limitations prevented the team from exploring more exotic architectures.",
+  "rank": 5,
+  "competition_flow": "Raw video fragments are processed into full sequences or 5-frame samples, fed into three parallel networks (video-level, DBoF/VLAD, and label-conditioned LSTM), and their output probabilities are weighted and summed in log-space to rank and select top fragments per class for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Sampling 5 frames from video sequences for the 5-frame network",
+    "Masking non-annotated frames in the localization network",
+    "Fine-tuning models on annotated fragments from the current year"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DBoF",
+    "VLAD",
+    "LSTM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission used a ranked sum ensemble, while the partial solution combined model outputs via a weighted geometric mean of log-probabilities to rank fragments per class.",
+  "insights": [
+    "Conditioning an LSTM on target label embeddings enables frame-level relevance prediction tailored to specific classes.",
+    "Masking non-annotated frames prevents the localization network from learning spurious patterns from unlabelled data.",
+    "A weighted geometric mean of log-probabilities effectively balances global video context with localized frame-level evidence."
+  ],
+  "critical_findings": [
+    "Running inference 1000 times (once per target label) for the localization network is computationally expensive but necessary for the label-conditioned approach.",
+    "Weighting the 5-frame VLAD and DBoF outputs by 2/3 in the log-sum formula provided better results than equal weighting or simple multiplication."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/miha-skalic/youtube8mchallenge",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/youtube8m-2019/discussion/112296"
+}

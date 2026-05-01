@@ -1,0 +1,56 @@
+{
+  "summary": "The author secured 2nd place by fine-tuning multiple transformer architectures without any text preprocessing. A core innovation was discretizing the continuous toxic score into 11 classes for classification, then computing the final prediction as the expected value of the output probability distribution. The pipeline combined a custom weighted loss that balanced overall toxicity prediction with subgroup fairness metrics, and concluded with a power 3.5 weighted geometric ensemble of eight models to maximize the AUC metric.",
+  "extensive_summary": "## Approach Overview\nThe solution relies entirely on transformer fine-tuning with zero text preprocessing. The author fine-tuned eight models: BERT-base-uncased, BERT-base-cased, BERT-large-uncased, BERT-large-cased, OpenGPT, OpenGPT2-small, OpenGPT2-medium, OpenAI-GPT, and XLNet-large-cased, all truncated to a maximum sequence length of 256.\n\n## Loss Function & Fairness Weighting\nTo address subgroup fairness, the author constructed a custom weighted loss. Identity columns (e.g., male, female, christian, jewish, muslim, black, white, homosexual_gay_or_lesbian, psychiatric_or_mental_illness) were combined into a subgroup boolean mask. Sample weights were dynamically assigned: a base weight of 0.25, plus 0.25 for background positive/subgroup negative cases, and an additional 0.25 for subgroup samples. The total loss combined a weighted cross-entropy loss for the toxic score (0.75 weight) and a binary cross-entropy loss for identity prediction (0.25 weight).\n\n## Discrete Toxic Score Prediction\nInstead of regressing the continuous target directly, the author discretized the toxic score into 11 classes (0.0 to 1.0 in 0.1 increments). The model outputs logits for these 11 classes, and the final prediction is computed as the expected value of the probability distribution over these class values.\n\n## Ensembling\nThe final predictions were generated using a power 3.5 weighted geometric ensemble. Each model's predictions were raised to the power of 3.5, multiplied by a specific weight, and summed. This approach was adapted from a technique targeting AUC optimization.",
+  "rank": 2,
+  "competition_flow": "Raw text inputs were fed directly into multiple fine-tuned transformer models without preprocessing, trained with a custom weighted loss combining toxicity classification and identity prediction, and combined via a power 3.5 weighted geometric ensemble for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "No text preprocessing applied.",
+    "Sequence length capped at 256.",
+    "Segment IDs for BERT modified from [0] to [1] during fine-tuning.",
+    "Target variable discretized into 11 classes for classification."
+  ],
+  "features_engineering": [],
+  "models": [
+    "BERT-base-uncased",
+    "BERT-base-cased",
+    "BERT-large-uncased",
+    "BERT-large-cased",
+    "OpenGPT",
+    "OpenGPT2-small",
+    "OpenGPT2-medium",
+    "OpenAI-GPT",
+    "XLNet-large-cased"
+  ],
+  "frameworks_used": [
+    "pytorch-transformers",
+    "PyTorch"
+  ],
+  "loss_functions": [
+    "Weighted cross-entropy (11-class toxic score)",
+    "Binary cross-entropy with logits (identity columns)",
+    "Combined loss: 0.75 * toxic_loss + 0.25 * ident_loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Power 3.5 weighted geometric sum of eight model predictions, with weights assigned per model (e.g., 0.25 for base BERTs, 1.0 for large BERTs and XLNet, 2.0 for OpenGPT2-medium, 0.5 for OpenAI-GPT).",
+  "insights": [
+    "Discretizing a continuous regression target into classes and computing the expected value can effectively capture non-linear relationships.",
+    "Modifying BERT's segment IDs to [1] during fine-tuning is a viable trick for this task.",
+    "Power geometric ensembling significantly boosts AUC performance compared to standard arithmetic blending."
+  ],
+  "critical_findings": [
+    "Changing BERT's segment IDs from [0] to [1] during fine-tuning yielded noticeable improvements.",
+    "The discrete 11-class classification approach for the toxic score outperformed direct regression.",
+    "A power of 3.5 in the geometric ensemble was critical for maximizing the AUC metric."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/pytorch-transformers",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/jigsaw-unintended-bias-in-toxicity-classification/discussion/100661"
+}

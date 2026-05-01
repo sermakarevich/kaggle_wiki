@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook provides a training recipe for a span extraction baseline on the NBME competition using DeBERTa-v3-large. It demonstrates how to handle character-level span annotations by converting them into token-level binary labels with masking for non-target text spans. The author highlights practical data cleaning steps, including correcting specific annotation errors and fixing a dataset typo. It also shows how to dynamically compute the maximum sequence length based on the combined token lengths of patient history and feature text. Readers should take away a robust, memory-efficient training loop leveraging gradient accumulation, mixed precision, and separate learning rates for the encoder and classification head.",
+  "purpose": "baseline",
+  "competition_flow": "Loads and cleans CSV data containing patient notes and clinical features, converts character-level span annotations into token-level labels, trains a DeBERTa-v3-large model with a linear head using GroupKFold cross-validation, and generates out-of-fold predictions.",
+  "data_reading": [
+    "CSV files (train.csv, features.csv, patient_notes.csv) loaded via pandas",
+    "annotation and location columns parsed from string representations to lists using ast.literal_eval",
+    "Tables merged on feature_num, case_num, and pn_num"
+  ],
+  "data_processing": [
+    "Manual correction of ~40 rows with incorrect annotation/location pairs",
+    "Hardcoded patch for a known typo in features.csv",
+    "Dynamic calculation of max_len based on tokenizer output lengths of both text fields plus special tokens",
+    "Masking non-patient-history token positions with -1 during label creation",
+    "Thresholding predictions at 0.5 for evaluation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "microsoft/deberta-v3-large"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "tokenizers",
+    "pandas",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "wandb"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss (masked for -1 labels)"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by pn_num",
+  "ensembling": "",
+  "insights": [
+    "Dynamic max_len calculation prevents truncation and padding overhead by summing the max token lengths of both input text fields plus special tokens.",
+    "Masking non-target token positions with -1 during loss computation ensures the model only learns from the patient history span, ignoring the appended feature text.",
+    "Separating learning rates for the transformer encoder and the classification head allows fine-tuning the base model while allowing the new head to learn faster.",
+    "Gradient accumulation and mixed precision training are necessary to fit the large DeBERTa-v3-large model with a batch size of 4 on available GPU memory."
+  ],
+  "critical_findings": [
+    "The training data contains ~40 rows with incorrect character-level span annotations that must be manually corrected to avoid learning noise.",
+    "A known typo in the features CSV requires a hardcoded patch to ensure correct feature text alignment.",
+    "Character spans must be carefully mapped to token offsets using the tokenizer's offset mapping, as token boundaries rarely align perfectly with character boundaries."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/librauee/train-deberta-v3-large-baseline",
+  "votes": 325
+}

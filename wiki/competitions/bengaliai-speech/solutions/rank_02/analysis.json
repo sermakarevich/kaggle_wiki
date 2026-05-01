@@ -1,0 +1,53 @@
+{
+  "summary": "The author secured 2nd place in a Bengali speech recognition competition by constructing a three-part pipeline comprising an ASR model, a language model, and a punctuation model. They fine-tuned `ai4bharat/indicwav2vec_v1_bengali` on a mix of competition and external speech corpora, applying heavy audio augmentations and SpecAugment. A 6-gram KenLM was trained on extensive Bengali text datasets, while a token classification model using `ai4bharat/IndicBERTv2-MLM-Sam-TLM` with an LSTM head handled punctuation. Key strategies included iterative WER-based data filtering, cosine annealing with restarts, and chunked inference with stride.",
+  "extensive_summary": "## Pipeline Overview\nThe solution is structured into three distinct components: an Automatic Speech Recognition (ASR) model, a Language Model (LM), and a Punctuation model. This modular approach allows each stage to be optimized independently before being combined for final inference.\n\n## ASR Model\nThe core ASR component utilizes `ai4bharat/indicwav2vec_v1_bengali` as the pretrained backbone. The author trained on a combination of competition data and external speech datasets, including Shrutilipi, MADASR, and ULCA. To improve robustness, noise and music data from MUSAN and the DNS Challenge 2020 were incorporated. All audio inputs were normalized, and punctuation marks were stripped except for dots and hyphens.\n\n## Augmentation & Training Strategy\nHeavy audio augmentation was applied using `audiomentations`, with different intensity levels for read versus spontaneous speech. The augmentation pipeline included `TimeStretch`, `RoomSimulator`, `AddBackgroundNoise`, `AddGaussianNoise`, and `Gain`. Additionally, a custom concatenation augmentation randomly stitched short samples to match the out-of-distribution test set length distribution, alongside SpecAugment (`mask_time_prob = 0.1`, `mask_feature_prob = 0.05`). Training employed a cosine schedule with warmups and restarts, progressively lowering the peak learning rate across cycles. A crucial step involved fitting the model on all training data first, then removing the top 10% of samples with the highest Word Error Rate (WER) before final training. The feature encoder was kept unfrozen throughout.\n\n## Language & Punctuation Models\nThe language model is a 6-gram KenLM trained on extensive external Bengali text corpora, including IndicCorp, Bharat Parallel Corpus, Samanantar, Bengali poetry, WMT News Crawl, and a hate speech corpus. The punctuation model addresses the addition of `\u0964,?!` using `ai4bharat/IndicBERTv2-MLM-Sam-TLM` as a backbone with an added LSTM head. It was trained for 6 epochs with a cosine schedule, 15% token masking, and an ensemble of 3 folds trained on different IndicCorp subsets. Beam search decoding was used during inference.\n\n## Inference\nFinal predictions were generated using the `AutomaticSpeechRecognitionPipeline` from `transformers`, applying chunking (`chunk_length_s=14`) and stride (`stride_length_s=(6, 3)`) to handle long audio sequences effectively.",
+  "rank": 2,
+  "competition_flow": "Raw audio and text data were loaded, normalized, and augmented, then processed through a pretrained wav2vec ASR model, a KenLM language model, and a token-classification punctuation model before being combined via chunked inference to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Audio normalization",
+    "Removal of punctuation marks except dot and hyphen",
+    "Heavy audiomentations (TimeStretch, RoomSimulator, AddBackgroundNoise, AddGaussianNoise, Gain) with read vs spontaneous speech intensity differences",
+    "Custom short-sample concatenation to match OOD test length distribution",
+    "SpecAugment (mask_time_prob=0.1, mask_feature_prob=0.05)",
+    "15% token masking for punctuation model training",
+    "Iterative WER-based data filtering (removing top 10% highest WER samples after initial fit)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ai4bharat/indicwav2vec_v1_bengali",
+    "ai4bharat/IndicBERTv2-MLM-Sam-TLM",
+    "LSTM head",
+    "6-gram kenlm model"
+  ],
+  "frameworks_used": [
+    "audiomentations",
+    "transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The punctuation model was ensembled by averaging predictions from 3 folds trained on different subsets of IndicCorp, and inference utilized chunking with stride via the transformers pipeline along with beam search decoding for the punctuation stage.",
+  "insights": [
+    "Applying different augmentation intensities for read versus spontaneous speech significantly improved model robustness.",
+    "Iteratively removing high-WER samples after an initial fit helped clean the training data and boost final performance.",
+    "Concatenating short audio samples helped align the training length distribution with the out-of-distribution test set."
+  ],
+  "critical_findings": [
+    "Freezing the feature encoder of the pretrained wav2vec model was explicitly avoided, as keeping it unfrozen proved beneficial.",
+    "The length distribution of the training set needed to be artificially adjusted via sample concatenation to match the OOD test set, highlighting a domain shift in audio duration."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/rezacsedu/Classification_Benchmarks_Benglai_NLP",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/quangdao206/Kaggle_Bengali_Speech_Recognition_2nd_Place_Solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/447976"
+}

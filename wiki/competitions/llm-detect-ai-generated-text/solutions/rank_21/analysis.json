@@ -1,0 +1,58 @@
+{
+  "summary": "The author developed a text classification solution for the DAIGT competition to distinguish AI-generated from human-written text. The pipeline combined traditional NLP techniques (BPE tokenization, TF-IDF, MaxAbsScaler) with a Ridge/LinearSVR baseline, later augmented by a fine-tuned DistilRoBERTa model. A key innovation involved iteratively selecting high-confidence AI and low-confidence human predictions from the test set, adding them to training, and retraining to adapt to manipulated test distributions. Ensembling the transformer and linear model outputs, along with strategic test-set utilization, drove the final public and private scores.",
+  "extensive_summary": "## Data Curation & Preprocessing\nThe solution targets the DAIGT (Detect AI Generated Text) competition. The author curates multiple external and competition datasets, including DAIGT V2, Mistral-7B Instruct texts, Gemini Pro LLM outputs, and the original competition data. These are merged into three labeled sets: a full training set, an LLM-only set (labeled 1), and the original dataset (labeled 0). All 15 prompts are retained initially. To ensure prompt coverage in the test set, a LogisticRegression model predicts prompt names, allowing the author to filter the training data to only relevant prompts while keeping general LLM data separate to prevent overfitting. Spelling correction via Levenshtein distance is applied across all train and test splits.\n\n## Baseline & Feature Engineering\nThe author extracts features using Byte Pair Encoding (BPE) with a vocabulary size of 5000, followed by TF-IDF vectorization using a 3 to 7-gram range and min_df=2. Features are normalized with MaxAbsScaler before training a Ridge/LinearSVR model. This baseline achieves a public score of ~0.976. The author also experiments with stemmed words, POS tagging, lemmatization, and mixup sentences for transformers, but finds these preprocessing steps do not improve performance.\n\n## Transformer Experimentation & Test-Set Utilization\nRecognizing the baseline's limits, the author tests multiple transformer architectures. DistilRoBERTa emerges as the most effective model. The core innovation lies in leveraging the test set itself: the author ranks predictions from the ensemble, selects top rows as AI-generated and bottom rows as human, and iteratively adds them to the training set while increasing the selection size. Additionally, median test rows are matched to similar training rows via similarity search to retrain the Ridge model. The selected test data is later used as validation to fine-tune DistilRoBERTa for a few epochs.\n\n## Final Ensembling\nThe final submission ensembles DistilRoBERTa predictions with Ridge/LinearSVR outputs. The author deliberately chooses a slightly weaker DistilRoBERTa checkpoint (0.913) over a stronger one (0.927) because it yields better ensembling results. This combination pushes the public score to 0.986 and private score to 0.957.",
+  "rank": 21,
+  "competition_flow": "Raw datasets (DAIGT V2, Mistral-7B, Gemini Pro, competition data) are merged and labeled, preprocessed with spelling correction, BPE tokenization, and TF-IDF, then trained on Ridge/LinearSVR and DistilRoBERTa with iterative test-set selection and ensembling to produce final predictions.",
+  "data_reading": [
+    "Merged multiple text datasets (DAIGT V2, Mistral-7B, Gemini Pro, and competition data) into three labeled sets (Train, LLM-data with label 1, original dataset with label 0), retaining all 15 prompts."
+  ],
+  "data_processing": [
+    "Spelling correction via Levenshtein distance on train and test sets",
+    "MaxAbsScaler normalization",
+    "Iterative pseudo-labeling of test predictions for retraining",
+    "Similarity-based row matching for median test scores"
+  ],
+  "features_engineering": [
+    "BPE tokenization (vocab size 5000)",
+    "TF-IDF vectorization (3 to 7 ngrams, min_df=2)",
+    "Prompt_name classification to filter training data",
+    "Iterative selection of high/low confidence test predictions as pseudo-labels",
+    "Similarity-based training data augmentation"
+  ],
+  "models": [
+    "LogisticRegression",
+    "Ridge",
+    "LinearSVR",
+    "DistilRoBERTa"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensembled DistilRoBERTa predictions with Ridge/LinearSVR outputs, iteratively refining the ensemble by adding high-confidence AI and low-confidence human test predictions to training and retraining before final score combination.",
+  "insights": [
+    "Iteratively adding high-confidence AI and low-confidence human predictions from the test set to training significantly improved private scores.",
+    "DistilRoBERTa outperformed other transformer architectures even when complex preprocessing like stemming and POS tagging was applied.",
+    "Directly leveraging test data for training is viable when test distributions are manipulated or hard to match with training data."
+  ],
+  "critical_findings": [
+    "The test data was manipulated, making it difficult to find sufficiently similar training examples, necessitating direct test-set utilization.",
+    "Selecting median test rows and matching them to similar training rows via similarity search provided a targeted boost to the Ridge model.",
+    "The author deliberately chose a slightly weaker DistilRoBERTa checkpoint (0.913) over a stronger one (0.927) because it yielded better ensembling results."
+  ],
+  "what_did_not_work": [
+    "Transformers trained with stemmed words, POS tagging, lemmatization, and mixup sentences did not perform well initially."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Author's best private score notebook",
+      "url": "https://www.kaggle.com/asalhi/modelsxrunv1deeplearning"
+    },
+    {
+      "description": "Author's chosen solution notebook",
+      "url": "https://www.kaggle.com/code/asalhi/secretsauceartridge"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/llm-detect-ai-generated-text/discussion/470148"
+}

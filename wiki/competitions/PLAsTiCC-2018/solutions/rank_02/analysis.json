@@ -1,0 +1,49 @@
+{
+  "summary": "The author developed a hybrid ensemble of neural networks and LightGBM models, with the neural networks significantly outperforming the tree-based models. Key technical decisions included engineering a flux-to-error ratio feature, implementing hostgal_specz pseudo-labeling, and applying a custom post-processing algorithm for the rare Class_99 category. The final submission aggregated nine base models using a shallow LightGBM meta-model. The writeup emphasizes that continuous feature processing and distribution alignment are critical, while noting early oversight of the CV-LB gap as a missed opportunity.",
+  "extensive_summary": "## Model Architecture & Selection\nThe solution relied on a hybrid approach combining neural networks (NNs) and LightGBM (LGB) models. The author notes that NNs significantly outperformed LGB models, with the final ensemble comprising 9 models: 7 NNs (scoring as low as 0.75x individually) and 2 LGB models (scoring ~0.90x each). The two LGB models were retained primarily for diversity rather than raw performance.\n\n## Feature Engineering & Data Quirks\nA major focus was understanding the `Detected` flag, which the author suspects is tied to flux values exceeding flux error by a factor of ~5. While the exact calculation remained unclear, the ratio of absolute flux to flux error proved highly significant. For LGB models, this was manually engineered into four observation sets (all, detected only, flux error ratio >3, flux error ratio >4). The NN models handled these continuous values natively. Additionally, flux adjustments using the formula `flux *= hostgal_photoz` improved LGB results, whereas NN models utilized a separate, highly effective normalization strategy. MJD adjustments based on redshift and wavelength yielded no benefit.\n\n## Pseudo-labeling & Ensemble Strategy\nThe team implemented hostgal_specz pseudo-labeling by training a separate model on both training and test objects with known values, then feeding out-of-fold (oof) predictions back into the main models. This technique benefited both NN and LGB architectures. The final ensemble was constructed using a very shallow LGB model (max_depth=2) to aggregate the 9 base models. For the rare `Class_99` category, a custom post-processing algorithm was applied: `class_99 = (2*class_99 + 0.14) / 3`, with values pushed toward 0.14 for extra-galactic objects and 0.014 for galactic objects, yielding a modest ~0.005 score improvement.\n\n## Lessons & Missed Opportunities\nThe author highlights several critical takeaways. Initially, the team ignored the large CV-LB gap (0.43-0.44), which they later regret. They also experimented with various augmentations; random variations helped NNs but not LGBs, and pseudo-labeled test augmentation failed. The author realized too late that augmentations should have been designed to align the training distribution with the test distribution, but time constraints prevented implementation.",
+  "rank": 2,
+  "competition_flow": "Raw astronomical flux and redshift data were processed with custom flux adjustments and pseudo-labels for hostgal_specz and Class_99, fed into an ensemble of 7 neural networks and 2 LightGBM models, and aggregated via a shallow LGB meta-model before post-processing and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Flux values were adjusted using the formula flux *= hostgal_photoz for LGB models, while NN models used a separate effective normalization strategy.",
+    "MJD adjustments based on redshift and wavelength were attempted but provided no benefit.",
+    "Training data was augmented with random variations, which improved NN performance but not LGB performance.",
+    "Pseudo-labeled test object augmentation was tried but yielded no gains.",
+    "The author notes a missed opportunity to augment training data to better match the test distribution."
+  ],
+  "features_engineering": [
+    "Engineered a Detected flag ratio (absolute flux divided by flux error) and split observations into four sets (all, detected only, flux error ratio >3, flux error ratio >4) for LGB models.",
+    "Created pseudo-labels for hostgal_specz using a separate model trained on both training and test sets with known values.",
+    "Developed a custom post-processing algorithm for Class_99 predictions based on object type (extra-galactic vs. galactic)."
+  ],
+  "models": [
+    "Neural Networks",
+    "LightGBM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final ensemble combined 9 models (7 NNs and 2 LGBs) using a very shallow LightGBM meta-model (max_depth=2), followed by a custom post-processing step for Class_99 that adjusted predictions toward 0.14 for extra-galactic objects and 0.014 for galactic objects.",
+  "insights": [
+    "Neural networks significantly outperformed LightGBM models for this specific astronomical regression/classification task.",
+    "The ratio of absolute flux to flux error is a highly significant feature that continuous neural networks can process natively, whereas tabular models require manual binning.",
+    "Pseudo-labeling hostgal_specz using both training and test data improved performance across both model types.",
+    "Aligning the training distribution with the test distribution via targeted augmentation is crucial, though time constraints prevented its implementation."
+  ],
+  "critical_findings": [
+    "The Detected flag appears to be set when absolute flux exceeds flux error by ~5 times, but contains many exceptions that resist reverse-engineering.",
+    "Adjusting flux values by multiplying with hostgal_photoz improved LGB results, while normalizing flux by object or passband did not.",
+    "MJD adjustments based on redshift and wavelength provided no benefit for the LGB model."
+  ],
+  "what_did_not_work": [
+    "Normalizing flux values by object and/or passband did not help.",
+    "MJD adjustments based on redshift and wavelength did not help.",
+    "Augmenting with pseudo-labeled test objects did not help.",
+    "Random variations augmentation did not help LGB models.",
+    "Focusing too little on the CV-LB gap early in the competition."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/PLAsTiCC-2018/discussion/75059"
+}

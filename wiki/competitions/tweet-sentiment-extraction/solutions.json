@@ -1,0 +1,96 @@
+{
+  "overall_summary": "The Tweet Sentiment Extraction competition focused on accurately predicting text spans from noisy, space-variant tweet data. Winning approaches heavily leveraged transformer fine-tuning combined with character-level probability stacking, custom tokenization/loss functions, and rigorous data debugging to correct systematic annotation bugs. Success relied less on complex post-processing and more on architectural diversity, precise boundary signal preservation, and strategic blending of OOF predictions.",
+  "competition_flows": [
+    "Two-level stacking: First-level transformers with custom Jaccard losses produce character-level probabilities stacked via OOF into second-level Char-NNs (RNN/CNN/WaveNet), followed by pseudo-labeling and thresholding.",
+    "Direct probability mapping: Transformers predict token-level start/end probabilities mapped via offsets, concatenated, and fed into character-level models for direct extraction without post-processing.",
+    "Single modified model: Raw text preprocessed with custom whitespace/tokenization rules, fed into modified TensorFlow RoBERTa-base trained with custom losses/masking/weighting, then post-processed and submitted as a single model.",
+    "Dual-preprocessing & correction: Raw text cleaned/tokenized via two methods, fed into fine-tuned RoBERTa-base with custom extraction heads, post-processed with space-shift correction rules, and ensembled via character-level probability aggregation.",
+    "Custom decoding & fuzzy matching: Raw text tokenized with RoBERTa's byte-level BPE, passed through transformers with a custom XLNet-inspired start-end decoder, ranked by probability product, and refined with fuzzy label matching.",
+    "Bug recovery & projection: Raw tweet data pre-processed to recover true annotations from buggy slices, fed into RoBERTa/BERTweet models, post-processed to map outputs back to the original buggy format, and ensembled at the character level.",
+    "Two-phase training & blending: Raw tweet data processed with modified RoBERTa tokenizer, fed into start-end RoBERTa model trained with a two-phase strategy (all data then positive/negative only) using RAdam/AdamW, with predictions heavily blended across folds and pseudo-labeled models."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Appended auxiliary sentiment tokens to text input",
+    "Used custom merges.txt for tokenization",
+    "Applied sequence bucketing for efficient batching",
+    "Cleaned training labels after detecting data patterns",
+    "Handled invalid start/end indices by defaulting to full text",
+    "Mapped transformer probabilities to input text via offsets for character-level input",
+    "Preserved extra whitespace for boundary signals",
+    "Split punctuation tokens into individual tokens",
+    "Underestimated training targets to align with Jaccard penalties",
+    "Randomly replaced 5% of words with [mask] token during training",
+    "Applied custom post-processing to adjust spans for whitespace/boundary errors",
+    "Ensured predictions remained valid text subsets",
+    "Cleaned text with space joins and conditional punctuation splitting",
+    "Corrected offsets for special characters",
+    "Used raw text with word-level tokenization and dynamic padding",
+    "Applied Fast Gradient Method (FGM) augmentations",
+    "Shifted start/end indices via deterministic rules for label noise",
+    "Used RoBERTa's byte-level BPE tokenization",
+    "Applied fuzzy matching to labels",
+    "Recovered true annotations from buggy normalized slices",
+    "Projected predictions back to original buggy format",
+    "Modified tokenizer merges to preserve special characters",
+    "Dropped neutral data after epoch 1",
+    "Used pseudo-tagging for model compression"
+  ],
+  "features_engineering": [
+    "Extracted token-level start and end probabilities from transformers as primary input features for character-level models"
+  ],
+  "models": [
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "DistilRoBERTa-base",
+    "XLNet-base-cased",
+    "BERT-base-uncased",
+    "BERT-large-uncased-wwm",
+    "ALBERT-large-v2",
+    "BERTweet",
+    "RNN",
+    "CNN",
+    "WaveNet",
+    "Character-level models",
+    "BART-large",
+    "GRU",
+    "TFRobertaModel"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Jaccard-based Soft Labels",
+    "KL divergence",
+    "CrossEntropyLoss",
+    "Smoothed categorical cross-entropy",
+    "SmoothedCELoss",
+    "Weighted CE",
+    "CategoricalCrossentropy with label smoothing"
+  ],
+  "cv_strategies": [
+    "5-fold cross-validation with OOF predictions for stacking",
+    "5-fold cross-validation with 10 runs per fold (50 total) averaged",
+    "10-fold cross-validation",
+    "5-fold cross-validation with multiple fits per fold blended and early stopping"
+  ],
+  "ensembling": [
+    "Two-level stacking ensemble (transformers -> Char-NNs) with pseudo-labeling on test set (confidence threshold 0.35) and defaulting to full text for invalid spans",
+    "Two models combined, each utilizing four character-level models paired with various transformers",
+    "Single model submission with post-processing adjustments for whitespace and boundary errors",
+    "Token probabilities converted to character-level probabilities averaged across four model variants with deterministic post-processing rules",
+    "Ensemble of RoBERTa base, RoBERTa large, and BART large with fuzzy label matching and probability product ranking",
+    "Ensemble of all five team members' models at the character level",
+    "Heavy blending of multiple model fits across folds, combining regular and pseudo-tagged models"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st place: detailed solution): Custom Jaccard-based losses produced decorrelated probabilities crucial for ensemble diversity.",
+    "rank 1 (Quick 1st place solution overview before the night ): Directly modeling text extraction via transformer probabilities fed to character-level models eliminates manual post-processing.",
+    "rank 13 (13th Place - From LB 710 to LB 726 - How To): Underestimating training targets yields higher Jaccard scores because the metric penalizes overestimation more than underestimation.",
+    "rank 7 (7th place solution): Label noise from extra spaces between raw and clean text causes consistent index shifts that can be deterministically corrected.",
+    "rank 3 (Quick 3rd place solution (no pp) + source code): RoBERTa's byte-level BPE tokenizer is significantly more effective for this task than legacy subword BPE tokenizers like BERTweet.",
+    "rank 5 (5th place solution & magic): The competition's ground truth contained a systematic mapping bug where normalized text slices were incorrectly aligned with original text, causing major score jumps when corrected.",
+    "rank 11 (11th place solution): Models memorize pseudo-labeled test data so strongly that it cannot boost scores directly but can be leveraged for model compression."
+  ]
+}

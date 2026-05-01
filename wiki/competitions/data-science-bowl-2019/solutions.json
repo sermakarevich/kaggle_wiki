@@ -1,0 +1,129 @@
+{
+  "overall_summary": "This educational data science competition focused on predicting student accuracy groups from raw event logs and session data. Winning approaches diverged between extensive manual feature engineering with tree-based ensembles and end-to-end deep learning pipelines using custom embeddings and count-based loss functions. Across all top solutions, success hinged on stabilizing local validation against an unstable leaderboard, strategically injecting test data into training, and carefully tuning thresholds or ensembling weights.",
+  "competition_flows": [
+    "Raw event history processed into ~20,000 features, filtered to top 500 via null importance, trained on LightGBM, and post-processed with OptimizedRounder.",
+    "Raw event logs aggregated by game_session, processed through custom embeddings, fed into a single Transformer model with modified MSE loss, and post-processed for accuracy groups.",
+    "Raw data labeled identically for train/test, followed by TF-IDF tokenization and hand-crafted features, fed into a multi-level stacking ensemble of RNNs, tree models, and Ridge regression.",
+    "Raw session/title data transformed into historical, decayed, density, and lagged features with Word2Vec embeddings, top 300 selected, trained on LGB/CatBoost/NN with StratifiedGroupKFold, and combined via weighted averaging and threshold tuning.",
+    "Raw event data processed into 51 hand-crafted features grouped by experience, accuracy, and learning tempo, augmented with test assessments, and fed into a 20-fold bagged ensemble of LGB, CatBoost, and multi-seed NN."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Dropped duplicate columns",
+    "Computed event intervals and video skip ratios",
+    "Applied truncated adversarial validation to verify no data leaks (target AUC ~0.5)",
+    "Used full historical data including test previous history for training",
+    "Aggregated raw logs by game_session using pd.crosstab",
+    "Applied np.log1p normalization to continuous columns",
+    "Applied train-time augmentation (randomly removing up to 50% of game_sessions)",
+    "Applied test-time augmentation (randomly removing up to 60% of game_sessions)",
+    "Labeled test set identically to training set and incorporated it into training",
+    "Applied TF-IDF tokenization to event sequences",
+    "Resampled validation set to ensure one sample per user",
+    "Removed highly correlated columns (>0.99)",
+    "Injected test set assessments directly into the training set to increase sample size"
+  ],
+  "features_engineering": [
+    "Statistical aggregations (mean/sum/last/std/max/slope) on attempts and ratios",
+    "Historical windows (full, last 5/12/48 hours, last to current assessment)",
+    "Event interval stats grouped by event_id/event_code",
+    "Video skip proportion ratios",
+    "Numerical args stats from event data by event_id/event_code combination",
+    "pd.crosstab aggregations of event_code and event_id by game_session",
+    "game_accuracy and max_round aggregations",
+    "Custom embedding projections for categorical and continuous inputs",
+    "Title embeddings (dim=7)",
+    "Correct/incorrect attempt counts and ratios per title",
+    "Log of time in seconds between title starts",
+    "Correct/incorrect attempt counts and ratios in previous similar titles",
+    "Word2Vec statistics (mean/std/max/min) of title series",
+    "Historical counts grouped by world/title/event fields",
+    "Decayed historical accumulation (halving per session)",
+    "Density metrics (count / elapsed days from first activation)",
+    "Lagged assessment stats (num_correct, num_incorrect, accuracy, accuracy_group) and hour differences",
+    "Meta target features using OOF and KFold averages",
+    "Skill-acquisition tempo metrics (minutes/events per level)",
+    "Base distributions of assessments"
+  ],
+  "models": [
+    "LightGBM",
+    "CatBoost",
+    "Transformer (without position embeddings)",
+    "RNN",
+    "MLP",
+    "Ridge",
+    "Neural Network"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "catboost",
+    "pytorch",
+    "pandas",
+    "numpy",
+    "xgboost"
+  ],
+  "loss_functions": [
+    "RMSE",
+    "weighted RMSE",
+    "MSE loss on predicted counts"
+  ],
+  "cv_strategies": [
+    "5 times 5-fold GroupK CV by installation_id with random seeds and column orders, using weighted RMSE for validation",
+    "Nested CV (1400 users full history train, 2200 truncated history test, repeated 50-100 times) for double-checking",
+    "Folds-in-folds (5 outer, 5 inner) for neural networks, combined with a simple validation scheme without installation_id grouping for other models",
+    "StratifiedGroupKFold, 5-fold with validation set resampled to ensure one sample per user",
+    "Truncated CV (select one assessment randomly per child to reflect test set structure) combined with 20-fold bagging"
+  ],
+  "ensembling": [
+    "Single LightGBM model averaged over 5 seeds (after discarding a CatBoost blend)",
+    "Single Transformer model prediction with final accuracy group computed as the average of direct prediction and reconstructed count value",
+    "3-level stacking pipeline combining NN folds-in-folds, LightGBM, CatBoost, MLP, and Ridge regression",
+    "Weighted average ensemble (0.5 LGB + 0.2 CatBoost + 0.3 NN) with threshold tuning to optimize CV QWK",
+    "Weighted ensemble (0.3 LGB + 0.3 CatBoost + 0.4 NN) with NN predictions averaged across 3 random seeds"
+  ],
+  "insights": [
+    "Focusing on local CV stability via weighted RMSE was critical due to the leaderboard's instability.",
+    "Incorporating test previous history into the training data provided a measurable score boost.",
+    "Event interval features and video skip ratios emerged as highly important predictors.",
+    "Focusing on model architecture and preserving input information yields better results than extensive feature engineering.",
+    "Position embeddings harm performance on this tabular/sequence data.",
+    "Predicting raw counts and applying MSE loss better captures the non-linear accuracy_group distribution.",
+    "Generating additional labels from event data improves pre-training stability.",
+    "The test set can be labeled using the same procedure as the training set and directly used in training.",
+    "When working with limited data, model stability should be prioritized over chasing marginal score gains.",
+    "If altering column order significantly impacts the score, the modeling approach is likely unstable.",
+    "Word2Vec embeddings of title series and meta target features were critical drivers of performance.",
+    "Grouping historical counts by specific game worlds and applying decay/density transformations effectively captured temporal user behavior.",
+    "Resampling the validation set to guarantee one sample per user prevented data leakage and improved generalization.",
+    "Human-driven feature engineering combined with machine learning remains highly effective for event data competitions.",
+    "Skill-acquisition tempo metrics provide a valuable lens for capturing how quickly learners progress.",
+    "Incorporating test set data into training is a viable strategy when labeled data is scarce."
+  ],
+  "critical_findings": [
+    "The leaderboard score was highly unstable and poorly correlated with local CV, forcing a pivot to weighted RMSE for validation.",
+    "Adversarial validation mean AUC must hover around 0.5 to confirm the absence of data leaks or code errors.",
+    "Position embeddings decrease local CV score, causing BERT, ALBERT, and GPT2 to perform poorly.",
+    "The accuracy_group classes 0 and 3 are very close, and the asymmetric scoring (3 points for correct vs 1 point for incorrect) makes direct count prediction more effective than direct classification.",
+    "Transformers, GPT-2, and BERT vectors trained on event_id/title/accuracy proved useless for this task.",
+    "Transformers applied to event sequences were too computationally heavy for the small dataset.",
+    "Including raw counters improved private LB scores but was abandoned to maintain stability.",
+    "Individual features had low importance in isolation but ultimately decided the winners in a small-data regime.",
+    "Dropping ~100 features that marginally improved CV scores slightly boosted the overall validation score.",
+    "Base distributions of assessments were the strongest features but were widely used by competitors."
+  ],
+  "what_did_not_work": [
+    "A simple blending approach combining 0.8 LightGBM and 0.2 CatBoost failed to improve the local CV score and was abandoned.",
+    "BERT, ALBERT, and GPT2 models performed poorly due to their reliance on position embeddings.",
+    "Transformers, GPT-2 and BERT vectors trained on predict event_id, title, title+accuracy_group and so on.",
+    "Graph NN.",
+    "Transformer on a sequence of events."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Incorporating test previous history into the training data provided a measurable score boost.",
+    "rank 2 (2nd place solution): Resampling the validation set to guarantee one sample per user prevented data leakage and improved generalization.",
+    "rank 3 (3rd solution - single TRANSFORMER model, link to kernel): Position embeddings harm performance on this tabular/sequence data.",
+    "rank 3 (3rd solution - single TRANSFORMER model, link to kernel): Predicting raw counts and applying MSE loss better captures the non-linear accuracy_group distribution.",
+    "rank 4 (4th private (7th public) place writeup, link to code): The test set can be labeled using the same procedure as the training set and directly used in training.",
+    "rank 7 (7th Place Solution): Skill-acquisition tempo metrics provide a valuable lens for capturing how quickly learners progress."
+  ]
+}

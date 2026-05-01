@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook provides a training baseline for the RSNA 2024 Lumbar Spine Degenerative Classification competition by demonstrating how to process and train on multi-channel MRI data. It stacks 30 slices per study (Sagittal T1, Sagittal T2/STIR, and Axial T2) into a single tensor and trains a modified EfficientNet-B3 with 30 input channels. The author addresses class imbalance using weighted cross-entropy loss and implements a robust training loop with gradient accumulation, mixed precision, and cosine learning rate scheduling. Key takeaways include the effectiveness of channel stacking for preserving spatial context in multi-view medical imaging, the necessity of masking NaN labels during loss computation, and a practical fold-based validation workflow for Kaggle medical challenges.",
+  "purpose": "training",
+  "competition_flow": "Loads pre-converted MRI slices and labels, stacks them into 30-channel tensors, trains a 30-channel EfficientNet-B3 across 5 K-Folds with weighted cross-entropy loss, and calculates out-of-fold metrics using weighted log loss.",
+  "data_reading": [
+    "Reads train.csv from the competition input directory.",
+    "Replaces NaN labels with -100 to ignore them during loss calculation.",
+    "Maps string severity labels ('Normal/Mild', 'Moderate', 'Severe') to integers (0, 1, 2)."
+  ],
+  "data_processing": [
+    "Stacks 10 Sagittal T1, 10 Sagittal T2/STIR, and 10 Axial T2 slices per study into a 512x512x30 tensor.",
+    "Applies Albumentations (brightness/contrast, blur, noise, distortion, rotation, coarse dropout, resize, normalization) for training.",
+    "Applies only resize and normalization for validation.",
+    "Transposes channels to the first dimension for PyTorch compatibility."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "tf_efficientnet_b3.ns_jft_in1k"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "albumentations",
+    "scikit-learn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "nn.CrossEntropyLoss with class weights [1.0, 2.0, 4.0] applied per label column",
+    "sklearn.metrics.log_loss with sample weights for final evaluation"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=8620)",
+  "ensembling": "",
+  "insights": [
+    "Stacking multi-view MRI slices into a single multi-channel tensor effectively preserves spatial context for a standard CNN.",
+    "Replacing NaN labels with a sentinel value (-100) allows standard loss functions to ignore missing annotations without crashing.",
+    "Gradient accumulation and mixed precision training enable larger effective batch sizes on limited GPU memory.",
+    "Weighted cross-entropy loss is necessary to counteract the severe class imbalance in degenerative spine classification."
+  ],
+  "critical_findings": [
+    "The competition metric (weighted log loss) is highly sensitive to class distribution, with random predictions yielding a baseline score of ~1.1.",
+    "Missing labels in the ground truth must be explicitly masked during loss calculation to prevent training instability and incorrect gradient updates."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/itsuki9180/rsna2024-lsdc-training-baseline",
+  "votes": 545
+}

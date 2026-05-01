@@ -1,0 +1,60 @@
+{
+  "summary": "The author achieved 39th place in the Image Matching Challenge 2023 by implementing a hybrid pipeline that dynamically selects between SuperGlue and COLMAP's SIFT based on scene memory consumption. They configured SuperPoint/SuperGlue with a lowered keypoint threshold for most scenes, while falling back to SIFT for scenes with large images and EXIF rotation metadata to avoid GPU memory limits. The pipeline leverages COLMAP's incremental mapper for 3D reconstruction, filling unregistered poses with scene-level mean transformations. A key insight is that traditional feature matchers remain highly competitive and often outperform deep models on large, heavily rotated scenes, making a simple memory-based heuristic an effective model selection strategy.",
+  "extensive_summary": "## Overview & Model Selection\nThe solution targets the Image Matching Challenge 2023, achieving 39th place with a hybrid approach that dynamically switches between deep learning and traditional feature matchers. The core idea is to balance performance and memory constraints by evaluating the mean memory consumption of each scene. If memory usage exceeds 16 MB, the pipeline defaults to SIFT; otherwise, it uses SuperGlue. This heuristic addresses the issue where large images with EXIF metadata (often containing 90-degree DSLR rotations) cause excessive GPU memory consumption.\n\n## SuperPoint & SuperGlue Configuration\nFor scenes utilizing SuperGlue, the author employs SuperPoint and SuperGlue with near-default parameters, except for setting `keypoint_threshold` to 0.01. While SuperGlue performs best on raw image sizes, scenes with extremely large dimensions are resized to a maximum longest edge of 2560 pixels to fit within Kaggle's GPU memory limits. Smaller images retain their original resolution.\n\n## SIFT Configuration & COLMAP Integration\nWhen SIFT is selected, the pipeline uses COLMAP's SIFT implementation rather than OpenCV's, as it demonstrated superior performance on scenes with large images and strong rotations. Key SIFT parameters include `max_image_size` of 1400, `max_num_features` of 8192, L2 normalization, and both `estimate_affine_shape` and `upright` disabled after observing a score trade-off on specific scenes like Cyprus and Wall.\n\n## Reconstruction & Post-processing\nThe final stage relies on COLMAP's incremental mapper for 3D reconstruction, using almost default parameters with `min_model_size` set to 3. The best reconstruction is chosen based on the registered image count. For unregistered images, the pipeline fills the missing rotation and translation vectors with the scene mean values to ensure complete submissions.",
+  "rank": 39,
+  "competition_flow": "The pipeline dynamically selects between SuperGlue and COLMAP's SIFT based on scene memory consumption, extracts keypoints and descriptors, matches them across image pairs, and feeds the matches into COLMAP's incremental mapper for 3D reconstruction, filling unregistered poses with scene-level mean transformations.",
+  "data_reading": [],
+  "data_processing": [
+    "Images resized to a maximum longest edge of 2560 pixels if they exceed safe GPU memory limits, otherwise raw sizes are used.",
+    "SIFT descriptors normalized using L2 normalization.",
+    "EXIF metadata checked to identify images with 90-degree rotations that cause high memory consumption."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SuperPoint",
+    "SuperGlue",
+    "COLMAP's SIFT",
+    "OpenCV SIFT",
+    "DSP-SIFT",
+    "LoFTR",
+    "KeyNet",
+    "AffNet",
+    "HardNet",
+    "DISK",
+    "SiLK",
+    "ASpanFormer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The solution does not use model ensembling; instead, it applies a scene-level heuristic to select between SuperGlue and SIFT, and fills unregistered image poses with scene mean rotation and translation vectors during post-processing.",
+  "insights": [
+    "Deep matchers like SuperGlue perform well on standard scenes but are highly sensitive to GPU memory limits imposed by large images and EXIF rotation metadata.",
+    "Traditional feature matchers like COLMAP's SIFT remain highly competitive and often outperform deep models on scenes with large images and strong rotations.",
+    "A simple mean memory consumption threshold (16 MB) effectively automates the switch between deep and traditional matchers without manual scene inspection."
+  ],
+  "critical_findings": [
+    "Enabling `estimate_affine_shape` and `upright` in SIFT caused a score trade-off on specific scenes, leading to the decision to disable both.",
+    "OpenCV's SIFT implementation performed significantly worse than COLMAP's SIFT despite both being standard SIFT variants."
+  ],
+  "what_did_not_work": [
+    "OpenCV SIFT",
+    "DSP-SIFT",
+    "LoFTR",
+    "KeyNet, AffNet, HardNet",
+    "DISK",
+    "SiLK",
+    "ASpanFormer",
+    "Rotation Correction",
+    "Two stage matching"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/gunesevitan/image-matching-challenge-2023",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/416847"
+}

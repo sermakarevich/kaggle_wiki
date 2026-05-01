@@ -1,0 +1,44 @@
+{
+  "summary": "The author achieved 8th place by decomposing the visual relationship detection task into two independent object detection problems using RetinaNet models. They leveraged a pre-trained model from the Google AI Open Images Object Detection Track to localize 62 item classes and their attributes, then trained a second RetinaNet model to detect pairwise relationship bounding boxes. Predictions were fused using a custom IoU-weighted confidence heuristic with weights optimized via scipy.minimize, followed by a modified pair-wise non-maximum suppression. The approach highlights the value of transferring knowledge from related large-scale detection tasks and carefully tuning post-processing heuristics over complex secondary models.",
+  "extensive_summary": "## Main Approach\nThe solution tackles a visual relationship detection task where two objects from a set of 62 classes must be identified along with their interaction from 10 possible relationship types. The author split the problem into two independent parts: Item + Attribute search and Item 1 + Item 2 + Relationship search.\n\n## Part 1: Item and Attribute Detection\nTwo RetinaNet models were trained to detect specific item-attribute pairs (42 total combinations like \"Plastic chair\" or \"Wooden mug\"). The author noted severe class imbalance for some pairs, with as few as 5 training images for certain combinations. A second model focused solely on material attributes like Leather, Textile, Plastic, Transparent, and Wooden, though it did not directly improve the final score. The first model alone yielded a leaderboard score of ~0.05550.\n\n## Part 2: Relationship Detection and Heuristic Fusion\nFor the relationship component, a RetinaNet model was trained on 9 relationship classes (`at`, `on`, `holds`, `plays`, `interacts_with`, `wears`, `inside_of`, `under`, `hits`). Instead of predicting individual object boxes, the model predicts a minimal bounding rectangle encompassing both items that form the relationship. Object detection for the individual items was handled by a pre-trained model from the Google AI Open Images ODT task.\n\n## Post-Processing and Scoring\nPredictions were filtered using a custom heuristic. Boxes for Item 1, Item 2, and the Relationship were thresholded, and a full IoU search was performed. Valid combinations were scored using a weighted formula: `(w1 * Conf_Item1 + w2 * Conf_Item2 + w3 * IOU1 + w4 * IOU2 + w5 * Conf_Relation) / (w1 + w2 + w3 + w4 + w5)`. Weights were optimized using `scipy.minimize`. A modified Non-Maximum Suppression (NMS) algorithm operating on pairs of boxes was applied afterward. This pipeline independently achieved a 0.15330 LB score.\n\n## Failed Experiments and Validation Insights\nThe author attempted a LightGBM model with an AUC metric to validate predicted rectangles based on labels, coordinates, and areas, but it underperformed on the LB despite validation gains. The author attributes this to a small validation set (~5K images) or code errors, emphasizing the need for KFold cross-validation to generate out-of-fold features from multiple detectors. A consistent observation was that validation metrics were overly optimistic compared to the LB, though improvements in validation generally correlated with LB gains. Dataset limitations included a small training set, lack of a proper validation split, and extreme class imbalance for the \"under\" relationship (only 34 samples).",
+  "rank": 8,
+  "competition_flow": "Raw images are processed through a pre-trained Open Images RetinaNet model to detect 62 item classes and attributes, followed by a second RetinaNet model trained to detect pairwise relationship bounding boxes, with predictions fused via a custom IoU-weighted heuristic and optimized weights before applying a modified pair-wise NMS.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "RetinaNet",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "Keras-RetinaNet",
+    "scipy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Predictions from multiple RetinaNet models and a pre-trained Open Images detector were fused using a custom IoU-weighted confidence heuristic with weights optimized via scipy.minimize, followed by a modified pair-wise non-maximum suppression algorithm.",
+  "insights": [
+    "Leveraging predictions from a related large-scale object detection task significantly improves item localization for relationship detection.",
+    "Carefully tuning post-processing heuristics and weight optimization can outperform complex secondary models like LightGBM.",
+    "Validation metrics in this task are highly optimistic compared to the private leaderboard, so monitoring LB trends is crucial.",
+    "Extreme class imbalance requires careful handling or alternative strategies like cross-validation for feature generation."
+  ],
+  "critical_findings": [
+    "A LightGBM model that outperformed the heuristic on validation actually scored worse on the private leaderboard, likely due to validation set size or code bugs.",
+    "The \"under\" relationship class is critically underrepresented in the training set with only 34 samples, making it a major bottleneck.",
+    "Validation scores were consistently almost two times higher than private LB scores, indicating a severe distribution shift or evaluation mismatch."
+  ],
+  "what_did_not_work": [
+    "The LightGBM model with an AUC metric to validate predicted rectangles based on coordinates and areas underperformed on the LB despite validation gains, and the second RetinaNet model focused solely on material attributes did not increase the final score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/fizyr/keras-retinanet",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-ai-open-images-visual-relationship-track/discussion/64631"
+}

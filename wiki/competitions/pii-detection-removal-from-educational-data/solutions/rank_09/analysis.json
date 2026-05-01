@@ -1,0 +1,42 @@
+{
+  "summary": "The author achieved 9th place by fine-tuning three DeBERTa variants for a PII detection task, combining token-level predictions with a character-mapping strategy to handle tokenizer differences. They improved training data quality by generating synthetic examples with Mixtral 8x7b and manually correcting ~30 mislabeled instances in the original dataset. A custom callback dynamically swapped names during training, and extensive postprocessing rules were applied to fix alignment, enforce casing, and filter non-PII entities before submission.",
+  "extensive_summary": "## Modeling Strategy\nThe solution relies on fine-tuning three DeBERTa variants: DeBERTa v3 large, DeBERTa v3 large with layer drop and multisample dropout, and DeBERTa v2 xlarge LoRA. Because DeBERTa v2 and v3 use different tokenizers, the author implemented a unified prediction pipeline: models output token-level predictions, which are mapped to characters, and the maximum probability is taken over the characters representing the final (spacy) token. All models were configured with a maximum sequence length of 512 and a stride of 128.\n\n## Data Preparation & Training\nTo address data quality issues, the author generated a slightly improved dataset using Mixtral 8x7b, injecting synthetic examples containing famous person names (non-PII), PII names in context, and URLs. They also manually corrected approximately 30 mislabeled instances in the competition's original `train.json`. Training followed a two-stage approach: initial hyperparameter tuning via 4-fold cross-validation, followed by training on the full dataset. A custom callback was used during training to dynamically swap out names with new ones every epoch to improve robustness.\n\n## Postprocessing & Alignment\nPostprocessing played a critical role in the final score. The author applied strict rules: names must be title-cased and contain only A-Za-z and periods; titles like Dr, Mr, and Miss were filtered out (adjusting the following token to B-); multi-document name references were unified if any instance was PII; isolated I- predictions were converted to B-; and specific regex/logic rules were applied to filter non-PII URLs (coursera, wikipedia, .edu) and correct phone number predictions exceeding 6 digits into ID numbers. The author notes that debugging token-to-character alignment was the most time-consuming part of the pipeline.",
+  "rank": 9,
+  "competition_flow": "Raw text data is augmented with synthetic examples via Mixtral 8x7b and manually corrected labels, then processed through multiple DeBERTa models for token-level NER, followed by strict character-aligned postprocessing rules to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Synthetic data generation with Mixtral 8x7b (adding quotes by famous people, PII names in context, URLs)",
+    "Manual correction of ~30 mislabeled labels in train.json",
+    "Dynamic name swapping callback during training",
+    "Postprocessing rules: title casing, filtering titles, multi-reference unification, B-/I- correction, URL/phone regex filtering"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa v3 large",
+    "DeBERTa v3 large with layer drop and multisample dropout",
+    "DeBERTa v2 xlarge LoRA"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "4-fold cross-validation for hyperparameter tuning, followed by training on the full dataset.",
+  "ensembling": "Predictions from three DeBERTa variants are combined, though specific weighting or voting mechanisms are not detailed.",
+  "insights": [
+    "Using different DeBERTa versions with different tokenizers requires mapping token-level predictions to characters and taking the maximum over the final spacy token's characters.",
+    "Dynamic name swapping during training via a callback improves model robustness to specific entity names.",
+    "Careful postprocessing and token alignment debugging are critical for NER tasks, often taking more time than model training."
+  ],
+  "critical_findings": [
+    "The competition's original train.json contained ~30 mislabeled instances that required manual correction to improve training quality.",
+    "DeBERTa v2 and v3 use incompatible tokenizers, necessitating a character-level mapping strategy to unify predictions across models."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/nbroad1881/pii-data-detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/discussion/497177"
+}

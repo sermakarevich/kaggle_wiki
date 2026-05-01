@@ -1,0 +1,117 @@
+{
+  "overall_summary": "The top-voted notebooks for the Coleridge Initiative competition primarily establish strong rule-based baselines through exact string matching and external dataset augmentation, alongside hybrid pipelines that blend these heuristics with transformer-based models. Contributors extensively explore BERT architectures for Named Entity Recognition and Masked Language Modeling, emphasizing techniques like overlapping sentence chunking, Jaccard similarity filtering, and custom tokenization alignment. The community also provides foundational EDA and educational tutorials on adapting pre-trained models for span-based label extraction in scientific text.",
+  "common_purposes": [
+    "baseline",
+    "inference",
+    "tutorial",
+    "ensemble",
+    "eda"
+  ],
+  "competition_flows": [
+    "Rule-based baseline: loads metadata/JSONs, cleans text, and generates submissions via exact string matching against training/external labels.",
+    "Hybrid inference: combines literal matching with pre-trained BERT NER or MLM pipelines, applies Jaccard filtering, and merges outputs for submission.",
+    "Fine-tuning tutorial: converts JSON text to BIO-tagged sequences, handles overlapping chunks, and fine-tunes BERT for token classification.",
+    "External data integration: augments label vocabulary with government datasets, applies regex cleaning, and evaluates using custom Jaccard-based FBeta metrics.",
+    "EDA & naive submission: analyzes metadata distributions and word clouds, then produces a baseline via case-insensitive title matching."
+  ],
+  "data_reading": [
+    "Loads train.csv and sample_submission.csv with pandas.",
+    "Parses JSON files from train/ and test/ directories using a custom function that extracts and concatenates section_title and text fields into a single string per document.",
+    "Loads individual paper texts from JSON files in the train/ and test/ input directories.",
+    "Reads train.csv with pd.read_csv, groups by paper Id, and loads corresponding paper JSON files using json.load.",
+    "pd.read_csv for train.csv, sample_submission.csv, and external data_set_800.csv.",
+    "json.load to parse per-document JSON files extracting section_title and text fields.",
+    "pd.read_csv() for train.csv and sample_submission.csv.",
+    "json.load() in a loop to parse paper JSON files.",
+    "pd.read_csv() for external dataset labels.",
+    "Reads train.csv and sample_submission.csv via pandas.",
+    "Parses paper content from JSON files using json.load(), iterating through paper IDs to extract section titles and text fields.",
+    "Loads paper metadata and labels via pandas CSV, reads paper content from JSON files using json.load(), and loads an external government dataset list from CSV.",
+    "Reads `train.csv` with pandas and groups labels by document ID.",
+    "Iterates through JSON files in a directory using Python's `json` module to extract text fields.",
+    "Test data is loaded similarly via `glob` and `json`.",
+    "CSV files loaded via pandas; test paper JSONs parsed manually using json.load() to extract section_title and text fields, which are concatenated into a single string."
+  ],
+  "data_processing": [
+    "Text cleaning: lowercasing, removing punctuation/emojis/special characters, and normalizing whitespace.",
+    "Concatenation of section titles and text fields.",
+    "Sentence splitting with configurable overlap (typically 64-word max length, 20-word overlap).",
+    "Filtering sentences by length (<10 chars) and keywords ('data', 'study').",
+    "Generating BIO/BO tags by aligning labels to tokenized text spans.",
+    "Creating negative samples for sentences with generic terms.",
+    "Phrase masking for MLM input generation.",
+    "Post-processing: Jaccard similarity filtering (>0.75), score ratio filtering (2x threshold), and set-based label merging.",
+    "Padding sequences to MAX_LEN (64 or 128).",
+    "Formatting data into token-tag sequences or JSONL for model input.",
+    "Exact string matching against curated title lists.",
+    "Lowercasing dataset titles for case-insensitive matching."
+  ],
+  "features_engineering": [
+    "Knowledge bank construction from training labels plus an external government dataset CSV.",
+    "Connection tokens list (s, of, and, in, on, for, data, dataset) used to filter valid phrase candidates for masking.",
+    "Jaccard similarity scoring and thresholding for label deduplication.",
+    "Score ratio filtering (dataset vs non-dataset token scores) to reject low-confidence MLM predictions."
+  ],
+  "models": [
+    "BERT (base)",
+    "bert-base-cased",
+    "AutoModelForMaskedLM (custom pre-trained MLM)",
+    "BertForTokenClassification (bert-base-uncased)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "json",
+    "re",
+    "tqdm",
+    "matplotlib",
+    "plotly",
+    "seaborn",
+    "nltk",
+    "spacy",
+    "wordcloud",
+    "textblob",
+    "transformers",
+    "datasets",
+    "seqeval",
+    "torch",
+    "glob",
+    "collections",
+    "sklearn",
+    "tokenizers"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Conditional flag to compute custom Jaccard-based FBeta on full training set; no explicit cross-validation folds shown.",
+    "train_test_split(test_size=0.2) on a 10% sample of the training data"
+  ],
+  "ensembling": [
+    "Priority fallback: literal matching takes precedence, with MLM/NER predictions appended only when matches are absent.",
+    "Configurable blending: concatenation, fallback priority, or naive merge of literal, MLM, and baseline outputs, controlled by boolean flags.",
+    "Jaccard similarity filtering (<0.75 or >0.75 depending on context) to deduplicate overlapping predictions across ensemble components."
+  ],
+  "insights": [
+    "A simple string-matching approach against known training labels can produce a valid submission without any model training.",
+    "Filtering BERT predictions using Jaccard similarity reduces redundancy and improves precision.",
+    "Creating negative samples by sampling sentences with generic terms helps balance the training set for NER.",
+    "Integrating external domain-specific datasets as a lookup table can significantly boost baseline performance without training.",
+    "The MLM pipeline uses custom `$` and `#` tokens to distinguish dataset vs. non-dataset predictions.",
+    "Naive string matching is fundamentally limited for this task because the hidden test set contains unseen dataset names, necessitating context-aware NLP models.",
+    "Token classification requires aligning span-based ground truth labels with subword token boundaries, which can be achieved by matching tokenized keywords against tokenized text spans."
+  ],
+  "critical_findings": [
+    "The author explicitly notes that literal matching on cleaned text yields strong results and should be used as a primary signal or fallback.",
+    "The MLM pipeline uses custom `$` and `#` tokens to distinguish dataset vs. non-dataset predictions.",
+    "A Jaccard threshold of 0.75 is required to filter out near-duplicate predictions."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "915 (\ud83d\udcddColeridge Initiative-EDA\ud83d\udcda & Baseline Model\ud83c\udfaf): A simple string-matching approach against known training labels can produce a valid submission without any model training.",
+    "448 (Coleridge: Matching + BERT NER): Filtering BERT predictions using Jaccard similarity reduces redundancy and improves precision.",
+    "377 (Pytorch BERT for Named Entity Recognition): Creating negative samples by sampling sentences with generic terms helps balance the training set for NER.",
+    "359 (score 57ish with additional govt datasets): Integrating external domain-specific datasets as a lookup table can significantly boost baseline performance without training.",
+    "355 (External_Datasets_Matching + MLM): The MLM pipeline uses custom `$` and `#` tokens to distinguish dataset vs. non-dataset predictions.",
+    "315 (Coleridge Initiative - EDA + Na\u00efve Submission \ud83d\udcda): Naive string matching is fundamentally limited for this task because the hidden test set contains unseen dataset names, necessitating context-aware NLP models.",
+    "281 (Bert for Token Classification (NER) - Tutorial): Token classification requires aligning span-based ground truth labels with subword token boundaries, which can be achieved by matching tokenized keywords against tokenized text spans."
+  ]
+}

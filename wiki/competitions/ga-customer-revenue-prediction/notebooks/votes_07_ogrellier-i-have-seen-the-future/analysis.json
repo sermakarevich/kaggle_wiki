@@ -1,0 +1,42 @@
+{
+  "summary": "This notebook demonstrates a two-stage gradient boosting pipeline for a time-series e-commerce competition where future data is accessible. It first predicts session-level revenue using time-aware features, then aggregates these predictions alongside session metrics to train a second model at the visitor level. The author emphasizes that leveraging future events (like time to next session) is highly effective in this context, while explicitly discarding features that fail to generalize across validation folds. Readers should learn how to structure a hierarchical prediction workflow and carefully select time-aware features that maintain out-of-fold validity.",
+  "purpose": "training",
+  "competition_flow": "Loads extracted session data, engineers time-aware features, trains a LightGBM model to predict session-level revenue, aggregates session predictions into visitor-level features, trains a second LightGBM model at the visitor level, and saves the final aggregated predictions as a submission.",
+  "data_reading": [
+    "pd.read_csv on .gz files with explicit string dtypes for date, fullVisitorId, and sessionId."
+  ],
+  "data_processing": [
+    "Converts timestamps to datetime, extracts temporal components (day of week, hour, day of month), sorts data by visitor and date, factorizes categorical columns, clips negative predictions to zero, and aggregates session-level data to the visitor level using mean, median, and sum operations."
+  ],
+  "features_engineering": [
+    "Time to next/previous session (in hours), day of week/hour/day of session date, ratio of session pageviews to daily total pageviews, visitor-level aggregations of session predictions (mean, median, log-sum, actual-sum, count), and visitor-level mean of session features."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "scikit-learn",
+    "pandas",
+    "numpy"
+  ],
+  "loss_functions": [
+    "RMSE on log1p-transformed target"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by fullVisitorId",
+  "ensembling": "Averages predictions across 5 GroupKFold folds for both session-level and visitor-level models; no additional stacking or blending.",
+  "insights": [
+    "Leveraging future events (like time to next session) is a highly effective feature strategy in time-series competitions where future data is accessible.",
+    "Hierarchical modeling (session \u2192 visitor) can capture both granular and aggregate patterns more effectively than a single flat model.",
+    "Careful feature selection is critical, as many time-based aggregations may fail to generalize across validation folds."
+  ],
+  "critical_findings": [
+    "The author notes that several tested time-based features (e.g., rolling session averages, max visits per user) did not generalize and were explicitly removed.",
+    "Negative predictions from the regressor are clipped to zero to maintain physical validity for revenue."
+  ],
+  "what_did_not_work": [
+    "Several time-based aggregations (e.g., 28-day rolling session averages, max visits per user, sessions per day) were tested but abandoned because they failed to generalize across validation folds."
+  ],
+  "source_url": "https://www.kaggle.com/code/ogrellier/i-have-seen-the-future",
+  "votes": 351
+}

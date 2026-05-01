@@ -1,0 +1,43 @@
+{
+  "summary": "The notebook demonstrates a token classification approach for the Feedback Prize Effectiveness competition, replacing the standard per-segment text classification pipeline with a single forward pass per essay. By injecting type-specific `[CLS]` and `[END]` tokens around each discourse segment within the full essay text, the model learns to predict effectiveness scores directly at those token positions. This design significantly reduces computational overhead and leverages Longformer's long-context capabilities. Readers should understand how to adapt sequence labeling tasks for multi-segment text analysis and handle edge cases in text matching.",
+  "purpose": "training",
+  "competition_flow": "Loads essay text files and CSV metadata, injects custom CLS/END tokens around discourse segments, tokenizes the combined text, and trains a Longformer-based token classification model across 5 folds to predict discourse effectiveness.",
+  "data_reading": [
+    "Reads train.csv and loads corresponding .txt essay files using datasets.Dataset.map",
+    "Resolves encoding errors with custom codecs and normalizes text with unidecode",
+    "Merges resolved essay text back into the pandas DataFrame via essay_id"
+  ],
+  "data_processing": [
+    "Strips whitespace from discourse texts to ensure reliable regex matching",
+    "Locates discourse segments in essays using regex, handling multiple matches by order and ignoring 1 known mismatch",
+    "Adds custom [CLS_<TYPE>] and [END_<TYPE>] tokens to the tokenizer",
+    "Pads sequences to multiples of 512 and truncates to max_length 2048",
+    "Sets labels to -100 for non-CLS tokens so the loss ignores them"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Longformer-base-4096"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "datasets",
+    "scikit-learn",
+    "pandas",
+    "torch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "KFold(n_splits=5)",
+  "ensembling": "",
+  "insights": [
+    "Injecting type-specific CLS/END tokens allows a single forward pass per essay instead of per discourse segment, drastically reducing compute.",
+    "Stripping whitespace is critical for reliable regex matching of discourse texts within essays.",
+    "Longformer efficiently handles the long-context requirement of full essays without truncation issues."
+  ],
+  "critical_findings": [
+    "One discourse text in the training set contains a substituted word (florida vs LOCATION_NAME), causing a regex match failure that requires manual inspection or better matching logic.",
+    "The validation strategy uses a standard KFold split on labels rather than stratified or grouped splits, which may not reflect class distribution or essay-level dependencies."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/nbroad/token-classification-approach-fpe",
+  "votes": 230
+}

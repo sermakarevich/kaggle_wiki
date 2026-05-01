@@ -1,0 +1,55 @@
+{
+  "summary": "The author achieved 3rd place by combining a multi-embedding retrieval baseline with metric learning and a custom clustering post-processing step. They first generated fixed embeddings (EfficientNet, BERTs, TF-IDF, CLIP) to find candidate duplicates via nearest neighbor search, then trained a CatBoost model on pairwise features to score duplicate likelihood. To improve embeddings, they fine-tuned EfficientNet, ViT (DINO), and BERTs using triplet loss with label-group sampling, which also enabled out-of-fold predictions for a second-level GBM. Finally, they applied a modified agglomerative clustering algorithm over GBM duplicate probabilities to boost the final score.",
+  "extensive_summary": "## General Approach and Fast Baseline\nThe solution begins by constructing non-trainable product representations using a variety of pre-trained models, including EfficientNet embeddings, multiple BERT variants (`cahya/bert-base-indonesian-522M`, `setu4993/LaBSE`), TF-IDF features, and CLIP. These embeddings are used to search for nearest neighbors on a fixed radius, with a threshold optimized via cross-validation for F1 score plus a small margin. Candidate neighbors from all embedding spaces are unioned to create a sample of object pairs labeled as duplicates or not. On this dataset (~3M pairs, 4% duplicate rate), a CatBoost model is trained using ~500 hand-crafted features calculated per embedding: pairwise distances (cosine, Euclidean), density around both points across different radii, and point ranks. The model's duplicate probability threshold is tuned via CV/public LB. This baseline yields ~0.76+ LB score with ~30 min inference time.\n\n## Finetune Embeddings Using Metric Learning\nTo improve representation quality, the author fine-tuned EfficientNet, ViT (DINO), and two BERT models using triplet loss with a margin of 0.1. During training, duplicate pairs are sampled from `label_groups`, ensuring each batch of size 128 contains 64 duplicates. Each duplicate is compared against 5 random points. A 5-fold CV strategy is employed where validation scores are computed by searching candidates in the full training set rather than just the validation fold, which reduces the CV/LB gap and improves correlation. Out-of-fold predictions from these fine-tuned models are crucial for training the second-level GBM. Fine-tuned models are also run on the test set, though only the DINO model was fully fine-tuned on the full test set due to time constraints. Adding these fine-tuned embeddings to the baseline pipeline raises the LB score to 0.781.\n\n## Postprocessing and Optimization\nThe final step involves a modified agglomerative clustering algorithm applied over pairwise GBM duplicate probabilities rather than raw embeddings. Starting with each point as its own cluster, points are merged until the average cluster size reaches a threshold (2.8 for training, 2.6 for LB optimization). Singletons are merged to their nearest cluster. This post-processing step pushes the score to 0.79. For optimization, all models are trained and inferred in half precision using Torch AMP. Image reading/resizing leverages NVIDIA DALI, and GBM inference utilizes Rapids ForestInferenceLibrary to meet the 2-hour inference deadline.",
+  "rank": 3,
+  "competition_flow": "The pipeline generates multi-modal embeddings, retrieves candidate duplicates via nearest neighbor search, scores pair likelihood with a CatBoost model, fine-tunes embeddings via triplet loss for out-of-fold predictions, and applies modified agglomerative clustering over GBM probabilities to produce the final submission.",
+  "data_reading": [
+    "NVIDIA DALI for reading and resizing images"
+  ],
+  "data_processing": [
+    "Image resizing via NVIDIA DALI",
+    "TF-IDF tokenization with multiple tokenizers",
+    "Sampling duplicate pairs from label_groups for metric learning",
+    "Half-precision training/inference via Torch AMP"
+  ],
+  "features_engineering": [
+    "Pairwise distances (cosine, Euclidean)",
+    "Density around both points (frequency of points on different radii)",
+    "Point ranks (~500 features total per embedding)"
+  ],
+  "models": [
+    "EfficientNet",
+    "BERT",
+    "CatBoost",
+    "ViT (DINO)",
+    "CLIP",
+    "TF-IDF"
+  ],
+  "frameworks_used": [
+    "torch",
+    "NVIDIA DALI",
+    "Rapids ForestInferenceLibrary",
+    "CatBoost"
+  ],
+  "loss_functions": [
+    "triplet loss (margin=0.1)"
+  ],
+  "cv_strategy": "5-fold CV with validation scores computed by searching candidates across the full training set to reduce the CV/LB gap.",
+  "ensembling": "The solution ensembles candidate duplicates across multiple embedding spaces and fine-tuned models, then applies a modified agglomerative clustering algorithm over GBM duplicate probabilities as the final post-processing step.",
+  "insights": [
+    "Unioning candidate neighbors across diverse embedding spaces significantly improves recall.",
+    "Computing validation scores by searching the full training set reduces the CV/LB gap and improves correlation.",
+    "Out-of-fold predictions from metric learning models are essential for training robust second-level GBMs.",
+    "Applying clustering directly over GBM duplicate probabilities rather than raw embeddings yields better final scores."
+  ],
+  "critical_findings": [
+    "ArcFace, despite being a common fine-tuning approach in this competition, yielded significantly lower CV scores than triplet loss."
+  ],
+  "what_did_not_work": [
+    "ArcFace fine-tuning yielded significantly lower CV scores compared to triplet loss."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238515"
+}

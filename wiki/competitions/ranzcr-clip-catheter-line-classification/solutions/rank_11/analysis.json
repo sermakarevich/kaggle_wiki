@@ -1,0 +1,79 @@
+{
+  "summary": "The author achieved 11th place by addressing three core challenges: preserving high-resolution spatial information, leveraging catheter position annotations, and incorporating unlabeled external data. They implemented a downconvolution technique to process 2048x2048 images without excessive GPU memory, pretrained a UNet encoder on segmentation masks, and applied pseudo-labeling with a hard probability threshold to expand the training set. Extensive Albumentations augmentations and a 5-fold cross-validation strategy were used to prevent overfitting and stabilize training. The approach demonstrates that pseudo-labeling outperforms self-supervised contrastive learning for unlabeled medical data, and that sequential pre-training avoids gradient interference better than multi-task objectives.",
+  "extensive_summary": "## High-Resolution Processing via Downconv\nThe competition provided images exceeding 2048x2048 resolution, but direct downsampling loses critical anatomical detail. To preserve high-frequency information while managing GPU memory, the author implemented a `downconv` strategy. Instead of standard resizing, a single convolutional layer downsamples the input from 2048x2048 to 1024x1024. This downsampled tensor is concatenated with an average-pooled version of the original input, effectively doubling the channel dimension before feeding it into a standard CNN backbone. This approach maintains the memory footprint of a 1024x1024 input while retaining fine-grained spatial cues.\n\n## Leveraging Annotations via Pre-training\nCatheter position annotations were provided for a subset of images. The author initially attempted multi-task learning with a UNet architecture but found that jointly optimizing classification and segmentation losses hindered performance. Instead, they adopted a pre-training approach: the UNet was trained exclusively on the segmentation task with a weighted BCE loss (increasing positive class weight). The pretrained UNet encoder was then transferred to the classification task, successfully leveraging the spatial annotation data without the gradient interference of multi-task objectives.\n\n## Utilizing Unlabeled Data via Pseudo-training\nExternal unlabeled datasets were available but required a strategy to incorporate them. The author experimented with self-supervised contrastive learning methods like SWAV and SimSiam, but these failed to improve scores after two weeks of training. Pseudo-labeling proved far more effective. A 5-fold model trained on the labeled data was used to predict probabilities on the unlabeled dataset. Images with maximum prediction probabilities above 0.5 were selected, appended to the training set, and used to retrain the model. This hard thresholding approach successfully expanded the training distribution.\n\n## Augmentations and Ensembling\nTraining relied on extensive augmentations using the Albumentations library, including random resized crops, motion/median/Gaussian blurs, optical/grid/elastic distortions, CLAHE, piecewise affine transforms, sharpening, gamma correction, brightness/contrast adjustments, image compression, downscaling, coarse dropout, and shift/scale/rotation. Horizontal flipping was explicitly excluded because catheter endpoint positioning is anatomically directional. While 5-fold ensembling significantly boosted scores on the original dataset, its impact diminished when pseudo-labeled data was included, likely due to increased data overlap and reduced model diversity from soft pseudo-labels. Ensembling different architectures also yielded minimal gains in the pseudo-training phase.",
+  "rank": 11,
+  "competition_flow": "Raw high-resolution medical images and catheter annotations are processed through a downconvolution layer and Albumentations, fed into a CNN backbone pretrained via a UNet segmentation encoder, trained with pseudo-labeled external data using 5-fold cross-validation, and combined via ensembling for final predictions.",
+  "data_reading": [
+    "High-resolution images and catheter position annotations converted to segmentation masks"
+  ],
+  "data_processing": [
+    "Downconvolution layer to downsample 2048x2048 to 1024x1024 concatenated with average-pooled input",
+    "Albumentations pipeline (RandomResizedCrop, MotionBlur, MedianBlur, GaussianBlur, GaussNoise, OpticalDistortion, GridDistortion, ElasticTransform, CLAHE, PiecewiseAffine, Sharpen, RandomGamma, BrightnessContrast, ImageCompression, Downscale, CoarseDropout, ShiftScaleRotate)",
+    "Normalization (mean=0.482288, std=0.22085)",
+    "Pseudo-labeling threshold >0.5 to filter and append unlabeled external data",
+    "Explicit exclusion of horizontal flipping"
+  ],
+  "features_engineering": [],
+  "models": [
+    "efficientnet-b5",
+    "efficientnet-b4",
+    "efficientnet-b6",
+    "UNet",
+    "CNN"
+  ],
+  "frameworks_used": [
+    "torch",
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "classification loss",
+    "segmentation loss"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "A 5-fold cross-validation ensemble significantly improved scores on the original dataset, but its gains diminished when pseudo-labeled data was added due to increased data overlap and reduced model diversity; ensembling different architectures provided minimal additional benefit.",
+  "insights": [
+    "Preserving high-resolution spatial information via downconvolution significantly outperforms standard downsampling for medical imaging tasks.",
+    "Pre-training a segmentation encoder on catheter annotations and transferring it to classification avoids gradient interference better than multi-task learning.",
+    "Pseudo-labeling with a hard probability threshold is more effective than self-supervised contrastive pretraining for leveraging unlabeled external medical datasets.",
+    "Extensive augmentations are necessary to prevent overfitting, but horizontal flipping should be avoided when anatomical directionality matters."
+  ],
+  "critical_findings": [
+    "Multi-task learning with segmentation and classification losses hindered performance, whereas sequential pre-training and transfer learning succeeded.",
+    "Self-supervised contrastive learning methods (SWAV, SimSiam) failed to improve scores despite two weeks of training, while simple pseudo-labeling worked immediately.",
+    "Ensembling different model architectures yielded negligible gains during the pseudo-training phase, contrary to typical ensemble best practices."
+  ],
+  "what_did_not_work": [
+    "Multi-task learning combining classification and segmentation losses.",
+    "Concatenating mask predictions to the image input.",
+    "Self-supervised contrastive pretraining using SWAV and SimSiam.",
+    "Horizontal flipping augmentations.",
+    "Ensembling different model architectures during the pseudo-training stage."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/qubvel/segmentation_models",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "ekydna's downconv method inspiration",
+      "url": "https://www.kaggle.com/c/understanding_cloud_organization/discussion/118255"
+    },
+    {
+      "description": "External dataset listing discussion",
+      "url": "https://www.kaggle.com/c/ranzcr-clip-catheter-line-classification/discussion/220873"
+    },
+    {
+      "description": "External dataset usage discussion",
+      "url": "https://www.kaggle.com/c/ranzcr-clip-catheter-line-classification/discussion/222644#1231865"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ranzcr-clip-catheter-line-classification/discussion/226557"
+}

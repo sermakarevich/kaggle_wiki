@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the Happy Whale & Dolphin identification competition using TensorFlow. It loads preprocessed TFRecords, applies bounding-box cropping and standard image augmentations, and trains an EfficientNet-B7 model with a custom ArcFace loss head to learn discriminative embeddings. Instead of direct classification during inference, it extracts embeddings and uses K-Nearest Neighbors (KNN) on the training set to predict identities. The author highlights the importance of adjusting prediction thresholds for the 'new_individual' class based on public leaderboard statistics and shows how to generate a submission via embedding retrieval.",
+  "purpose": "training",
+  "competition_flow": "Loads TFRecord data with Detic bounding boxes, trains an EfficientNet-B7 with ArcFace loss across 5 folds, extracts embeddings, and generates a submission using KNN retrieval with threshold-based 'new_individual' handling.",
+  "data_reading": [
+    "Reads TFRecord files from a GCS bucket, parses `image` (JPEG bytes), `target` (int64), `detic_box` (4D int64), and `image_name` using `tf.io.parse_single_example`."
+  ],
+  "data_processing": [
+    "Crops images using `detic_box` coordinates, resizes to 768x768, normalizes to [0,1], applies random flips, hue, saturation, contrast, and brightness augmentations, and handles missing boxes by decoding the full image."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "EfficientNet-B7 (noisy-student weights), ArcFace loss head (custom `ArcMarginProduct` layer)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "efficientnet.tfkeras",
+    "tensorflow_addons",
+    "scikit-learn",
+    "numpy",
+    "pandas",
+    "tensorflow_hub"
+  ],
+  "loss_functions": [
+    "SparseCategoricalCrossentropy (applied to ArcFace-modified logits)"
+  ],
+  "cv_strategy": "Manual 5-Fold split on TFRecord filenames (index modulo 5)",
+  "ensembling": "Concatenates embeddings from all 5 folds to build a unified KNN index, then uses cosine distance retrieval (k=100) for inference instead of traditional model averaging.",
+  "insights": [
+    "ArcFace loss effectively creates separable feature embeddings for fine-grained visual identification.",
+    "Cropping with external bounding boxes (Detic) significantly aids model focus.",
+    "KNN on extracted embeddings outperforms direct softmax classification for this specific competition format.",
+    "Threshold tuning for the 'new_individual' class must account for public leaderboard distribution shifts."
+  ],
+  "critical_findings": [
+    "The public leaderboard contains nearly 10% 'new_individual' samples, necessitating a specific threshold adjustment to avoid over-predicting new individuals on the private test set."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/aikhmelnytskyy/happywhale-effnet-b7-fork-with-detic-training",
+  "votes": 414
+}

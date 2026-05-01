@@ -1,0 +1,40 @@
+{
+  "summary": "The author achieved 7th place using a two-stage pipeline that combines nodule segmentation with patient-level cancer classification. First, a standard UNet segments lung nodules from LUNA/LIDC data, generating 3D probability maps across all three spatial axes. These maps are clustered to extract the top 20 candidate regions per patient. Finally, a shared-weight 3D ResNet classifies these candidates simultaneously, using a permutation-invariant max reduction to produce a single patient-level cancer probability.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a three-step methodology leveraging LUNA/LIDC annotations and DSB cancer labels. The pipeline is designed to be end-to-end trainable from candidate extraction to patient-level prediction.\n\n## 1) Nodule Segmentation\nA standard UNet architecture is trained on random 128x128 crops sampled from lung slices across all three spatial axes. Each slice is treated as an independent data record. During inference, the network processes all slices in all axes, and the resulting 3D probability maps are averaged to produce a single probability map per CT scan.\n\n## 2) Candidate Extraction\nAn iterative clustering algorithm thresholds the 3D probability maps at 0.2 and condenses clusters to plausible nodule sizes. From the cluster centers, 64x64x64 regions are extracted, yielding fewer than 100 candidates per lung. These are sorted by the sum of probability contained in each crop, and only the top 20 candidates are retained for the final classifier.\n\n## 3) Patient-Level Classification\nThe 20 candidates are fed simultaneously into a 3D ResNet. The input tensor has shape (20, 64, 64, 64, 2), combining raw CT pixels with the segmentation probability map as a second channel to inject context. To share weights across candidates, the candidate dimension is reshaped into the batch dimension during forward passes. After spatial convolution and sigmoid activation, the 20 candidate probabilities are reduced to a single patient probability using a max function, which outperformed Noisy-AND/OR. The author emphasizes that permutation-invariant reduction is critical to prevent overfitting when candidate ordering is imperfect due to the segmentation network predicting all nodules rather than just malignant ones.",
+  "rank": 7,
+  "competition_flow": "Raw CT scans are segmented using a UNet to generate 3D probability maps, which are clustered to extract the top 20 candidate regions per patient; these candidates are then processed by a shared-weight 3D ResNet with a max reduction to output a single patient-level cancer probability.",
+  "data_reading": [],
+  "data_processing": [
+    "Random 128x128 crop sampling across all three spatial axes for segmentation training.",
+    "Thresholding 3D probability maps at 0.2 and iterative clustering to condense clusters to plausible nodule sizes.",
+    "Extracting 64x64x64 crops from cluster centers and selecting top 20 candidates by probability sum.",
+    "Concatenating segmentation probability maps as a second input channel alongside raw CT pixels."
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet",
+    "3D ResNet"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Permutation-invariant reduction functions are essential to prevent overfitting when combining equivalent candidates with imperfect ordering.",
+    "Including segmentation probability maps as a second channel effectively transfers contextual information from larger receptive fields to the candidate classifier."
+  ],
+  "critical_findings": [
+    "A simple max reduction function outperformed more complex Noisy-AND and Noisy-OR functions for collapsing candidate probabilities.",
+    "The segmentation network trained on 128x128 patches captures sufficient contextual information to justify using its output as a direct input channel for the classifier."
+  ],
+  "what_did_not_work": [
+    "Noisy-AND and Noisy-OR reduction functions underperformed compared to the max function.",
+    "Skipping a malignancy classification step for candidates due to overlooked LIDC malignancy labels."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/data-science-bowl-2017/discussion/31576"
+}

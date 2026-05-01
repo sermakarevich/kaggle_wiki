@@ -1,0 +1,63 @@
+{
+  "summary": "The authors combined a LightGBM LambdaRank reranker with a Graph Neural Network (GCN) to solve a session-based recommendation task. They engineered a co-visitation matrix for candidate generation and derived extensive session, aid, and interaction features. A novel logit-based calibration aligned the LambdaRank scores with the GNN's probability outputs before ensembling them with optimized weights.",
+  "extensive_summary": "## Overview\nThe solution splits the workload between two distinct approaches: a LightGBM-based reranker and a Graph Neural Network (GNN). The team found that ensembling these fundamentally different methods canceled out individual weaknesses and pushed the score to a gold medal.\n\n## LightGBM Candidate Generation & Reranking\nCandidate generation relied on a Naive Bayes-like independence assumption over a co-visitation matrix. The score for each aid was calculated using the joint probability of co-visits within a 24-hour window, log-transformed, and weighted by recency. The top 200 candidates were selected for training. The reranker used LightGBM with LambdaRank, training separate models for clicks, carts, and orders. Features totaled 344, covering session statistics, aid popularity/decay, session-aid interactions, and directional co-visitation counts/ranks. Validation used the second-to-last week of training data for training and the last week for validation. For inference, two models trained on swapped weekly windows were averaged.\n\n## GNN Architecture & Training\nTo handle millions of items without the sparsity and memory issues of fully connected layers, the author constructed a global graph of aid transitions and extracted session-specific subgraphs. Node features (18 total) captured global aid popularity and session history, while edge features (14 total) captured transition counts and ranks. The model consisted of 8 GCN layers with skip connections and normalization. Loss functions were binary cross-entropy for carts/orders and softmax cross-entropy for clicks.\n\n## Ensemble & Calibration\nA key finding was that increasing the number of inference candidates from 384 to 1024 significantly improved the leaderboard score. To merge the LightGBM and GNN outputs, the authors discovered that the logit of the GNN's binary predictions was proportional to the LambdaRank scores plus a session-type-specific constant shift. They estimated this shift via least squares, mapped the LambdaRank outputs to a 0-1 range, and applied weighted averaging (0.6/0.4 and 0.525/0.475) to produce the final submissions.",
+  "rank": 7,
+  "competition_flow": "Raw session logs are processed into a global co-visitation graph and session-specific subgraphs, which feed into a LightGBM LambdaRank reranker and an 8-layer GCN; outputs are calibrated via logit alignment and weighted ensembled for final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Co-visitation matrix constructed from interactions within a 24-hour period with no multiple counts within the same session.",
+    "Missing values filled with zero.",
+    "Logarithmic transformation (log1p) applied to most features for stability.",
+    "Candidate filtering based on co-visitation scores (top 200 for training, top 300 for inference)."
+  ],
+  "features_engineering": [
+    "344 LightGBM features: session counts, unique aids, action types, elapsed times, revisit ratios, aid popularity/decay counts, session-aid interactions, directional co-visitation counts/ranks.",
+    "18 node features: global popularity/repeat/transition counts, session history distance/counts/visited order/time.",
+    "14 edge features: global transition counts/ranks, cart/order transitions, session history self-loop/stepped flags."
+  ],
+  "models": [
+    "LightGBM (LambdaRank)",
+    "GCN (Graph Convolutional Network, 8 layers)"
+  ],
+  "frameworks_used": [
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "LambdaRank",
+    "binary cross entropy",
+    "softmax cross entropy"
+  ],
+  "cv_strategy": "Time-based split using the second-to-last week of training data for training and the last week for validation; for test inference, models trained on swapped weekly windows were averaged.",
+  "ensembling": "GNN outputs were calibrated to match LambdaRank scores using a session-type-specific constant shift derived via least squares, followed by weighted averaging of LightGBM and GNN predictions (0.6/0.4 and 0.525/0.475) and ensembling of four GNN models.",
+  "insights": [
+    "Ensembling fundamentally different approaches (tree-based vs. graph-based) effectively cancels out individual model weaknesses.",
+    "GNNs are better suited than autoencoders or FC layers for recommendation tasks with millions of items due to their ability to focus on connected subgraphs rather than dense weight matrices."
+  ],
+  "critical_findings": [
+    "Increasing the number of inference candidates from 384 to 1024 significantly boosted the leaderboard score despite higher computational costs.",
+    "The logit-transformed GNN predictions exhibited a proportional relationship with LambdaRank scores, allowing effective cross-model calibration via a simple constant shift per session type."
+  ],
+  "what_did_not_work": [
+    "Training a Deep AutoEncoder for collaborative filtering failed due to ultra-sparse input vectors from millions of items and excessive GPU memory requirements for fully connected layers."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Training Deep AutoEncoders for Collaborative Filtering",
+      "url": "https://arxiv.org/abs/1708.01715",
+      "arxiv_id": "1708.01715"
+    },
+    {
+      "title": "Session-based Recommendation with Graph Neural Networks",
+      "url": "https://arxiv.org/abs/1811.00855v4",
+      "arxiv_id": "1811.00855"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Chris's Public Notebook for computing validation score",
+      "url": "https://www.kaggle.com/code/cdeotte/compute-validation-score-cv-565"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/otto-recommender-system/discussion/383769"
+}

@@ -1,0 +1,92 @@
+{
+  "summary": "The team secured 2nd place by combining a diverse ensemble of long-sequence transformer models with a novel post-processing pipeline and Weighted Box Fusion (WBF). They fine-tuned nine transformer architectures at 1536 sequence lengths using token-level cross-entropy and Jaccard losses, leveraging HuggingFace Trainer with memory optimization tricks. A critical insight was that rule-based span repair and discourse-specific heuristics significantly boosted local CV and LB scores. The final predictions were fused using WBF, which averages start/end coordinates rather than probabilities, outperforming standard averaging or voting methods for span predictions.",
+  "extensive_summary": "## Solution Overview\nThe authors achieved 2nd place through a combination of extensive model variety, aggressive post-processing, and a specialized ensemble method. The pipeline processed raw text into token-level predictions using nine different transformer architectures, all fine-tuned for sequence lengths up to 1536.\n\n## Model Training & Architecture\nRather than relying solely on long-context architectures like Longformer or BigBird, the team successfully trained standard models (DeBERTa variants, Funnel-Transformer, YOSO) at 1536 sequence lengths by modifying configs or disabling specific attention mechanisms. Training was handled via HuggingFace Trainer with FP16, gradient accumulation, and gradient checkpointing to fit large models on limited GPU memory. They used a 10-fold CV strategy, training 6 folds per model and building CV from 60% train data OOF predictions. Losses included standard token-level cross-entropy and Jaccard loss for specific variants.\n\n## Post-Processing & Ensemble\nBefore ensembling, each model underwent heavy post-processing to fix broken spans, apply discourse-specific heuristics (e.g., max one Lead per text), and adjust span lengths based on the metric's 50% overlap requirement. This step alone improved CV by ~0.008. The final predictions from 27 models (10 models \u00d7 3 folds each) were fused using Weighted Box Fusion (WBF). Unlike probability averaging or voting, WBF averages the start and end coordinates of predicted spans, effectively merging overlapping predictions into a single, more accurate span. A span confidence column was added to the submission dataframe.",
+  "rank": 2,
+  "competition_flow": "Raw text is tokenized and passed through a diverse ensemble of long-sequence transformer models fine-tuned for token classification, followed by rule-based span repair and discourse heuristics, then fused via Weighted Box Fusion to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Tokenization with fast tokenizers for DeBERTa-v2",
+    "Sequence length extended to 1536 for most models (BigBird-base at 1024)",
+    "Train/test split handled by competition",
+    "No explicit augmentations or TTA mentioned"
+  ],
+  "features_engineering": [],
+  "models": [
+    "microsoft/deberta-large",
+    "microsoft/deberta-v3-large",
+    "microsoft/deberta-xlarge",
+    "microsoft/deberta-v2-xlarge",
+    "allenai/longformer-large-4096",
+    "LSG converted roberta",
+    "funnel-transformer/large",
+    "google/bigbird-roberta-base",
+    "uw-madison/yoso-4096"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "huggingface trainer"
+  ],
+  "loss_functions": [
+    "cross-entropy loss",
+    "jaccard loss"
+  ],
+  "cv_strategy": "10-fold cross-validation (KFolds), training 6 out of 10 folds per model and building CV from 60% train data OOF predictions.",
+  "ensembling": "Averaged token probabilities across folds per model, then fused predictions from 27 models using Weighted Box Fusion (WBF) to average start/end coordinates, with a span confidence column added to the submission.",
+  "insights": [
+    "Long sequence lengths (1536) can be successfully applied to many models beyond just LongFormer and BigBird by adjusting configs or attention types.",
+    "Weighted Box Fusion is superior to probability averaging or voting for span predictions because it correctly averages start and end coordinates rather than creating invalid unions or intersections.",
+    "Rule-based post-processing and discourse-specific heuristics significantly boost local CV and LB scores.",
+    "Manually inspecting predictions with tools like displacy helps identify systematic model errors and informs effective post-processing rules."
+  ],
+  "critical_findings": [
+    "The evaluation metric only requires 50% overlap, so adjusting predicted span lengths based on their original length yields measurable LB gains.",
+    "Raw token-level cross-entropy predictions frequently produce broken spans (e.g., an 'Other' token interrupting a 'Lead' chain), necessitating explicit repair rules."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/abhishekkrthakur/long-text-token-classification",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/ccdv-ai/convert_checkpoint_to_lsg",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ubamba98/feedback-prize",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Previous competition discussion",
+      "url": "https://www.kaggle.com/c/tensorflow-great-barrier-reef/discussion/307609"
+    },
+    {
+      "description": "Longformer NER notebook",
+      "url": "https://www.kaggle.com/cdeotte/tensorflow-longformer-ner-cv-0-633"
+    },
+    {
+      "description": "BigBird NER notebook",
+      "url": "https://www.kaggle.com/cdeotte/pytorch-bigbird-ner-cv-0-615"
+    },
+    {
+      "description": "Kaggle metric implementation",
+      "url": "https://www.kaggle.com/robikscube/student-writing-competition-twitch-stream"
+    },
+    {
+      "description": "DeBERTa-v2 fast tokenizer",
+      "url": "https://www.kaggle.com/nbroad/deberta-v2-3-fast-tokenizer"
+    },
+    {
+      "description": "Solution inference code",
+      "url": "https://www.kaggle.com/cdeotte/2nd-place-solution-cv741-public727-private740"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313389"
+}

@@ -1,0 +1,73 @@
+{
+  "summary": "The authors tackled the hierarchical M5 time series forecasting competition by dividing the data into two hierarchy types based on their statistical behavior. For count-like, intermittent lower-level series, they used DeepAR with a negative binomial distribution to model uncertainty directly. For higher-level continuous series, they combined a LightGBM bottom-up point estimator with DeepAR-derived Gaussian ratio multipliers to capture inherent uncertainty. They validated using the three most recent 28-day windows and ultimately ensembled their LightGBM model with a modified version of another competitor's kernel to achieve an 11th place finish.",
+  "extensive_summary": "## Overview of Solution\nThe solution addresses the hierarchical nature of the M5 time series data by dividing the aggregation levels into two distinct types based on their statistical properties. Lower-level series (levels 10-12) exhibit count-like, intermittent behavior, while higher-level aggregations (levels 1-9) behave more continuously.\n\n## Modeling Strategy\nFor the first hierarchy type, the authors directly modeled the sales distribution using DeepAR with a negative binomial likelihood. This allows drawing samples during inference to compute quantiles. For the second hierarchy type, they initially attempted DeepAR with a Gaussian distribution but found it highly sensitive to random seeds and inconsistent at capturing the distribution's center. Instead, they adopted a bottom-up approach using LightGBM to predict individual product sales and sum them for aggregated medians. To recover the full uncertainty distribution for these higher levels, they used DeepAR (Gaussian) to compute the ratio of predicted quantiles to the median, applying these ratios as multipliers to the LightGBM predictions.\n\n## Validation and Ensembling\nRecognizing the volatility of the competition metric, the team used the three most recent 28-day periods as validation folds. They found that training separate DeepAR networks for each product aggregation level yielded consistent minor improvements. While ensembling models trained with different seeds provided no benefit, ensembling their LightGBM bottom-up model with a modified version of a highly ranked kernel significantly improved the final score.\n\n## Failed Attempts\nThe authors also experimented with DeepTCN for non-parametric distribution modeling but could not successfully ensemble its predictions. They noted that separating hierarchies discards potential information gain and acknowledged that forecast reconciliation methods were not explored due to time constraints.",
+  "rank": 11,
+  "competition_flow": "Raw hierarchical time series data was split into two statistical hierarchy types, processed with feature engineering for price volatility, modeled using a combination of DeepAR for uncertainty quantification and LightGBM for bottom-up point estimates, validated across three recent 28-day windows, and submitted after ensembling with a modified external kernel.",
+  "data_reading": [],
+  "data_processing": [
+    "Feature engineering focused on price volatility",
+    "Hyperparameter tuning applied to mitigate overfitting",
+    "Removal of 'magic' multipliers from the base LightGBM implementation"
+  ],
+  "features_engineering": [
+    "Price volatility features"
+  ],
+  "models": [
+    "DeepAR (Negative Binomial)",
+    "DeepAR (Gaussian)",
+    "LightGBM",
+    "DeepTCN"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "weighted scaled pinball loss (WSPL)"
+  ],
+  "cv_strategy": "Three most recent 28-day periods used as validation folds.",
+  "ensembling": "The final submission combined a LightGBM bottom-up model with a modified version of another competitor's kernel, while uncertainty for higher-level series was derived by applying DeepAR-computed quantile-to-median ratios as multipliers to the point estimates.",
+  "insights": [
+    "The directionality of loss improvements is generally consistent across validation folds even if the absolute WSPL magnitude varies.",
+    "Training separate DeepAR networks for each product aggregation level allows the global model to better capture hierarchy-specific nuances.",
+    "Ensembling models trained with different random seeds did not improve performance for quantile forecasting."
+  ],
+  "critical_findings": [
+    "DeepAR with a Gaussian distribution was highly sensitive to random seeds and struggled to consistently capture the median of higher-level sales distributions.",
+    "Separating hierarchical levels for modeling discards potential information gain from combining higher and lower aggregation levels."
+  ],
+  "what_did_not_work": [
+    "Ensembling models trained with different seeds provided no noticeable improvement.",
+    "DeepTCN could not be successfully ensembled with the existing solution."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/marisakamozz/m5",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "DeepAR",
+      "url": "https://arxiv.org/pdf/1704.04110.pdf",
+      "arxiv_id": "1704.04110"
+    },
+    {
+      "title": "DeepTCN",
+      "url": "https://arxiv.org/pdf/1906.04397.pdf",
+      "arxiv_id": "1906.04397"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "GluonTS template kernel",
+      "url": "https://www.kaggle.com/steverab/m5-forecast-compet-uncert-gluonts-template"
+    },
+    {
+      "description": "LightGBM baseline kernel",
+      "url": "https://www.kaggle.com/kneroma/m5-first-public-notebook-under-0-50"
+    },
+    {
+      "description": "Darker magic kernel",
+      "url": "https://www.kaggle.com/kyakovlev/m5-three-shades-of-dark-darker-magic"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/m5-forecasting-uncertainty/discussion/163219"
+}

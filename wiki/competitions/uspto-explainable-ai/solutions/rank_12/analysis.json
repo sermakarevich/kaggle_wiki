@@ -1,0 +1,71 @@
+{
+  "summary": "The author developed a solution for a patent search competition by focusing exclusively on bigrams and trigrams extracted from patent text fields. The core pipeline uses SpaCy for noun chunk extraction, a CountVectorizer for vocabulary generation, and a finite state automaton built with the Aho-Corasick algorithm (via pyahocorasick) to efficiently match phrases and compute their ranks. The final step formulates the problem as a weighted set cover optimization, using a greedy algorithm with a tunable interpolation between rank-based and uniform weighting to select up to 50 query tokens that maximize coverage of neighboring patents. Key insights include the instability of phrase search in the description field and the effectiveness of simple parameter tuning over complex optimization schemes.",
+  "extensive_summary": "## Preprocessing Pipeline\nThe solution begins with a heavy preprocessing stage designed to generate phrase ranks for all patents. The author extracts noun chunks using SpaCy\u2019s nlp pipeline, optimized by disabling lemmatization and NER, and limiting analysis to the first 1 million characters. These chunks are fed into a batched CountVectorizer with binary=True and max_df=0.1. The pipeline also filters out noun chunks containing special characters and drops those with counts exceeding 150 after batching. The resulting vocabulary is cleaned based on length and Shannon entropy.\n\nTo enable fast exact phrase matching, a finite state automaton (FSA) is constructed using the Aho-Corasick algorithm via the pyahocorasick library. Phrases are padded with spaces to ensure exact matches rather than substring matches. The FSA is then run against the parquet dataset to extract all matching phrases and their counts. These counts are converted to ranks (using a lowered ranking scheme where tied counts get the same rank) and formatted into an integer list where every stride of 3 represents a (phrase_id, rank, document_frequency). The list is sorted by document frequency and truncated to 500 phrases per document to avoid Polars array limits.\n\n## Weighted Set Cover Algorithm\nThe core matching problem is framed as a variant of the weighted set cover problem. The author defines a query weight for each phrase by interpolating two weighting functions: a rank-based weighting (where higher-ranked documents contribute more, summing to 1) and a uniform weighting (where all documents containing the term contribute equally, approximating a scenario with no false positives). An alpha parameter controls the interpolation, representing the probability of false positives relative to index size.\n\nA greedy algorithm selects phrases to maximize total weight until a saturation threshold is reached or a 50-token limit is hit. The algorithm uses a bitset representation for faster computation and only tracks the highest weight per unique bitset. A saturation threshold parameter ensures that once a neighbor's weight requirement is met, additional phrases covering that neighbor do not increase the total score.\n\n## Parameter Optimization & Insights\nThe author tunes three parameters (alpha, weight threshold, and combination/saturation threshold) using Bayesian optimization with Expected Improvement (EI) as the acquisition function, treating validation scoring as a black box. However, they note that bad validation indexes and query time limits made BO noisy and less effective than simple tuning. A major insight is the instability of phrase search in the description field compared to title, abstract, and claims, which imposes an upper bound on coverage and requires careful handling. The final solution relies on meaningful bigrams/trigrams joined by a hyphen ('-') to leverage phrase search, ultimately achieving 12th place with a relatively simple, interpretable approach.",
+  "rank": 12,
+  "competition_flow": "Raw patent text is processed through a SpaCy and CountVectorizer pipeline to extract noun chunks, which are matched against a finite state automaton to compute phrase ranks, followed by a greedy weighted set cover algorithm that selects up to 50 hyphen-joined bigrams/trigrams to maximize neighbor coverage for the final submission.",
+  "data_reading": [
+    "parquet files via Polars"
+  ],
+  "data_processing": [
+    "SpaCy noun chunk extraction with disabled lemmatizer/NER and 1M character limit",
+    "batched CountVectorizer with binary=True and max_df=0.1",
+    "filtering special characters and high-frequency chunks",
+    "cleaning vocabulary via length/Shannon entropy",
+    "padding phrases with spaces for exact matching",
+    "converting phrase counts to lowered ranks",
+    "sorting by document frequency and truncating to 500 phrases per document",
+    "joining words with hyphens for phrase search"
+  ],
+  "features_engineering": [
+    "Bigrams and trigrams extracted as noun chunks, ranked by document frequency, and formatted as integer lists of (phrase_id, rank, document_frequency) for use in a weighted set cover optimization."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "spacy",
+    "pyahocorasick",
+    "polars",
+    "whoosh"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Single validation index used as a black-box evaluation for parameter tuning.",
+  "ensembling": "None explicitly mentioned.",
+  "insights": [
+    "Phrase search in the description field is highly unstable and computationally expensive compared to title, abstract, and claims.",
+    "Simple parameter tuning is often more effective than complex Bayesian optimization when validation indexes are noisy or query time limits introduce evaluation noise.",
+    "Using hyphen-joined bigrams and trigrams effectively leverages phrase search to cover target patent groups with very few tokens."
+  ],
+  "critical_findings": [
+    "The 'magic character' trick of joining words with hyphens for phrase search yields minimal token savings in practice because many patent groups lack meaningful bigrams/trigrams that can cover all neighbors without false positives.",
+    "Fully uniform weighting across a range of combination thresholds performs nearly as well as the global maxima, suggesting rank-based weighting may be less critical than initially assumed."
+  ],
+  "what_did_not_work": [
+    "Initial unigram combinations of all fields were abandoned after pivoting to bigrams/trigrams.",
+    "Bayesian optimization was severely limited by bad validation indexes and noisy query time evaluations."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Yamanaka-Lab-TUAT/BOXVIA",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on phrase search inconsistencies",
+      "url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522303"
+    },
+    {
+      "description": "Discussion on Whoosh phrase search issues",
+      "url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/519755#2919472"
+    },
+    {
+      "description": "Preprocessed dataset",
+      "url": "https://www.kaggle.com/datasets/dilliontan/uspto-preprocessed/"
+    },
+    {
+      "description": "Submission notebook",
+      "url": "https://www.kaggle.com/code/dilliontan/uspto-optimized-submission"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522301"
+}

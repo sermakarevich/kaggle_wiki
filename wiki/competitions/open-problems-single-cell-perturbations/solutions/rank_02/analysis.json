@@ -1,0 +1,67 @@
+{
+  "summary": "The author developed a 2nd place solution by ensembling four custom transformer models trained with different feature sampling and encoding strategies. Key technical choices included target encoding (mean and standard deviation) for categorical labels, explicitly adding standard deviation as a dedicated feature, and using K-Means clustering to partition the data into training and validation sets. The core architecture replaced nn.Embedding with nn.Linear for sparse features to save GPU memory, concatenated it with dense target encodings, and passed them through a multi-layer transformer. Training utilized the Lion optimizer, Huber loss, and extensive regularization to handle a relatively small dataset.",
+  "extensive_summary": "## Overview of the Approach\nThe solution centers on a composite model formed by weighting four distinct transformer-based models. The final prediction is a weighted sum: `resulted_model = weight_df1 * df1 + weight_df2 * df2 + weight_df3 * df3 + weight_df4 * df4`, with weights of 0.5, 0.25, 0.25, and 0.3 respectively. Each component uses the same underlying transformer architecture but differs in feature sampling and encoding strategies.\n\n## Data Preprocessing and Feature Engineering\nCategorical labels were transformed using one-hot encoding. To handle high and low bias labels, the author applied target encoding by calculating the mean and standard deviation for each cell type and SM name. A key insight was that including uncommon columns significantly improved the training of encoding layers for mean and standard deviation feature vectors. The author also explicitly enriched the feature set by concatenating standard deviation values into a unified vector format (`std_cell_type`, `std_sm_name`). EDA revealed a clean dataset with no NaNs or duplicates. Truncated SVD on target variables was tested but underperformed compared to full targets regression.\n\n## Sampling Strategy and Validation\nInstead of random splits, the author used K-Means clustering on target values to derive clusters, then applied `train_test_split` within each cluster to ensure a stratified and representative partition. A validation percentage of 0.1 was found optimal. The validation strategy also involved training with different seeds and employing k-fold cross-validation to assess performance across multiple configurations.\n\n## Model Architecture and Optimization\nThe core model, `CustomTransformer_v3`, processes sparse and dense features separately. Sparse features are projected via `nn.Linear` (replacing `nn.Embedding` due to GPU memory constraints) into a `d_model` dimension. Target encodings are similarly projected. These are concatenated, passed through a linear layer, and normalized. The combined representation flows through a `nn.TransformerEncoder` (6 layers, 8 heads, GELU activation, 0.3 dropout) before a final linear layer outputs predictions. The Lion optimizer was used for training.\n\n## Training and Regularization\nTraining ran for 20,000 epochs with early stopping after 5,000 epochs of stagnation. The initial learning rate was 1e-5 with weight decay of 1e-4. A `ReduceLROnPlateau` scheduler (mode: \"min\", factor: 0.9999, patience: 500) dynamically adjusted the learning rate. Huber loss was chosen to balance MAE and MSE. Regularization included dropout, weight decay, and gradient norm clipping (max norm 1) to prevent overfitting and exploding gradients on the limited dataset.",
+  "rank": 2,
+  "competition_flow": "Raw tabular data with categorical labels was preprocessed using target encoding and standard deviation features, split via K-Means clustering, fed into four weighted custom transformer models trained with Lion optimizer and Huber loss, and combined into a final ensemble submission.",
+  "data_reading": [],
+  "data_processing": [
+    "One-hot encoding transformation for categorical labels",
+    "Target encoding by calculating mean and standard deviation for each cell type and SM name",
+    "K-Means clustering on target values for train/val partitioning",
+    "Validation percentage set to 0.1"
+  ],
+  "features_engineering": [
+    "Target encoding (mean and standard deviation) for cell type and SM name",
+    "Concatenating standard deviation values into std_cell_type and std_sm_name vectors",
+    "Truncated SVD on target variables (tested but discarded)"
+  ],
+  "models": [
+    "CustomTransformer_v3"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "scikit-learn",
+    "lion-pytorch"
+  ],
+  "loss_functions": [
+    "Huber loss"
+  ],
+  "cv_strategy": "K-fold cross-validation with different seeds, cluster-based train/val split using K-Means on target values, and validation percentage of 0.1.",
+  "ensembling": "Weighted sum of four transformer models (weights: 0.5, 0.25, 0.25, 0.3) trained with different sampling and encoding strategies, with the fourth model acting as an amplifier for labels with alternating signs.",
+  "insights": [
+    "Including uncommon columns significantly improved the training of encoding layers for mean and standard deviation feature vectors.",
+    "Adding standard deviation as a dedicated feature enriched the model's performance.",
+    "K-Means clustering on target values provides a more representative and stratified data split than random sampling.",
+    "Using nn.Linear instead of nn.Embedding for sparse features saves GPU memory without sacrificing performance."
+  ],
+  "critical_findings": [
+    "Truncated SVD on target variables consistently underperformed compared to using full targets regression.",
+    "The fourth ensemble model, despite lower individual scores, acted as an amplifier with discernible impact, potentially on labels with alternating signs."
+  ],
+  "what_did_not_work": [
+    "Truncated SVD on target variables fell short of replicating full targets regression performance.",
+    "Using nn.Embedding for sparse features was abandoned due to computational constraints on laptop GPU."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Eliorkalfon/single_cell_pb",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lucidrains/lion-pytorch",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Understanding the competition",
+      "url": "https://www.kaggle.com/code/ayushs9020/understanding-the-competition-open-problems"
+    },
+    {
+      "description": "EDA baseline",
+      "url": "https://www.kaggle.com/code/alexandervc/op2-eda-baseline-s"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/open-problems-single-cell-perturbations/discussion/458738"
+}

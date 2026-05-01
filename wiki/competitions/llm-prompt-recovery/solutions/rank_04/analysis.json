@@ -1,0 +1,57 @@
+{
+  "summary": "The author secured 4th place by exploiting a vocabulary quirk in the ST5 tokenizer, specifically its retention of German and Romanian words from its translation-instruct pretraining. They engineered a highly optimized, multi-lingual \"mean prompt\" containing trigger words like `lucrarea` to maximize cosine similarity with validation embeddings. This prompt was iteratively built using a greedy word-adding algorithm and a custom fitness function based on cubed cosine similarity. Finally, they fed the optimized prompt into Mistral 7b with a simple response prefix to generate the competition submission.",
+  "extensive_summary": "## Core Exploitation of ST5 Tokenizer\nThe solution hinges on discovering that the ST5 tokenizer (a variant of T5) retains vocabulary from German and Romanian languages due to its original translation-instruct pretraining. The author identified `lucrarea` (Romanian for \"work\") as a \"golden word\" that significantly boosts validation scores when included in prompts. They also noted a critical implementation difference: the TensorFlow/Keras version of ST5 misses `<extra_id_X>` sentinel tokens and enforces a max length of 128, unlike the PyTorch version.\n\n## Prompt Optimization Strategy\nInstead of standard fine-tuning, the author treated prompt crafting as an optimization problem. They loaded `sentence-transformers/sentence-t5-base` and used its tokenizer to access the vocabulary. A custom fitness function was defined to minimize the difference between the mean cosine similarity (cubed) of a candidate prompt against the validation dataset embeddings and the actual leaderboard scores. Using this fitness function, they implemented a greedy iterative algorithm that repeatedly appends the next best word from the vocabulary to the prompt, maximizing the mean cosine similarity across the dataset. This yielded a ~95 token multi-lingual prompt.\n\n## Model Selection & Submission\nThe optimized prompt was used as a mean prompt to query Mistral 7b with a simple `response_prefix = \"Modify this text by\"`. The author briefly tested Gemma 1.1 and LongT5 but found Mistral 7b yielded the highest validation scores. The final submission relied entirely on this prompt + LLM combination rather than complex model training.",
+  "rank": 4,
+  "competition_flow": "The author optimized a multi-lingual text prompt by greedily adding words to maximize cubed cosine similarity against validation embeddings, then used this prompt as input to Mistral 7b with a fixed response prefix to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "ST5 (sentence-transformers/sentence-t5-base)",
+    "Mistral 7b",
+    "Gemma 1.1",
+    "LongT5",
+    "MLP with attention"
+  ],
+  "frameworks_used": [
+    "sentence-transformers",
+    "torch",
+    "keras",
+    "keras_hub",
+    "numpy",
+    "scipy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Leaderboard validation; prompt scores were validated against a held-out dataset using mean cosine similarity.",
+  "ensembling": "",
+  "insights": [
+    "The ST5 tokenizer retains German and Romanian vocabulary from its translation-instruct pretraining, making specific foreign words highly effective triggers.",
+    "The TensorFlow/Keras implementation of ST5 differs from PyTorch by missing <extra_id_X> tokens and enforcing a strict 128-token max length.",
+    "Optimizing prompts via embedding similarity can be more effective than standard fine-tuning for certain tokenizer quirks."
+  ],
+  "critical_findings": [
+    "The Romanian word lucrarea acts as a golden word that drastically improves validation scores when dropped into prompts.",
+    "The scoring method's reliance on prompt similarity made the competition more about tokenizer exploitation than model architecture.",
+    "TF/Keras ST5 silently truncates or drops sentinel tokens beyond 128 length, which can cause score drops if not accounted for."
+  ],
+  "what_did_not_work": [
+    "LoRA fine-tuning (overfitted unless using very low ranks like 2-4).",
+    "The GEIA method (Predict Embedding + Sentence Embedding Recover) scored okay but was outperformed by the mean prompt approach.",
+    "Directly predicting embeddings with an MLP with attention only provided marginal gains."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/HKUST-KnowComp/GEIA/",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Predict Embedding + Sentence Embedding Recover",
+      "url": "https://arxiv.org/abs/2305.03010",
+      "arxiv_id": "2305.03010"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/llm-prompt-recovery/discussion/494362"
+}

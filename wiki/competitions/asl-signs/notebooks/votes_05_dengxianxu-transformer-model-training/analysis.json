@@ -1,0 +1,54 @@
+{
+  "summary": "This notebook provides a complete training recipe for the ASL signs competition, demonstrating how to build and train a custom Transformer model optimized for TensorFlow Lite deployment. It addresses the challenge of variable-length video landmark sequences by implementing a custom preprocessing layer that detects dominant hands, filters valid frames, and standardizes input dimensions. The author emphasizes critical practices for sequence data, such as using participant-grouped validation splits to prevent leakage and employing balanced batch generators to handle class imbalance. Readers will learn why native TensorFlow attention layers must be reimplemented for TFLite compatibility, how learned landmark weighting improves feature representation, and how random frame masking serves as an effective regularization technique.",
+  "purpose": "training",
+  "competition_flow": "Loads ASL video landmark metadata and parquet files, preprocesses variable-length sequences into fixed-size tensors, trains a custom Transformer with group-wise validation, and exports the final weights to a TFLite model for submission.",
+  "data_reading": [
+    "Reads training metadata from CSV via pandas.",
+    "Iterates through parquet files to extract x, y, z coordinates for each frame."
+  ],
+  "data_processing": [
+    "Custom TensorFlow layer detects dominant hand, filters non-empty frames, and pads or mean-pools sequences to 64 frames.",
+    "Fills NaN values with zeros and applies per-landmark mean/std normalization.",
+    "Uses a custom generator for balanced class sampling and applies random frame masking during training."
+  ],
+  "features_engineering": [
+    "Hand-crafted landmark indices for lips, left/right hands, and pose.",
+    "Learned softmax weights to dynamically fuse landmark embeddings.",
+    "Positional encoding computed from normalized frame indices."
+  ],
+  "models": [
+    "Custom Transformer (from scratch)",
+    "MultiHeadAttention",
+    "LandmarkEmbedding",
+    "Dense classifier"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow_addons",
+    "scikit-learn",
+    "scipy",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [
+    "Sparse Categorical Crossentropy with label smoothing (0.25)"
+  ],
+  "cv_strategy": "GroupShuffleSplit(test_size=0.10) grouped by participant_id",
+  "ensembling": "",
+  "insights": [
+    "Group-wise validation by participant_id is essential to prevent data leakage in video/sign language tasks.",
+    "Implementing MultiHeadAttention from scratch is necessary because TensorFlow Lite does not support the native TF implementation.",
+    "Learned landmark weighting allows the model to dynamically prioritize lips, hands, or pose based on task relevance.",
+    "Random frame masking during training acts as a strong regularizer for variable-length sequence data."
+  ],
+  "critical_findings": [
+    "The vast majority of video samples contain fewer than 32 non-empty frames, making fixed-length padding a critical preprocessing step.",
+    "Splitting validation data randomly instead of by participant ID causes severe data leakage, as the same individuals appear in both train and val sets.",
+    "TFLite compatibility constraints force architectural compromises, such as replacing native attention layers with custom dense-based implementations."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/dengxianxu/transformer-model-training",
+  "votes": 480
+}

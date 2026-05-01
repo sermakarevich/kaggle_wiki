@@ -1,0 +1,53 @@
+{
+  "summary": "The team developed a multi-channel CNN pipeline for predicting player contacts in NFL video data, leveraging 2D/3D CNNs with tracking features directly encoded into image channels. They used a two-stage approach where stage 1 CNNs process cropped video frames with spatial and temporal tracking data encoded as uint8 channels, followed by a stage 2 LightGBM model that blends CNN predictions with tabular features. Key insights included encoding distance, team affiliation, and player movement directly into CNN inputs to reduce overfitting, using mixup for regularization, and interpolating tracking data to 60 Hz for robustness. The final ensemble combined six CNN models with different backbones, crop strategies, and step sizes, averaged and refined through a second-stage model and smoothed raw predictions.",
+  "extensive_summary": "## Validation Strategy\nGiven the small test set (61 plays) relative to the training data, the authors emphasized rigorous local validation using Stratified Group KFold cross-validation grouped by `game_key`. They noted that local CV improvements generally translated well to the public LB, with blends proving more stable than single models.\n\n## Model Architecture & Input Channels\nThe core approach builds on previous video sports projects, utilizing 2D/3D CNNs to capture temporal aspects of video. Instead of a traditional two-stage pipeline relying on out-of-fold CNN predictions, they encoded tracking data directly into the CNN input channels to minimize overfitting. Each input consists of 5 channels derived from cropped regions of interest (ROIs) around helmet boxes:\n1. Grayscale video frames (256x256) with endzone and sideline views concatenated horizontally.\n2. A binary mask highlighting the target players (value 255) and masking others (value 128).\n3. Player distance encoded as uint8 (distance * 128), leveraging a natural cutoff at ~2 yards.\n4. Team affiliation indicator (255 for same team, 128 otherwise).\n5. Distance traveled from the previous timestep, also uint8 encoded.\nAll tracking features are binned into 256 uint8 values to act as a regularizer, similar to gradient boosting binning. The CNNs use a time step of 24 frames (two in each direction) and resize crops to maintain consistent dimensions.\n\n## Training & Augmentation\nModels were trained for 4 epochs with cosine decay and the AdamW optimizer. Mixup augmentation was critical for preventing rapid overfitting, acting as a strong regularizer despite the encoded feature channels. Frame shifting (+-3 frames) was applied during training, with a smaller shift (+-1 frame) used for TTA. Tracking data was interpolated from 10 Hz to 60 Hz to support frame shifting and inference, with linear interpolation also filling missing helmet box data.\n\n## Ensemble & Stage 2 Refinement\nThe final submission combined 6 CNN models across 3 seeds, retrained on full data with varied crop strategies and step sizes (6, 12, or 24 frames). Backbone choices included `tf_efficientnetv2_s.in21k_ft_in1k` and `tf_efficientnetv2_b3`. Stage 1 predictions were averaged and fed into a stage 2 LightGBM model alongside carefully selected tabular features (player IDs, distance/lags, step percentage, normalized field positions). The final output blended the LGBM predictions with smoothed raw ensemble predictions (window of 3) at a 50:50 ratio, achieving strong consistency between CV (0.807) and LB (0.796).",
+  "rank": 2,
+  "competition_flow": "Raw video frames and tracking data are cropped around helmet boxes, concatenated horizontally, and encoded into 5-channel uint8 images which are fed into a multi-seed CNN ensemble; averaged CNN predictions are then combined with tabular features in a stage 2 LightGBM model and blended with smoothed raw predictions for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Cropping regions of interest based on helmet box information",
+    "Resizing crops to uniform dimensions",
+    "Horizontally concatenating endzone and sideline views",
+    "Encoding tracking features (distance, team affiliation, distance traveled) as uint8 channels (binning into 256 values)",
+    "Interpolating tracking data from 10 Hz to 60 Hz",
+    "Linear interpolation for missing helmet box data",
+    "Smoothing raw predictions with a window of 3"
+  ],
+  "features_engineering": [
+    "Encoded tracking features directly into CNN channels: player distance (multiplied by 128), same-team indicator, and distance traveled from previous timestep, all uint8 encoded",
+    "Stage 2 features include stage 1 probabilities, player ID distance/lags, step percentage (normalized by play length), and normalized X/Y field positions"
+  ],
+  "models": [
+    "tf_efficientnetv2_s.in21k_ft_in1k",
+    "tf_efficientnetv2_b3",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "timm",
+    "lightgbm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Stratified Group KFold cross-validation grouped by game_key, with 5 folds or full fits; blends were more stable than single models.",
+  "ensembling": "Final ensemble averages predictions from 6 CNN models across 3 seeds (retrained on full data with varied crops/step sizes), feeds them into a stage 2 LightGBM model, and blends the LGBM output with smoothed raw ensemble predictions (window of 3) at a 50:50 ratio.",
+  "insights": [
+    "Encoding tracking features directly into CNN input channels reduces overfitting compared to traditional two-stage pipelines.",
+    "Mixup augmentation serves as an effective regularizer despite working with pre-encoded feature channels.",
+    "Interpolating tracking data to 60 Hz and filling missing helmet boxes with linear interpolation improves robustness in crowded situations.",
+    "Normalizing player positions to a single field quarter prevents overfitting to specific plays in the stage 2 model."
+  ],
+  "critical_findings": [
+    "A natural cutoff exists at approximately 2 yards for player distance, beyond which contacts are virtually absent, allowing effective uint8 encoding.",
+    "Using longer time steps (24 frames) yielded better single-model results than shorter steps.",
+    "The stage 1 CNNs learned tracking features so efficiently that stage 2 predictions eventually became nearly on-par with raw CNN outputs, reducing the need for heavy tabular feature engineering."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "DFL Bundesliga Data Shootout competition discussion referenced for prior architecture concepts",
+      "url": "https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout/discussion/359932"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391740"
+}

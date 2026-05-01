@@ -1,0 +1,63 @@
+{
+  "summary": "The author achieved 1st place in the Recursion Cellular Image Classification competition by training a custom DenseNet-based model with a modified head and neck architecture. Key innovations included a progressive pseudo-labeling strategy that incrementally adds the most confident test predictions to the training set each epoch, combined with careful handling of plate-specific class constraints. The final submission leveraged an ensemble of 11 pseudo-labeled DenseNet models with extensive test-time augmentations and post-processing via Linear Sum Assignment.",
+  "extensive_summary": "## Data Preparation & Augmentation\nThe pipeline begins by loading original 512x512 images, treating control images identically to non-control images during training, and moving the known-leaked HUVEC-18 dataset into the training set. Training augmentations are rigorous, featuring random resized crops that preserve aspect ratio (scale ~ uniform(0.5, 1) with nearest-neighbor interpolation), horizontal/vertical flips, 90-degree rotations, per-channel normalization to N(0, 1), and channel-wise affine transformations. Test-time augmentations apply flips, rotations, and crop-resized predictions at scales 0.75 and 0.85.\n\n## Model Architecture & Training Strategy\nThe core model uses an ImageNet-pretrained backbone with the first convolution replaced to accept 6 input channels. This feeds into a custom neck (BN + FC + ReLU + BN + FC + BN) and a separate FC head. The author emphasizes keeping the head input unnormalized to maintain distinct weight scaling for the ArcMargin product. Training utilizes the Adam optimizer with a weight decay of 1e-5 and a cosine learning rate schedule starting at 1.5e-4. The loss function combines ArcFaceLoss and SoftmaxCrossEntropyLoss (weighted 0.2 and 0.8 respectively, with ArcFace scaled by 0.5 to balance magnitudes). CutMix is applied during training, though Mixup is noted as a viable alternative.\n\n## Progressive Pseudo-Labeling & Post-Processing\nA key innovation is the progressive pseudo-labeling strategy, which adds a small fraction of the most confident test predictions to the training set each epoch rather than in bulk. The process filters out control classes, marks impossible plate-specific classes, and enforces uniqueness constraints per plate. This approach avoids the slow convergence of traditional pseudo-labeling while mitigating early misclassifications. Final predictions are post-processed by averaging logits across sites and augmentations, ignoring control classes, marking impossible classes, and resolving assignments via Linear Sum Assignment (LSA) or a greedy approach.\n\n## Ensembling & Key Insights\nThe final submission ensembles 11 models (6x DenseNet161, 5x DenseNet201), all trained with progressive pseudo-labeling and extended TTA. The author notes that larger architectures generally perform better, with DenseNet161 surprisingly outperforming DenseNet201 despite having fewer layers due to parameter density. Mixup converges slower but yields slightly better results without pseudo-labeling, whereas CutMix excels when pseudo-labeling is used. Attempts to leverage control images as reference embeddings for the classification head failed, as the network could not effectively utilize the reference information and performed similarly to random noise inputs.",
+  "rank": 1,
+  "competition_flow": "Raw 512x512 images are loaded and augmented, passed through a modified DenseNet backbone with a custom BN-FC neck and FC head, trained with a hybrid ArcFace and Cross-Entropy loss using progressive pseudo-labeling, and finally post-processed with constraint marking and Linear Sum Assignment before ensembling logits.",
+  "data_reading": [
+    "Loading original images (512x512)"
+  ],
+  "data_processing": [
+    "Training augmentations: random resized crops preserving aspect ratio (scale ~ uniform(0.5, 1) with nearest-neighbor interpolation), horizontal/vertical flips, 90-degree rotations, per-channel normalization to N(0, 1), and channel-wise affine transformations (channel * a + b, where a ~ N(1, 0.1), b ~ N(0, 0.1))",
+    "Test-time augmentations: horizontal/vertical flips, 90-degree rotations, and crop-resized predictions at scales 0.75 and 0.85",
+    "Control images treated identically to non-control images during training; HUVEC-18 moved to training set"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DenseNet161",
+    "DenseNet201",
+    "ResNeXt50",
+    "DenseNet121",
+    "DenseNet169"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFaceLoss",
+    "SoftmaxCrossEntropyLoss"
+  ],
+  "cv_strategy": "Initial single model trained with no validation split; subsequent models used a 5:1 train/val split.",
+  "ensembling": "Logits from different sites and TTA are averaged, and the final submission ensembles 11 pseudo-labeled DenseNet models with extensive TTA, followed by post-processing that ignores control classes, marks impossible plate-specific classes, and applies Linear Sum Assignment or greedy assignment.",
+  "insights": [
+    "Mixup converges slower but performs slightly better than Cutmix without pseudo-labeling, while Cutmix performs better with pseudo-labeling due to faster convergence.",
+    "Larger architectures generally yield better results, with DenseNet161 outperforming DenseNet201 despite having fewer layers.",
+    "EfficientNets and ResNeXts did not improve performance."
+  ],
+  "critical_findings": [
+    "DenseNet161 contains fewer layers but more parameters than DenseNet201.",
+    "Pseudo-labeling misclassifications on the validation set began around the 120th epoch, indicating a limit to reliable pseudo-label expansion.",
+    "The network failed to learn how to effectively utilize control image references, as feeding random noise as a reference produced nearly identical predictions and validation scores."
+  ],
+  "what_did_not_work": [
+    "Attempting to feed control/non-control reference image embeddings and labels into the classification head, including concatenating differences/multiplications, modifying head depth, applying heavy intra-plate augmentations, and using intra-plate mixup.",
+    "EfficientNets and ResNeXts also failed to improve scores."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/maciej-sypetkowski/kaggle-rcic-1st",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Cutmix",
+      "url": "https://arxiv.org/abs/1905.04899",
+      "arxiv_id": "1905.04899"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "bestfitting's Human Protein Atlas Image Classification solution",
+      "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110543"
+}

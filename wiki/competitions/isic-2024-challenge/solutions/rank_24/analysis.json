@@ -1,0 +1,55 @@
+{
+  "summary": "The author focused on a tabular-centric approach combined with image-derived features and embeddings to achieve a Public 1st / Private 24th finish. They experimented with multiple image backbones (ResNet18, EfficientNetB0, DreamSim ViT-B/16) and hand-crafted image metrics, but found that neural network out-of-fold predictions made manual image features redundant. The pipeline ultimately relied on heavy group-level aggregations of tabular data and a carefully tuned CatBoost ensemble. The key driver of success was leveraging patient-level group aggregations and recognizing CatBoost's robustness to internal feature selection.",
+  "extensive_summary": "### Image Backbones & Features\nThe author initially explored multiple image-based approaches, including ResNet18 and EfficientNetB0 paired with one-hot-encoded sex, tile type, and site information. They also experimented with DreamSim ViT-B/16 embeddings combined with a LinearSVC. To extract hand-crafted image features, they computed a **Centered Lesion Ratio** (proportion of thresholded mask pixels in the central 50% of the image) and **HSV Features** (distributional statistics from hue-saturation 2D matrices). However, they observed that these manual features lost their predictive effect once neural network out-of-fold (OOF) predictions were introduced.\n\n### Tabular Engineering & Aggregations\nRather than using raw categorical features directly, the author relied on starter features and focused heavily on group-level aggregations. The most impactful engineering involved grouping by `(patient_id)` and `(patient_id, tbp_lv_location)`, then computing statistics including max, mean, min, median, skew, std, nunique, sum, z-score, and ecdf. This aggregation strategy yielded the biggest improvements in both cross-validation and leaderboard scores.\n\n### Final Model & Validation\nThe final submission relied exclusively on a blend of five CatBoost models trained with a naive stratified group k-fold strategy (`StratifiedGroupKFold` split by `patient_id`). The author tested multiple feature selection methods (SHAP, LOFO, Top-K importance) and found that Top-K importance provided the most consistent gains, noting that CatBoost handles feature selection well internally. The model was tuned with specific hyperparameters including 4500 iterations, a learning rate of 0.015, depth 3, Poisson bootstrap, and GPU acceleration, ultimately securing a Public 1st / Private 24th finish.",
+  "rank": 24,
+  "competition_flow": "Raw tabular data and medical images were processed to extract group-level aggregations and image-derived features/embeddings, which were then fed into a stratified group k-fold CatBoost ensemble to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "One-hot encoding of sex, tile type, and site information",
+    "Grayscale conversion and thresholding for image mask processing",
+    "Computation of distributional statistics on HSV matrices",
+    "Group aggregations (max, mean, min, median, skew, std, nunique, sum, z-score, ecdf) over patient_id and patient_id/tbp_lv_location"
+  ],
+  "features_engineering": [
+    "Centered Lesion Ratio (proportion of thresholded mask pixels in central 50% of image)",
+    "HSV distributional statistics",
+    "Group aggregations (max, mean, min, median, skew, std, nunique, sum, z-score, ecdf) over patient_id and patient_id/tbp_lv_location"
+  ],
+  "models": [
+    "ResNet18",
+    "EfficientNetB0",
+    "DreamSim ViT-B/16",
+    "LinearSVC",
+    "CatBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Stratified group k-fold (5 folds) grouped by patient_id.",
+  "ensembling": "The final submission was a blend of five CatBoost models trained across a 5-fold CV, with no explicit threshold tuning or TTA mentioned.",
+  "insights": [
+    "Group-level aggregations over patient_id and location yielded the most significant score improvements.",
+    "Neural network out-of-fold predictions rendered hand-crafted image features redundant.",
+    "CatBoost performs robustly with internal feature selection, making external methods like SHAP or LOFO less critical than simple Top-K importance."
+  ],
+  "critical_findings": [
+    "Manual image features completely lost their predictive effect once NN OOF predictions were added to the pipeline.",
+    "CatBoost's internal feature selection capability made external feature selection schemes largely unnecessary, with Top-K importance providing the most consistent gains."
+  ],
+  "what_did_not_work": [
+    "Manual image features lost their predictive effect when NN OOF predictions were introduced.",
+    "SHAP and LOFO feature selection schemes did not provide improvements compared to Top-K importance."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Best private tabular-only submission",
+      "url": "https://www.kaggle.com/code/nlztrk/isic-only-tabular-solution-181-161"
+    },
+    {
+      "description": "Best private solo stack submission",
+      "url": "https://www.kaggle.com/nlztrk/best-solo-stack-submission-4th-version"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/isic-2024-challenge/discussion/532564"
+}

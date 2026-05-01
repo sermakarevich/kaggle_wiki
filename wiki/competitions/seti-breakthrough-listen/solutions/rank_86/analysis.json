@@ -1,0 +1,72 @@
+{
+  "summary": "The author initially trained an EfficientNetB4 model on spatial stacks of SETI signal data but encountered a large CV-LB gap of 0.125. After exploring various strategies like pseudo-labeling and cosine similarity between cadence crops, they adopted a public notebook featuring learned image resizing to reduce the gap. Further investigation revealed a mysterious \"S-shaped\" pattern in the test data that the model struggled with. The author ultimately found that post-processing predictions, using Mixup augmentation, larger image sizes, and noise removal were critical to closing the gap and improving the final score.",
+  "extensive_summary": "## Initial Approach & The CV-LB Gap\nThe author began the competition by building dozens of custom models without consulting public discussions. The initial best model used only the \"on\" cadence spatial stack resized to 768x768, fed into an EfficientNetB4 backbone with horizontal and vertical flip augmentations, a cosine learning schedule, and 15 epochs. This yielded a CV of 0.890 but a disappointing LB of 0.765, revealing a 0.125 gap.\n\n## Exploring Alternative Strategies\nSuspecting new patterns in the test data, the author experimented with several creative approaches: using \"off\" cadence images as negative targets, applying pseudo-labels to test data, training a classifier to distinguish train vs. test images, and comparing \"on\" vs \"off\" cadence crops via sliding window cosine similarity. The cosine similarity approach achieved an LB of 0.550 without using training data but was not the final solution.\n\n## Adopting Learned Image Resizing\nFrustrated by the gap, the author discovered a public notebook featuring a learned image resizing module placed before the EfficientNet backbone. By feeding `image_in` into the resize module and passing `image_out` to the backbone, the gap dropped to ~0.102. The author tested various backbone/image size combinations (EB3/EB4/EB6 with inputs like 512, 640, 768, or original, and outputs like 256, 320, 384, or 448) and implemented multi-GPU training using `nn.DataParallel` in PyTorch.\n\n## Discovering the \"S-Shape\" Pattern & Post-Processing\nFour hours before the deadline, the author analyzed prediction differences between their model and the public notebook model. Sorting by the greatest differences revealed a mysterious \"S-shaped\" test pattern. To address this, they trained a model on the most discrepant images and applied a threshold-based post-processing step: for predictions `p > 0.6`, they increased the submission value, which closed the gap by 0.001 and boosted the LB.\n\n## Post-Competition Insights\nAfter the competition, the author identified that Mixup (alpha=3, max target) was crucial for generalizing to test data, closing the gap and boosting scores. To reach Gold medal levels, detecting \"S-shapes\" and removing noise became essential, alongside repeatedly using test pseudo-labels and leveraging older data before a reset. Grad-CAM was also utilized to visualize which parts of the signal triggered positive predictions.",
+  "rank": 86,
+  "competition_flow": "Raw SETI signal cadence stacks are loaded, resized via a learned image resizing module, fed into EfficientNet backbones with Mixup augmentation, and predictions are post-processed with a threshold-based adjustment to address test distribution shifts.",
+  "data_reading": [],
+  "data_processing": [
+    "Spatial stacking of cadence data",
+    "Learned image resizing module",
+    "Horizontal and vertical flips",
+    "Mixup (alpha=3, max target)",
+    "Emboss, Gaussian blur, and CLAHE filters",
+    "Noise removal"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNetB3",
+    "EfficientNetB4",
+    "EfficientNetB6",
+    "tf_efficientnet_b4",
+    "tf_efficientnet_b4_ns",
+    "tf_efficientnet_b4_ap"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "cv2"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5-Fold cross-validation",
+  "ensembling": "An ensemble of models achieved a CV of 0.883 and LB of 0.777, with post-processing applied by increasing predictions for p > 0.6 to address the CV-LB gap.",
+  "insights": [
+    "Mixup is critical for teaching models to generalize to test data that differs from training data.",
+    "Large image sizes and larger backbones significantly improve performance.",
+    "Grad-CAM helps visualize which signal regions trigger positive predictions.",
+    "Repeatedly using test pseudo-labels helps climb to higher medal tiers."
+  ],
+  "critical_findings": [
+    "A mysterious \"S-shaped\" pattern in the test data caused significant prediction discrepancies and score gaps.",
+    "Training a model to distinguish train vs. test images yielded a perfect CV but terrible LB, indicating distribution shift rather than simple classification failure.",
+    "Using \"off\" cadence test images as negative targets decreased LB by ~0.050, highlighting the importance of test data characteristics."
+  ],
+  "what_did_not_work": [
+    "Training a model to classify train vs. test images achieved CV 0.99 but had a terrible LB.",
+    "Using \"off\" cadence train images as target=0 increased CV but decreased LB."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Learned Image Resizing notebook",
+      "url": "https://www.kaggle.com/tuckerarrants/seti-learned-image-resizing?scriptVersionId=68644223"
+    },
+    {
+      "description": "First place solution discussion",
+      "url": "https://www.kaggle.com/c/seti-breakthrough-listen/discussion/266385"
+    },
+    {
+      "description": "Additional discussion reference",
+      "url": "https://www.kaggle.com/c/seti-breakthrough-listen/discussion/266513#1483010"
+    },
+    {
+      "description": "Silver medal with Grad-CAM notebook",
+      "url": "https://www.kaggle.com/cdeotte/silver-medal-with-grad-cam-lb-0-780"
+    },
+    {
+      "description": "Grad-CAM discussion",
+      "url": "https://www.kaggle.com/c/seti-breakthrough-listen/discussion/268314"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/seti-breakthrough-listen/discussion/266534"
+}

@@ -1,0 +1,48 @@
+{
+  "summary": "The authors achieved 2nd place by ensembling five transformer models (RoBERTa and XLNet) using dual and siamese architectures to predict ordinal targets. They introduced a binary-encoded target representation to preserve ordinal information, enabling expected value computation for predictions. Key technical choices included differential learning rates, cosine schedules, and a robust validation scheme with repeated sampling to handle label noise. Post-processing via threshold clipping was critical for final performance.",
+  "extensive_summary": "## Target Encoding & Metric Adaptation\nThe competition's rank-based metric required predicting ordinal values accurately, not just binary classifications. The authors abandoned MSE and one-hot encoding, which lost ordering information. Instead, they transformed targets into binary columns using `(t > v)` for all unique values except the last. This allowed them to compute expected values from predicted probabilities, preserving the ordinal structure while simplifying the loss to binary cross-entropy.\n\n## Validation Scheme\nStandard GroupKFold proved insufficient due to distribution shifts and label noise in the test set. The team implemented a robust validation pipeline: 5-fold GroupKFold on question body, where each fold was evaluated by sampling 100 random single question-answer pairs to compute a median score. The spelling column was ignored during validation due to its extreme rarity and noise. This setup enabled reliable post-processing validation.\n\n## Architectures & Training\nTwo primary architectures drove performance:\n- **Dual Transformer**: Separate RoBERTa/XLNet backbones process question and answer texts independently. Outputs are averaged over tokens, concatenated, and passed to individual prediction heads.\n- **Siamese Transformer with Soft Weighted Layers**: Inspired by the ELMo paper, a single transformer processes both inputs. Outputs from all layers are averaged per layer, then combined via trainable weights to capture low-level features before a single prediction head.\n\nTraining utilized differential learning rates (3e-5 for transformers, 0.005 for heads), cosine scheduling with 1-epoch warmup, AdamW/RAdam optimizers, and gradient accumulation for an effective batch size of 8. Reducing sequence length to 256 tokens for RoBERTa-large drastically reduced memory requirements without quality loss.\n\n## Post-Processing & Ensembling\nPost-processing was heavily optimized using threshold clipping per target column to generate ties at prediction edges. Thresholds were derived from 1000 sampled validation pairs. The final submission used an equally weighted average of raw expected values across 5 models and 5 folds. Ranked blending was tested but consistently underperformed simple averaging.",
+  "rank": 2,
+  "competition_flow": "Raw text inputs are tokenized into question and answer sequences, passed through dual or siamese transformer backbones, and decoded into binary-encoded target probabilities. These probabilities are converted to expected values, subjected to per-target threshold clipping, and finally averaged across an ensemble of five models for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Tokenized to maximum 512 tokens (256 for RoBERTa-large)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "XLNet-base"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "huggingface"
+  ],
+  "loss_functions": [
+    "binary cross-entropy"
+  ],
+  "cv_strategy": "5-fold GroupKFold on question body, evaluated by sampling 100 random single question-answer pairs per fold to compute a median score, with the spelling column ignored.",
+  "ensembling": "Equally weighted average of raw expected value predictions across 5 models and 5 folds, followed by per-target threshold clipping post-processing.",
+  "insights": [
+    "Using two separate transformers for question and answer text yielded significant gains over a single transformer.",
+    "Binary-encoded target representation preserves ordinal information better than one-hot encoding for rank-based metrics.",
+    "Differential learning rates with warmup and cosine scheduling effectively replaced the need for freezing transformer layers.",
+    "Reducing sequence length to 256 tokens for RoBERTa-large drastically cut memory usage without degrading model quality."
+  ],
+  "critical_findings": [
+    "The spelling column contained only 11 non-zero training values but disproportionately impacted the final score and private leaderboard distribution.",
+    "Standard NLP tricks like max/mean pooling concatenation and sliding window approaches failed to improve CV scores.",
+    "Ranked blending consistently underperformed compared to simple averaging of expected values."
+  ],
+  "what_did_not_work": [
+    "MSE loss and other variants for ordinal targets.",
+    "One-hot encoding of targets due to loss of ordinal information.",
+    "Concatenation of Max and Mean pooling.",
+    "Sliding window approach for capturing more text.",
+    "Freezing transformers and training only the head for one epoch.",
+    "Ranked blending."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/google-quest-challenge/discussion/129978"
+}

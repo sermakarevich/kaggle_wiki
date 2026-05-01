@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook demonstrates the inference pipeline for a 1st place ASL sign language recognition solution, focusing on latency-optimized deployment rather than training. It details a custom preprocessing strategy that normalizes 3D skeletal landmarks and computes temporal differences, followed by a hybrid architecture of causal depthwise convolutions and transformer blocks. The author converts an ensemble of four pre-trained Keras models into an optimized FP16 TFLite model to meet strict competition constraints. Readers should learn how to structure a latency-aware inference pipeline, apply temporal feature engineering to skeletal data, and successfully deploy an ensemble under tight time limits.",
+  "purpose": "inference",
+  "competition_flow": "Loads 3D skeletal video data from Parquet files, applies custom landmark-based preprocessing with temporal differences, passes it through an ensemble of four pre-trained hybrid Conv1D/Transformer models, converts the averaged predictions to an FP16 TFLite model, and benchmarks inference latency and top-k accuracy.",
+  "data_reading": [
+    "Reads train.csv for metadata and sign labels.",
+    "Loads JSON files to build bidirectional sign-to-prediction index mappings.",
+    "Reads Parquet files containing x, y, z coordinates and reshapes them into (n_frames, 543, 3) tensors."
+  ],
+  "data_processing": [
+    "Custom Preprocess layer handles NaNs via masked mean/std computation.",
+    "Selects specific facial/hand landmarks and normalizes coordinates by nose mean.",
+    "Crops sequences to 384 frames, computes 1st and 2nd order temporal differences, concatenates them, and replaces remaining NaNs with zeros."
+  ],
+  "features_engineering": [
+    "Landmark selection (nose, lips, eyes, hands) to reduce noise and focus on relevant joints.",
+    "Normalization by nose mean to stabilize coordinate scales across frames.",
+    "1st and 2nd order temporal differences (dx, dx2) to capture motion dynamics and velocity/acceleration patterns.",
+    "Concatenation of raw coordinates with differences to form a 6*NUM_NODES channel input."
+  ],
+  "models": [
+    "Custom hybrid architecture: Conv1DBlock (causal depthwise conv + ECA attention + BN + residual) + TransformerBlock (MultiHeadSelfAttention + FFN).",
+    "Ensemble of 4 models (192-dim, seeds 42-44)."
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "numpy",
+    "pandas",
+    "tflite_runtime"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averages predictions from four pre-trained Keras models before converting to TFLite.",
+  "insights": [
+    "Temporal differences (dx, dx2) and selective landmark normalization significantly improve feature representation for skeletal sequence data.",
+    "LateDropout with a delayed start step provides effective regularization without harming early training steps.",
+    "Converting an ensemble to FP16 TFLite is essential for meeting strict <100ms latency and <40MB memory constraints."
+  ],
+  "critical_findings": [
+    "The submission strictly utilizes the maximum inference time limit, requiring multiple submission attempts to avoid scoring errors due to latency fluctuations.",
+    "The competition enforces a hard constraint of <100ms latency per video and <40MB model memory across approximately 40,000 test videos."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/hoyso48/1st-place-solution-inference",
+  "votes": 350
+}

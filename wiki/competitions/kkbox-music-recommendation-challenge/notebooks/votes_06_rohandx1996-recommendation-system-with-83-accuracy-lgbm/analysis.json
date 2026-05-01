@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook provides a baseline classification pipeline for predicting whether a user will repeatedly listen to a song within a month, using the KKBOX dataset. It demonstrates a complete workflow from data loading and extensive EDA to memory-optimized preprocessing, target-based feature engineering, and LightGBM training. Key takeaways include the effectiveness of aggregating repeat-play statistics by song, artist, and user, as well as the necessity of manually capping age outliers and casting categorical columns to reduce memory footprint. The author emphasizes that simple aggregations and careful dtype management can significantly improve model performance without complex architectures.",
+  "purpose": "baseline",
+  "competition_flow": "Loads KKBOX train/test and metadata CSVs, merges user and song attributes, engineers repeat-play aggregations, handles missing values and age outliers, trains a LightGBM classifier with 3-fold CV, averages the predictions, and generates a submission CSV.",
+  "data_reading": [
+    "pd.read_csv with explicit dtype mappings (e.g., 'category', 'np.uint8') and parse_dates for registration/expiration fields.",
+    "Merges songs.csv and members.csv onto train/test using 'how=left' on song_id and msno respectively."
+  ],
+  "data_processing": [
+    "Fills float missing values with -5 and converts object columns to 'category' dtype.",
+    "Removes outliers in the 'bd' (age) column using a fixed range [12, 45].",
+    "Casts numeric columns to minimal int types (int8/int16/int32/int64) based on min/max values, then to 'category'.",
+    "Bins 'membership_days' by integer division (//200) and converts to category.",
+    "Splits 'genre_ids' by '|' and keeps the first genre; drops 'song_length'."
+  ],
+  "features_engineering": [
+    "Aggregates target statistics (repeat_count, play_count, repeat_percentage) grouped by song_id, artist_name, and msno.",
+    "Extracts registration_year and expiration_year from date strings.",
+    "Derives membership_days and bins it; extracts song_year from isrc codes using a heuristic function.",
+    "Drops raw artist_name after merging aggregations to prevent data leakage."
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "scikit-learn",
+    "seaborn",
+    "matplotlib",
+    "missingno"
+  ],
+  "loss_functions": [
+    "Log loss (objective='binary')"
+  ],
+  "cv_strategy": "KFold(n_splits=3)",
+  "ensembling": "Averages predictions from three LightGBM models trained on different KFold splits.",
+  "insights": [
+    "Local library and online playlists are the dominant sources for users returning to music.",
+    "Men tend to explore deeply in one direction, while women utilize multiple discovery paths.",
+    "Age data contains significant outliers due to user input habits, requiring manual range capping.",
+    "Simple target-based aggregations by song, artist, and user are highly effective features for this classification task."
+  ],
+  "critical_findings": [
+    "The 'bd' (age) column contains unrealistic outlier values that must be manually capped.",
+    "ISRC codes are unverified and can be misleading, so song_year is derived heuristically.",
+    "A repeat_percentage of 100.0 is treated as noise and replaced with NaN because it typically stems from single-play songs."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/rohandx1996/recommendation-system-with-83-accuracy-lgbm",
+  "votes": 152
+}

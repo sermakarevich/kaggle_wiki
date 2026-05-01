@@ -1,0 +1,59 @@
+{
+  "summary": "The author's solution relies entirely on YOLOv5 for object detection, emphasizing three critical factors: the train/val split strategy, resolution choices, and augmentation selection. They implemented a 3-fold cross-validation split by `video_id` to stabilize the correlation between CV and LB. Key technical choices included training with 0% background images, enabling multiscaling, and adding `random_rotate90` to the default augmentations. Post-processing utilized a custom \"attention area\" tracking method across frames, and the final submission was ensembled using Weighted Box Fusion (WBF) across multiple models and high-resolution inference settings.",
+  "extensive_summary": "## Split Strategy & Validation\nThe author prioritized a stable validation scheme by switching to a 3-fold split based on `video_id`. This decision was driven by early instability in the leaderboard and the observation that `video_id` grouping improved the positive correlation between cross-validation scores and the public leaderboard.\n\n## Preprocessing & Augmentations\nBuilding on YOLOv5's default pipeline, the team added specific augmentations: `mosaic` (probability 0.25), `mixup` (probability 0.25), and `random_rotate90`. The rotation augmentation proved particularly valuable, yielding a consistent ~0.02 boost on both CV and LB, and facilitated ensembling across different rotational transforms.\n\n## Training Configuration\nKey training adjustments included using the `YOLOv5l6` model to balance speed and performance, enabling the built-in `multiscaling` switch (\u00b150%), and critically, training exclusively on images containing ground truth (0% background). This directly contradicted YOLOv5's documentation recommending 10% background, but empirical results showed the background-free approach was superior.\n\n## Post-Processing & Tracking\nRather than relying on complex tracking algorithms that failed during testing, the author implemented a lightweight \"attention area\" method. High-confidence predictions from frame N are used to define an attention zone; in frame N+1, predictions overlapping this zone with an IoU > 0.5 receive a score boost (S=0.1) before final confidence filtering (T=0.15). This simple heuristic improved both CV and LB by ~0.01.\n\n## Ensembling & Resolution Dynamics\nResolution emerged as a dominant factor. The team discovered that training at 2400 and inferring at 4800 yielded the highest LB (~0.73), though CV scores suffered, indicating a distribution shift between CV and the private test set. The final submission ensembled 4 models across 11 distinct training/inference resolution combinations with various rotations, leveraging Weighted Box Fusion (WBF) to maximize the available inference quota and stabilize predictions.",
+  "rank": 2,
+  "competition_flow": "Raw video/image data is split by `video_id` into 3 folds, preprocessed with mosaic, mixup, and `random_rotate90` augmentations, then used to train YOLOv5l6 with 0% background images and multiscaling. Predictions are refined across frames using a custom \"attention area\" tracking method, and multiple models trained/inferred at various resolutions are combined via Weighted Box Fusion (WBF) for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "mosaic prob@0.25",
+    "mixup prob@0.25",
+    "random_rotate90",
+    "training with images that has ground truth only (0% background)",
+    "multiscaling +- 50%",
+    "high resolution training/inference (e.g., 1280-3200 training, 1800-4800 inference)",
+    "inference rotations (90, 180, 270 degrees)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5l6"
+  ],
+  "frameworks_used": [
+    "yolov5"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "3-fold split by video_id",
+  "ensembling": "Ensembled 4 models across 11 training/inference resolution combinations with various rotations, using Weighted Box Fusion (WBF) for post-processing; leveraged high inference resolutions (up to 4800) to boost LB scores.",
+  "insights": [
+    "High resolution significantly benefits LB but not CV, indicating a distribution shift.",
+    "Training with 0% background images outperforms the standard 10% background recommendation.",
+    "random_rotate90 augmentation provides a consistent ~0.02 boost on both CV and LB.",
+    "Splitting by video_id stabilizes the correlation between CV and LB scores."
+  ],
+  "critical_findings": [
+    "Training with 0% background images produced better results than the documented 10% background.",
+    "Inference at 4800 resolution boosted LB to ~0.73 but severely hurt CV, highlighting a private dataset distribution mismatch.",
+    "Existing tracking methods failed entirely, necessitating a custom lightweight approach."
+  ],
+  "what_did_not_work": [
+    "Existing tracking methods (not working)",
+    "Training with 10% background images (per YOLOv5 documentation)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/louis-she/reef-solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ultralytics/yolov5",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference script link",
+      "url": "https://www.kaggle.com/snaker/yolo-ensemle?scriptVersionId=87785527"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/discussion/307760"
+}

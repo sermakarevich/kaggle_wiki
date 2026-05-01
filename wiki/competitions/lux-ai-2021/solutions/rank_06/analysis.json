@@ -1,0 +1,56 @@
+{
+  "summary": "The author achieved 6th place using an imitation learning (IL) approach, as multiple reinforcement learning (RL) attempts failed to improve upon it. The core solution employs a shared neural network for both units and city tiles that outputs 7 action logits per entity, processed with a single forward pass per turn. Key technical choices include fine-tuning the last 3 layers on replays from a top agent, implementing a learned city tile model to optimize research versus build decisions, and strictly masking invalid actions. The author also shares critical RL lessons, emphasizing the necessity of fast simulation infrastructure, accurate value function estimation, and the challenges of noisy advantage calculations in massively multi-agent environments.",
+  "extensive_summary": "## Imitation Learning Implementation\nThe solution relies entirely on imitation learning (IL) rather than reinforcement learning (RL). The architecture processes map and entity states through a shared model for both units and city tiles, outputting 7 logits per entity. These logits correspond to specific actions: unit center/north movement, city building, north transfer action, city tile unit building, city tile research, and city tile do nothing. The author notes that using the same model for both units and city tiles allows a single forward pass per turn, which is critical for staying within time limits.\n\n## Training Strategy & Augmentation\nTraining begins by loading replays from 7-20 top submissions across different agents. Most of the network is then frozen, and only the last 3 layers are fine-tuned using replays specifically from the \"Toad Brigade\" (TD) agent. The author found that a learned city tile model significantly outperformed naive rule-based logic for deciding whether to research or build units. During training, horizontal flipping of the map (east-west) is used as an augmentation. This flip is also applied as test-time augmentation (TTA) on roughly half of the submissions, though it provided minimal score improvement and occasionally caused time-limit failures.\n\n## Action Masking & Inference\nA critical component is masking invalid actions during inference. This includes prohibiting actions that violate game rules (e.g., building a city with insufficient cargo) and implementing collision avoidance logic. The author experimented with blending the IL model with a rule-based approach by masking actions that don't align with predefined missions, but found no meaningful gains. The final inference pipeline simply picks the highest-probability valid action from the 7 logits for each entity.\n\n## Reinforcement Learning Lessons\nAlthough RL attempts did not succeed, the author extracted several valuable lessons. First, having an IL baseline is crucial for RL success, as it saves training time and validates architecture capacity before expensive RL runs. Second, simulation speed is paramount; implementing the engine in C or optimizing infrastructure is necessary due to RL's high sample complexity. Third, the value function must be highly accurate, ideally trained separately via supervised learning on agent replays before PPO policy iteration begins. Fourth, the massively multi-agent nature of the environment caused extremely noisy advantage calculations when using a global value function, stalling RL progress. Finally, the author advises simplifying the problem space (e.g., starting on 12x12 maps or PvE) and notes that tree search approaches are likely too complex for this domain.",
+  "rank": 6,
+  "competition_flow": "The pipeline loads the Lux AI game engine environment, extracts map and entity states, feeds them into a shared unit/city tile neural network to output 7 action logits per entity, applies action masking and horizontal flipping augmentation during training, and executes the highest-probability valid action during inference to generate game replays and final submissions.",
+  "data_reading": [],
+  "data_processing": [
+    "Horizontal flipping of the map (east-west) used as a training augmentation",
+    "Action masking to prohibit invalid actions and handle unit collision avoidance",
+    "Fine-tuning the last 3 layers of the network using replays from the \"Toad Brigade\" agent",
+    "Test-time augmentation via horizontal flipping applied to roughly half of the submissions"
+  ],
+  "features_engineering": [],
+  "models": [],
+  "frameworks_used": [
+    "stable-baselines3",
+    "LuxPythonEnvGym"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The author applied horizontal flipping as a test-time augmentation on roughly half of the submissions to mitigate time-limit risks, but did not employ traditional model ensembling.",
+  "insights": [
+    "Fine-tuning the last layers of an IL model with replays from a single top agent significantly improves performance.",
+    "A learned city tile model outperforms naive rule-based logic for deciding between researching and building units.",
+    "Imitation learning is crucial for RL success as it saves training time and validates architecture capacity before expensive RL runs.",
+    "Fast simulation infrastructure is essential for RL due to its high sample complexity.",
+    "Training the value function separately via supervised learning before PPO policy iteration yields more stable advantage calculations."
+  ],
+  "critical_findings": [
+    "Using a global value function in a massively multi-agent environment causes extremely noisy advantage calculations for individual units, stalling RL progress.",
+    "Aggressive use of the \"transfer action\" mechanic provided the best performance gains among tested tweaks.",
+    "Test-time augmentation via horizontal flipping provided minimal score improvement and occasionally caused time-limit failures, making it risky to apply broadly."
+  ],
+  "what_did_not_work": [
+    "Multiple attempts at reinforcement learning (RL) did not succeed in improving upon the IL baseline.",
+    "Blending the IL model with a rule-based approach via mission masking was tried but yielded no interesting results."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/glmcdona/LuxPythonEnvGym",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Architecture details and updated picture",
+      "url": "https://www.kaggle.com/c/lux-ai-2021/discussion/289540"
+    },
+    {
+      "description": "Trick for north move and transfer action",
+      "url": "https://www.kaggle.com/c/lux-ai-2021/discussion/290284"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-2021/discussion/293776"
+}

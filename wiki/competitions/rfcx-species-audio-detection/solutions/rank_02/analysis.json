@@ -1,0 +1,48 @@
+{
+  "summary": "The author achieved 2nd place by training binary classification models on logmel spectrograms using an iterative pseudo-labeling pipeline. The process began with a bootstrap stage on true/false positives using masked BCE loss, followed by repeated rounds of generating soft pseudo-labels via a 0.5-second sliding window and retraining while sampling TP/FP regions to mitigate confirmation bias. A key architectural insight was adding a frequency coordinate channel to the CNN input to break translation invariance, which significantly improved validation metrics. The final submission relied on an averaged ensemble of EfficientNet and RexNet models trained across multiple pseudo-labeling rounds.",
+  "extensive_summary": "## Overview & Pseudo-Labeling Pipeline\nThe solution centers on a multi-stage pseudo-labeling workflow for a 24-class binary classification task on audio data. The process begins with a bootstrap stage where models are trained on true positives (TP) and false positives (FP) using a masked BCE loss. Soft pseudo-labels are then generated using a 0.5-second sliding window. The models are retrained on these pseudo-labels while sampling TP/FP regions with a probability of 0.5, which helps alleviate confirmation bias. This pseudo-labeling and retraining loop is repeated until public leaderboard scores plateau, typically taking 4-10 rounds.\n\n## Architectural & Data Insights\nInitially, the author attempted to swap encoders and blend models without success. Visualization revealed that mel spectrograms for this task do not require translation invariance, as class patterns depend heavily on absolute frequency. To address this, a coordinate channel containing the mel bin index scaled to [0, 1] was added to the CNN input. This FreqConv (CoordConv for frequency) modification significantly improved validation metrics, reducing log loss on crops around TP/FP to ~0.04 after the first pseudo-labeling round.\n\n## Training Strategy & Validation\nThe first stage utilized all TP/FP data without sampling, creating crops centered on the signal. Augmentations included time warping, random frequency masking (above/below signal), Gaussian noise, volume gain, and spectrogram mixup with a constant alpha of 0.5 and hard labels. During pseudo-labeling stages, TP/FP sampling was maintained at p=0.5, and augmentations were expanded to include SpecAugment. Mixup was adapted to use soft labels from two samples, which slightly hurt FP log loss but boosted TP recall.\n\n## Final Ensemble & Lessons\nThe final submission combined 4 models across 4 folds from the EfficientNet and RexNet families (Rexnet-200/150 and EffnetB3/B1). RexNet proved less prone to overfitting than EfficientNet alone, but their ensemble performed best. Inference used a 0.5s sliding window with max probability aggregation per clip, followed by model averaging. The author notes that local validation poorly correlated with the public leaderboard, leading to a fixed training schedule of 60 epochs with CosineLR and AdamW. A major lesson was underestimating the impact of class imbalance and post-processing, which later pushed scores into the 97x-98x range.",
+  "rank": 2,
+  "competition_flow": "Raw audio is converted to logmel spectrograms, which are fed into an EfficientNet/RexNet CNN pipeline that iteratively refines predictions through masked BCE bootstrapping, 0.5s sliding window pseudo-labeling, and coordinate-channel augmentation, culminating in an averaged ensemble of multi-fold models for final inference.",
+  "data_reading": [],
+  "data_processing": [
+    "logmel spectrograms (256 mel bins, 512 hop length, original SR, 4096 nfft)",
+    "time warping",
+    "random frequency masking (above/below TP/FP signal)",
+    "Gaussian noise",
+    "volume gain",
+    "spectrogram mixup (alpha=0.5, hard/soft labels)",
+    "SpecAugment",
+    "0.5 second sliding window for inference/pseudo-labeling",
+    "max probability aggregation per clip"
+  ],
+  "features_engineering": [
+    "Added a frequency coordinate channel to CNN input containing the mel bin index scaled to [0, 1] (FreqConv) to break translation invariance."
+  ],
+  "models": [
+    "EfficientNet",
+    "RexNet"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "masked BCE loss",
+    "log loss"
+  ],
+  "cv_strategy": "Local validation was used but poorly correlated with the public leaderboard, so the author skipped checkpoint selection and trained all models for a fixed 60 epochs using 4-fold cross-validation.",
+  "ensembling": "The final submission averages predictions from a 4-fold ensemble of EfficientNet and RexNet models, with inference using a 0.5s sliding window and max probability aggregation per clip.",
+  "insights": [
+    "Mel spectrograms for this task do not require translation invariance, as class patterns depend heavily on absolute frequency.",
+    "Sampling TP/FP regions with p=0.5 during pseudo-labeling retraining effectively mitigates confirmation bias.",
+    "Local validation metrics poorly correlate with the public leaderboard, making checkpoint selection unreliable."
+  ],
+  "critical_findings": [
+    "Adding a frequency coordinate channel to the CNN input significantly improved validation metrics, though it only slightly improved the public LB score.",
+    "Models trained on the relabeled pseudo-label set exhibited a class distribution similar to the test set, but the author initially underestimated how severe class imbalance would require post-processing to achieve top scores."
+  ],
+  "what_did_not_work": [
+    "Swapping encoders and blending models without pseudo-labeling did not bring improvements."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220760"
+}

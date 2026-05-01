@@ -1,0 +1,97 @@
+{
+  "summary": "The author developed a customized Structure-from-Motion (SfM) pipeline for the Image Matching Challenge, prioritizing scene-specific adaptations over a universal matcher. They combined global descriptors from EVA-CLIP, ConvNeXt, and Dinov2 to propose candidate pairs, then matched them using ALIKED and LightGlue. A major breakthrough involved treating transparent object scenes as sequential video frames, enabling highly accurate consecutive/ring matching and targeted object segmentation via MobileSAM. The final solution relied on careful threshold tuning, orientation correction, and category-specific pair selection strategies to secure a 5th place finish.",
+  "extensive_summary": "## Pipeline Overview\nThe solution centers on a three-stage SfM pipeline: proposing pair candidates via concatenated global descriptors (EVA-CLIP Base, ConvNeXt Base, Dinov2 ViT Base), matching candidates with detector-based methods, and reconstructing scenes using Colmap. Instead of relying on a single universal matcher, the author customized the pipeline per scene category, adjusting similarity thresholds and pair selection logic to match scene characteristics.\n\n## Scene-Specific Customizations\nFor transparent object scenes (glass cup/cylinder), the author observed they behave like sequential video frames. By cropping the image to focus on the object and restricting matches to consecutive frames (forming a ring), they achieved massive local CV gains. Object detection via YOLO failed, so they switched to MobileSAM for segmentation, extracting the smallest mask containing the most keypoints to define a bounding box. Pair selection was simplified to picking the top-2 highest match counts per image, yielding near-perfect accuracy.\n\nFor day-night scenes, CLAHE enhancement and DarkFeat matching were tested but ultimately dropped due to LB degradation. Symmetries-and-repeats scenes were addressed with strict thresholds and the Doppelgangers model, but neither improved results. For general/nature scenes, a rotation checking method corrected orientations, providing a modest LB boost.\n\n## Final Configuration & Validation\nThe author built a highly correlated local validation dataset via random sampling. After extensive testing, the winning configuration combined ALIKED + LightGlue, rotation correction, transparent object customization, and scene-specific threshold tuning. Global features were concatenated into a 2560-dim vector, and cosine similarity thresholds were dynamically adjusted per scene type (e.g., 0.6 for diverse Lizard scenes, 0.95 for object scenes).",
+  "rank": 5,
+  "competition_flow": "Raw images are loaded and split into scene-specific subsets, where global descriptors propose candidate pairs, detector-based matchers (ALIKED + LightGlue) find correspondences, and Colmap performs reconstruction, with category-specific cropping, segmentation, and pair-selection logic applied to handle transparent objects, day-night shifts, and symmetries.",
+  "data_reading": [],
+  "data_processing": [
+    "Random sampling to build 3 local validation dataset subsets",
+    "Dynamic cosine similarity thresholds per scene type (e.g., 0.6 for Lizard, 0.95 for Cylinder/Cup)",
+    "Image cropping (image[950:2850, :, :]) for transparent object scenes",
+    "Orientation correction for specific scenes",
+    "CLAHE enhancement for dark images (tested but discarded)",
+    "MobileSAM segmentation to isolate object masks for transparent scenes"
+  ],
+  "features_engineering": [
+    "Concatenated global features from EVA-CLIP, ConvNeXt, and Dinov2 into a 2560-dim FC vector",
+    "Hand-crafted pair scoring matrices (cosine similarity, optical flow magnitude, match counts)",
+    "Scene-specific similarity thresholds and consecutive/ring pair selection logic",
+    "Manual initial pair selection for Colmap"
+  ],
+  "models": [
+    "EVA-CLIP Base",
+    "ConvNeXt Base",
+    "Dinov2 ViT Base",
+    "SuperPoint",
+    "SuperGlue",
+    "GlueStick",
+    "LightGlue",
+    "ALIKED",
+    "DISK",
+    "OmniGlue",
+    "SIFT",
+    "Yolo/Yolov8",
+    "YoloWorld",
+    "MobileSAM",
+    "RAFT",
+    "Doppelgangers"
+  ],
+  "frameworks_used": [
+    "timm",
+    "Colmap"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Built 3 local validation datasets via random sampling strategies, selected one highly correlated subset for local CV, and reported per-scene CV results alongside public/private LB scores.",
+  "ensembling": "Concatenated global features from three pretrained models into a 2560-dim vector; tested SIFT + LightGlue ensemble but dropped it due to LB degradation; final submission used ALIKED + LightGlue with scene-specific threshold tuning and transparent object customization.",
+  "insights": [
+    "LightGlue is currently one of the most effective matchers for image matching tasks.",
+    "Customizing pair selection and similarity thresholds per scene category drastically outperforms universal settings.",
+    "Transparent object scenes can be treated as sequential video frames, making consecutive/ring matching highly effective.",
+    "Global feature concatenation significantly improves candidate proposal quality."
+  ],
+  "critical_findings": [
+    "Ensembling SIFT with LightGlue improved local CV but harmed the LB score.",
+    "Single camera setup for transparent objects helped CV but worsened LB results.",
+    "Manual initial pair selection for Colmap degraded CV performance.",
+    "CLAHE enhancement for dark images downgraded the LB score.",
+    "Doppelgangers and strict threshold tuning failed to improve symmetries-and-repeats scenes."
+  ],
+  "what_did_not_work": [
+    "Yolo/Yolov8/YoloWorld for transparent object detection.",
+    "RAFT optical flow + TSP solver for ring matching.",
+    "CLAHE enhancement for dark images.",
+    "Doppelgangers model for church scene.",
+    "Single camera setup for transparent objects (on LB).",
+    "Manual initial pair for Colmap."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ChaoningZhang/MobileSAM",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/THU-LYJ-Lab/DarkFeat",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/RuojinCai/Doppelgangers",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ternaus/check_orientation",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "IMC23 7th place solution writeup",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2023/discussion/427143"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2024/discussion/510603"
+}

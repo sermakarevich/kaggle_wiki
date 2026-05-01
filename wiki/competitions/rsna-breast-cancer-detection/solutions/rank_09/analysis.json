@@ -1,0 +1,81 @@
+{
+  "summary": "The authors achieved 9th place in a breast cancer detection competition using a straightforward pipeline focused on DICOM preprocessing, custom ROI cropping, and an ensemble of three ConvNeXt v1 Small models. Key drivers of success were a custom positive/negative class balancing sampler, specific Albumentations augmentations (including GridDropoutv2 and CoarseDropoutv2), and a robust ensembling strategy that dynamically switches between mean and median based on prediction spread. They prioritized local validation stability over public leaderboard scores, ultimately selecting a voting-based ensemble for its robustness.",
+  "extensive_summary": "## Pipeline & Data Strategy\nThe solution follows a streamlined four-step workflow: converting DICOM files to PNGs, cropping the region of interest (ROI), running inference with three ConvNeXt v1 Small models, and applying a dynamic ensembling strategy. To manage storage constraints, the authors processed j2k and non-j2k DICOM files in separate passes, exporting cropped images at 1536x768 resolution before deletion. ROI extraction relied on `cv2.connectedComponentsWithStats` rather than YOLOv5 due to licensing, with pixel values normalized by dividing by 255.\n\n## Model Architecture & Training\nThe core architecture is ConvNeXt v1 Small (timm checkpoint: `convnext_small.fb_in22k_ft_in1k_384`), configured with `drop_path_rate=0.2` and `drop_rate=0.05`. The authors experimented with both average pooling and trainable GEM pooling across folds. Training was executed in PyTorch using DDP, RAdam, Lookahead, and OneCycleLR (no warmup) with a batch size of 16, AMP, and gradient clipping. The loss function was `BCEWithLogitsLoss` with `pos_weight` tuned between 1.0 and 1.25. A custom `Balancer` sampler enforced an 8:1 positive-to-negative ratio per batch, and early stopping was applied based on `probF1score`, yielding best models around epochs 4-5.\n\n## Ensembling & Inference\nInference utilized three models across folds, combined via two strategies: a dynamic `better_than_median` function that computes the mean when prediction spread exceeds 0.6 and switches to the median otherwise, and a voting strategy with score averaging. TTA was restricted to horizontal flips only, weighted at 0.6 for the original image and 0.4 for the flipped version, which alone boosted the score by 0.03. Final predictions were thresholded at ~0.5.\n\n## Validation & Key Takeaways\nLocal validation employed a 4-GroupFold on `patient_id` and tracked `probF1score`, ROC_AUC, precision/recall, and MCC. The authors emphasized that trusting local test stability over the public LB score was crucial, as their most robust voting ensemble initially scored lower on the LB but generalized better. They also noted that a simple, well-tuned pipeline consistently outperformed complex architectural experiments and synthetic data approaches.",
+  "rank": 9,
+  "competition_flow": "DICOM files are converted to PNGs and cropped to ROI using OpenCV, then fed into three ConvNeXt v1 Small models trained with a custom positive/negative sampler and Albumentations augmentations; predictions are combined via a dynamic mean/median ensembler and thresholded for final binary classification.",
+  "data_reading": [
+    "DICOM files converted to PNGs (1536x768) using dicom2png; pixel values scaled by 255; processed in two steps (j2k and non-j2k) to manage storage."
+  ],
+  "data_processing": [
+    "ROI cropping via `cv2.connectedComponentsWithStats`; Albumentations pipeline (brightness/contrast, gamma, rotation, affine, flips, shift/scale/rotate, GridDropoutv2, CoarseDropoutv2); input resized to 1536x768; pixel scaling by 255."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ConvNeXt v1 Small"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "Albumentations",
+    "OpenCV",
+    "timm",
+    "Weights & Biases"
+  ],
+  "loss_functions": [
+    "BCEWithLogitsLoss with pos_weight (1.0-1.25)"
+  ],
+  "cv_strategy": "4-GroupFold on patient_id with early stopping based on probf1score; local validation tracked probf1, ROC_AUC, prec/recall, and MCC.",
+  "ensembling": "Three models combined using a dynamic `better_than_median` function that switches to median when prediction spread is low, plus a voting strategy with score averaging; TTA applied with horizontal flip only (0.6/0.4 weighting); final threshold ~0.5.",
+  "insights": [
+    "Prioritizing local validation stability over public leaderboard scores led to a more robust final submission.",
+    "A custom positive/negative class balancing sampler was critical for handling dataset imbalance.",
+    "Simple architectural choices and a straightforward pipeline outperformed complex alternatives.",
+    "Dynamic ensembling based on prediction spread improved robustness against outliers."
+  ],
+  "critical_findings": [
+    "Trusting local test stability over the public LB score was key, as the LB score was lower for their chosen stable voting ensemble.",
+    "TTA with only horizontal flips increased their score by 0.03, contrary to expectations of needing more complex TTA.",
+    "A simple solution ultimately worked best after extensive testing of complex alternatives."
+  ],
+  "what_did_not_work": [
+    "Full dataset training, site-specific models, up/down-sampling",
+    "SWA/EMA",
+    "Alternative optimizers (AdamW, SGD, NAdam, Lion, Lamb)",
+    "Layer freezing",
+    "Alternative losses (Focal, LDAM, LMFLoss, label smoothing)",
+    "Other architectures (Effnet, NextVit, DenseNet, Inception_v3, maxvit)",
+    "Synthetic datasets",
+    "PatchGD",
+    "Pair training",
+    "Metamodels",
+    "Pseudolabeling",
+    "Selecting top samples for multi-view cases"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/automl/trivialaugment",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "PatchGD",
+      "url": "https://arxiv.org/pdf/2301.13817.pdf",
+      "arxiv_id": "2301.13817"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "TensorRT NextVit example by @hengck23",
+      "url": "https://www.kaggle.com/code/hengck23/3hr-tensorrt-nextvit-example"
+    },
+    {
+      "description": "Cut off empty space from images by @vslaykovsky",
+      "url": "https://www.kaggle.com/code/vslaykovsky/rsna-cut-off-empty-space-from-images"
+    },
+    {
+      "description": "Local validation discussion thread",
+      "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/378521"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/390966"
+}

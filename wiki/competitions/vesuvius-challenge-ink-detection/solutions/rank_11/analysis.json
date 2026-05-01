@@ -1,0 +1,57 @@
+{
+  "summary": "The author achieved 11th place by implementing a 2.5D segmentation pipeline that groups input images in triplets, processes them through a 2D CNN encoder, and applies depth-wise average pooling before decoding with a U-Net. This approach was ensembled across six different backbones, with `convnext_small_in22ft1k` identified as the strongest performer. Key training choices included a 5-fold cross-validation strategy, BCE + Dice loss, and strategic augmentation. A notable insight was that applying `A.RandomRotate90` during inference unexpectedly improved the public leaderboard score.",
+  "extensive_summary": "## Core Architecture\nThe solution centers on a 2.5D encoder design that captures spatial context across adjacent slices without full 3D convolution. Input images are grouped by threes, passed through a 2D CNN encoder, reshaped to `(batch_size, z_len, output_channel, height, width)`, and averaged along the depth (z) axis before being fed into a U-Net decoder. This architecture was paired with six distinct backbones: `se_resnext50_32x4d`, `eca_nfnet_l1`, `tf_efficientnetv2_m`, `convnext_small_in22ft1k` (best), `se_resnext101_32x4d`, and `convnext_base_in22ft1k`.\n\n## Training & Validation\nTraining ran for 30 epochs at an image size of 224 with a stride of 112. The validation scheme used 5-fold cross-validation, with a specific data handling quirk where `ink_id=2` was split into three parts to manage its distribution. The model was optimized using a combined BCE + Dice loss, and regions with a mask value of 0 were explicitly excluded during training. Mixed precision (`fp16`) was enabled for efficiency.\n\n## Inference & Post-Processing\nDuring inference, the stride was reduced to 56 for finer predictions. Outputs were thresholded at 0.5, and a final filtering step removed areas where the summed image pixels equaled zero. The six model predictions were combined via simple averaging. The author also documented several unsuccessful experiments, including 3D encoders, SegFormer, alternative backbones, MixUp augmentation, and increasing the number of slices, all of which underperformed the 2.5D triplet pooling strategy.",
+  "rank": 11,
+  "competition_flow": "Images are grouped in triplets, processed through a 2.5D encoder with depth-wise average pooling, decoded via U-Net, and ensembled across six backbones with simple averaging and thresholding to produce the final segmentation mask.",
+  "data_reading": [],
+  "data_processing": [
+    "Grouping images by threes",
+    "Resizing to 224x224",
+    "Stride-based sliding window (112 during training, 56 during inference)",
+    "Excluding zero-mask regions during training and zero-sum regions during inference",
+    "Applying A.RandomRotate90 augmentation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net",
+    "se_resnext50_32x4d",
+    "eca_nfnet_l1",
+    "tf_efficientnetv2_m",
+    "convnext_small_in22ft1k",
+    "se_resnext101_32x4d",
+    "convnext_base_in22ft1k"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "bce + dice loss"
+  ],
+  "cv_strategy": "5-fold cross-validation (ink_id=2 divided into 3 parts)",
+  "ensembling": "Simple average of 6 U-Net models, followed by a 0.5 threshold and exclusion of zero-sum image regions.",
+  "insights": [
+    "Grouping images by threes and averaging along the depth axis effectively captures 3D context while maintaining 2D computational efficiency.",
+    "Applying A.RandomRotate90 during inference surprisingly improved the public leaderboard score."
+  ],
+  "critical_findings": [
+    "Dividing ink_id=2 into three separate parts was necessary to handle its unique data distribution."
+  ],
+  "what_did_not_work": [
+    "3d encoder",
+    "segformer",
+    "other backbone",
+    "mixup",
+    "more slices"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Training pipeline reference",
+      "url": "https://www.kaggle.com/code/tanakar/2-5d-segmentaion-baseline-training"
+    },
+    {
+      "description": "Inference code reference",
+      "url": "https://www.kaggle.com/code/tanakar/2-5d-segmentaion-ensemble-final-stride-4"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/discussion/417281"
+}

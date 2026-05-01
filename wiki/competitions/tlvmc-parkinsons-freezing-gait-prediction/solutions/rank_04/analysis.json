@@ -1,0 +1,58 @@
+{
+  "summary": "The author achieved 4th place by training a custom multi-layer bidirectional GRU with residual connections and fully connected layers on downsampled accelerometer data. Key preprocessing steps included downsampling sequences to 50Hz, merging datasets, masking unlabeled time steps, and applying per-sequence standard normalization. The model was trained with a simple 80/20 train/validation split using a batch size of 1, cross-entropy loss, and the Ranger optimizer, later improved via 5-fold stratified cross-validation with simple prediction averaging.",
+  "extensive_summary": "## Model Architecture\nThe core of the solution is a custom `MultiResidualBiGRU` implemented in PyTorch. It consists of an initial linear projection and layer normalization, followed by a stack of `ResidualBiGRU` blocks. Each block contains a bidirectional GRU, followed by two fully connected layers with layer normalization and ReLU activations, and a skip connection that adds the original input to the block's output. The final output is passed through a linear layer to produce log probabilities. The best-performing configuration used a hidden size of 128, 3 layers, and bidirectional processing.\n\n## Data Preprocessing\nThe author focused exclusively on accelerometer data (AccV, AccML, AccAP), merging the `tdcsfog` and `defog` datasets into a single training set. Sequences were downsampled from their original frequencies (128 Hz and 100 Hz) to 50 Hz. For the `defog` dataset, units were converted from g to m/s\u00b2, and a mask was constructed using \"Valid\" and \"Task\" columns to exclude unlabeled time steps from the loss computation while retaining them for context. A synthetic \"no-activity\" class was added to handle unlabeled periods, and per-sequence standard normalization was applied.\n\n## Training Strategy\nTraining was initially done with a simple 80/20 train/validation split and a batch size of 1 to accommodate the full downsampled sequences. The author used cross-entropy loss and the Ranger optimizer with a learning rate of 1e-3, cosine annealing schedule, mixed precision training, and gradient clipping. Despite experimenting with weighted cross-entropy and focal loss to address class imbalance, standard cross-entropy performed best. The final submission leveraged a stratified 5-fold cross-validation approach, averaging predictions across folds to achieve a private leaderboard score of 0.415.\n\n## Key Insights & Experiments\nThe author noted that feeding entire sequences with a batch size of 1 was crucial, as increasing the batch size degraded performance. Layer normalization was preferred over batch normalization in this setup. While GRUs significantly outperformed LSTMs in their tests, they also explored a prototype that incorporated patient metadata to initialize GRU hidden states and used 1D convolutions for feature extraction, which initially scored higher but was not fully optimized. The author also acknowledged that implementing overlapping windows for sequence processing was missed but likely would have improved results.",
+  "rank": 4,
+  "competition_flow": "Raw accelerometer sequences from merged datasets are downsampled to 50Hz, masked for unlabeled steps, and normalized, then fed into a multi-layer residual bidirectional GRU trained with cross-entropy loss and Ranger optimizer, with final predictions averaged across a 5-fold stratified cross-validation setup.",
+  "data_reading": [
+    "Merged tdcsfog and defog datasets, extracted accelerometer columns (AccV, AccML, AccAP), and downsampled sequences to 50Hz."
+  ],
+  "data_processing": [
+    "Converted defog units from g to m/s\u00b2; built masks for unlabeled time steps using 'Valid' and 'Task' columns; added a synthetic 'no-activity' class; applied per-sequence standard normalization. No train-time augmentations or TTA were used."
+  ],
+  "features_engineering": [
+    "Prototype attempted using patient metadata (Visit, Age, Sex, YearsSinceDx, UPDRSIII_On, NFOGQ) projected via fully connected layers to initialize GRU hidden states. Final model used only raw accelerometer sequences."
+  ],
+  "models": [
+    "MultiResidualBiGRU",
+    "LSTM",
+    "Multi-input CNN-GRU"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [
+    "cross entropy",
+    "weighted cross-entropy",
+    "focal loss"
+  ],
+  "cv_strategy": "80/20 train/validation split initially, later switched to stratified 5-fold cross-validation.",
+  "ensembling": "Predictions from 5 stratified cross-validation folds were stacked and averaged via a simple mean.",
+  "insights": [
+    "Feeding entire downsampled sequences with a batch size of 1 was critical for capturing full context.",
+    "GRUs consistently outperformed LSTMs across all tested configurations.",
+    "Addressing class imbalance is important, though standard cross-entropy outperformed weighted and focal losses in this case.",
+    "Implementing overlapping windows for sequence processing was overlooked but likely would have boosted the score."
+  ],
+  "critical_findings": [
+    "Increasing the batch size degraded performance, necessitating a batch size of 1 to process full sequences.",
+    "Standard cross-entropy outperformed both weighted cross-entropy and focal loss despite significant class imbalance.",
+    "Layer normalization was preferred over batch normalization when using a batch size of 1."
+  ],
+  "what_did_not_work": [
+    "Replacing GRU with LSTM degraded performance.",
+    "Using weighted cross-entropy or focal loss did not improve scores despite class imbalance.",
+    "Increasing the batch size beyond 1 hurt performance.",
+    "Retraining on the entire dataset did not improve the leaderboard score.",
+    "A classic multi-layer bidirectional GRU without residual connections underperformed.",
+    "Variants of a Multi-input CNN-GRU architecture failed to beat the baseline."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Zinxira/tlvmc-parkinsons-fog-prediction-4th-place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tlvmc-parkinsons-freezing-gait-prediction/discussion/416410"
+}

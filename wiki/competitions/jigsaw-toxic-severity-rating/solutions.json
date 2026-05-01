@@ -1,0 +1,70 @@
+{
+  "overall_summary": "This competition focused on toxicity detection with a highly misleading public leaderboard containing only 5% of the test data, necessitating leak-free validation strategies and prioritization of internal scores over public rankings. Top solutions leveraged transformer models like RoBERTa, DeBERTa, and Luke-Roberta, often fine-tuned on external datasets, and employed advanced techniques such as extracting model probabilities as features, pairwise comment inference via RAPIDS FIL, and diverse ensembling methods including weighted rank averages and range-based blending. Key success factors included rigorous data processing to prevent leakage, strategic multi-stage fine-tuning orders, and the use of linear or XGBoost models to aggregate complex transformer representations.",
+  "competition_flows": [
+    "Train RoBERTa and DeBERTa models on external datasets, extract predicted probabilities as features, optimize linear model weights via genetic algorithms, and combine 15 models using weighted rank average.",
+    "Load external toxicity data, split via Union-Find, multi-stage fine-tune transformers with MSE loss and gradient accumulation, and generate final predictions via Optuna-tuned weighted ensemble of six models.",
+    "Fine-tune Luke-Roberta Base and Large on paired validation texts using Margin-Ranking-Loss, predict probabilities with pre-trained Detoxify models, combine outputs via range-based blending, and randomize duplicate scores.",
+    "Process text through pretrained RoBERTa-base and RoBERTa-large to extract features for XGBoost, then use RAPIDS FIL to compute probabilities for all pairwise comment combinations for submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Union-Find method to generate non-leaking cross-validation folds",
+    "Multi-stage fine-tuning order (larger/lower-scoring datasets first, then smaller)",
+    "Gradient accumulation to simulate batch size of 64",
+    "Mixed precision training",
+    "Dataset-specific evaluation frequencies during fine-tuning",
+    "Paired least-toxic/most-toxic texts from validation_data.csv",
+    "Randomized duplicate scores in final submission"
+  ],
+  "features_engineering": [
+    "Extracted predicted probabilities (6 outputs for Jigsaw2018, 7 outputs for Jigsaw2019) from external transformer models and used them as input features for a linear model.",
+    "Extracted 768 features from `roBERTa-base` and 1024 features from `roBERTa-large`, both pretrained on old competition data with old targets.",
+    "Explicitly avoided Tfidf and linear regression models."
+  ],
+  "models": [
+    "RoBERTa-base",
+    "RoBERTa-large",
+    "DeBERTa-base",
+    "DeBERTa-large",
+    "DeBERTa-v3-base",
+    "DeBERTa-v3-large",
+    "DistilRoBERTa-base",
+    "RemBERT",
+    "Luke-Roberta Base",
+    "Luke-Roberta Large",
+    "Detoxify original (bert-base-uncased)",
+    "Detoxify unbiased (roberta-base)",
+    "Detoxify multilingual (xlm-roberta-base)",
+    "Linear model",
+    "XGB",
+    "RAPIDS FIL"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "MSE loss",
+    "Margin Ranking Loss"
+  ],
+  "cv_strategies": [
+    "Holdout validation set used to fit linear models and optimize weights; no specific fold strategy mentioned.",
+    "Union-Find method to generate non-leaking folds; 5-fold (with one 10-fold experiment); early stopping based on the epoch with the highest CV score rather than fold-wise stopping.",
+    "Two validations: (1) tito-cv (5-fold CV on non-overlapping groups of 4143 leak-free text pairs), (2) host-cv (direct extraction of matching text pairs from validation_data.csv to comments_to_score.csv).",
+    "leak-free CV."
+  ],
+  "ensembling": [
+    "Weighted rank average of 15 models.",
+    "Weighted mean of 6 models selected greedily by adding each to the ensemble and tuning weights with Optuna to maximize the OOF score until no further improvement.",
+    "Combined Luke and Detoxify predictions using range-based blending (1/3 dataset diversity, 2/3 model diversity) rather than linear optimization, and randomized duplicate scores in the final submission."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 1 (1st place solution with code): Public leaderboard scores can be highly misleading, so prioritizing validation performance is crucial when distribution shifts are suspected.",
+    "Rank 14 (14th place solution): Union-Find CV prevents artificial validation score inflation from text leakage.",
+    "Rank 4 (4th - This is Great! - Shared Solution): Simple range-based blending can outperform strict linear optimization when public/private distributions diverge.",
+    "Rank 52 (52nd - Silver Medal - RAPIDS Forest Inference Library!): Pairwise comparison of test comments captures relational toxic signals that individual predictions miss, leading to more robust scoring.",
+    "Rank 52 (52nd - Silver Medal - RAPIDS Forest Inference Library!): RAPIDS FIL enables inference speeds up to 100 million rows per second, making computationally expensive pairwise prediction strategies viable.",
+    "Rank 14 (14th place solution): Multi-stage fine-tuning order significantly impacts final performance.",
+    "Rank 1 (1st place solution with code): Linear models fitted on validation data maximize robustness compared to complex ensembles."
+  ]
+}

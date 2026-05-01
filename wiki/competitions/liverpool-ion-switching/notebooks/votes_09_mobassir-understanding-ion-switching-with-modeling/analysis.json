@@ -1,0 +1,38 @@
+{
+  "summary": "This notebook documents an iterative training experiment for the Liverpool Ion Switching competition, focusing on a custom PyTorch architecture that combines GRU layers with WaveNet blocks. The author loads pre-processed time-series data and external model probabilities, engineers lag and lead features, and trains a 5-fold GroupKFold pipeline. Key techniques include Stochastic Weight Averaging (SWA), ReduceLROnPlateau, and batch-wise grouping to respect temporal structure. Readers learn how to structure a sequential classification pipeline with dilated convolutions, manage training loops with early stopping, and effectively ensemble fold predictions.",
+  "purpose": "training",
+  "competition_flow": "Loads cleaned time-series data and external RF probabilities, engineers lag features, trains a WaveNet-GRU model across 5 GroupKFold splits using SWA and early stopping, averages the fold predictions, and generates a CSV submission.",
+  "data_reading": [
+    "pd.read_csv for train/test from Kaggle inputs, np.load for external probability arrays, explicit dtype casting for time/signal/open_channels."
+  ],
+  "data_processing": [
+    "Standard scaling of signal using training mean/std, grouping rows into batches of 4000, filling missing values with column means, replacing infinities with NaNs, and normalizing final predictions to sum to 1."
+  ],
+  "features_engineering": [
+    "Lag and lead features for signal at windows 1, 2, 3; squared signal feature; external probability features (proba_0 to proba_10) from a shifted Random Forest; batch grouping index."
+  ],
+  "models": [
+    "Custom PyTorch Classifier combining nn.GRU layers and WaveNet blocks (dilated 1D convolutions with tanh/sigmoid gating and residual connections), followed by a nn.Linear(128, 11) output layer."
+  ],
+  "frameworks_used": [
+    "pytorch, torchcontrib, scikit-learn, pandas, numpy"
+  ],
+  "loss_functions": [
+    "CrossEntropyLoss"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) on batch groups",
+  "ensembling": "Averages softmax predictions across 5 folds, normalizes them to sum to 1 per sample, and takes the argmax for final class predictions.",
+  "insights": [
+    "Dilated convolutions in WaveNet effectively capture long-range temporal dependencies without excessive computation.",
+    "SWA stabilizes training and improves generalization compared to standard SGD or Adam optimizers.",
+    "GroupKFold is essential to prevent temporal leakage when splitting sequential batch data."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Adding an LSTM layer before the first WaveNet block caused training to hang for over 8 hours.",
+    "CyclicLR was attempted but reverted to ReduceLROnPlateau due to stability issues.",
+    "Using res+x instead of torch.add(res, x) caused a bug in the residual connection that required fixing."
+  ],
+  "source_url": "https://www.kaggle.com/code/mobassir/understanding-ion-switching-with-modeling",
+  "votes": 321
+}

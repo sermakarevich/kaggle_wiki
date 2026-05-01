@@ -1,0 +1,38 @@
+{
+  "summary": "The author achieved 15th place using a three-stage pipeline: blocking, matching, and postprocessing. Blocking combined geographic coordinates, TF-IDF text features, and MDS category embeddings with weighted KNN and exact attribute matching to generate candidate pairs. Matching fine-tuned mdeberta-v3-base on Ditto-style inputs augmented with percentile-based distance and country tokens, trained with adversarial FGM. Postprocessing employed a custom priority-queue and Union-Find algorithm to merge clusters based on raw model scores, yielding significant IOU gains.",
+  "extensive_summary": "The solution follows a structured three-phase approach to entity matching.\n\n**Blocking** generates candidate pairs by combining three feature types with weighted KNN in L2 space: latitude/longitude, TF-IDF text embeddings for names, and MDS embeddings for categories. Names are preprocessed with `unidecode` and vectorized using `TfidfVectorizer` with character n-grams (`analyzer='char_wb'`, `ngram_range=(3, 4)`) to handle misspellings. Categories are reduced to 4 dimensions via Multi Dimensional Scaling (MDS) using train data matching rates as distances. Exact matches on name, address, zip, phone suffix, and URL domain are also added. Candidates are deduplicated and aligned, yielding ~12 candidates per ID (~7M total). The author notes that deep learning embeddings were attempted but abandoned due to poor performance and high inference time.\n\n**Matching** fine-tunes `mdeberta-v3-base` on Ditto-style pair inputs. The author augments inputs with custom tokens: distance tokens (`[D0]-[D49]`) representing haversine distance percentiles from the training set, and country tokens. Training spans 4 epochs over the entire training set with no validation split, cycling negative pairs across epochs. Hyperparameters include a learning rate of 2e-5, batch size of 36, and max sequence length of 128. Adversarial training via Fast Gradient Method (FGM, eps=0.1) is applied. The model is trained on Google Colab V100 high-memory instances.\n\n**Postprocessing** replaces standard group averaging with a custom O(NKC^2) algorithm using a priority queue and Union-Find. Clusters are merged based on raw model predictions (not sigmoid probabilities, which yielded a slight score drop) when edge averages match queue values. The process terminates after merging 35% of the test data length, improving the score by approximately 0.025 over the baseline.",
+  "rank": 15,
+  "competition_flow": "Raw data is processed into weighted KNN and exact-match candidate pairs, which are scored by a fine-tuned mdeberta-v3-base model with custom distance/country tokens, then merged into final clusters using a custom priority-queue and Union-Find postprocessing algorithm.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [],
+  "models": [
+    "mdeberta-v3-base"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Trained on the entire training dataset with no validation split; single fold.",
+  "ensembling": "Single model, single fold with no ensembling or threshold tuning.",
+  "insights": [
+    "Character-level TF-IDF (char_wb) handles misspellings better than word-level tokenization.",
+    "Using raw model predictions instead of sigmoid probabilities slightly improves postprocessing scores.",
+    "A custom O(NKC^2) clustering algorithm significantly reduces computational complexity compared to standard O(N^2) group averaging."
+  ],
+  "critical_findings": [
+    "Deep learning embeddings for the blocking stage performed poorly and were too slow for inference, leading to their abandonment.",
+    "Training without a validation split on the entire dataset with adversarial FGM proved effective enough to skip validation."
+  ],
+  "what_did_not_work": [
+    "Deep learning embeddings for the blocking stage were abandoned due to poor performance and excessive inference time."
+  ],
+  "github_repos": [],
+  "papers": [
+    {
+      "title": "Ditto",
+      "url": "https://arxiv.org/abs/2004.00584",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/335818"
+}

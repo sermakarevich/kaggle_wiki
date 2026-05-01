@@ -1,0 +1,104 @@
+{
+  "overall_summary": "This competition focused on object detection across highly imbalanced, noisy datasets with 500+ categories, where winning approaches heavily relied on frequency-based class splitting, extensive ensembling, and rigorous post-processing. Top solutions leveraged diverse backbones (ResNet, EfficientNet, YOLO variants) and frameworks (TensorFlow, mmdetection, Darknet), optimizing pipelines for TPU/GPU constraints while prioritizing class-balanced sampling and parent-class expansion. Success hinged on mitigating label noise, tuning NMS thresholds, and combining specialized models rather than relying on single architectures.",
+  "competition_flows": [
+    "Raw images undergo class-balanced sampling, are fed into an FPN with ResNeXt backbone and deformable convolutions trained on a single GPU with gradient accumulation, and finally post-processed with parent box injection and tuned NMS before ensembling eight models for submission.",
+    "Raw images and noisy labels were converted to TFRecords and COCO JSON, then fed into a TPU-based RetinaNet + NAS-FPN pipeline with frequency-based class splitting, AutoAugment, and DropBlock, followed by Soft-NMS blending and multi-model ensembling to produce the final submission.",
+    "Raw data was split into frequency-based subsets for fine-tuning Faster R-CNN and Cascade R-CNN models in mmdetection, followed by multi-scale TTA, parent class expansion, and box limit adjustment, culminating in a weighted ensemble of predictions."
+  ],
+  "data_reading": [
+    "Converted to TFRecords for TPU input and validation data formatted into a COCO JSON file."
+  ],
+  "data_processing": [
+    "Class-balanced image sampling to equalize per-class instance probability across 500 categories",
+    "Limiting image counts for non-rare classes",
+    "Initialization with FAIR's ImageNet pretrained weights",
+    "Fixed resolution resizing to accommodate TPU static graph requirements",
+    "NHWC to HWCN channel swapping",
+    "AutoAugment augmentations",
+    "DropBlock regularization",
+    "Manual label cleaning via class-specific validation blacklists",
+    "Frequency-based class splitting for multi-model training",
+    "TTA with horizontal flip and multi-scale testing (600x900, 800x1200, 1000x1500, 1200x1800, 1400x2100)",
+    "Parent class expansion applied post-inference",
+    "Increased prediction box limit to 600 per image",
+    "Planned but unimplemented: multi-scale training, mixup augmentation"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Faster R-CNN",
+    "Keras-RetinaNet",
+    "ResNet50-FPN Faster R-CNN",
+    "YOLOv3 with SPP (darknet53.conv.74)",
+    "YOLOv3",
+    "Feature Pyramid Network (FPN)",
+    "ResNeXt152",
+    "ResNeXt101",
+    "Modulated deformable convolution layers",
+    "RetinaNet",
+    "NAS-FPN",
+    "ResNet50",
+    "ResNet101",
+    "ResNet152",
+    "ResNet200",
+    "EfficientNet",
+    "SE-ResNeXt",
+    "TSD",
+    "Cascade R-CNN",
+    "SENet-154"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "Darknet",
+    "maskrcnn-benchmark",
+    "TensorFlow",
+    "TPUEstimator",
+    "mmdetection"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Mini-validation set of 5,700 images evaluated every 200,000 iterations",
+    "5-fold cross-validation for one model",
+    "Frequency-based class splitting across six separate models for the main pipeline",
+    "Manual per-class validation blacklist for label cleaning"
+  ],
+  "ensembling": [
+    "Eight models with varying architectures and sampling seeds are ensembled, followed by class-by-class NMS with a carefully tuned IoU threshold where overlapping box scores are summed to maximize AP.",
+    "The final submission combined multiple models trained on frequency-based class splits using a Soft-NMS blending script, though time constraints and a TensorFlow bug prevented the inclusion of EfficientNet models in the final ensemble.",
+    "A weighted ensemble of all high-scoring model predictions was used, incorporating parent class expansion post-inference and a 600-box limit per image, achieving a final public score of 0.608."
+  ],
+  "insights": [
+    "Class-balanced sampling equalizing per-class instance probability is crucial for handling 500 categories.",
+    "Training on a single GPU with gradient accumulation and cosine decay is sufficient when optimized correctly.",
+    "TPUs offer massive speedups for object detection but require strict static graphs, specific channel layouts, and cloud storage for I/O.",
+    "Splitting highly imbalanced leaf classes by frequency into specialized models significantly improves baseline performance over training on all classes jointly.",
+    "AutoAugment and DropBlock are highly effective regularizers for RetinaNet, though pretrained backbones remain beneficial in practice.",
+    "Label noise in object detection datasets can be mitigated by manually curating per-class validation blacklists to filter obvious misannotations.",
+    "Splitting datasets by class frequency and fine-tuning is highly effective for addressing severe class imbalance.",
+    "Single models are inherently weak in this competition and require significantly longer training or strong ensembling to compete.",
+    "Parent class expansion and increasing the box limit per image provide measurable score improvements."
+  ],
+  "critical_findings": [
+    "Adding parent class boxes post-inference yields better AP than multi-class training.",
+    "Summing scores of overlapping boxes during post-ensemble NMS with a carefully tuned IoU threshold significantly boosts final AP.",
+    "The competition's AP@50 metric behaves identically to standard COCO/PASCAL VOC AP@50 as long as class hierarchies are ignored, allowing direct use of standard object detection tutorials.",
+    "Despite theoretical claims that RetinaNet can train effectively without pretrained weights when combined with AutoAugment and DropBlock, the author found pretrained ImageNet weights strictly necessary for their setup.",
+    "SE-ResNeXt backbones ran too slowly on TPUs, likely due to unhandled channel transposition or unsupported operations like REFLECT padding.",
+    "Solving class imbalance via frequency-based subset fine-tuning was the key to reaching top-tier scores, yielding an approximate 0.05+ public LB increase.",
+    "The best single model accidentally achieved its peak score because it was trained for 6 extra epochs beyond the planned schedule, highlighting the need for longer training runs."
+  ],
+  "what_did_not_work": [
+    "Training a single model on all 443 leaf classes simultaneously resulted in a poor baseline score of 0.283.",
+    "Using SE-ResNeXt backbones proved too slow on TPUs.",
+    "EfficientNet models could not be used in the final ensemble due to a last-minute TensorFlow inference bug.",
+    "Relying on standard TF checkpointing without custom logic caused the loss of intermediate validation checkpoints.",
+    "Soft-NMS did not work well when used for ensembling."
+  ],
+  "notable_individual_insights": [
+    "rank 6 (6th place solution [0.6023 private LB]): Class-balanced sampling equalizing per-class instance probability is crucial for handling 500 categories.",
+    "rank 24 (TPU solution: RetinaNet + NAS-FPN + ResNet/EfficientNet, code shared [24th place]): Splitting highly imbalanced leaf classes by frequency into specialized models significantly improves baseline performance over training on all classes jointly.",
+    "rank 24 (TPU solution: RetinaNet + NAS-FPN + ResNet/EfficientNet, code shared [24th place]): Label noise in object detection datasets can be mitigated by manually curating per-class validation blacklists to filter obvious misannotations.",
+    "rank 10 (10th place solution): Single models are inherently weak in this competition and require significantly longer training or strong ensembling to compete.",
+    "rank 10 (10th place solution): The best single model accidentally achieved its peak score because it was trained for 6 extra epochs beyond the planned schedule, highlighting the need for longer training runs.",
+    "rank 24 (TPU solution: RetinaNet + NAS-FPN + ResNet/EfficientNet, code shared [24th place]): Despite theoretical claims that RetinaNet can train effectively without pretrained weights when combined with AutoAugment and DropBlock, the author found pretrained ImageNet weights strictly necessary for their setup."
+  ]
+}

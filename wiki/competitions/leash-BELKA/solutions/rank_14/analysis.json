@@ -1,0 +1,54 @@
+{
+  "summary": "The authors split the LEASH competition targets into shared and nonshared pipelines due to their distinct validation behaviors. For the nonshared targets, they discovered that validation scores overfit extremely quickly, prompting them to validate every 0.01 epochs and select checkpoints based on averaged target scores. For the shared targets, they enhanced a public 1DCNN model by concatenating ECFP fingerprints and optional ChemBERTa embeddings. The final submission combined an ensemble of 19 carefully selected nonshared models with an average ensemble of shared models.",
+  "extensive_summary": "The solution addresses the LEASH competition by separating the targets into shared and nonshared components, recognizing their divergent validation tendencies.\n\n## Nonshared Target Pipeline\nThe authors observed that the nonshared target validation score overfits rapidly, sometimes within a single epoch. To mitigate this, they implemented a highly frequent validation schedule, checking checkpoints every 0.01 epochs. They constructed a 5-fold CV strategy by splitting building blocks (BB1, BB2, BB3) across folds, ensuring strict separation between training and validation data. To address distribution shifts across folds, they filtered out folds with mismatched TP distributions, retaining only fold0 and fold2. Training utilized 11 seeds per fold to ensure full data coverage despite early stopping, and checkpoints were selected using two strategies: averaging scores across all three targets or selecting per-target bests. The former proved superior on the private LB.\n\n## Shared Target Pipeline\nFor the shared targets, the pipeline builds upon a public 1DCNN architecture. SMILES strings are encoded into fixed-length numerical vectors and passed through an embedding layer followed by four 1D convolutional layers. Molecular fingerprints (ECFP, r=4, bits=2048 or 3072) are processed through a fully connected layer to 128 dimensions and concatenated with the CNN output before a final FC layer produces binary classification scores. Optionally, 384-dimensional features from ChemBERTa are also concatenated. Training uses a large batch size (4096) and 25 epochs with AdamW.\n\n## Ensembling & Final Submission\nThe final submission averages predictions from the optimized nonshared ensemble (19 models after seed/fold filtering) and the shared target models. The key takeaway is that aggressive checkpointing and careful fold/data distribution alignment are critical when targets exhibit rapid overfitting.",
+  "rank": 14,
+  "competition_flow": "Raw SMILES and building block data are split into shared/nonshared pipelines, processed into ECFP/ChemBERTa features and fixed-length vectors, passed through custom 1DCNN and ChemBERTa-77M-MTR models with frequent checkpointing, and averaged into a final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "SMILES encoded to fixed-length numerical vectors",
+    "Strict fold separation by building blocks to prevent data leakage",
+    "Training/validation split by building block type"
+  ],
+  "features_engineering": [
+    "ECFP molecular fingerprints (radius=4, 2048/3072 bits)",
+    "ChemBERTa 384-dimensional sequence embeddings",
+    "Fixed-length numerical SMILES vectors"
+  ],
+  "models": [
+    "ChemBERTa-77M-MTR",
+    "custom 1DCNN (embedding layer + 4 1D convolutional layers + FC layers)",
+    "ECFP + FC baseline"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Nonshared: 5-fold CV split by building blocks (BB1, BB2, BB3) with strict train/val separation. Shared: 5-fold Stratified Kfold.",
+  "ensembling": "The final submission averages predictions from an ensemble of 19 nonshared models (selected via fold/seed filtering and checkpoint scoring) combined with an average ensemble of shared target models, with checkpoint selection favoring averaged target scores over per-target selection.",
+  "insights": [
+    "Nonshared target validation overfits extremely quickly, making frequent checkpointing essential.",
+    "Shared and nonshared targets require entirely different modeling pipelines due to divergent validation tendencies.",
+    "Aligning training and validation data distributions across folds is critical to avoid performance degradation."
+  ],
+  "critical_findings": [
+    "Validation scores for nonshared targets can overfit within a single epoch.",
+    "Some CV folds exhibit TP distributions that diverge from the full training set, necessitating fold filtering.",
+    "Training for less than one epoch per seed actually improves data utilization when combined across multiple seeds."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Nonshared target CV fold generation notebook",
+      "url": "https://www.kaggle.com/code/ren4yu/leash-split-for-noshare/"
+    },
+    {
+      "description": "Shared target CV fold generation notebook",
+      "url": "https://www.kaggle.com/code/fuumin621/leash-split-for-share/notebook"
+    },
+    {
+      "description": "Public 1DCNN starter model referenced for shared targets",
+      "url": "https://www.kaggle.com/code/ahmedelfazouan/belka-1dcnn-starter-with-all-data"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/leash-BELKA/discussion/518951"
+}

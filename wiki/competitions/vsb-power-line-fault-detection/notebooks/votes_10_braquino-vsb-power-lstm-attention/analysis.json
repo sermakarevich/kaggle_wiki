@@ -1,0 +1,43 @@
+{
+  "summary": "This notebook demonstrates a pipeline for compressing extremely long time-series measurements into compact feature sequences suitable for LSTM training. It applies statistical bucketing across three signal phases to reduce 800,000 raw steps into a manageable sequence, then feeds these into a Bidirectional LSTM augmented with a custom attention mechanism. The model is trained to predict binary fraud labels using a simple holdout validation split. Readers should understand how statistical aggregation can effectively bridge the gap between high-frequency sensor data and sequence models, and how attention can improve performance on compressed temporal inputs.",
+  "purpose": "baseline",
+  "competition_flow": "Reads metadata and parquet time-series data, compresses 800k-length signals into statistical feature sequences, trains a Bidirectional LSTM with attention on the compressed data, and outputs a fraud prediction submission.",
+  "data_reading": [
+    "Loads metadata_train.csv and metadata_test.csv as pandas DataFrames, indexed by id_measurement and signal_id.",
+    "Reads train.parquet and test.parquet using pyarrow.parquet with column slicing to manage memory for large datasets."
+  ],
+  "data_processing": [
+    "Applies custom min-max normalization to scale raw signals to [-1, 1].",
+    "Splits training data into 80% train and 20% validation using sklearn train_test_split.",
+    "Processes test data in chunks to avoid memory overflow during inference."
+  ],
+  "features_engineering": [
+    "Splits each 800,000-length signal into 160 fixed-size buckets.",
+    "Computes per-bucket statistical features: mean, std_top, std_bot, max_range, covariance (std/mean), asymmetry, and percentiles (0, 1, 25, 50, 75, 99, 100).",
+    "Concatenates the 160x13 feature matrices across all three signal phases into a single sequence per measurement."
+  ],
+  "models": [
+    "Bidirectional LSTM (128 units, return_sequences=True) -> Bidirectional LSTM (64 units, return_sequences=True) -> Custom Attention -> Dense(64, relu) -> Dense(1, sigmoid)"
+  ],
+  "frameworks_used": [
+    "keras",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "binary_crossentropy"
+  ],
+  "cv_strategy": "Holdout split (80/20) via sklearn train_test_split",
+  "ensembling": "Applies a fixed 0.4 probability threshold to binary predictions before writing to the submission file.",
+  "insights": [
+    "Statistical bucketing can effectively compress extremely long time-series into a sequence length that fits standard RNN architectures.",
+    "Custom attention layers can be implemented in Keras to help models focus on relevant temporal segments within compressed sequences.",
+    "Matthews correlation coefficient is a robust evaluation metric for imbalanced binary classification tasks like fraud detection."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/braquino/vsb-power-lstm-attention",
+  "votes": 148
+}

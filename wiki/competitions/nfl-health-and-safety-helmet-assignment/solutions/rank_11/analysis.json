@@ -1,0 +1,56 @@
+{
+  "summary": "The author developed a multi-stage pipeline for player tracking and mapping in football videos, beginning with helmet detection using YOLOv5l. They implemented a custom bidirectional tracking algorithm that combines bounding box distance with optical flow to maintain object continuity, followed by a MobileNet v2-based CNN for team classification via K-means clustering. Player mapping was refined using a 2D Hungarian algorithm with weighted coordinates and team mismatch penalties, and final labels were optimized using an XGBoost model to predict per-frame mapping accuracy.",
+  "extensive_summary": "## Overview & Helmet Detection\nThe solution is structured into five sequential stages. For helmet detection, the author trained YOLOv5l on 9,947 images with a 1280x1280 input size, validating on ~1,000 images from 120 training videos. Test-time augmentation was enabled via YOLOv5's `augment=True` flag to improve detection robustness during inference.\n\n## Tracking & BBox Interpolation\nA custom tracking algorithm was built to maintain object continuity across frames. It calculates the distance between top-left (LT) and bottom-right (RB) corners of bounding boxes between consecutive frames and predicts next-frame bboxes using optical flow. When tracking is lost, bboxes are temporarily retained for two frames to reduce false negatives. The tracking process runs bidirectionally (forward and reverse), allowing bboxes to be interpolated in both previous and next frames.\n\n## Team Classification\nTo distinguish teams, the author cropped helmet bounding boxes slightly larger toward the bottom to capture uniform colors. These crops were fed into a MobileNet v2 model (160x160 input) trained with cross-entropy loss. Data augmentations included horizontal flip, shift, scale, rotate, shear, brightness, contrast, and cutout. The model's final fully connected layer was removed to extract 1,280-dimensional features, which were then clustered into two groups using K-means. The initial cluster labels were unassigned to specific teams at this stage.\n\n## Player Mapping\nThe mapping pipeline built upon a baseline notebook, introducing several key improvements. It performs two-dimensional mapping for both x and y coordinates, normalizing the y-axis to 0~0.3 to weight the x-axis more heavily. The Hungarian algorithm minimizes the mapping distance, with team mismatch penalties added to the cost function. Two possible team assignments between the K-means clusters and the official H/V teams were evaluated, and the configuration yielding the minimum distance was selected.\n\n## Post Process\nFinal player labels were determined by merging tracking and mapping results. An XGBoost model predicted the mapping accuracy for each frame using features like the number of detected bboxes, tracking frame counts, frame number, distance to the nearest tracking frame, field position (endzone/sideline), and mean/standard deviation of player coordinates. For each tracking ID, the highest-scoring player assignment was chosen, with a fallback mechanism replacing duplicate frame assignments with the second-highest scoring option.",
+  "rank": 11,
+  "competition_flow": "Raw video frames are processed through YOLOv5 for helmet detection, followed by a custom bidirectional tracking algorithm with optical flow, a MobileNet v2 CNN for team clustering, a 2D Hungarian algorithm for player mapping, and an XGBoost model for frame-level mapping accuracy to finalize player labels.",
+  "data_reading": [],
+  "data_processing": [
+    "TTA with YOLOv5's augment=True",
+    "Cropping helmet bboxes slightly larger toward the bottom to capture uniform colors",
+    "Horizontal flip, shift, scale, rotate, shear, brightness, contrast, cutout augmentations",
+    "Y-axis normalization to 0~0.3 for mapping coordinates",
+    "Bidirectional tracking with 2-frame retention for lost bboxes"
+  ],
+  "features_engineering": [
+    "Number of detected bboxes",
+    "Number of players from tracking.csv",
+    "Frame number",
+    "Absolute difference to nearest tracking frame number",
+    "Endzone or sideline indicator",
+    "Mean value of x/y-coordinate of all players from tracking.csv",
+    "Standard deviation of x/y-coordinate of all players from tracking.csv"
+  ],
+  "models": [
+    "YOLOv5l",
+    "MobileNet v2",
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Cross-entropy"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Cropping helmet bboxes slightly larger toward the bottom helps capture uniform colors for team classification.",
+    "Normalizing the y-axis to 0~0.3 in the mapping step effectively weights the x-axis more heavily for player positioning.",
+    "Running tracking bidirectionally and retaining lost bboxes for two frames significantly reduces false negatives.",
+    "Using team mismatch penalties in the Hungarian algorithm cost function improves mapping accuracy."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/jguoaj/multi-object-tracking",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline notebook used as the foundation for the player mapping algorithm",
+      "url": "https://www.kaggle.com/its7171/nfl-baseline-simple-helmet-mapping"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285156"
+}

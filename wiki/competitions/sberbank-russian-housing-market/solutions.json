@@ -1,0 +1,108 @@
+{
+  "overall_summary": "This competition focused on predicting noisy real estate housing prices, where winning approaches prioritized robust data cleaning, macroeconomic alignment, and target stabilization over raw leaderboard chasing. Top solutions diverged in methodology but converged on splitting data by property type, engineering group-relative or price-per-meter features, and leveraging diverse ensembling strategies to mitigate temporal noise and tax-dodge outliers.",
+  "competition_flows": [
+    "Loaded tabular real estate data, cleaned addresses and fake prices, engineered group-relative square footage ratios, trained separate LightGBM models for Investment and OwnerOccupier types, calibrated outputs with macro downscale coefficients, and merged them into a final ensemble submission.",
+    "Raw data was cleaned and imputed using missForest, then processed through six distinct CV regimes to train diverse base models, which were stacked and blended with a downward bias to produce the final submission.",
+    "The pipeline splits the dataset by property type, filters unrealistic square footage, computes a price-per-meter target, applies quarter scaling coefficients for temporal normalization, trains separate XGBoost ensembles for each target type, and averages three weighted model outputs for the final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Dropped ~10% of training data containing artificially low fake prices for tax avoidance",
+    "Removed full_sq feature due to widespread data errors",
+    "Filled missing build_year and num_room using same-address neighbors",
+    "Applied macro trend scaling and downscale coefficients to align prediction means with test distribution",
+    "Corrected address/coordinate mismatches in specific districts",
+    "missForest imputation",
+    "manual outlier/error flagging",
+    "encoding standardization",
+    "target transformations (price, log price, log price per sqm, CPI adjusted)",
+    "downsampling dodgy properties",
+    "removing pre-2013 data",
+    "lagging CPI/rent prices",
+    "geometric averaging",
+    "Filtered zero and implausibly small full_sq values to prevent numerical instability",
+    "Applied quarter scaling coefficients to normalize temporal price fluctuations",
+    "Used an external cleaning script for initial data preparation"
+  ],
+  "features_engineering": [
+    "Created ratio features (full_sq / mean_full_sq_for_group_X) grouped by room count, build year, floor, and sub-area",
+    "Used OwnerOccupier model predictions as features for Investment models",
+    "Calculated smoothed scale factors for non-investment addresses with >30 historical transactions",
+    "Applied macro amendments/downscale coefficients for period alignment",
+    "location-based features from external data",
+    "classification probabilities for dodgy house prices as meta-features",
+    "per_full_sq as dominant feature",
+    "PCA on sub-area data",
+    "PLS on caf\u00e9 data",
+    "lagged CPI and rent prices for 2-bed apartments (geometric average)",
+    "Derived price per square meter (price_doc/full_sq) as a primary target/feature",
+    "Applied quarter scaling coefficients for temporal adjustment",
+    "Split modeling by product_type (OwnerOccupier vs Investment) to capture distinct market dynamics"
+  ],
+  "models": [
+    "LightGBM",
+    "glmnet",
+    "mars",
+    "svm",
+    "ranger",
+    "XGBoost",
+    "kNN",
+    "lm"
+  ],
+  "frameworks_used": [
+    "R"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "5-fold CV with random shuffling for OwnerOccupier; 8-fold CV split by half-year for non-investment; no time-based validation initially for Investment type.",
+    "Six CV regimes varying stratification (sub_area, productType), downsampling dodgy properties, removing data before 2013, and removing target outliers.",
+    "Abandoned due to difficulties; relied on averaging hundreds of overfitted estimators instead of traditional folds or holdout."
+  ],
+  "ensembling": [
+    "Merged predictions from two individual LightGBM models separately by product type, applying macro downscale coefficients to align prediction means with the test set distribution.",
+    "Blended robust stacking models across all regimes with a slight downward bias to improve robustness against noisy data and time components, while also submitting a non-biased version.",
+    "Final submission is a weighted average of three models (weights 0.58, 0.16, 0.26), combining two custom XGBoost ensembles and one adapted public kernel, with no additional threshold tuning or calibration mentioned."
+  ],
+  "insights": [
+    "Separate models for Investment and OwnerOccupier product types significantly improve performance due to fundamentally different market dynamics.",
+    "Trusting internal cross-validation over public leaderboard scores can prevent overfitting to noise and lead to better private LB results.",
+    "Having diverse, strong models provides a better foundation for ensemble improvements than refining a single model.",
+    "Prioritizing robustness and avoiding leaderboard overfitting proved more valuable than chasing public LB scores.",
+    "Model instability across CV regimes can occur even with correlated predictions, necessitating careful stacking strategies.",
+    "Linear stacking methods outperformed tree-based stacking for this specific noisy tabular problem.",
+    "Predicting price per square meter yields a more stable and feature-correlated target than raw price.",
+    "Averaging hundreds of overfitted XGBoost estimators acts like a Random Forest, stabilizing predictions without explicit tree tuning.",
+    "Quarter scaling coefficients effectively handle temporal price shifts without requiring complex macroeconomic features.",
+    "Fitting the Investment model on the entire training set outperformed the intuitive approach of restricting it to only Investment training data."
+  ],
+  "critical_findings": [
+    "The full_sq feature contained widespread errors and was overly influential, so replacing it with group-relative ratios improved generalization.",
+    "Fake prices varied by area and couldn't be filtered by absolute thresholds; they required iterative model-based detection.",
+    "Dropping bad prices prevented LightGBM's mean-target splitting from being skewed by random low-price splits, improving generalization.",
+    "Geo-coordinate mismatches in certain districts revealed that multiple listed addresses actually referred to the same location.",
+    "Floor space (per_full_sq) was the most dominant feature, making it crucial to model per full_sq.",
+    "Tax-dodge dodgy house prices were on average 70% lower than fair values and required classification-based probability features to handle.",
+    "Macro/financial time components were too noisy to model reliably, making a simple downward bias more robust than complex time modeling.",
+    "Filtering out zero and implausibly small full_sq values was critical to preventing numerical issues in the price-per-meter target.",
+    "Models predicting raw price and price per meter produce sufficiently different predictions to make averaging them highly effective."
+  ],
+  "what_did_not_work": [
+    "Probing the public leaderboard for monthly discount coefficients yielded negligible gains in the final ensemble and worsened the investment part.",
+    "Attempting to forecast macro trends failed due to insufficient macroeconomic data.",
+    "Tree stacking overfitted on the data.",
+    "fwls was unsuccessful.",
+    "Clustering yielded limited success.",
+    "Modeling the time component and macro data reliably yielded no luck.",
+    "Attempting to fit the Investment model exclusively on the product_type=='Investment' training subset resulted in a lower public score.",
+    "Traditional cross-validation strategies failed to work effectively for this dataset.",
+    "Incorporating macroeconomic or time-series features did not yield success."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Separate models for Investment and OwnerOccupier product types significantly improve performance due to fundamentally different market dynamics.",
+    "rank 1 (1st place solution): Trusting internal cross-validation over public leaderboard scores can prevent overfitting to noise and lead to better private LB results.",
+    "rank 21 (21st place submission): Prioritizing robustness and avoiding leaderboard overfitting proved more valuable than chasing public LB scores.",
+    "rank 21 (21st place submission): Linear stacking methods outperformed tree-based stacking for this specific noisy tabular problem.",
+    "rank 15 (15th place solution): Predicting price per square meter yields a more stable and feature-correlated target than raw price.",
+    "rank 15 (15th place solution): Averaging hundreds of overfitted XGBoost estimators acts like a Random Forest, stabilizing predictions without explicit tree tuning."
+  ]
+}

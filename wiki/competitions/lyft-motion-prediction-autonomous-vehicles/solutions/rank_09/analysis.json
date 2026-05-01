@@ -1,0 +1,68 @@
+{
+  "summary": "The author achieved 9th place by adhering to a straightforward trajectory prediction pipeline, prioritizing data filtering and a novel ensembling strategy over complex architectures. Key technical choices included filtering training samples by state index to match the test distribution, rasterizing semantic maps with specific historical and future frame channels, and exposing the model to test data specifics via zarr files. The final submission combined three MixNet models using a custom fixed-point optimization method to maximize negative log likelihood across weighted trajectory confidences.",
+  "extensive_summary": "## Data Preparation & Filtering\nThe author leveraged full and chopped `zarr` files for training, validation, and test data. A critical preprocessing step involved filtering samples by `state_index` (frame count within a scene). Instead of using the standard `min_history_steps=0` and `min_future_steps=10`, they applied `min_state_history=30` and `min_state_future=50` to align training data with the test set's fixed state index of 99. This filtering, combined with exposure to test data specifics (e.g., weather conditions), yielded 140M training, 1.4M test, and 1.9M validation samples.\n\n## Rasterization & Sampling\nInput rasters were constructed from 12 past frames `[0,1,2,3,4,5,8,10,13,16,20,30]` into a `[256,192]` grid. The raster included 3 channels for the current semantic map, 3 additional channels for traffic light states from history frame 30, and a future frame (available ~87% of the time). The AV was marked with a black dot. To handle the massive dataset, the author pre-generated a sequential sampling order to ensure each sample was visited exactly once during training.\n\n## Model Architecture & Training\nThe core models were `mixnet_m` and `mixnet_l` from the `timm` package, adapted to predict either 3 or 6 future trajectories. Training used the Adam optimizer with a learning rate starting at `4e-4` and decaying to `1e-7`, primarily operating between `1e-4` and `2e-4`. An auxiliary loss predicting 50 future velocities and yaws was added to accelerate convergence. The best model (`mixnet_l`) trained on ~34.4M samples over 215 epochs with a batch size of 64.\n\n## Ensembling Strategy\nThe final submission combined 3 models with confidence weights `[0.8, 0.3, 0.5]`, resulting in 12 candidate trajectories. Instead of standard averaging, the author formulated a fixed-point optimization problem to maximize the negative log likelihood metric. By iteratively solving `x = f(x)` until convergence (typically 2-20 iterations), they extracted the top 3 trajectories with calibrated confidences. This method was fast, GPU-batchable, and stable, providing a ~0.5 score improvement.",
+  "rank": 9,
+  "competition_flow": "Raw zarr data is filtered by state index and rasterized into multi-channel semantic maps, fed into MixNet models predicting multiple trajectories, then combined via a custom fixed-point confidence optimization before submission.",
+  "data_reading": [
+    "zarr files with pre-generated sequential index sampling to ensure no sample repetition during training"
+  ],
+  "data_processing": [
+    "state index filtering (min_state_history=30, min_state_future=50)",
+    "rasterization (12 past frames, 3-channel semantic map, 3-channel history traffic lights, future frame, AV marker, 256x192 resolution)",
+    "sequential non-repeating sampling",
+    "exposure to test data distribution via filtered zarr files"
+  ],
+  "features_engineering": [],
+  "models": [
+    "mixnet_m",
+    "mixnet_l"
+  ],
+  "frameworks_used": [
+    "timm"
+  ],
+  "loss_functions": [
+    "auxiliary losses for 50 future velocities and yaws",
+    "negative log likelihood"
+  ],
+  "cv_strategy": "null",
+  "ensembling": "Weighted multiplication of model confidences across 3 models (3+3+6 trajectories), followed by iterative fixed-point optimization to maximize negative log likelihood and output the top 3 trajectories with calibrated confidences.",
+  "insights": [
+    "Sticking to solid basics and straightforward trajectory prediction often outperforms chasing complex or state-of-the-art architectures like GANs.",
+    "Filtering training data to match the test set's state index distribution is crucial for performance.",
+    "Exposing models to test data specifics (like weather) via filtered zarr files is a legitimate and effective strategy.",
+    "Fixed-point optimization provides a stable, fast, and theoretically sound method for ensembling trajectory predictions."
+  ],
+  "critical_findings": [
+    "Training on chopped validation/test zarrs filtered to frames 30-50 is legitimate and helps models adapt to test dataset quirks.",
+    "The custom fixed-point ensembling method consistently converges in 2-20 iterations and yields a meaningful ~0.5 score boost.",
+    "Auxiliary losses significantly accelerated convergence but did not necessarily improve final prediction accuracy."
+  ],
+  "what_did_not_work": [
+    "weight decay, AdamP, AdamW, one-cycle learning rate policy",
+    "freezing batch normalization layers at the last epochs of training",
+    "changing agents box colors continuously based on their velocity",
+    "GANs for trajectory generation",
+    "PCA on 100-dimensional future vectors",
+    "predicting probability maps and clustering them",
+    "adding velocity, acceleration, yaws to the last layer",
+    "predicting trajectory as a difference above constant speed trajectory",
+    "feeding model output to a second-level CNN for corrections",
+    "bigger raster sizes",
+    "predicting heading and velocity instead of x and y",
+    "adding 1-2 fully connected layers on top of the model",
+    "learning specialized models for specific modes (fast, turns, etc.)",
+    "augmentations: random cutout of semantic map, removing random agents",
+    "ResNet18, ResNet50, MobileNetV3, DenseNet121",
+    "adding constant speed and constant acceleration models to ensembling",
+    "smoothing final trajectories with B-splines"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle kernel for multi-mode confidence training",
+      "url": "https://www.kaggle.com/corochann/lyft-training-with-multi-mode-confidence"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/discussion/199636"
+}

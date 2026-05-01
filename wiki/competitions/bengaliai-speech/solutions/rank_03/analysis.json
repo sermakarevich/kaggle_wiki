@@ -1,0 +1,60 @@
+{
+  "summary": "The authors achieved 3rd place in a Bengali ASR competition by fine-tuning a pre-trained wav2vec model on a carefully curated, high-quality subset of the competition data to avoid performance degradation from noisy samples. They enhanced recognition accuracy by training a custom 5-gram language model on extensive external multilingual text corpora and implemented a dynamic batching strategy with audio length sorting to mitigate padding artifacts. To handle audio quality variations, they integrated a Demucs denoising step paired with a token-count heuristic to selectively apply it only when beneficial. Finally, they significantly boosted the score by training a separate token classification model to predict punctuation marks between words.",
+  "extensive_summary": "## Model Architecture & Training Strategy\nThe core recognition model was built by fine-tuning `ai4bharat/indicwav2vec_v1_bengali` on the competition data (CD). The authors observed that mindlessly fine-tuning on all CD samples deteriorated performance due to low-quality audio. To address this, they implemented an adversarial validation-like filtering process: they first fine-tuned the model only on the `split=\"valid\"` CD, generated predictions on `split=\"train\"`, and identified high-quality samples with a Word Error Rate (WER) below 0.75. These high-quality training samples were merged with the validation split, and the model was fine-tuned from scratch on this curated dataset, lifting the public baseline to LB=0.405.\n\n## Language Model & External Data\nTo combat out-of-vocabulary (OOV) issues in out-of-distribution (OOD) data, the authors emphasized the importance of a strong external language model (LM). They aggregated text data and scripts from multiple ASR datasets (CD, indicCorp v2, Common Voice, FLEURS, OpenSLR, OpenSLR37, and OSCAR) and trained a 5-gram LM using `kenlm`. This external LM improved the LB score by approximately 0.01 compared to the baseline `arijitx/wav2vec2-xls-r-300m-bengali`.\n\n## Inference Optimizations & Denoising Heuristic\nDuring inference, the authors sorted the data by audio length and applied dynamic padding per batch, as end-padding negatively impacted CTC loss and slowed prediction. They also integrated `Demucs` for audio denoising. Recognizing that Demucs could sometimes degrade audio quality, they devised a lightweight heuristic: they generated two predictions (with and without Demucs) using a reduced LM beam width (`beam_width=10`) for speed, compared the token counts, and selected the prediction with fewer tokens. This conditional denoising strategy improved the LB score by ~0.003, with the heuristic adding another ~0.001.\n\n## Punctuation Post-Processing\nThe final score improvement came from a dedicated punctuation model that predicts punctuation marks inserted between recognized words. Built on `xlm-roberta-large` and `xlm-roberta-base` backbones using `XLMRobertaForTokenClassification`, the model was trained on `train.csv` and `indicCorp v2` data targeting punctuations `[ ,\u0964?-]`. A key training insight was setting the loss weight of the \"PAD\" token to 0.0, which yielded substantial cross-validation improvements. This module alone improved the LB score by more than 0.030.",
+  "rank": 3,
+  "competition_flow": "Fine-tuned a Bengali wav2vec2 model on curated high-quality audio, enhanced it with a custom 5-gram kenlm and dynamic batching, applied a token-count-based Demucs denoising heuristic during inference, and appended predictions with a separate XLM-RoBERTa punctuation model.",
+  "data_reading": [],
+  "data_processing": [
+    "Text normalized with bnUnicodeNormalizer and specific characters ([\\,\\?\\.\\!\\-\\;\\:\\\"\\\u0964\\\u2014]) removed.",
+    "Audio sorted by length for dynamic batching to mitigate CTC padding artifacts.",
+    "High-quality audio filtered using WER<0.75 threshold from a preliminary CTC model trained on the validation split.",
+    "Demucs denoising applied conditionally based on a token-count heuristic during inference."
+  ],
+  "features_engineering": [],
+  "models": [
+    "ai4bharat/indicwav2vec_v1_bengali",
+    "arijitx/wav2vec2-xls-r-300m-bengali",
+    "kenlm",
+    "Demucs",
+    "xlm-roberta-large",
+    "xlm-roberta-base",
+    "XLMRobertaForTokenClassification"
+  ],
+  "frameworks_used": [
+    "kenlm",
+    "Demucs",
+    "bnUnicodeNormalizer"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Used competition-provided train/valid splits for an adversarial validation-like quality filtering process to select ~70% of the data.",
+  "ensembling": "Combined CTC recognition outputs with a separate punctuation prediction model, and dynamically selected between denoised and original audio predictions based on a token-count heuristic.",
+  "insights": [
+    "Fine-tuning on all competition data deteriorated performance; quality filtering via preliminary model predictions is crucial for low-resource ASR.",
+    "Training a strong external language model significantly mitigates out-of-vocabulary issues in out-of-distribution data.",
+    "Padding at the end of audios negatively impacts CTC, making length-sorted dynamic batching essential for both speed and accuracy.",
+    "Setting the loss weight of the \"PAD\" token to 0.0 during punctuation model training yields better cross-validation improvements."
+  ],
+  "critical_findings": [
+    "Using a token-count heuristic to decide whether to apply Demucs denoising improved the score, as the denoiser sometimes degraded audio quality.",
+    "A preliminary CTC model trained only on the validation split could effectively identify and filter high-quality training samples (WER<0.75) for subsequent fine-tuning."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/sagawatatsuya/BengaliAI_Speech_Recognition_3rd_solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/espritmirai/bengali-punctuation-model",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/takuji/3rd-place-solution?scriptVersionId=147177786"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/447957"
+}

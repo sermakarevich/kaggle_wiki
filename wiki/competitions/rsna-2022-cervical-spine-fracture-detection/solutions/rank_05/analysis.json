@@ -1,0 +1,60 @@
+{
+  "summary": "The team developed a 3-stage pipeline to predict cervical vertebrae fractures from DICOM images within an 11-day timeframe. Stage 1 trained 2D classification and segmentation models on a small set of studies with 3D masks to generate pseudo-labels and bounding boxes for all training studies. Stage 2 used a 2.5D + 3D hybrid architecture on full and ROI-cropped slices with heavy regularization to predict per-slice fracture probabilities. Stage 3 aggregated slice-level predictions into a study-level prediction using a simple feed-forward network, with a final 30-70 ensemble boosting the score.",
+  "extensive_summary": "## TL;DR & Pipeline Overview\nThe solution follows a strict 3-stage paradigm designed to leverage limited 3D segmentation labels (only 87 studies) to generate pseudo-labels and region-of-interest (ROI) crops for the remaining 2000 training studies. The final submission is a 30-70 blend of stage 2 and stage 3 outputs.\n\n## Stage 1: Pseudo-labeling and ROI Generation\nUsing the 87 studies with provided 3D-segmentation masks, the authors derived two types of 2D slice-level labels: 7-dimensional binary visibility labels for each vertebra and per-slice segmentation masks. They trained an EfficientNet-B5 (model S1A) for visibility classification and an EfficientNet-B3-UNet (model S1B) for segmentation. S1A predictions (thresholded at 0.5) were multiplied by overall study fracture labels to create pseudo-labels for the full training set. S1B predictions were used to extract bounding boxes per slice, which were aggregated per study using the 0.05 quantile for `x_min`/`y_min` and 0.95 quantile for `x_max`/`y_max` to define a single ROI crop.\n\n## Stage 2: 2.5D + 3D Hybrid Modeling\nStage 2 directly predicts fracture probability per vertebra per slice. The input format is a 2.5D + 3D schema: a center slice (3 channels) is combined with two neighboring slices, plus slices at a step-size of 5 in both directions (also 3 channels each), resulting in a `(3, 3, height, width)` input tensor. This is processed through a 2D backbone, with the final layers converted to 3D convolutions and averaged across slices. Models were trained on both full DICOM images and ROI-cropped images. To combat severe overfitting, heavy regularization was applied, including Mixup, random crop/resize, random shift/scale/rotate, and random brightness. All models utilized lightweight EfficientNetV2 backbones. Inference included upscaling images by at least 1.125x and occasional center cropping.\n\n## Stage 3: Study-Level Aggregation\nSince stage 2 operates on slices, it cannot fully capture study-level context. A simple feed-forward neural network was trained on the mean, min, and max of all slice predictions per study to directly optimize the competition metric. The final submission combined the max-aggregated stage 2 output and stage 3 predictions in a 30-70 blend, which improved leaderboard scores by 2-3 points.",
+  "rank": 5,
+  "competition_flow": "Raw DICOM slices are processed through a 3-stage pipeline where 3D mask labels generate pseudo-labels and ROI crops, which feed into 2.5D+3D hybrid EfficientNetV2 models for slice-level fracture prediction, followed by a feed-forward network aggregating slice predictions into a final study-level submission via a 30-70 ensemble blend.",
+  "data_reading": [
+    "DICOM images are extracted into 2D slices, which are stacked into 3-channel center slices plus neighboring slices at a step-size of 5 to form (3, 3, height, width) tensors."
+  ],
+  "data_processing": [
+    "Heavy regularization applied during training including Mixup, random crop/resize, random shift/scale/rotate, and random brightness. Inference involves upscaling images by at least 1.125x and occasional center cropping. Bounding boxes from stage 1 segmentation masks are aggregated per study using 0.05 and 0.95 quantiles for coordinates to define ROI crops."
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B5",
+    "EfficientNet-B3-UNet",
+    "EfficientNetV2",
+    "feed-forward neural network"
+  ],
+  "frameworks_used": [
+    "timm",
+    "albumentations",
+    "segmentation_models.pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The final submission is a 30-70 weighted blend of the max-aggregated stage 2 predictions and stage 3 feed-forward network outputs, which improved leaderboard scores by 2-3 points.",
+  "insights": [
+    "Heavy regularization is critical to prevent overfitting on this small dataset.",
+    "Slice-level models cannot capture study-level context, necessitating a dedicated aggregation stage.",
+    "Upscaling images during inference significantly improves model performance."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/pascal-pfeiffer/kaggle-rsna-2022-5th-place",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/rwightman/pytorch-image-models",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/albumentations-team/albumentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel shared by author",
+      "url": "https://www.kaggle.com/code/ilu000/rsna2022-5th-place-solution-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/363232"
+}

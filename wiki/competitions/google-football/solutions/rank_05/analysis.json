@@ -1,0 +1,89 @@
+{
+  "summary": "The team achieved 5th place in a football simulation competition by training deep reinforcement learning agents using a learner-actor architecture. They combined off-policy distributed RL with early-stage supervised learning from top players' replays to bootstrap training, gradually decaying the supervised component to zero. The approach featured a custom neural network with multi-head self-attention, CNNs, and GRUs, trained via self-play against dynamically weighted opponents and rule-based bots. Key innovations included a new combined action set for passing/shooting, model distillation for faster convergence, and weighted policy averaging for the final ensemble.",
+  "extensive_summary": "## Algorithm and Training Strategy\nThe solution centers on an off-policy distributed reinforcement learning approach using a learner-actor architecture inspired by IMPALA. The core algorithm combines TD(\u03bb) with importance sampling (clipped variant, specifically 1-step Retrace). The agent learns to maximize both a value estimate (final game outcome) and a return estimate (discounted score reward). To handle scoring events, the return calculation is reset upon a goal to separate episodes. Training begins with a 10% supervised learning (SL) component using top players' replays, which decays to 0% as the model improves, transitioning fully to RL. The advantage used in the policy loss is an average of value advantage (UPGO(\u03bb)) and return advantage (TD(\u03bb)).\n\n## Model Architecture and Features\nThe neural network processes multiple input streams through specialized modules. An encoder embeds player indices and game modes, feeding into multi-head self-attention to capture inter-player relationships. A control module (tested with both attention and RNN, though attention was preferred) extracts the active player's features. Action history (sequence length 8) is processed via a GRU, while a CNN handles left-vs-right player tensors using 1x1 convolutions and pooling. These features are concatenated and passed to fully connected heads for policy, value, and return outputs.\n\n## Training Dynamics and Innovations\nOpponent selection is dynamically weighted to maintain a ~50% win rate, gradually increasing the proportion of strong self-play opponents (from 10% to 80%). The team introduced a new action set combining pass/shot directions to improve kicking quality. They also implemented frame skipping during training to increase state variety and robustness. Model distillation was used in early training stages to transfer skills from previous models, drastically reducing convergence time. The final submission utilized weighted policy averaging across multiple trained agents.",
+  "rank": 5,
+  "competition_flow": "The pipeline involves generating gameplay data through self-play and interactions with rule-based/built-in opponents, processing this into experience buffers, training a multi-module RL agent via off-policy distributed updates with decaying supervised learning, and finally combining multiple trained agents using weighted policy averaging for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Action repetitions (4 steps) to reduce effective frame rate",
+    "Frame skipping during training to increase state variety and robustness",
+    "Creation of a combined Pass/Shot + Direction action set",
+    "Dynamic weighting of opponent agents during training to maintain balanced win rates"
+  ],
+  "features_engineering": [],
+  "models": [
+    "IMPALA",
+    "multi-head self attention",
+    "CNN",
+    "GRU",
+    "MLP",
+    "1-step Retrace",
+    "UPGO(\u03bb)",
+    "TD(\u03bb)"
+  ],
+  "frameworks_used": [
+    "HandyRL"
+  ],
+  "loss_functions": [
+    "MSE",
+    "Huber loss (SmoothL1Loss)",
+    "NLL (Negative Log-Likelihood)",
+    "Entropy loss",
+    "Policy loss with 1-step Retrace importance sampling"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission uses weighted policy averaging across multiple trained agents to combine their action probabilities.",
+  "insights": [
+    "Decaying supervised learning from 10% to 0% effectively bootstraps RL training without hindering later convergence.",
+    "Leaderboard rating strongly correlates with win-rate against the built-in AI, making it a reliable proxy metric.",
+    "Model distillation from previous checkpoints drastically reduces training time in the early stages.",
+    "Using a deterministic policy for self-play opponents ensures the agent consistently faces stronger competition, balancing exploration."
+  ],
+  "critical_findings": [
+    "Switching from a static outcome target to a tanh-scaled score difference target significantly improved the agent's scoring behavior.",
+    "The game engine's submission constraints prevented deploying the highest-performing ensemble model at the deadline."
+  ],
+  "what_did_not_work": [
+    "Using an RNN as the control module for long-horizon memory did not improve performance compared to attention mechanisms."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/YuriCat/TamakEriFever",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/DeNA/HandyRL",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "IMPALA",
+      "url": "https://arxiv.org/abs/1802.01561",
+      "arxiv_id": "1802.01561"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Rule-based bot with memory patterns",
+      "url": "https://www.kaggle.com/yegorbiryukov/gfootball-with-memory-patterns"
+    },
+    {
+      "description": "Simple baseline bot",
+      "url": "https://www.kaggle.com/eugenkeil/simple-baseline-bot"
+    },
+    {
+      "description": "RL approximation bot",
+      "url": "https://www.kaggle.com/mlconsult/1149-ish-bot-rl-approximation"
+    },
+    {
+      "description": "Open rules bot",
+      "url": "https://www.kaggle.com/mlconsult/best-open-rules-bot-score-1020-7"
+    },
+    {
+      "description": "Optuna-optimized tunable bot",
+      "url": "https://www.kaggle.com/shotaro/optimizing-tunable-bot-with-optuna"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-football/discussion/203412"
+}

@@ -1,0 +1,44 @@
+{
+  "summary": "The author implemented a two-stage pipeline combining object detection and semantic segmentation to outperform one-stage models like Mask R-CNN. They addressed annotation inconsistencies in dataset2 by updating bounding boxes using predictions from a dataset1-only model, which reduced the need for manual dilation. Detection was handled by an ensemble of five YOLO variants across two folds, heavily boosted by 16 TTAs and Weighted Box Fusion. Segmentation utilized EfficientNet-Unet models trained on original annotations, with the final submission comprising two variants differing only by a 3% bounding box dilation.",
+  "extensive_summary": "## Detection Pipeline\nThe author opted for a two-stage object detection and semantic segmentation pipeline, prioritizing detection accuracy and easier ensembling over one-stage approaches. A key preprocessing step involved updating dataset2's bounding box annotations by replacing them with predictions from a model trained exclusively on dataset1. This update applied conditions of IoU > 0.4 and FP / (TP + FP) > 0.1, effectively correcting artificially small annotations in dataset2. Detection models were trained on a 2-class task (blood_vessel, glomerulus) with \"unsure\" labels ignored. The author modified YOLOv5/v7/v8 source code to include 90-degree random rotation augmentation. Five YOLO variants (YOLOv5x6, YOLOv7x, YOLOv8l, YOLOv8x) were trained across two folds, with input sizes of 512 or 768.\n\n## Segmentation Pipeline\nSegmentation followed a similar two-fold CV strategy but retained the original dataset2 annotations without the prediction-based update. Instead of using detection predictions as masks, the author used bounding boxes from the original annotations and included the \"unsure\" label during training. Two segmentation architectures were employed: EfficientNetB1-Unet and EfficientNetB2-Unet, each trained on two folds for a total of four models. Due to runtime constraints, TTA was skipped for segmentation, and a 0.5 score threshold was applied for binarization.\n\n## Inference and Final Submission Strategy\nDetection inference leveraged a massive ensemble of 10 models multiplied by 16 TTAs (combining h-flip, v-flip, 90deg rotation, and two scales), merged via Weighted Box Fusion (WBF) with NMS and WBF IoU thresholds of 0.6 and 0.7, respectively. The final submission consisted of two runs: one applying a 3% bounding box dilation to increase mask size, and one without it. The dilation was implemented by scaling bbox dimensions rather than using cv2.dilate on final masks, yielding a ~0.005 LB improvement in one variant.",
+  "rank": 9,
+  "competition_flow": "Raw images are processed with updated dataset2 bounding boxes, fed into an ensemble of YOLO detection models with extensive TTA and WBF, combined with EfficientNet-Unet segmentation models, and submitted as two variants with and without 3% bounding box dilation.",
+  "data_reading": [],
+  "data_processing": [
+    "Updated dataset2 bounding box annotations using predictions from a dataset1-only model (IoU > 0.4, FP/(TP+FP) > 0.1)",
+    "Added 90-degree random rotation augmentation",
+    "Applied 3% bounding box dilation by scaling bbox dimensions in final submission",
+    "Used original annotations for segmentation training",
+    "Applied 0.5 score threshold for binarization"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5x6",
+    "YOLOv7x",
+    "YOLOv8l",
+    "YOLOv8x",
+    "EfficientNetB1-Unet",
+    "EfficientNetB2-Unet"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Special two-fold division applied to both detection and segmentation stages (detection used updated dataset2 annotations, segmentation used original annotations).",
+  "ensembling": "Detection results from 10 models across 16 TTAs were merged using Weighted Box Fusion (WBF) with IoU thresholds of 0.6 for NMS and 0.7 for WBF, while segmentation used no TTA; the final submission combined two runs differing only by 3% bounding box dilation.",
+  "insights": [
+    "A two-stage detection and segmentation pipeline offers easier ensembling and TTA compared to one-stage models like Mask R-CNN.",
+    "Updating dataset2 annotations with predictions from a dataset1-only model effectively corrects annotation size inconsistencies and reduces reliance on manual dilation.",
+    "In this pipeline, detection accuracy is more critical to the final score than segmentation accuracy."
+  ],
+  "critical_findings": [
+    "Dilation significantly improved LB scores for models trained on dataset2 but not dataset1, indicating dataset2 annotations were artificially smaller.",
+    "Replacing dataset2 annotations with predictions from a dataset1-only model almost completely eliminated the performance gap caused by annotation size differences.",
+    "Implementing dilation by scaling bounding box dimensions by 3% improved the LB score by approximately 0.005, outperforming direct mask dilation."
+  ],
+  "what_did_not_work": [
+    "Semi-supervised learning on dataset3"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-hacking-the-human-vasculature/discussion/428447"
+}

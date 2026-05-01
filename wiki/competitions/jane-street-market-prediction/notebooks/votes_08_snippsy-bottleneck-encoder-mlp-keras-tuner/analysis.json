@@ -1,0 +1,47 @@
+{
+  "summary": "This notebook demonstrates a baseline pipeline for the Jane Street Market Prediction competition that combines a bottleneck autoencoder with a multi-layer perceptron (MLP) to denoise tabular financial data. It leverages Keras Tuner with Bayesian optimization to automatically search for optimal hyperparameters across both the encoder and MLP stages. The author emphasizes using a custom purged time-series cross-validation strategy to prevent data leakage and explicitly freezes the trained encoder during MLP training to speed up inference. Readers should take away how bottleneck architectures can preserve feature relationships better than standard autoencoders, and how integrating hyperparameter tuning directly into the CV loop streamlines model development.",
+  "purpose": "baseline",
+  "competition_flow": "Loads Jane Street training data, applies VIF-based feature selection and mean imputation, tunes a bottleneck autoencoder and MLP via Keras Tuner using a purged time-series CV, trains the final models across 5 folds, and generates submissions with a time-dependent bias correction and thresholding.",
+  "data_reading": [
+    "pd.read_csv('../input/jane-street-market-prediction/train.csv')",
+    "Extracts columns prefixed with 'feature' as inputs and resp_1 through resp_4 as multi-target labels"
+  ],
+  "data_processing": [
+    "Converts float64 columns to float32 to reduce memory usage",
+    "Fills missing values with column means",
+    "Removes highly collinear features using a VIF threshold of 100"
+  ],
+  "features_engineering": [
+    "VIF-based collinearity reduction",
+    "Concatenation of raw features with bottleneck encoder outputs"
+  ],
+  "models": [
+    "Custom bottleneck autoencoder (encoder stage)",
+    "MLP (dynamically built via Keras Tuner)"
+  ],
+  "frameworks_used": [
+    "tensorflow.keras",
+    "keras-tuner",
+    "numpy",
+    "pandas",
+    "more_itertools"
+  ],
+  "loss_functions": [
+    "BinaryCrossentropy (with label smoothing)",
+    "Mean Squared Error (MSE for autoencoder reconstruction)"
+  ],
+  "cv_strategy": "Custom BlockingTimeSeriesSplitWithGap(n_splits=5, gap=20, group_fold_size=150) based on the date column",
+  "ensembling": "Averages predictions across 5 folds, applies a time-dependent bias correction based on feature_0 and feature_64, and thresholds the result at 0.5 to generate the final action.",
+  "insights": [
+    "Bottleneck autoencoders preserve intra-feature relationships better than standard unsupervised autoencoders for denoising tabular data.",
+    "Freezing the encoder and concatenating its output with raw features accelerates inference without sacrificing performance.",
+    "Integrating Keras Tuner directly into the CV loop efficiently automates hyperparameter search across complex architectures.",
+    "Purged time-series splits with explicit gaps are necessary to prevent look-ahead bias in financial time-series data."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Standard unsupervised autoencoders were attempted first but abandoned in favor of the bottleneck variant to better preserve intra-feature relations."
+  ],
+  "source_url": "https://www.kaggle.com/code/snippsy/bottleneck-encoder-mlp-keras-tuner",
+  "votes": 723
+}

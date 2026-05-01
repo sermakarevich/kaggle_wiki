@@ -1,0 +1,42 @@
+{
+  "summary": "The author achieved 21st place by decoupling helmet detection from geometric player mapping, framing the alignment task as a linear sum assignment problem solved via the Hungarian algorithm. Two YOLOv5 models detect helmets, which are then mapped to ground coordinates using camera rotation angles, min-max scaling, and view-specific weighted distance matrices. The pipeline incorporates a modified DeepSort tracker, a fallback ensemble across both YOLO models, and forward/backward frame filling to resolve missing detections. A dual-validation strategy was critical to prevent public leaderboard overfitting and ensure robust cross-validation performance.",
+  "extensive_summary": "## Detection & Geometric Mapping\nThe pipeline begins with helmet detection using YOLOv5l and YOLOv5x, both trained on 1280x1280 images. Rather than relying purely on temporal tracking, the core innovation frames the helmet-to-ground alignment as a linear sum assignment problem. For each frame, the author assumes four players sit at the video boundaries (LEFT, RIGHT, TOP, DOWN) and uses the camera's rotation angle (theta) to transform ground positions. After rotating and applying min-max scaling to both ground and video coordinates, a weighted Euclidean distance matrix is computed. The weighting is view-dependent: `0.5*x-dist + 0.5*y-dist` for Sideline and `0.8*x-dist + 0.2*y-dist` for Endzone.\n\n## Search Space & Pruning\nTo handle the combinatorial complexity, a grid search is performed over candidate boundary players and discrete rotation angles (e.g., `(90, 270)` for Endzone). The search space is aggressively pruned using the offset between detected helmets and the expected 22 players. Heuristics include rejecting candidates with minimal nearest-neighbor distances when the offset exceeds 8, and limiting iterations to under 1000 when the offset is small.\n\n## Tracking & Ensemble\nTracking modifies public DeepSort code by computing an IOU matrix between DeepSort and YOLO coordinates, applying the Hungarian algorithm for cluster assignment, and selecting the most frequent label per cluster. The mapping and tracking steps run independently on both YOLOv5l and YOLOv5x. A fallback ensemble combines them: Model 1's assignment is used if available, otherwise Model 2's prediction is applied. This approach is noted to work best when both models have comparable accuracy.\n\n## Postprocessing & Validation\nMissing detections are resolved via forward and backward frame filling (searching frames `t\u00b15`), leveraging the competition metric's lack of false positive penalties and low inter-frame movement. To combat public leaderboard overfitting, the author implements a dual-validation strategy: Validation set 1 (20 held-out videos) is evaluated on unweighted assignment accuracy, while Validation set 2 (all 120 videos) is evaluated on the competition metric. Hyperparameters are only selected if both metrics improve simultaneously, yielding a CV of 0.805 and Private LB of 0.795.",
+  "rank": 21,
+  "competition_flow": "Raw video frames are processed through YOLOv5l/x for helmet detection, mapped to ground coordinates via a Hungarian algorithm-based linear sum assignment with geometric transformations, tracked using a modified DeepSort with IOU matching, ensembled across models, and finally cleaned with forward/backward frame filling before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Images resized to 1280x1280 for YOLO training.",
+    "Min-max scaling applied to ground and video coordinates for geometric mapping.",
+    "Forward and backward frame filling (searching t\u00b15 frames) used to handle missing detections in postprocessing."
+  ],
+  "features_engineering": [
+    "Weighted Euclidean distance matrices computed per camera view (Sideline vs Endzone).",
+    "Geometric transformations using camera rotation angles and min-max scaling.",
+    "Boundary player candidate sets pruned by offset heuristics.",
+    "IOU matrices for DeepSort cluster assignment.",
+    "Most-frequent label aggregation per cluster."
+  ],
+  "models": [
+    "YOLOv5l",
+    "YOLOv5x",
+    "DeepSort"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Dual-validation strategy: Validation set 1 (20 held-out videos) evaluated on unweighted assignment accuracy; Validation set 2 (all 120 videos with baseline predictions) evaluated on the competition metric. Hyperparameters selected only if both metrics improve simultaneously.",
+  "ensembling": "Predictions from YOLOv5l and YOLOv5x are combined via a fallback ensemble: Model 1's assignment is used if available, otherwise Model 2's prediction is applied, followed by forward/backward frame filling (t\u00b15) to resolve missing detections.",
+  "insights": [
+    "The fallback ensemble strategy performs optimally when both detection models have comparable accuracy.",
+    "The competition metric imposes no penalty for false positives, making frame-filling a highly effective postprocessing step.",
+    "Cross-validation scores do not always correlate with leaderboard performance, necessitating a dual-validation strategy to prevent overfitting to the public LB."
+  ],
+  "critical_findings": [
+    "Top public notebooks suffered from significant overfitting to the public leaderboard (0.6 LB vs 0.45-0.48 CV), highlighting the danger of relying solely on LB metrics.",
+    "The competition metric's lack of false positive penalties allows aggressive frame-filling without score degradation, contrary to typical detection competition norms."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285065"
+}

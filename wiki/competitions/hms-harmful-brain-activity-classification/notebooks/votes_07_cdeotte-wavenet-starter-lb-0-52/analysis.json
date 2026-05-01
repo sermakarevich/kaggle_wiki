@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook demonstrates a baseline approach for predicting harmful brain activity events from raw EEG waveforms using a custom WaveNet architecture. It processes raw EEG data by extracting the middle 50 seconds of each recording, applying a Butterworth low-pass filter, and deriving 8 features grouped into four anatomical montage chains. The model is trained with GroupKFold cross-validation grouped by patient ID, using KL Divergence as the loss function. The author highlights that downsampling the time dimension by 5x and using mixed precision with a multi-GPU setup drastically reduces training time while maintaining strong validation scores. Readers should take away how raw time-series EEG data can be effectively modeled with dilated convolutions and anatomical channel grouping without heavy feature engineering.",
+  "purpose": "baseline",
+  "competition_flow": "Loads raw EEG parquet files and train/test CSVs, extracts and filters the middle 50 seconds of each recording, engineers 8 channel-difference features grouped into 4 montage chains, trains a custom WaveNet model with GroupKFold cross-validation, and averages the 5-fold predictions to generate a submission CSV.",
+  "data_reading": [
+    "Reads train.csv and test.csv with pandas.",
+    "Loads individual EEG recordings from parquet files using pd.read_parquet, extracting the middle 10,000 samples (50 seconds) and handling missing values by filling with column means or zeros."
+  ],
+  "data_processing": [
+    "Applies a 4th-order Butterworth low-pass filter at 20Hz.",
+    "Clips values to [-1024, 1024], normalizes by dividing by 32, and downsamples the temporal dimension by a factor of 5 during data generation."
+  ],
+  "features_engineering": [
+    "Computes 8 derived features by taking pairwise differences between specific EEG channels (Fp1, T3, C3, O1, Fp2, C4, T4, O2) to form four anatomical montage chains, which are processed separately and averaged."
+  ],
+  "models": [
+    "Custom WaveNet with dilated causal convolutions (tanh/sigmoid gating), 1D convolutions, global average pooling, and dense layers."
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "KLDivergence"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by patient_id",
+  "ensembling": "Averages the prediction probabilities across all 5 trained fold models before generating the final submission.",
+  "insights": [
+    "Raw EEG waveforms can be effectively modeled directly with a WaveNet architecture without complex feature engineering.",
+    "Grouping EEG channels by anatomical montage chains and processing them separately improves feature extraction.",
+    "Downsampling the temporal resolution by 5x significantly accelerates training with minimal performance impact.",
+    "Using mixed precision and multi-GPU distribution strategies drastically cuts training time."
+  ],
+  "critical_findings": [
+    "Submitting train means yields a worse CV (1.26) and LB (0.97) than the WaveNet model (CV 0.91, LB 0.66), confirming the model learns meaningful patterns rather than just memorizing class distributions.",
+    "Updating the architecture to process 8 features across 4 chains and downsampling time 5x improved the CV score from 0.91 to 0.81 and LB from 0.66 to 0.53."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/cdeotte/wavenet-starter-lb-0-52",
+  "votes": 583
+}

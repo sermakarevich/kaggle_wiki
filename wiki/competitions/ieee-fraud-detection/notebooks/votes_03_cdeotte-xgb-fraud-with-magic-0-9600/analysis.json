@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook demonstrates a high-performing XGBoost baseline for the IEEE-CIS Fraud Detection competition, focusing on a novel feature engineering technique called \"magic features.\" It shows how to derive a heuristic client identifier from transaction metadata and use it to create group aggregation features that dramatically boost performance. The author emphasizes strict temporal validation to prevent data leakage, efficient pandas-based memory reduction, and how post-processing predictions by client UID can further improve leaderboard scores. Readers should learn how group aggregations, time-aware validation, and domain-driven post-processing can be combined to build robust fraud detection models.",
+  "purpose": "baseline",
+  "competition_flow": "Loads transaction and identity CSVs, engineers temporal and group-aggregation features, trains two XGBoost models (with and without magic features) using time-based validation and GroupKFold, and generates a submission file that is later refined via UID-based post-processing.",
+  "data_reading": [
+    "pd.read_csv with usecols and explicit dtype mapping (float32 for numerics, category for strings), merging train_transaction.csv and train_identity.csv on TransactionID index."
+  ],
+  "data_processing": [
+    "Normalizes D columns by subtracting scaled TransactionDT to convert deltas to absolute offsets, shifts all numeric features positive, fills NaNs with -1, factorizes/label encodes categoricals across train+test, and applies memory reduction (float32, int16/int32)."
+  ],
+  "features_engineering": [
+    "Transaction amount cents, frequency encoding of card/address/email domains, combined column encoding, group aggregation (mean, std, nunique) of transaction amounts, time deltas, and categorical features by derived UID, time-consistency filtering to drop unstable features, and an outsider15 binary feature based on D1/D15 difference."
+  ],
+  "models": [
+    "XGBoost (xgb.XGBClassifier)"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "auc (ROC AUC used as eval_metric and early stopping criterion)"
+  ],
+  "cv_strategy": "Time-based holdout (train on first 75%, predict last 25%) for feature selection; GroupKFold(n_splits=6) grouped by transaction month for final model training and prediction.",
+  "ensembling": "The notebook trains a single XGBoost model but describes an external ensemble with CatBoost and LGBM, followed by post-processing where predictions per derived UID are replaced with the mean prediction across train and test sets.",
+  "insights": [
+    "Group aggregation features derived from a heuristic client UID significantly improve model performance.",
+    "Strict temporal validation is essential to prevent data leakage in time-series fraud data.",
+    "Frequency encoding across combined train/test sets avoids leakage while capturing global category frequencies.",
+    "Post-processing predictions by UID leverages the domain insight that a single client's transactions are consistently fraudulent or legitimate."
+  ],
+  "critical_findings": [
+    "D columns represent time deltas that increase with time, causing leakage if not normalized to absolute offsets.",
+    "Many features fail a strict time-consistency test and must be removed to maintain valid validation scores.",
+    "The heuristic UID groups multiple clients together, but the tree model can still effectively split them.",
+    "All transactions belonging to a single real client are either entirely fraud or entirely non-fraud, justifying UID-level prediction averaging."
+  ],
+  "what_did_not_work": [
+    "19 features failed a strict time-consistency test and were removed.",
+    "Seven D columns containing mostly NaNs were dropped.",
+    "Several categorical and ID columns (e.g., card4, id_07, id_14) also failed validation and were discarded."
+  ],
+  "source_url": "https://www.kaggle.com/code/cdeotte/xgb-fraud-with-magic-0-9600",
+  "votes": 1296
+}

@@ -1,0 +1,68 @@
+{
+  "summary": "The author achieved 12th place using a three-stage pipeline for curriculum recommendation. First, they generated high-quality embeddings via ArcFace with custom metadata formatting and pseudo-labeling, then trained multiple transformer models on the full training set. Second, they refined candidate matching using a transformer-based reranker that explicitly incorporates cosine distances from the first stage to mitigate overfitting. Finally, they aggregated SVD embeddings, distances, and reranker predictions into LGBM, 1DCNN, and MLP models, followed by rank ensembling, thresholding, and distance-based gap filling to produce the final submission.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a three-stage architecture designed to maximize curriculum recommendation performance. The first stage focuses on generating high-quality embeddings via ArcFace, while the second stage refines candidate matching using a distance-aware transformer reranker. The third stage aggregates these signals into tabular and sequence models for final ranking.\n\n## Stage 1: ArcFace Embeddings\nThe author constructed custom text inputs for topics and content by concatenating metadata fields (level, title, description, context, parent/brother info) separated by `[sep]` and custom delimiters. A Masked Language Model (MLM) was trained to boost validation scores. The core of this stage is an ArcFace architecture that jointly optimizes topic and content ID predictions using a multi-output loss setup. The model was trained for ~30 epochs with a margin of 0.0001 and a scale parameter `s` around 10-15. Nine models (including `xlm-roberta-large`, `xlm-roberta-base`, and `mdeberta-v3-base`) were ensembled, with one model leveraging pseudo-labeling on items where `has content` was False. Crucially, the author abandoned k-fold validation for distance calculation in favor of models trained on the full training set with three different seeds.\n\n## Stage 2: Transformer-Based Reranking\nTo address overfitting concerns common in transformer reranking, the author injected cosine distances from Stage 1 directly into the reranker's input sequence. The input format combined similarity scores, topic metadata, and content metadata using custom separators. Two models were trained and weighted (0.7 for `xlm-roberta-large` and 0.3 for `sentence-transformers/paraphrase-xlm-r-multilingual-v1`), yielding significant validation and LB improvements.\n\n## Stage 3: Final Modeling & Post-Processing\nThe final stage ingests 64-dimensional SVD embeddings from Stage 1, language tags, Stage 1 distances, and Stage 2 predictions. These features feed into LightGBM, 1DCNN, and MLP models. The outputs from Stage 2 and Stage 3 are combined via rank ensembling. A threshold is applied, and a post-processing step fills gaps for topics with no high-confidence matches by selecting candidates based on language and Stage 1 distances.",
+  "rank": 12,
+  "competition_flow": "Raw tabular/text data is formatted into custom text sequences, processed through an ArcFace embedding stage, refined by a distance-aware transformer reranker, and finally aggregated via LGBM/1DCNN/MLP models before rank ensembling and distance-based gap filling to produce the submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Custom text formatting concatenating metadata fields with [sep] and custom delimiters",
+    "Pseudo-labeling applied to items where has content equals False",
+    "SVD dimensionality reduction to 64 dimensions",
+    "Distance-based gap filling post-processing for topics lacking high-confidence matches"
+  ],
+  "features_engineering": [
+    "Concatenated metadata fields for topics and content",
+    "Cosine distances from ArcFace embeddings",
+    "64-dimensional SVD embeddings",
+    "Language tags",
+    "Predictions from the transformer reranker"
+  ],
+  "models": [
+    "ArcFace",
+    "XLM-RoBERTa-Large",
+    "XLM-RoBERTa-Base",
+    "MDeBERTa-v3-Base",
+    "sentence-transformers/paraphrase-xlm-r-multilingual-v1",
+    "LightGBM",
+    "1DCNN",
+    "MLP"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "ArcFace loss (multi-output loss averaging loss1-loss4)",
+    "Masked Language Modeling (MLM) loss"
+  ],
+  "cv_strategy": "Stratified group k-fold (grouping data up to grandparents into one group), later switched to full training set with 3 different seeds for distance calculation.",
+  "ensembling": "Nine ArcFace models were concatenated and ensembled, two rerankers were weighted (0.7/0.3), and final Stage 2 and Stage 3 outputs were combined via rank ensembling with a threshold and distance-based gap filling for topics lacking high-confidence matches.",
+  "insights": [
+    "Using ArcFace was the most distinctive and effective component of the solution.",
+    "Training on the full training set with multiple seeds proved more powerful than k-fold validation for generating distances.",
+    "Incorporating Stage 1 distances as features into the transformer reranker successfully mitigated overfitting and improved validation scores.",
+    "Pseudo-labeling on has content == False items, though individually weak, significantly boosted ensemble performance."
+  ],
+  "critical_findings": [
+    "Transformer reranking typically hits a performance ceiling, but adding cosine distances from the embedding stage broke through that limit.",
+    "Individually weak pseudo-labeled models became highly effective when combined in the ensemble.",
+    "Full training data outperformed stratified group k-fold validation for distance calculation, contrary to typical CV practices."
+  ],
+  "what_did_not_work": [
+    "Changes in margin and s for each epoch at Arcface",
+    "AWP",
+    "augmentation by mixup",
+    "Catboost, XGboost, Tabnet",
+    "Knowledge Distillation"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Referenced for text creation strategy",
+      "url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/376873"
+    },
+    {
+      "description": "Referenced for MLM implementation",
+      "url": "https://www.kaggle.com/code/takamichitoda/disaster-tweets-mlm"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/learning-equality-curriculum-recommendations/discussion/394886"
+}

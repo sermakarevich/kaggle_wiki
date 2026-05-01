@@ -1,0 +1,46 @@
+{
+  "summary": "This notebook implements a time-series forecasting baseline for the Godaddy Microbusiness Density competition by concatenating train and test data, engineering lag and rolling features, and handling zero-activity counties with fallback logic. It trains a VotingRegressor of XGBoost, LightGBM, and CatBoost in a rolling time-step fashion, optimizing for relative changes to align with the SMAPE metric. The author demonstrates how temporal feature engineering, target transformation, and post-processing fallbacks improve robustness for sparse economic data. Readers should take away practical techniques for handling inactive regions, aligning models with relative metrics, and structuring rolling-window training pipelines.",
+  "purpose": "baseline",
+  "competition_flow": "Loads train and test CSVs, engineers lag/rolling features and handles zero-activity counties, trains a VotingRegressor of XGBoost, LightGBM, and CatBoost in a rolling time-step fashion, applies fallback logic for inactive regions, and generates a blended submission.",
+  "data_reading": [
+    "pd.read_csv from ../input/godaddy-microbusiness-density-forecasting/ for census_starter.csv, train.csv, test.csv, and sample_submission.csv."
+  ],
+  "data_processing": [
+    "Concatenates train/test, sorts by cfips/row_id, parses dates, extracts year/month, creates cumulative count, factorizes county/state, clips target values, applies threshold-based anomaly correction, and implements fallback logic for low-activity counties."
+  ],
+  "features_engineering": [
+    "Lag features (mbd_lag_1, act_lag_1), rolling mean features over windows [2, 4, 6, 8, 10], factorized county/state indices, lastactive/lasttarget indicators, and target transformation to relative change (shift(-1)/current - 1)."
+  ],
+  "models": [
+    "VotingRegressor containing XGBRegressor, LGBMRegressor, and CatBoostRegressor."
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "lightgbm",
+    "xgboost",
+    "catboost"
+  ],
+  "loss_functions": [
+    "LightGBM: l1",
+    "XGBoost: reg:pseudohubererror",
+    "CatBoost: MAPE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Combines predictions from XGBoost, LightGBM, and CatBoost via VotingRegressor, then blends the final predictions with an external submission using a 0.55/0.45 weight ratio.",
+  "insights": [
+    "Target should be transformed to relative change for SMAPE optimization.",
+    "Inactive or low-activity counties should fall back to their last known value rather than relying on model predictions.",
+    "Rolling window training aligns with the temporal nature of the forecasting task.",
+    "Blending with another submission can improve final metric scores."
+  ],
+  "critical_findings": [
+    "SMAPE is a relative metric, so predicting relative changes and converting back to absolute values is necessary.",
+    "Counties with lastactive <= 1.8 or lasttarget <= 1.00 consistently perform better with a last-value fallback than with model predictions.",
+    "Certain states and specific cfips IDs are blacklisted due to data anomalies or zero activity."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/batprem/voting-xgb-lgbm-cat",
+  "votes": 368
+}

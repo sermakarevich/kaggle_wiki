@@ -1,0 +1,43 @@
+{
+  "summary": "The author developed a highly optimized patent search query system for a Kaggle competition, focusing on constructing precise boolean queries using only AND and OR operators. The core approach involves generating candidate subqueries by intersecting word sets from patent metadata (title, abstract, CPC, claim, description) and combining them via simulated annealing to maximize target patent recall. Key technical choices include omitting explicit AND tokens with hyphens, enforcing CPC fields last, filtering high-frequency terms, and leveraging CuPy for accelerated set intersections to drastically reduce computational complexity and memory usage.",
+  "extensive_summary": "## Query Construction & Syntax\nThe solution focuses on crafting boolean search queries restricted to AND and OR operators. The author utilizes a specific syntax where hyphens (`-`) implicitly represent AND operations between terms, while parentheses group terms for OR operations. A strict rule is enforced that CPC (Cooperative Patent Classification) terms must always appear last in the query and cannot be omitted via hyphens. All available metadata fields (CPC, title, abstract, claim, description) are utilized, though terms appearing in over 100,000 patents are filtered out for claim and description fields to reduce noise.\n\n## Candidate Generation\nSubqueries are defined as sequences of words connected by implicit ANDs. The author generates candidate subqueries by first identifying word sets from individual target patents and common intersections between pairs of targets. These words are sorted by their document frequency (ascending) to minimize computational overhead during set intersections. Words are iteratively added to a subquery until the resulting patent intersection contains exclusively target patents; any subquery yielding non-target patents is discarded.\n\n## Optimization & Performance\nA major focus is placed on computational efficiency. The author reduces complexity by adding words in ascending order of their document frequency, leveraging the mathematical property that intersecting sets scales with the minimum length of the operands. Memory and speed are significantly improved by restricting in-memory data to only the 2,500 test patents and their associated words, and by replacing Python's native set operations with CuPy's `cp.intersect1d`, which provided a 2-3x speedup. This optimization was critical, enabling the use of all metadata fields and pushing the rank from 3rd to 1st place.\n\n## Simulated Annealing & Scoring\nCandidate subqueries are combined into final queries using OR operators. The author employs Simulated Annealing to optimize the combination, with a neighborhood defined by a 50/50 chance of adding an unused subquery or removing a used one. The scoring function simply counts the number of target patents retrieved, as all candidates are pre-filtered to have zero false positives. Duplicate subqueries that yield identical target sets are removed to shrink the search space.",
+  "rank": 1,
+  "competition_flow": "The pipeline loads patent metadata, filters high-frequency terms, generates candidate subqueries via set intersections of word occurrences, optimizes subquery combinations using simulated annealing with CuPy-accelerated set operations, and outputs a boolean query string for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Filters out terms appearing in >100,000 patents for claim and description fields.",
+    "Restricts in-memory data to only the 2,500 test patents and their associated words to reduce memory overhead.",
+    "Removes duplicate subqueries that yield identical target patent sets."
+  ],
+  "features_engineering": [
+    "Hand-crafted boolean query syntax using hyphens to omit explicit AND tokens.",
+    "Strict field ordering rule enforcing CPC terms to always appear last.",
+    "Frequency-based word filtering threshold (>100,000 occurrences) applied to claim/description fields."
+  ],
+  "models": [],
+  "frameworks_used": [
+    "cupy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Not applicable; the solution relies on a single query optimized via simulated annealing rather than model ensembling or threshold calibration.",
+  "insights": [
+    "Omitting explicit AND tokens with hyphens streamlines query construction without losing boolean precision.",
+    "Iteratively adding words in ascending order of document frequency minimizes the computational cost of set intersections.",
+    "Restricting in-memory storage to test patents and their associated vocabulary drastically cuts memory overhead."
+  ],
+  "critical_findings": [
+    "Replacing Python's native set intersection with CuPy's `cp.intersect1d` delivered a 2-3x speedup, which was the decisive factor for moving from 3rd to 1st place.",
+    "Pre-filtering subqueries to guarantee zero false positives allows the scoring function to be simplified to a direct count of retrieved targets, streamlining the optimization landscape."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/tanakar/sa-cpc-title-abst-clm-desc-10-5-allpub-cupy-sub",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/uspto-explainable-ai/discussion/522233"
+}

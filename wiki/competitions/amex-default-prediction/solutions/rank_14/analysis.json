@@ -1,0 +1,74 @@
+{
+  "summary": "The author achieved 14th place by constructing a 50/50 ensemble of a LightGBM model and a custom Neural Network Transformer. The core innovation is a knowledge distillation pipeline where the Transformer is pretrained on soft labels from the LightGBM's out-of-fold and test predictions before being fine-tuned on hard targets. This approach effectively transfers the test data distribution to the Transformer and enables training a deeper architecture. The pipeline relies on a leak-free Nested K-Fold cross-validation strategy for reliable hyperparameter tuning and leverages GPU-accelerated tools like RAPIDS cuDF and FIL for rapid feature engineering and selection.",
+  "extensive_summary": "## Solution Architecture & Training Pipeline\nThe final submission is a 50%/50% ensemble of a LightGBM model and a custom Neural Network Transformer. The LightGBM component is adapted from a public notebook, while the Transformer is a custom architecture featuring 4 layers without skip connections, followed by a GRU layer and final classification layers. The training strategy is highly structured, utilizing 4 cycles of a cosine learning schedule. The first cycle acts as a cold start for knowledge distillation, where the Transformer is pretrained using concatenated rows of both LightGBM out-of-fold (OOF) predictions and test predictions, treating them as soft labels (probabilities between 0 and 1). Subsequent cycles alternate between warm starts with reduced learning rates on hard targets (0 or 1) and repeated distillation phases.\n\n## Validation & Hyperparameter Tuning\nTo ensure a leak-free and reliable evaluation, the author implements a Nested K-Fold cross-validation scheme. The dataset is divided into 10 outer folds, each further split into 10 inner folds. This results in 100 Gradient Boosted Tree (GBT) models being trained. Each outer fold yields unique OOF and test predictions derived solely from the training targets within that specific outer fold, preventing data leakage during hyperparameter tuning. The ensemble of 5 seeds per model (with slight variations) yields a CV score of 0.800 and a leaderboard score of 0.801.\n\n## Accelerated Feature Engineering & Selection\nFeature engineering and selection were heavily accelerated using GPU resources. The author leveraged RAPIDS cuDF for high-speed dataframe groupby aggregations, achieving 10-100x speedups over CPU operations. For feature selection, both XGBoost feature importance and permutation importance were computed. Permutation importance was executed rapidly using RAPIDS FIL, which involves randomly shuffling each feature column 10 times across 10 folds (averaging 100 results). The author also highlights the ability to convert existing CPU LightGBM Dart models into GPU RAPIDS FIL inference models to perform permutation importance at scale, enabling the evaluation of thousands of feature columns efficiently.",
+  "rank": 14,
+  "competition_flow": "Raw data is processed using GPU-accelerated RAPIDS cuDF for feature engineering, followed by feature selection via XGBoost importance and RAPIDS FIL permutation importance; a LightGBM model is trained and used to generate soft labels for knowledge distillation into a 4-layer Transformer with a GRU head, both models are tuned via Nested K-Fold CV, and their predictions are averaged across 5 seeds each to form a 50/50 ensemble submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "GPU-accelerated groupby aggregations via RAPIDS cuDF",
+    "Feature selection via XGBoost feature importance and RAPIDS FIL permutation importance"
+  ],
+  "models": [
+    "LightGBM",
+    "Neural Network Transformer",
+    "GRU",
+    "XGBoost",
+    "LightGBM Dart"
+  ],
+  "frameworks_used": [
+    "LightGBM",
+    "XGBoost",
+    "RAPIDS cuDF",
+    "RAPIDS FIL",
+    "TensorFlow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Nested K-Fold CV (10 outer folds, each split into 10 inner folds) to generate leak-free OOF and test predictions for hyperparameter tuning.",
+  "ensembling": "The final submission is a 50/50 weighted average of predictions from the LightGBM and Transformer models, with each model's predictions averaged across 5 different seeds and slight architectural variations.",
+  "insights": [
+    "Using knowledge distillation from a trained LightGBM allows the Transformer to learn the test data distribution effectively.",
+    "A deeper Transformer architecture (4 layers) can be successfully trained when guided by knowledge distillation rather than standard cold starts.",
+    "Nested K-Fold CV is essential for creating a leak-free validation score when tuning complex ensembles on tabular data.",
+    "GPU-accelerated feature importance calculation via RAPIDS FIL enables rapid evaluation of thousands of feature columns without CPU bottlenecks."
+  ],
+  "critical_findings": [
+    "Training the Transformer on concatenated rows of both LightGBM OOF and test predictions during distillation significantly improves its ability to capture the test distribution.",
+    "Converting existing CPU LightGBM Dart models into GPU RAPIDS FIL inference models allows for extremely fast permutation importance calculations on massive tree ensembles."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://www.kaggle.com/code/ragnar123/amex-lgbm-dart-cv-0-7977",
+      "role": "reference"
+    },
+    {
+      "url": "https://www.kaggle.com/code/cdeotte/tensorflow-transformer-0-790",
+      "role": "solution"
+    },
+    {
+      "url": "https://rapids.ai/",
+      "role": "library"
+    },
+    {
+      "url": "https://docs.rapids.ai/api/cuml/stable/api.html#forest-inferencing",
+      "role": "library"
+    },
+    {
+      "url": "https://www.nvidia.com/en-us/",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Martin's public LGBM notebook referenced for the LightGBM component",
+      "url": "https://www.kaggle.com/code/ragnar123/amex-lgbm-dart-cv-0-7977"
+    },
+    {
+      "description": "Author's public Transformer notebook referenced for the NN component",
+      "url": "https://www.kaggle.com/code/cdeotte/tensorflow-transformer-0-790"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/amex-default-prediction/discussion/347641"
+}

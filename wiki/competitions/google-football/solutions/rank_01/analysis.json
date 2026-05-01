@@ -1,0 +1,86 @@
+{
+  "summary": "The team developed a reinforcement learning agent for the Google Football competition using asynchronous self-play and custom reward shaping. They extended the standard environment state vector with relative pose and game-state features, and introduced a multi-head value function with varying discount factors to reduce value estimation variance across short- and long-horizon events. Reward design prioritized zero-sum dynamics and dense signals, supplemented by GAIL to imitate successful opponent strategies. Finally, they implemented a league training approach with diverse agent styles to prevent local optima and evaluated performance via a local ELO-based model pool.",
+  "extensive_summary": "### Training Framework & Architecture\nThe authors built their agents using reinforcement learning and self-play within an asynchronous training architecture inspired by Deheng Ye et al. (2019). This design sacrificed real-time inference capability to gain significant flexibility in managing computational resources during training. The core network consisted of dense layers (256 dimensions) followed by an LSTM block (32 steps, 256 hidden size). Training was handled by PPO from OpenAI baselines with a fixed learning rate of 1e-4 and the Adam optimizer. Early experiments with SMM features and CNN blocks were abandoned due to low training speed and high memory consumption, as the team prioritized fast adaptation and iteration.\n\n### Value Estimation & Feature Engineering\nTo stabilize training, the team introduced a Multi-Head Value (MHV) function that decomposes rewards across different heads and accumulates them with varying discount factors. This allows the agent to handle short-horizon events (e.g., intercepts, offsides, slides) separately from long-horizon sequential decisions (e.g., goals). The standard 115-dimensional state vector was extended with hand-crafted features including relative poses among teammates/opponents, relative pose between the active player and ball, offside flags, and sticky action/card/tried factor status, yielding a ~30% training speedup.\n\n### Reward Shaping & Imitation Learning\nReward design focused on making signals dense and zero-sum to maintain stable self-play dynamics. Rewards were assigned for possession changes (+/-0.2), successful/failed slides (+/-0.2), ball holding (+/-0.001), and passing (+0.1 before a goal). Specialized rewards were added to encourage diverse playstyles. Additionally, GAIL was used to learn from opponent replays (e.g., Kangaroo's counter-attack style), and those imitation models were deployed as fixed opponents to improve robustness.\n\n### League Training & Evaluation\nTo avoid convergence to local optima, the team adopted a league training strategy similar to Vinyals et al. (2019). Multiple agents with distinct preferences (counter-attack, short pass, holding ball) were trained simultaneously and evolved by combating each other. A final model was trained against this diverse league. Due to the public leaderboard's slow evaluation cycle (2-3 days per model), they maintained a local ELO-based model pool that strongly correlated with the public LB, enabling rapid iteration and confident model selection.",
+  "rank": 1,
+  "competition_flow": "The pipeline extends the Google Football environment's observation space, trains PPO agents with a multi-head value function and custom zero-sum rewards via asynchronous self-play and GAIL imitation, evolves a diverse league of agents to prevent local optima, and evaluates them via a local ELO-based model pool before final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "relative pose (position, direction) among teammates and opponents",
+    "relative pose between active player and ball",
+    "offside flag to mark potential offside teammates",
+    "sticky actions/card/tried factor status"
+  ],
+  "models": [
+    "PPO",
+    "LSTM block (32 steps, 256 hidden size)",
+    "dense layers (256 dim)",
+    "Multi-head value (MHV) network"
+  ],
+  "frameworks_used": [
+    "openai baselines"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Sacrificing real-time ability for an asynchronous training architecture provides significant flexibility in resource management.",
+    "Multi-head value estimation with varying discount factors effectively reduces value estimation variance by aligning reward horizons with event types.",
+    "Maintaining zero-sum rewards during self-play is crucial for stable training dynamics.",
+    "League training with diverse agent styles prevents convergence to local optima and significantly improves generalization and robustness."
+  ],
+  "critical_findings": [
+    "SMM and CNN blocks were abandoned early due to low training speed and high memory consumption, prioritizing fast iteration over complex feature extraction.",
+    "The public leaderboard's evaluation frequency (2-3 days per model) made it unreliable for rapid iteration, necessitating a local ELO-based model pool that strongly correlated with the public LB."
+  ],
+  "what_did_not_work": [
+    "SMM feature and CNN block were tested early but abandoned due to low training speed and high memory consumption."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/openai/baselines",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Deheng Ye, et al",
+      "url": "https://arxiv.org/abs/1912.09729",
+      "arxiv_id": "1912.09729"
+    },
+    {
+      "title": "Deheng Ye, et al 2020",
+      "url": "https://arxiv.org/abs/2011.12692",
+      "arxiv_id": "2011.12692"
+    },
+    {
+      "title": "Jonathan Ho et al",
+      "url": "https://proceedings.neurips.cc/paper/2016/file/cc7e2b878868cbae992d1fb743995d8f-Paper.pdf",
+      "arxiv_id": null
+    },
+    {
+      "title": "Vinyals et al. 2019",
+      "url": "https://www.nature.com/articles/s41586-019-1724-z",
+      "arxiv_id": null
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kangaroo counter-attack style reference",
+      "url": "https://www.kaggle.com/c/google-football/leaderboard?dialog=episodes-episode-3997253"
+    },
+    {
+      "description": "Kangaroo demo episode",
+      "url": "https://www.kaggle.com/c/google-football/submissions?dialog=episodes-episode-6492181"
+    },
+    {
+      "description": "SaltyFish reference",
+      "url": "https://www.kaggle.com/c/google-football/submissions?dialog=episodes-episode-5638437"
+    },
+    {
+      "description": "Holding ball favoured demo episode",
+      "url": "https://www.kaggle.com/c/google-football/submissions?dialog=episodes-episode-633333"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-football/discussion/202232"
+}

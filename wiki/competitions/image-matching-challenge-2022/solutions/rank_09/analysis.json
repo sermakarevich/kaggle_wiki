@@ -1,0 +1,101 @@
+{
+  "summary": "The author joined the competition late and focused on engineering and post-processing rather than training new models. They built an ensemble of LoFTR, SuperPoint+SuperGlue, and DKM, concatenating keypoints across multiple augmentations and confidence thresholds. A key innovation was a cross-TTA matching strategy for SuperGlue that mixes keypoints from different augmented views before matching, alongside parallelizing MAGSAC to accommodate more TTAs within time limits. These techniques pushed the final score to 0.848/0.847.",
+  "extensive_summary": "## Pipeline Overview\nThe solution centers on a keypoint detection and matching pipeline rather than end-to-end training. The author ensembles three primary models: LoFTR (longest side 1200px), SuperPoint+SuperGlue (longest side 1600px), and DKM (fixed 640x480 or 800x600). Keypoints from all models and their respective TTAs are concatenated, filtered by confidence thresholds (0.3 for LoFTR, 0.4 for SuperGlue), and fed into OpenCV's MAGSAC RANSAC implementation to estimate the fundamental matrix.\n\n## TTA and Ensembling Innovations\nThe author identified naive TTA as a bottleneck and introduced a cross-TTA matching strategy for SuperGlue. Instead of matching each augmented view independently, SuperPoint extracts keypoints and descriptors once per image, which are then cross-matched across different TTA views using SuperGlue. This drastically reduces inference time while increasing match density. MAGSAC was moved to a parallel thread to free up GPU/CPU resources for additional augmentations.\n\n## DKM and Post-Processing Tweaks\nDKM's default relative confidence sampling was replaced with absolute confidence thresholding (>0.8) and random pair sampling to improve stability on hard samples. The author also experimented with multi-stage ROI inference and correcting LoFTR's region-based keypoints with SuperPoint, but abandoned both due to instability and score degradation.\n\n## Key Takeaways\nPost-processing and augmentation strategies outweigh model architecture in this challenge. Cross-matching TTA views before the matcher is highly effective, but affine transformations must be handled carefully to avoid breaking descriptor position encodings. Parallelizing RANSAC is essential for scaling augmentations.",
+  "rank": 9,
+  "competition_flow": "Image pairs are resized and augmented, processed through an ensemble of LoFTR, SuperPoint+SuperGlue, and DKM to extract and cross-match keypoints, which are then filtered by confidence and fed into a parallelized MAGSAC RANSAC to output the final matches.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized images to longest side 1200px (LoFTR), 1600px (SuperGlue), or fixed 640x480/800x600 (DKM).",
+    "Applied TTA augmentations including left-right flips and rotations (\u00b110\u00b0, \u00b115\u00b0).",
+    "Applied confidence thresholds on matched keypoints (0.3 for LoFTR, 0.4 for SuperGlue).",
+    "Parallelized MAGSAC computation to free up resources for more augmentations.",
+    "Attempted multi-stage ROI cropping and semantic segmentation filtering."
+  ],
+  "features_engineering": [],
+  "models": [
+    "LoFTR",
+    "SuperPoint",
+    "SuperGlue",
+    "DKM",
+    "Mask2Former",
+    "SIFTAffnetHardnet",
+    "OpenGlue",
+    "DISK"
+  ],
+  "frameworks_used": [
+    "kornia",
+    "opencv",
+    "scipy"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Local validation on the provided 16-scene training set without explicit cross-folds, relying on public/private leaderboard splits for final tuning.",
+  "ensembling": "Concatenated keypoints from LoFTR, SuperPoint+SuperGlue, and DKM across multiple TTAs and confidence thresholds, then fed the combined set into MAGSAC for robust fundamental matrix estimation.",
+  "insights": [
+    "Post-processing and TTA strategies are more critical than model architecture for this competition.",
+    "Cross-matching keypoints from different TTA views before feeding them to SuperGlue significantly boosts performance.",
+    "Parallelizing the RANSAC step is essential to accommodate more augmentations within time limits."
+  ],
+  "critical_findings": [
+    "Feeding affine-transformed keypoints directly into SuperGlue breaks its position/orientation encoding and degrades performance.",
+    "LoFTR detects regions rather than precise points, so trying to correct them with SuperPoint actually hurts the score.",
+    "DKM's default relative confidence sampling is suboptimal; switching to absolute confidence thresholding and random sampling improves results."
+  ],
+  "what_did_not_work": [
+    "OpenGlue (too slow)",
+    "DISK (lacked a good matcher)",
+    "Semantic segmentation with Mask2Former to filter keypoints (no score increase)",
+    "Multi-stage ROI inference (too unstable, minimal gain)",
+    "Correcting LoFTR keypoints with SuperPoint (decreased score by 0.01)",
+    "Mixing TTA groups before SuperGlue matching (dropped score by 0.3)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/magicleap/SuperGluePretrainedNetwork",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "IMC 2022-kornia baseline notebook",
+      "url": "https://www.kaggle.com/code/cbeaud/imc-2022-kornia-score-0-725"
+    },
+    {
+      "description": "SuperGlue baseline notebook",
+      "url": "https://www.kaggle.com/code/losveria/superglue-baseline"
+    },
+    {
+      "description": "Public Baseline DKM notebook",
+      "url": "https://www.kaggle.com/code/radac98/public-baseline-dkm-0-667"
+    },
+    {
+      "description": "Discussion thread on post-processing",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2022/discussion/328976"
+    },
+    {
+      "description": "Discussion thread on keypoint rescaling",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2022/discussion/318577#1774476"
+    },
+    {
+      "description": "Discussion thread introducing DKM",
+      "url": "https://www.kaggle.com/competitions/image-matching-challenge-2022/discussion/321177"
+    },
+    {
+      "description": "Author's final submission notebook",
+      "url": "https://www.kaggle.com/code/chankhavu/loftr-superglue-dkm-with-inspiration?scriptVersionId=97150029"
+    },
+    {
+      "description": "Author's two-stage inference notebook",
+      "url": "https://www.kaggle.com/code/chankhavu/two-stage-loftr-superglue-dkm"
+    },
+    {
+      "description": "Author's LoFTR correction attempt notebook",
+      "url": "https://www.kaggle.com/code/chankhavu/chasing-pixel-perfection?scriptVersionId=9723363"
+    },
+    {
+      "description": "Author's failed TTA mixing attempt notebook",
+      "url": "https://www.kaggle.com/code/chankhavu/loftr-superglue-dkm-with-inspiration?scriptVersionId=97151572"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/image-matching-challenge-2022/discussion/328796"
+}

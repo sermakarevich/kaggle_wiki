@@ -1,0 +1,64 @@
+{
+  "summary": "The author tackles GPU memory constraints in a large graph prediction task by restricting model inputs to 5-hop neighbor subgraphs around specific \"config id\" nodes rather than processing the full graph. They stabilize training with gradient accumulation and node-level graph instance normalization, enabling effective batch sizes on a single 48-GB GPU. Two separate models are trained for layout and tile runtime prediction, each paired with a tailored GNN architecture and ranking-based loss function to optimize for the respective leaderboard metrics.",
+  "extensive_summary": "## Layout Runtime Prediction\nThe primary bottleneck was fitting the massive TPUGraphs input into GPU memory. Instead of processing the entire graph, the author reduces the input to a 5-hop neighbor subgraph centered on nodes marked as \"config id\". This reduction is justified by the relative ranking nature of the task, where only the \"difference nodes\" between graphs are necessary for the neural network. This approach allows sampling 32 to 100 configurations per training step on a single 48-GB GPU. To handle effective batch sizes, gradient accumulation is used, processing one subgraph at a time while accumulating gradients before updating parameters. Node-level graph instance normalization is applied to stabilize training with gradient accumulation. The author compares a 4-layer SAGE-conv with residual shortcuts against a 4-layer GIN-conv, finding SAGE-conv superior. A pairwise ranking loss is used for training.\n\n## Tile Runtime Prediction\nThe tile prediction task involves smaller subgraphs from the original computation graph, so memory is less of a constraint. The same graph instance normalization and gradient accumulation strategy (batch size 64) are applied. Here, the author compares SAGE-conv and GAT-conv, with GAT-conv yielding better results. Since the goal is to optimize for top-5 ranks, listMLE is adopted as the loss function.\n\n## Validation & Metrics\nLocal validation is performed using slowdown (top-5) for tile prediction and Kendall tau for layout prediction, with results mapped to public and private leaderboard scores.",
+  "rank": 6,
+  "competition_flow": "The pipeline extracts 5-hop neighbor subgraphs from large TPUGraphs, processes them through GNN models (SAGE-conv or GAT-conv) with graph instance normalization and gradient accumulation, optimizes using ranking-based losses (pairwise or listMLE), and outputs predictions for layout and tile runtime metrics.",
+  "data_reading": [],
+  "data_processing": [
+    "Graph reduction to 5-hop neighbor subgraphs around \"config id\" nodes",
+    "Sampling 32 to 100 configurations per training step",
+    "Gradient accumulation to simulate larger effective batch sizes",
+    "Node-level graph instance normalization",
+    "Batch size of 64 for tile prediction"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SAGE-conv (4-layer with residual shortcut)",
+    "GIN-conv (4-layer)",
+    "GAT-conv"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "pairwise ranking loss",
+    "listMLE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Reducing the full graph to a 5-hop neighbor subgraph around \"config id\" nodes effectively addresses GPU memory limits while preserving the relative ranking information needed for the task.",
+    "Gradient accumulation combined with graph instance normalization enables stable training with larger effective batch sizes on limited hardware.",
+    "The choice of GNN architecture and loss function should be tailored to the specific prediction task, as SAGE-conv with pairwise ranking loss outperforms GIN-conv for layout, while GAT-conv with listMLE is better for tile top-5 ranking."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/hengck23/solution-predict-ai-model-runtime/",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "GraphNorm: A Principled Approach to Accelerating Graph Neural Network Training",
+      "url": "https://arxiv.org/abs/2009.03294",
+      "arxiv_id": "2009.03294"
+    },
+    {
+      "title": "Inductive Representation Learning on Large Graphs",
+      "url": "https://arxiv.org/abs/1706.02216",
+      "arxiv_id": "1706.02216"
+    },
+    {
+      "title": "How Powerful are Graph Neural Networks?",
+      "url": "https://arxiv.org/pdf/1810.00826.pdf",
+      "arxiv_id": "1810.00826"
+    },
+    {
+      "title": "Graph Attention Networks",
+      "url": "https://arxiv.org/abs/1710.10903",
+      "arxiv_id": "1710.10903"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/predict-ai-model-runtime/discussion/456084"
+}

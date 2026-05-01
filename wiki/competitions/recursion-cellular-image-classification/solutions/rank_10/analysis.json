@@ -1,0 +1,69 @@
+{
+  "summary": "The author achieved 10th place using a two-headed Senet154 model trained on 512x512x6 images. Key strategies included a validation scheme focused on the hardest experiment type, heavy image augmentations, and a custom per-channel normalization with an epsilon to prevent batch normalization failures. The final model was trained on original data augmented with pseudo-labels generated from an ensemble of six architectures, followed by TTA and re-calibration post-processing.",
+  "extensive_summary": "## Overview & Data\nThe solution processes 512x512x6 images, sampling a random site per epoch. Data is normalized per channel using `(img - img.mean()) / (img.std() + 1e-6)`, where the `1e-6` epsilon is critical to prevent zero-division warnings that disrupt batch normalization under heavy augmentation.\n\n## Training & Augmentations\nModels are trained for 110 epochs using PyTorch 1.2 and Nvidia Apex on 8x1080Ti GPUs. Training employs extensive augmentations: flips, rot90, transpose, shift (0.25) with 101 reflections, rot360, cutout (32x32, 2 holes), multiple noise types, CLAHE, and gamma correction. The optimizer is SGD with an initial LR of 0.1, 5-epoch warmup, and a step decay every 40 epochs by a factor of 0.1. No oversampling or K-Fold validation is used due to computational constraints.\n\n## Model Architecture & Loss\nThe architecture is two-headed: a classification head with 1139 neurons and an embeddings head. Loss functions are Smooth CrossEntropy for classification and Center Loss for embeddings. The final model is a Senet154 trained on the original training set plus pseudo-labels.\n\n## Pseudo-labels & Ensembling\nPseudo-labels are generated via an ensemble of SeNet154, SeResnext50, SeResnext101, Polynet, EfficientNet-b6, and ResNeXt101-wsl. These pseudo-labels are then used to retrain the final Senet154.\n\n## Validation & Post-processing\nValidation is deliberately constructed around the hardest experiment type to ensure robustness. Test-time augmentation averages predictions across six augmented views of the input. Final submissions undergo \"hungry experiment re-calibration and plate re-calibration\" as detailed in a linked Kaggle discussion.",
+  "rank": 10,
+  "competition_flow": "Load 512x512x6 images, apply per-channel normalization with epsilon padding, apply heavy augmentations, train a two-headed Senet154 with Smooth CrossEntropy and Center Loss, generate pseudo-labels via a six-model ensemble, retrain on augmented data, apply TTA averaging six views, and apply re-calibration before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Per-channel normalization: (img - img.mean()) / (img.std() + 1e-6)",
+    "Flips (horizontal, vertical)",
+    "rot90",
+    "transpose",
+    "shift (0.25) with 101 reflections",
+    "rot360 (-180, 180)",
+    "cutout (32x32, 2 holes)",
+    "noise (gaussian, localvar, poisson, salt&pepper, speckle)",
+    "clahe",
+    "gamma (0.9, 1.1)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Senet154",
+    "SeNet154",
+    "SeResnext50",
+    "SeResnext101",
+    "Polynet",
+    "EfficientNet-b6",
+    "ResNeXt101-wsl"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "nvidia apex"
+  ],
+  "loss_functions": [
+    "Smooth CrossEntropy",
+    "Center Loss"
+  ],
+  "cv_strategy": "Single training run without K-Fold; validation built specifically around the hardest experiment type to avoid over-optimistic metrics.",
+  "ensembling": "Pseudo-labels generated from an ensemble of SeNet154, SeResnext50, SeResnext101, Polynet, EfficientNet-b6, and ResNeXt101-wsl were used to retrain the final model. TTA averages predictions across six augmented views, followed by hungry experiment and plate re-calibration.",
+  "insights": [
+    "Validation must be constructed around the hardest experiment type to reflect true generalization.",
+    "Heavy augmentations can trigger division-by-zero warnings that break batch normalization, requiring epsilon padding in normalization.",
+    "Two-headed architecture with separate classification and embedding losses effectively balances task objectives."
+  ],
+  "critical_findings": [
+    "ResNeXt101-wsl performed worse than expected despite its reputation.",
+    "Specific experiment types exhibit drastically different validation performance, making standard validation schemes unreliable."
+  ],
+  "what_did_not_work": [
+    "Mix-up",
+    "manifold mixup",
+    "ArcFace",
+    "Last stride 1",
+    "Focal Loss",
+    "XGBoost ensembling",
+    "Metric search based on embeddings distances",
+    "GeM",
+    "Adam, Radam, Ranger optimizers",
+    "ResNeXt101-wsl"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Hungry experiment re-calibration and plate re-calibration discussion",
+      "url": "https://www.kaggle.com/c/quickdraw-doodle-recognition/discussion/73803#latest-438270"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/recursion-cellular-image-classification/discussion/110375"
+}

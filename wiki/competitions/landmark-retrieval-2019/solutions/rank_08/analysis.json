@@ -1,0 +1,53 @@
+{
+  "summary": "The authors clustered the test and index datasets to filter noisy clusters and garbage images, then injected virtual class IDs into the training data to bias the model toward the test distribution. They trained over 160 combinations of backbones, losses, and aggregation methods, extracted features, and used an automated search to identify the best feature concatenations. Performance was further boosted by applying DBA/QE, PCA/Whitening, and DELF-based graph diffusion for reranking.",
+  "extensive_summary": "## Data Preparation & Distribution Alignment\nThe pipeline begins with aggressive dataset clustering on the stage1 and stage2 test/index splits. By filtering out noisy clusters and garbage images, the authors constructed four distinct training sets (TR1\u2013TR4) that progressively incorporate test-index clusters and cleaned training data. Virtual class IDs were assigned to clusters and added to the training data to explicitly bias the model toward the target test distribution.\n\n## Representation Learning & Feature Extraction\nThe team explored a massive combinatorial space of 168+ configurations, varying backbones (resnet50, resnet101, seresnet50, seresnet101, seresnext50, seresnext101, efficientnet), losses (xent+triplet, npair+angular), and aggregation methods (GeM, SPoC, MAC). GeM consistently performed well across configurations. EfficientNet was early-stopped due to time constraints but still contributed to the final ensemble. Features were extracted from the trained models and L2-normalized.\n\n## Automated Feature Ensemble\nRather than manually selecting models, the authors implemented an auto-search process that randomly concatenates four off-the-shelf features and evaluates them on a small validation subset (VAL_V2). This automated concatenation strategy reliably aligned with public/private leaderboard scores, saving significant submission trials. The final ensemble combined four specific configurations: seresnet50/SPoC/TR4/npair+angular, seresnext50/SPoC/TR4/npair+angular, resnet101/GeM/TR1/xent+triplet, and seresnext50/GeM/TR3/xent+triplet.\n\n## Post-Processing & Reranking\nThe concatenated features underwent DBA/QE using 10-nearest neighbors, yielding a 9\u201310% mAP increase on stage1. PCA/Whitening was applied next with an output dimension of 1024. Finally, DELF was utilized in two ways: simple top-100 reranking (which provided negligible gains) and graph construction using DELF matching scores for feature diffusion. The diffusion approach improved mAP by ~0.002 and was applied after DBA/QE + PCA/Whitening, though it was computationally expensive.",
+  "rank": 8,
+  "competition_flow": "The pipeline clusters test/index data to filter noise and augment training, trains multiple backbone/loss/aggregation combinations, extracts and concatenates the best features via automated search, applies DBA/QE and PCA/Whitening, and finally uses DELF-based graph diffusion for reranking.",
+  "data_reading": [],
+  "data_processing": [
+    "Clustering test/index datasets to filter noisy clusters and garbage images",
+    "Injecting virtual class IDs into training data to align with test distribution",
+    "L2-normalizing features before concatenation",
+    "PCA/Whitening (output dimension 1024)",
+    "DELF matching score graph construction",
+    "Feature diffusion"
+  ],
+  "features_engineering": [],
+  "models": [
+    "resnet50",
+    "resnet101",
+    "seresnet50",
+    "seresnet101",
+    "seresnext50",
+    "seresnext101",
+    "efficientnet",
+    "DELF"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "xent+triplet",
+    "npair+angular"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The authors concatenated L2-normalized features from four distinct model configurations, then applied DBA/QE with 10-nearest neighbors, PCA/Whitening to 1024 dimensions, and DELF-based graph diffusion for final reranking.",
+  "insights": [
+    "Clustering test/index data and injecting virtual cluster IDs into training effectively biases the model toward the test distribution.",
+    "An automated feature concatenation search on a small validation subset reliably predicts public/private leaderboard performance.",
+    "Using DELF matching scores for graph construction enables effective feature diffusion, whereas simple top-100 reranking yields negligible gains.",
+    "High public leaderboard scores do not necessarily correlate with high private leaderboard scores."
+  ],
+  "critical_findings": [
+    "Clustering-based noise filtering and virtual class injection yielded only a ~0.01 mAP increase on stage1.",
+    "DELF reranking of top-100 candidates provided almost no gain (+0.00018 mAP), but using its matching scores for graph diffusion improved mAP by ~0.002.",
+    "EfficientNet was early-stopped due to time constraints, yet still contributed to the final ensemble."
+  ],
+  "what_did_not_work": [
+    "Ensemble with features extracted from multi-resolution input images.",
+    "Explore-Exploit Graph Traversal (EGT) due to slow implementation.",
+    "Detect-to-Retrieve (D2R) where cropped regions from a landmark detector yielded worse results."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/landmark-retrieval-2019/discussion/94540"
+}

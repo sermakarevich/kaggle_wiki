@@ -1,0 +1,69 @@
+{
+  "summary": "The author achieved 2nd place by training EfficientNet B6/B7 models on RGB images converted via a manual non-rounded DCT-to-RGB pipeline. They employed a dual-head architecture for simultaneous binary and multi-class prediction, optimized with plain BCE/CE loss, and replaced Swish activation with Mish for consistent gains. The final submission relied on a second-level XGBoost stacker that blended model predictions and TTA logits, with hyperparameters tuned via groupKFold CV. Key insights emphasized the superiority of larger EfficientNet variants, the importance of low Spearman correlation between ensemble members, and the critical role of precise image decoding over raw DCT inputs.",
+  "extensive_summary": "## Data & Preprocessing\nThe pipeline begins with loading images via `cv2.imread` for standard RGB input. For fine-tuning, the author manually decoded DCT data into YCbCr and then to RGB, explicitly omitting the rounding step to preserve subtle steganographic artifacts. Training and inference both utilized D4 augmentations, with additional D4 augmentations applied during TTA to stabilize predictions. Data splitting was stratified by image size and quality factor, using a 20k holdout set (5K Cover + 15K positive images).\n\n## Model Architecture & Training\nThe core models focused on EfficientNet B6 and B7, while teammates incorporated B4, B5, MixNet, SRNet, and classical steganalysis features. Each model featured a two-head setup to predict both binary (cover/stego) and multi-class (4 classes) outcomes simultaneously, which accelerated convergence. A critical architectural tweak involved replacing the Swish activation function with Mish, which uniformly improved ensemble scores by +0.00044 on average. Loss function experimentation included weighted BCE/CE, focal loss, and direct ROC AUC optimization, but plain BCE/CE consistently delivered the best results.\n\n## Validation & Ensembling\nModel validation utilized 4 folds stratified by image size and quality factor. For the final ensemble, the author trained an XGBoost classifier as a second-level stacker on holdout predictions. The feature matrix (20000x380) combined binary/multi-class outputs and intermediate TTA logits. Hyperparameters were optimized using 5-fold groupKFold CV on `image_id`. Teammates employed a similar approach with a CatBoost stacker. Ensemble selection prioritized members with low Spearman correlation to maximize public leaderboard performance, demonstrating that diverse model predictions outperformed highly correlated ones.",
+  "rank": 2,
+  "competition_flow": "Raw images are loaded via OpenCV and converted to non-rounded RGB, fed into EfficientNet B6/B7 models with dual heads for binary and multi-class prediction, with predictions and TTA logits stacked into an XGBoost classifier tuned via groupKFold CV to produce the final submission.",
+  "data_reading": [
+    "cv2.imread for RGB input",
+    "manual DCT->YCbCr->RGB decoding omitting the rounding step for fine-tuning"
+  ],
+  "data_processing": [
+    "D4 augmentations applied during both training and inference (TTA)",
+    "stratified splitting by image size and quality factor"
+  ],
+  "features_engineering": [
+    "classical steganalysis features (used by teammates)"
+  ],
+  "models": [
+    "EfficientNet B4",
+    "EfficientNet B5",
+    "EfficientNet B6",
+    "EfficientNet B7",
+    "MixNet",
+    "SRNet",
+    "ResNet",
+    "DenseNet",
+    "XGBoost",
+    "CatBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE",
+    "CE",
+    "weighted BCE/CE",
+    "focal loss",
+    "direct ROC AUC optimization"
+  ],
+  "cv_strategy": "4 folds stratified by image size and quality factor with a 20k holdout (5K Cover + 15K positive images); 5-fold groupKFold CV on image_id for XGBoost hyperparameter tuning.",
+  "ensembling": "Final predictions were blended using a second-level XGBoost stacker trained on holdout predictions, combining binary/multi-class outputs and TTA logits, with ensemble selection prioritizing low Spearman correlation between members to maximize public leaderboard performance.",
+  "insights": [
+    "Replacing Swish activation with Mish consistently improved model scores across the ensemble.",
+    "Using a two-head architecture for simultaneous binary and multi-class prediction accelerated convergence and improved performance.",
+    "Lower Spearman correlation between ensemble members correlated with higher public leaderboard scores.",
+    "Larger EfficientNet variants (B6/B7) outperformed smaller models and other architectures like ResNet/DenseNet."
+  ],
+  "critical_findings": [
+    "Training models on raw DCT input failed to exceed a 0.92 score, making non-rounded RGB conversion critical.",
+    "Direct ROC AUC optimization and metric learning with ArcFace underperformed compared to standard BCE/CE losses.",
+    "Kaggle TPU machines, despite working, suffered from deficient training speeds due to CPU/RAM limitations."
+  ],
+  "what_did_not_work": [
+    "Training models on DCT input (score stayed below 0.92)",
+    "Training ResNet and DenseNet families (barely reached 0.935 LB)",
+    "Training models to always have Cover + Stego image pairs in the batch",
+    "Direct ROC AUC optimization",
+    "Metric learning with ArcFace",
+    "Training with extra data (iStego 100K)",
+    "Training stacking model on embeddings",
+    "Training on TPU (limited by CPU/RAM causing deficient training speed)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tflearn/tflearn",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/alaska2-image-steganalysis/discussion/168546"
+}

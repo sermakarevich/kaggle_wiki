@@ -1,0 +1,81 @@
+{
+  "summary": "The author secured 6th place in a medical image segmentation competition by experimenting with 2.5D and 3D CNN architectures, heavily relying on external data and percentile normalization. They found that validation metrics on single-organ folds were highly unreliable, prompting a shift toward public/private leaderboard scores and algorithmic post-processing. The final submission blended a 2.5D model with a 3D DynUNet, using sliding window inference, flip TTA, and a custom kidney mask generated via intensity thresholding.",
+  "extensive_summary": "## Validation & Data Strategy\nThe author discovered that validation metrics on single-organ folds were highly unstable due to solo data points in the CV, Public, and Private splits. Tracking scores on `kidney_2` proved useless, while `kidney_3_dense` scores fluctuated without correlating to leaderboard metrics. To address data scarcity, the author applied percentile normalization and augmented the training set with external atlas data from the Human Organ Atlas. \n\n## Training & Architecture\nThe pipeline experimented with both 2.5D (5-slice) and 3D approaches. The 2.5D setup utilized Adam with CosineAnnealingLR and BCE+Dice or BoundaryLoss, while the 3D setup switched to SGD with momentum to prevent NaNs during longer training runs (~120K iterations). Architectures included EfficientNet-B3/B5 (noisy student weights) and se_resnext50_32x4d as encoders, paired with Unet++ decoders. For 3D segmentation, DynUNet was adopted. Training relied on 512x512 non-empty crops, standard Albumentations augmentations, and CutMix.\n\n## Inference & Post-Processing\nInference employed a 512 sliding window with 0.5 overlap, flip TTA, and multi-view TTA. A critical post-processing step involved generating a kidney mask via an algorithmic intensity thresholding approach to remove binary holes and small regions, which drastically impacted score distributions. The final submission blended a pure 2.5D model (weight 3.0) with a 3D model (weight 1.0), applying a 0.05 threshold. The author concluded that single-point validation is fundamentally unreliable, making leaderboard optimization and robust post-processing more critical than strict CV metrics.",
+  "rank": 6,
+  "competition_flow": "Medical imaging volumes were normalized using percentile scaling and augmented with external atlas data, then trained as 2.5D or 3D CNNs with specialized losses and optimizers, followed by sliding window inference, flip TTA, algorithmic kidney masking, and model blending before thresholding and submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Percentile normalization",
+    "External data augmentation from Human Organ Atlas",
+    "Resizing to constant 50 um/voxel for prediction",
+    "512x512 square crops with 0.5 non-empty probability",
+    "Albumentations augmentations (ShiftScaleRotate, RandomRotate90, flips, transpose, brightness/contrast/gamma)",
+    "CutMix (prob 0.5, alpha 1.0)",
+    "Pseudo train set repetition (2x) and original train set repetition (3x)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B3",
+    "EfficientNet-B5",
+    "EfficientNet-B7",
+    "se_resnext50_32x4d",
+    "Unet++",
+    "Unet3+",
+    "DynUNet",
+    "MONAI pretrained Unet"
+  ],
+  "frameworks_used": [
+    "MONAI",
+    "Albumentations",
+    "PyTorch"
+  ],
+  "loss_functions": [
+    "BCE+Dice loss",
+    "BoundaryLoss",
+    "Focal Symmetric Loss"
+  ],
+  "cv_strategy": "Validation on two separate organs across folds: kidney_3_dense and kidney_2, though the author noted validation was unreliable due to solo data points in CV, Public, and Private splits.",
+  "ensembling": "Blended a pure 2.5D model (weight 3.0) with a 3D model (weight 1.0) using the last checkpoint from two folds, applied flip and multi-view TTA, and used a 0.05 threshold for final predictions.",
+  "insights": [
+    "Validation scores on single-organ folds are highly unstable and often lack correlation with leaderboard metrics.",
+    "Algorithmic kidney masking via intensity thresholding can drastically alter scores by removing regions, sometimes improving public scores at the cost of overfitting.",
+    "Resizing volumes to a fixed resolution (50 um/voxel) during prediction can improve private score robustness despite hurting CV/public scores."
+  ],
+  "critical_findings": [
+    "se_resnext50_32x4d performed poorly on Public/CV but achieved a surprisingly high Private score.",
+    "The model trained with BoundaryLoss + 0.5 Focal Symmetric Loss yielded the most balanced metrics but was discarded due to lower Public LB scores.",
+    "Zoom augmentation improved CV scores but degraded Public/Private performance."
+  ],
+  "what_did_not_work": [
+    "Unet3+ decoder showed considerably worse results.",
+    "EfficientNet-B7 failed on CV and Public.",
+    "Pretrained Unet from MONAI Model Zoo performed badly across all sets.",
+    "Direct metric optimization loss did not work well."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Project-MONAI/tutorials",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Fast Surface Dice computation code",
+      "url": "https://www.kaggle.com/code/junkoda/fast-surface-dice-computation"
+    },
+    {
+      "description": "Percentile normalization discussion",
+      "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/456118#2552053"
+    },
+    {
+      "description": "3D model promising results discussion",
+      "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/461213#2594751"
+    },
+    {
+      "description": "Kidney segmentation dataset",
+      "url": "https://www.kaggle.com/datasets/squidinator/sennet-hoa-kidney-13-dense-full-kidney-masks"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/475252"
+}

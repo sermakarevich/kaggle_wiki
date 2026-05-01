@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook implements a two-stage training pipeline for RNA structure prediction, first pretraining a denoising autoencoder on combined train and test data to learn robust structural representations, then fine-tuning a custom hybrid architecture for sequence-level regression. It demonstrates how self-supervised representation learning on unlabeled test data can improve downstream task performance in molecular biology competitions. The architecture combines 1D convolutions for local feature extraction, adjacency-based graph aggregation for structural dependencies, and multi-head attention for long-range interactions. Readers should take away the value of leveraging test data for pretraining, using curriculum learning (staged batch sizes/epochs), and effectively fusing structural adjacency with sequence features. The approach proves that hybrid CNN-GNN-Attention models can capture complex RNA folding dynamics without relying on complex external biological priors.",
+  "purpose": "training",
+  "competition_flow": "Loads RNA sequence and structure metadata alongside base-pair probability matrices, pretrains a denoising autoencoder on combined train/test data, fine-tunes a hybrid CNN-GNN-Attention model via 5-fold CV on regression targets, and averages fold predictions for the final submission.",
+  "data_reading": [
+    "pd.read_json(..., lines=True) for train/test metadata",
+    "np.load() for .npy BPP files",
+    "pd.read_csv() for sample submission"
+  ],
+  "data_processing": [
+    "Filters training samples by signal_to_noise > 1",
+    "Pads target sequences to max length with -10000 ignore values",
+    "One-hot encodes nucleotides, loop types, and structure characters",
+    "Handles variable sequence lengths (107 vs 130) via separate processing branches",
+    "Applies SpatialDropout1D(0.3) during pretraining"
+  ],
+  "features_engineering": [
+    "Constructs adjacency matrices from RNA secondary structure (base pairs) and sequence distance (inverse power law: 1/(|i-j|+1)^p for p=1,2,4)",
+    "Concatenates BPPs, structure adjacency, and distance adjacency into a unified adjacency tensor",
+    "Generates interaction features by summing positional powers of one-hot vectors"
+  ],
+  "models": [
+    "Denoising Autoencoder",
+    "Hybrid CNN-GNN-Attention model (Conv1D, adjacency-based neighborhood aggregation, Multi-Head Attention, residual blocks, LayerNorm, LeakyReLU)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow.keras",
+    "tensorflow_addons",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "tqdm",
+    "matplotlib"
+  ],
+  "loss_functions": [
+    "Weighted binary cross-entropy (custom implementation for AE)",
+    "Multi-Criteria Root Mean Square Error (mcrmse_loss)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42)",
+  "ensembling": "Averages predictions across 5 folds (p_pub += model.predict(...) / 5).",
+  "insights": [
+    "Self-supervised pretraining on combined train/test data yields better structural representations for downstream RNA prediction.",
+    "Combining local convolutional features with graph-based aggregation and multi-head attention effectively captures both short-range and long-range RNA dependencies.",
+    "Staged training with increasing batch sizes and decreasing epochs stabilizes optimization."
+  ],
+  "critical_findings": [
+    "The author explicitly notes the inability to simultaneously fit Keras models to training data (seq_len=107) and private test data (seq_len=130), requiring sequential fit calls.",
+    "Filtering by signal_to_noise > 1 is used to mitigate label noise in the training set."
+  ],
+  "what_did_not_work": [
+    "_"
+  ],
+  "source_url": "https://www.kaggle.com/code/mrkmakr/covid-ae-pretrain-gnn-attn-cnn",
+  "votes": 989
+}

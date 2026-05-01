@@ -1,0 +1,68 @@
+{
+  "summary": "The author improved upon existing public baselines by engineering novel features directly from anonymized essay text. They created simple character count features and bag-of-words representations for both individual words and full paragraphs. A key innovation was predicting the essay labels first using a custom BPE tokenizer with CountVectorizer and TfidfVectorizer, then feeding these binary and regression predictions as new features into final models. The final ensemble of LightGBM, DenseLight, and TabNet was tuned with Optuna and combined via Nelder-Mead optimization, achieving a 7th place finish.",
+  "extensive_summary": "## Baseline & Feature Engineering\nThe solution builds on public notebooks by selecting the top 100 LightGBM features from a baseline of 165. On top of these, the author engineered simple text statistics from the anonymized essays, including counts of commas, quotes, spaces, and dots, alongside a log-log interaction feature (`np.log(no_dot) * np.log(no_spaces)`). Bag-of-words representations were generated for both individual words and full paragraphs, yielding 90 additional features.\n\n## Label Preprocessing & Essay Prediction\nRecognizing the regression label distribution (mean 3.711), the author created a balanced binary label by thresholding at 3.711. This allowed training a classification model to predict essay difficulty. To leverage the essay text itself, a custom BPE tokenizer was trained on the `q` tokens. These tokens were fed into CountVectorizer and TfidfVectorizer with `ngram_range=(1,3)`. Two LightGBM models were trained on each vectorizer: one for binary classification using `binary_logloss` and another for regression using `rmse`. The resulting predictions (binary and regression) served as high-value features.\n\n## Final Modeling & Ensembling\nThe final pipeline combined the baseline features, essay statistics, BOW features, and the four essay prediction features. Three models were trained: LightGBM, DenseLight, and TabNet. All models were hyperparameter-tuned using Optuna. The final submission weights for the three models were optimized using the Nelder-Mead method, resulting in a CV of 0.568, public LB of 0.573, and private LB of 0.562.",
+  "rank": 7,
+  "competition_flow": "Raw data is processed with baseline features and essay text statistics, then essay labels are predicted via custom BPE tokenization and vectorizers, these predictions are added as features, and the combined feature set trains LightGBM, DenseLight, and TabNet models tuned with Optuna and combined via Nelder-Mead optimization for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Label binarization (threshold 3.711)",
+    "Custom BPE tokenization on 'q's",
+    "CountVectorizer/TfidfVectorizer with ngram_range=(1,3)",
+    "Log transformation for dot/space interaction"
+  ],
+  "features_engineering": [
+    "no_comma",
+    "no_quotes",
+    "no_spaces",
+    "no_dot",
+    "no_dot_space",
+    "BOW (words)",
+    "BOW (paragraphs)",
+    "essay_binary_preds",
+    "essay_regression_preds"
+  ],
+  "models": [
+    "LightGBM",
+    "DenseLight",
+    "TabNet"
+  ],
+  "frameworks_used": [
+    "optuna"
+  ],
+  "loss_functions": [
+    "binary_logloss",
+    "rmse"
+  ],
+  "cv_strategy": "5-fold cross validation (Group-Kfold)",
+  "ensembling": "Final weights for LightGBM, DenseLight, and TabNet predictions were determined using Nelder-Mead optimization.",
+  "insights": [
+    "Binarizing the regression label into a balanced classification task (threshold 3.711) allows accurate prediction of essay difficulty, which significantly improves the final score when used as a feature.",
+    "Custom BPE tokenization combined with CountVectorizer and TfidfVectorizer effectively captures essay structure for prediction."
+  ],
+  "critical_findings": [
+    "Leaking the binary label as a feature yields an extremely low CV (~0.4X), confirming that accurately predicting the encoded label is a major score-moving lever.",
+    "The log-log interaction feature `np.log(no_dot) * np.log(no_spaces)` was derived to capture punctuation spacing patterns."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "silver bullet notebook (baseline features)",
+      "url": "https://www.kaggle.com/code/awqatak/silver-bullet-single-model-165-features"
+    },
+    {
+      "description": "notebook (reconstructed essay features)",
+      "url": "https://www.kaggle.com/code/jasonheesanglee/updated-75-35-acc-revealing-hidden-words"
+    },
+    {
+      "description": "notebook (essay constructor)",
+      "url": "https://www.kaggle.com/code/kawaiicoderuwu/essay-contructor"
+    },
+    {
+      "description": "notebook (custom BPE tokenizer)",
+      "url": "https://www.kaggle.com/code/datafan07/train-your-own-tokenizer"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/linking-writing-processes-to-writing-quality/discussion/466941"
+}

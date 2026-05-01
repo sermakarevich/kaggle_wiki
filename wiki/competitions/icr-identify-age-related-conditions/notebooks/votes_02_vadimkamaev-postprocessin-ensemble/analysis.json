@@ -1,0 +1,50 @@
+{
+  "summary": "This notebook demonstrates an ensemble pipeline for the ICR Identify Age-Related Conditions competition, combining XGBoost and TabPFN models to address severe class imbalance. It implements a custom balanced log-loss metric, applies undersampling and oversampling strategies, and uses inner cross-validation for model selection. During inference, predicted probabilities are adjusted using class-frequency weighting and hard thresholds before generating the final submission. Readers should learn how to integrate modern tabular foundation models with traditional gradient boosting, manage metric-specific class imbalance, and apply post-hoc probability calibration to improve leaderboard scores.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads ICR training/test data and Greeks metadata, preprocesses features and handles class imbalance, trains an ensemble of XGBoost and TabPFN models using inner cross-validation, applies probability thresholding and class-weight adjustment, and outputs a CSV submission.",
+  "data_reading": [
+    "pd.read_csv is used to load train.csv, test.csv, sample_submission.csv, and greeks.csv from the Kaggle input directory."
+  ],
+  "data_processing": [
+    "The EJ categorical column is converted to a binary indicator based on its first unique value.",
+    "Missing values are handled with sklearn's SimpleImputer using the median strategy.",
+    "Class imbalance is addressed via a custom RandomUnderSampler on the initial training set, followed by imblearn's RandomOverSampler on a subset combined with Greeks metadata.",
+    "Normalization is defined but commented out in the code."
+  ],
+  "features_engineering": [
+    "EJ is binarized into a 0/1 indicator.",
+    "Time ordinal values are extracted from the greeks.Epsilon column, converting date strings to ordinals and mapping 'Unknown' to NaN.",
+    "A constant column matching the maximum epsilon ordinal from training is appended to the test predictors."
+  ],
+  "models": [
+    "XGBClassifier (two instances with default and custom hyperparameters: n_estimators=100, max_depth=3, learning_rate=0.2, subsample=0.9, colsample_bytree=0.85)",
+    "TabPFNClassifier (two instances with N_ensemble_configurations=24 and 64)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "imbalanced-learn (imblearn)",
+    "xgboost",
+    "tabpfn",
+    "tqdm"
+  ],
+  "loss_functions": [
+    "Custom balanced_log_loss function that computes weighted log loss based on inverse class frequencies and clips predictions to [1e-15, 1-1e-15]."
+  ],
+  "cv_strategy": "KFold(n_splits=5) with shuffle=True and random_state=42 used as cv_inner for model selection during training.",
+  "ensembling": "Predicted probabilities from two XGBoost and two TabPFN models are averaged, then multiplied by inverse estimated class frequencies to correct for imbalance, normalized, and finally subjected to hard probability thresholds (0.14/0.86 during CV, 0.28/0.59 during inference) before submission.",
+  "insights": [
+    "Combining TabPFN with XGBoost leverages both deep tabular priors and traditional boosting for robust performance.",
+    "Custom balanced log-loss is essential when the competition metric heavily penalizes minority class errors.",
+    "Post-hoc probability thresholding and class-frequency weighting can significantly improve metric scores without retraining the models."
+  ],
+  "critical_findings": [
+    "The dataset exhibits severe class imbalance, requiring explicit undersampling and oversampling steps rather than relying on built-in class weights.",
+    "The greeks.Epsilon column contains 'Unknown' entries that must be explicitly converted to NaN or handled separately to avoid parsing errors.",
+    "Standard soft probability thresholds are suboptimal for this metric, as hard clipping at specific cutoffs yields better balanced log-loss scores."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/vadimkamaev/postprocessin-ensemble",
+  "votes": 1138
+}

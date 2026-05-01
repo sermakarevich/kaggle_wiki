@@ -1,0 +1,77 @@
+{
+  "summary": "The author won 1st place using a seq2seq RNN model to predict web traffic, leveraging both local trends and global seasonality. Key innovations include replacing complex attention mechanisms with explicit lagged datapoints (year, quarter, half-year ago) to strengthen memory, using a smoothed SMAPE loss, and employing COCOB for learning-rate-free optimization. Variance was reduced by averaging predictions across 30 checkpoints from 3 differently-seeded models, combined with moving average weights. The final model was trained blindly on the full dataset after walk-forward validation was used only for hyperparameter tuning.",
+  "extensive_summary": "## Model Architecture & Core Design\nThe solution employs a seq2seq RNN architecture. The encoder uses a cuDNN GRU, while the decoder utilizes a TF `GRUBlockCell` within a `tf.while_loop()` to autoregressively feed previous predictions back into the input. The author chose RNNs for their flexibility, non-parametric nature, and ability to handle exogenous features naturally without manual ARIMA parameter tuning.\n\n## Feature Engineering & Preprocessing\nFeatures include log1p-transformed `pageviews`, one-hot encoded `agent`, `country`, `site`, `day of week`, autocorrelation metrics for yearly/quarterly seasonality, `page popularity` (median pageviews), and lagged pageviews. All features are normalized to zero mean and unit variance, with time-independent features tiled across the sequence length. Training uses random fixed-length sampling from longer timeseries as an effective augmentation strategy.\n\n## Handling Long Sequences & Attention\nInitially, the author experimented with fixed-weight and learned convolutional attention to capture year-to-year and quarter-to-quarter seasonality. However, classical attention proved too slow. The breakthrough came from dropping attention entirely and instead injecting explicit lagged datapoints (averaged over neighbors to smooth noise) as additional features. This allowed shortening the encoder to 60-90 days, speeding up training and preserving information.\n\n## Loss, Optimization & Training\nA smoothed, differentiable SMAPE variant was used as the loss function to handle zero values stably. The COCOB optimizer was employed with gradient clipping, eliminating the need for manual learning rate tuning. Validation relied on a walk-forward split for tuning, but the final model was trained blindly on the full dataset.\n\n## Variance Reduction & Ensembling\nTo combat high variance from noisy data, the author trained 3 models on different seeds, saved 10 checkpoints per model within a stable training window (steps 10500-11500), and applied SGD averaging (moving averages of weights). Final predictions were averaged across all 30 checkpoints. Hyperparameter tuning was automated via SMAC3, which handled conditional parameters and model variance effectively.",
+  "rank": 1,
+  "competition_flow": "Raw web traffic timeseries and URL-derived categorical features are log-transformed, normalized, and sampled into fixed-length sequences, which are fed into a seq2seq GRU model with explicit lagged seasonal features; predictions are generated autoregressively, averaged across multiple checkpoints and models, rounded, and clipped to zero for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "log1p transformation on pageviews",
+    "zero-mean/unit-variance normalization per series",
+    "one-hot encoding for categorical URL features",
+    "tiling time-independent features across sequence length",
+    "random fixed-length sequence sampling for augmentation",
+    "rounding predictions to integers",
+    "clipping negative predictions to zero"
+  ],
+  "features_engineering": [
+    "pageviews (log1p)",
+    "agent/country/site (one-hot from URLs)",
+    "day of week",
+    "year-to-year autocorrelation",
+    "quarter-to-quarter autocorrelation",
+    "page popularity (median pageviews)",
+    "lagged pageviews (year, half-year, quarter ago)",
+    "smoothed autocorrelation neighbors"
+  ],
+  "models": [
+    "cuDNN GRU",
+    "GRUBlockCell",
+    "seq2seq RNN"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "smac3"
+  ],
+  "loss_functions": [
+    "smoothed SMAPE (epsilon=0.1)",
+    "MAE on log1p(data)"
+  ],
+  "cv_strategy": "Walk-forward split for model tuning; final model trained blindly without validation.",
+  "ensembling": "Average predictions across 30 checkpoints from 3 differently-seeded models using moving average weights, then round to integers and clip negatives to zero.",
+  "insights": [
+    "RNN seq2seq architectures naturally handle exogenous features and autoregressive conditioning better than traditional ARIMA for this task.",
+    "Explicit lagged seasonal features can effectively replace complex attention mechanisms while enabling shorter, faster encoders.",
+    "COCOB optimizer automates learning rate adaptation and converges faster than traditional momentum-based optimizers.",
+    "SMAC3 is highly effective for hyperparameter search when dealing with high-variance models like RNNs."
+  ],
+  "critical_findings": [
+    "Side-by-side validation splits are uncorrelated with future performance for this problem and should be avoided.",
+    "Lagged datapoints surprisingly outperformed complex attention mechanisms while allowing significantly shorter encoders.",
+    "Classical attention schemes are computationally prohibitive for long timeseries due to per-step recalculation requirements."
+  ],
+  "what_did_not_work": [
+    "Classical Bahdanau/Luong attention proved too slow to recalculate from scratch on every prediction step.",
+    "Stability loss from the RNN regularization paper had no effect on training.",
+    "Side-by-side validation split was useless because it duplicated training loss rather than correlating with future performance."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Arturus/kaggle-web-traffic",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Regularizing RNNs by Stabilizing Activations",
+      "url": "https://arxiv.org/abs/1511.08400",
+      "arxiv_id": "1511.08400"
+    },
+    {
+      "title": "Training Deep Networks without Learning Rates Through Coin Betting",
+      "url": "https://arxiv.org/abs/1705.07795",
+      "arxiv_id": "1705.07795"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/web-traffic-time-series-forecasting/discussion/43795"
+}

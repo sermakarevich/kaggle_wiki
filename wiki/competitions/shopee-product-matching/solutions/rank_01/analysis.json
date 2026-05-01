@@ -1,0 +1,66 @@
+{
+  "summary": "The author secured 1st place by prioritizing embedding utilization and match search strategies over individual model tweaks. They trained separate image and text encoders using ArcFace loss, then combined modalities by concatenating embeddings and unioning matches from all sources. A novel Iterative Neighborhood Blending (INB) pipeline was developed to refine embeddings through KNN search, thresholding, and weighted-sum blending across multiple stages. Careful threshold tuning and constraint handling drove the final leaderboard gains.",
+  "extensive_summary": "## Model & Embeddings\nThe solution relies on separately trained image and text encoders rather than a joint multimodal model. Image features are extracted using two `eca_nfnet_l1` models from `timm`, while text features come from five diverse encoders: `xlm-roberta-large`, `xlm-roberta-base`, `cahya/bert-base-indonesian-1.5G`, `indobenchmark/indobert-large-p1`, and `bert-base-multilingual-uncased` via `huggingface`. All embeddings are L2-normalized after pooling.\n\n## ArcFace Tuning & Training\nArcFace loss was used for all encoders. The authors detail several critical tuning strategies to handle convergence issues with large margins: gradually increasing the margin during training, using large warmup steps, applying a larger learning rate specifically to the cosine head, and using gradient clipping. Optimal margins ranged from 0.8\u20131.0 for images and 0.6\u20130.8 for text. They also experimented with class-size-adaptive margins but found minimal gains due to lower class imbalance. Architecturally, adding BatchNorm before feature-wise normalization helped, while extra FC layers after global average pooling hurt performance.\n\n## Modality Combination & INB Pipeline\nInstead of joint training, the authors found that concatenating normalized image and text embeddings to compute combined similarities worked best. They then unioned matches from image-only, text-only, and combined embeddings. To refine these matches, they introduced Iterative Neighborhood Blending (INB). This pipeline uses FAISS for KNN search, applies thresholding on cosine distance, and enforces a `min2` constraint to guarantee at least two matches per query. Neighborhood Blending then weights and sums neighbor embeddings by similarity, iteratively refining the embedding space across three stages. Threshold tuning focused heavily on stages 2 and 3, with stage 1 combined thresholds fixed to 0.\n\n## Optimization & Augmentation\nTraining leveraged the `madgrad` optimizer, which outperformed Adam and SGD. Image augmentation was kept minimal (horizontal flip only) with CutMix applied at p=0.1. Using the full dataset for training provided a final performance boost.",
+  "rank": 1,
+  "competition_flow": "Raw image and text data are encoded into normalized embeddings using separately trained models, followed by FAISS-based KNN search, thresholding with a `min2` constraint, and multi-stage iterative neighborhood blending to refine embeddings and extract matches, which are then unioned and threshold-tuned for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Image augmentation limited to horizontal flips and CutMix (p=0.1)",
+    "Embeddings L2-normalized after pooling",
+    "Cosine similarity converted to distance for thresholding",
+    "`min2` constraint enforced to guarantee at least two matches per query"
+  ],
+  "features_engineering": [],
+  "models": [
+    "eca_nfnet_l1",
+    "xlm-roberta-large",
+    "xlm-roberta-base",
+    "cahya/bert-base-indonesian-1.5G",
+    "indobenchmark/indobert-large-p1",
+    "bert-base-multilingual-uncased"
+  ],
+  "frameworks_used": [
+    "timm",
+    "huggingface",
+    "faiss",
+    "madgrad"
+  ],
+  "loss_functions": [
+    "ArcFace"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Matches are unioned from image-only, text-only, and concatenated image-text embeddings, with joint threshold tuning applied to the final match set.",
+  "insights": [
+    "Properly utilizing embeddings for match search drove larger CV/LB gains than individual model improvements.",
+    "Training image and text encoders separately yielded better results than joint multimodal training.",
+    "Stage 2 and Stage 3 thresholds in the INB pipeline were the most critical parameters to tune for score improvement."
+  ],
+  "critical_findings": [
+    "Class-size-adaptive margin provided only subtle gains due to less class imbalance compared to the Google Landmark competition.",
+    "Adding extra FC layers after global average pooling hurt performance, while adding BatchNorm before feature-wise normalization improved it.",
+    "Jointly training image and text encoders was consistently inferior, even when initialized with pretrained weights."
+  ],
+  "what_did_not_work": [
+    "Jointly training image and text encoders (multimodal model was always inferior).",
+    "Triplet loss (never beat ArcFace).",
+    "Adding extra FC layers after global average pooling."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/facebookresearch/faiss",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/facebookresearch/madgrad",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Visualization notebook demonstrating INB effects on embeddings",
+      "url": "https://www.kaggle.com/harangdev/shopee-embedding-visualizations-before-after-inb"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion/238136"
+}

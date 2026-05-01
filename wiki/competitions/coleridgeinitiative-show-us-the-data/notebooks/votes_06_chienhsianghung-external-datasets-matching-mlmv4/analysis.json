@@ -1,0 +1,44 @@
+{
+  "summary": "This notebook implements a hybrid pipeline for extracting dataset names from scientific papers by combining literal string matching with a custom Masked Language Model (MLM) approach. It constructs a knowledge bank from training labels and an external government dataset, then matches them against cleaned paper text. For the MLM component, it masks candidate phrases in sentences, predicts the masked tokens using a pre-trained MLM, and filters outputs using a 2x score ratio and Jaccard similarity threshold. The final predictions are blended with a baseline label matcher using configurable flags, and evaluated with a custom Jaccard-based micro FBeta metric. Readers should learn how contextual MLM predictions can be practically adapted for label extraction, and how careful post-processing and external knowledge integration improve extraction recall and precision.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads train/test CSV and JSON data, extracts dataset labels via literal matching and a custom MLM pipeline, blends the results with a baseline label matcher, evaluates using a custom Jaccard-based FBeta metric, and writes a submission CSV.",
+  "data_reading": [
+    "Reads train.csv and sample_submission.csv via pandas.",
+    "Parses paper content from JSON files using json.load(), iterating through paper IDs to extract section titles and text fields."
+  ],
+  "data_processing": [
+    "Text cleaning: lowercasing, removing punctuation/emojis, normalizing spaces.",
+    "Sentence splitting and shortening with configurable overlap (MAX_LENGTH=64, OVERLAP=20).",
+    "Phrase masking for MLM input generation.",
+    "Post-processing: score ratio filtering (2x threshold), Jaccard similarity deduplication (>0.75), and set-based label merging."
+  ],
+  "features_engineering": [
+    "Knowledge bank construction from training labels (dataset_title, dataset_label, cleaned_label) plus an external government dataset CSV.",
+    "Connection tokens list (s, of, and, in, on, for, data, dataset) used to filter valid phrase candidates for masking.",
+    "Jaccard similarity scoring and thresholding for label deduplication.",
+    "Score ratio filtering (dataset vs non-dataset token scores) to reject low-confidence MLM predictions."
+  ],
+  "models": [
+    "AutoModelForMaskedLM (BERT-based MLM, loaded from checkpoint-48000)"
+  ],
+  "frameworks_used": [
+    "torch",
+    "transformers",
+    "datasets",
+    "pandas",
+    "numpy",
+    "tqdm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combines literal string matching, MLM phrase predictions, and baseline label matching using configurable blending modes (concatenation, fallback priority, or naive merge) controlled by boolean flags.",
+  "insights": [
+    "Masking phrases in context and using MLM to predict [MASK] tokens effectively identifies domain-specific dataset names.",
+    "Filtering MLM predictions with a 2x score ratio and Jaccard similarity > 0.75 significantly reduces false positives.",
+    "Incorporating external government dataset labels expands the knowledge bank and improves literal matching recall."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/chienhsianghung/external-datasets-matching-mlmv4",
+  "votes": 315
+}

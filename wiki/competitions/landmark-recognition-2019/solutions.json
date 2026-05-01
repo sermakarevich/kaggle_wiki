@@ -1,0 +1,119 @@
+{
+  "overall_summary": "This landmark recognition and retrieval competition required participants to navigate massive class counts, highly imbalanced data, and significant test-set noise. Winning approaches largely abandoned direct classification in favor of metric learning, feature retrieval pipelines, and rigorous post-processing to filter non-landmark distractors. Success hinged on balancing model capacity, leveraging efficient nearest-neighbor search, and carefully managing the distribution shift between public and private leaderboards.",
+  "competition_flows": [
+    "Raw tar file shards are downloaded sequentially, extracted, and batched for training a ResNet50 model on resized 192x192 images, with weights updated via Adam optimizer over a single epoch before generating a submission.",
+    "Extract descriptors from train and test images using an ensemble of DenseNet121 and ResNet101, compute class centers, perform K-NN retrieval with Faiss, and apply multi-step re-ranking using a landmark classifier and out-of-distribution similarity scores to generate the final submission.",
+    "Raw images are processed through a global CNN descriptor model and a local D2R model to generate similarity scores against a training set, followed by a rank-based filtering and cross-matching strategy to separate landmarks from distractors, culminating in an interleaved merged prediction list.",
+    "Raw images were fine-tuned on top 10K classes to extract 512-dim bottleneck features, which were used with RAPIDS cuML KNN to retrieve nearest neighbors, aggregated into candidate pairs with 15 hand-crafted features, scored via XGBoost and a neural network, and averaged to select the top class.",
+    "Raw 256x256 images are cropped to 224x224 and filtered for classes with >=10 samples, then passed through a single SE-ResNext50 model; predictions are post-processed by filtering out non-landmarks, portraits, cars, and random objects using pretrained detectors and classifiers before final submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Filtered landmarks to include only those with at least 20 images (~55k landmarks).",
+    "Resized all images to 192x192 pixels.",
+    "No external data or training augmentations were used.",
+    "TTA was attempted but discarded due to worse results.",
+    "Images resized to square dimensions (512x512 or 384x384) instead of preserving aspect ratio with zero padding",
+    "Training set filtered to remove images with landmark classifier confidence below 0.99",
+    "Descriptors L2-normalized",
+    "Trained exclusively on classes with >=10 samples (92740 classes)",
+    "Applied rectangular crops during training",
+    "Filtered test set predictions using a No Landmark detector",
+    "Removed images with too many humans/cars using pretrained Faster R-CNN (confidence >0.5, area >0.4)",
+    "Rejected random objects using pretrained ImageNet ResNet50 classifier (confidence >0.7)"
+  ],
+  "features_engineering": [
+    "PCA and whitening applied to concatenated global descriptors to reduce dimensionality to 2048 or 4096.",
+    "Global descriptors from Model-1 used as input features for a supplementary single-hidden-layer DNN.",
+    "15 pair features including minimum distance to class images and class popularity"
+  ],
+  "models": [
+    "ResNet50",
+    "ResNet101",
+    "DenseNet",
+    "DenseNet121",
+    "SEResNeXt101",
+    "ResNet152",
+    "DenseNet161",
+    "XGBoost",
+    "Neural Network",
+    "ResNet",
+    "ResNeXt",
+    "SE-ResNet",
+    "SE-ResNeXt",
+    "SENet",
+    "Detect-to-Retrieval (D2R)",
+    "single-hidden-layer DNN",
+    "SE-ResNext50",
+    "Faster R-CNN",
+    "Mask R-CNN",
+    "No Landmark Detector"
+  ],
+  "frameworks_used": [
+    "keras",
+    "faiss",
+    "RAPIDS cuML",
+    "TorchVision",
+    "Keras"
+  ],
+  "loss_functions": [
+    "ArcFace loss",
+    "ContrastiveLoss"
+  ],
+  "cv_strategies": [
+    "Public leaderboard of the retrieval challenge used for validation.",
+    "Single fold"
+  ],
+  "ensembling": [
+    "No ensembling was used; the author notes that Test-Time Augmentation (TTA) actually worsened results and was not utilized for the final submission.",
+    "Concatenates L2-normalized descriptors from DenseNet121 and ResNet101 with weights [1.5 * ResNet, 1 * DenseNet], then computes the final score by multiplying the metric learning score, landmark classifier confidence, and out-of-distribution similarity score.",
+    "Interleaving two re-ranked prediction lists (derived from different top-K thresholds and model combinations) to merge \"safe images\" and optimize final rankings.",
+    "Averaged predictions from an XGBoost model and a neural network trained on pair features, then selected the highest probability class per test image.",
+    "Single model, single fold with no ensembling; post-processing involved threshold-based filtering of test set predictions using external pretrained models."
+  ],
+  "insights": [
+    "Efficient rejection of non-landmark images is more critical for leaderboard performance than maximizing accuracy on landmark images.",
+    "Running the entire pipeline on Kaggle Kernels is feasible by leveraging a download-train-discard strategy to manage large datasets without local storage.",
+    "Model capacity and input resolution must be carefully balanced; larger models or smaller resolutions can degrade performance in retrieval tasks.",
+    "Metric learning is more suitable than pure classification for tasks with massive class counts and few examples per class.",
+    "Squashing images to a square during resizing yields better results than zero-padding to preserve aspect ratio.",
+    "Using outdoor classes as negative examples for the landmark classifier prevents the model from biasing toward predicting any outdoor image as a landmark.",
+    "Keeping multiple nearest neighbors for softmax conversion helps filter out non-landmarks that exhibit high similarity across many gallery classes.",
+    "A simple ResNet combined with GeM pooling may be sufficient for the global retrieval model.",
+    "Raw descriptor outputs with PCA/whitening outperform complex post-processing techniques like DBA or QE for this task.",
+    "Cross-matching test images within a filtered top-K rank using a local model effectively identifies and elevates true landmarks.",
+    "Interleaving results from different retrieval scales can capture complementary \"safe images\" without significant overhead.",
+    "Direct classification struggles with highly imbalanced, large-scale datasets; shifting to a retrieval-based recommendation pipeline yields significantly better results.",
+    "RAPIDS cuML's KNN implementation is exceptionally fast for large-scale nearest neighbor search.",
+    "Training on 92,740 classes only increased training time by ~20% compared to smaller subsets.",
+    "Rectangular crops and SGDR scheduling were effective training strategies.",
+    "The public/private leaderboard split likely differs in class distribution, as test set cleaning improved public scores but slightly hurt private scores."
+  ],
+  "critical_findings": [
+    "Test-Time Augmentation (TTA) produced worse leaderboard results than standard inference.",
+    "A larger model (ResNet101) achieved higher validation accuracy but significantly worse leaderboard performance compared to ResNet50.",
+    "ArcFace-based models performed poorly on the retrieval leaderboard (~0.33), prompting a strategic shift to a Siamese/contrastive approach.",
+    "Non-landmark images naturally produce high similarity scores with the descriptor, making dedicated re-ranking steps essential to avoid severe GAP metric penalties.",
+    "Assuming the top-500 ranked predictions are correct landmarks and those beyond rank 20000 are distractors allowed a highly effective rank-based filtering strategy.",
+    "A supplementary DNN trained on global descriptors improved the private leaderboard score but degraded the public score, highlighting the risk of overfitting to unseen test distributions.",
+    "A simple classification model only achieved 0.04 GAP compared to 0.19+ with the retrieval pipeline, highlighting the limitation of direct classification for this data distribution.",
+    "The test set contained substantial noise (portraits, selfies, cars, random objects) that heavily impacted the public leaderboard score.",
+    "Cleaning the test set improved the public LB score but slightly degraded the private LB score, indicating a distribution shift between the public and private splits."
+  ],
+  "what_did_not_work": [
+    "ResNet101, DenseNet, and ResNet50 with 128x128 images failed to produce good results; TTA also degraded performance.",
+    "ArcFace loss models yielded poor retrieval scores (~0.33 on the public LB), leading to their abandonment.",
+    "SEResNeXt101-REMAP was too slow to be practical for the final pipeline.",
+    "Attempting to replace labels of potentially wrong predictions did not improve the score.",
+    "A simple classification model only yielded 0.04 GAP, far less than the 0.19+ achieved with the proposed pipeline.",
+    "Implementing KNN on top of SE-ResNext50 features worked well locally but performed terribly on the leaderboard, likely due to an undetected bug."
+  ],
+  "notable_individual_insights": [
+    "rank 31 (31st place solution completely on kernels): Efficient rejection of non-landmark images is more critical for leaderboard performance than maximizing accuracy on landmark images.",
+    "rank 8 (8th place solution): Metric learning is more suitable than pure classification for tasks with massive class counts and few examples per class.",
+    "rank 8 (8th place solution): Squashing images to a square during resizing yields better results than zero-padding to preserve aspect ratio.",
+    "rank null (Team JL Solution Summary): Raw descriptor outputs with PCA/whitening outperform complex post-processing techniques like DBA or QE for this task.",
+    "rank 15 (15th place Rapids.ai solution): Direct classification struggles with highly imbalanced, large-scale datasets; shifting to a retrieval-based recommendation pipeline yields significantly better results.",
+    "rank 20 (20th place solution with code): The public/private leaderboard split likely differs in class distribution, as test set cleaning improved public scores but slightly hurt private scores."
+  ]
+}

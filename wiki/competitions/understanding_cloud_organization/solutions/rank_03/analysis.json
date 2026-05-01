@@ -1,0 +1,58 @@
+{
+  "summary": "The author solved a cloud segmentation competition by decoupling the problem into two distinct tasks: detecting empty images and accurately predicting masks for non-empty ones. They trained a primary segmentation model (seg1) on all data with BCE loss to capture empty masks, and a secondary model (seg2) on non-empty images using a pos-only soft DICE loss to focus on accurate mask prediction. The pipeline replaces seg2's non-empty predictions over seg1's output, followed by a classifier (cls) to filter remaining empty masks. Key insights include the effectiveness of task decoupling, the importance of pos-only DICE loss for non-empty data, and careful threshold optimization.",
+  "extensive_summary": "## Core Strategy: Task Decoupling\nThe competition inherently involves two sub-tasks: detecting empty images and predicting accurate masks for non-empty ones. To address this, the author implemented a two-stage segmentation pipeline. The first model (seg1) is trained on the entire dataset using Binary Cross-Entropy (BCE) loss, which effectively captures ~80% of empty masks. The second model (seg2) is trained exclusively on non-empty images using a pos-only soft DICE loss, allowing it to focus entirely on accurate mask prediction without being penalized by empty channels.\n\n## Model Architecture & Training Details\nInitially, a ResNet34-FPN backbone was used for both stages. Training configurations included an image size of 384x576, batch size of 16, Adam optimizer, and specific learning rate schedulers (reduceLR for seg1, warmRestart for seg2). Augmentations consisted of horizontal/vertical flips, ShiftScaleRotate, and GridDistortion. The author later swapped backbones to optimize performance: seg1 uses DenseNet121-FPN, while seg2 leverages a combination of B7-FPN, B5-Unet, InceptionResNetV2-FPN, and B7-Unet. The classifier (cls) uses a B1 backbone.\n\n## Pipeline & Post-Processing\nThe final submission pipeline replaces the non-empty predictions from seg1 with those from seg2, then applies the classifier to remove residual empty masks. Both pixel-level and image-level thresholds are fixed at 0.5. The author also implemented a custom dice_only_pos loss function that masks out empty channels during loss computation.\n\n## Ensemble, Pseudo Labeling & Threshold Tuning\nMultiple seg2 models were ensembled using majority voting. Pseudo-labeling was applied to 835 high-confidence images (empty channels < 0.3 or non-empty channels > 0.3 based on classifier predictions), and models were retrained with these samples. On the final day, channel-wise threshold optimization for the classifier yielded a local CV score of 0.6805.\n\n## Key Observations\nThe author notes that CV aligns closely with LB, resizing images significantly speeds up training, and complex networks hurt performance on seg1 and cls likely due to noisy labels. Simpler backbones consistently outperformed heavier ones like SEResNeXt50/101 for seg2.",
+  "rank": 3,
+  "competition_flow": "Raw images are processed through a two-stage segmentation pipeline (BCE-trained seg1 and pos-only DICE-trained seg2) to generate masks, which are then filtered by a classifier and ensembled with majority voting and pseudo-labeled retraining to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Image resizing to 384x576",
+    "Train-time augmentations: horizontal/vertical flips, ShiftScaleRotate, GridDistortion",
+    "TTA: raw, horizontal flip, vertical flip",
+    "Pseudo-labeling applied to 835 high-confidence images based on classifier thresholds",
+    "Channel-wise threshold optimization for the classifier"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet34-FPN",
+    "DenseNet121-FPN",
+    "B7-FPN",
+    "B5-Unet",
+    "InceptionResNetV2-FPN",
+    "B7-Unet",
+    "B1"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE loss",
+    "soft DICE loss",
+    "pos-only soft DICE loss"
+  ],
+  "cv_strategy": "1-fold and 5-fold cross-validation; CV aligns closely with LB (1-fold CV = LB \u00b1 0.005, 5-fold CV = LB - 0.010 to 0.012).",
+  "ensembling": "Multiple seg2 models were combined via majority voting, pseudo-labeled high-confidence samples were added for retraining, and channel-wise threshold optimization was applied to the classifier for final submission.",
+  "insights": [
+    "Decoupling empty image detection from mask prediction significantly improves performance.",
+    "Pos-only soft DICE loss effectively focuses training on non-empty regions without empty-channel penalties.",
+    "Simpler backbones like ResNet34 and B1 outperform complex networks on noisy label tasks.",
+    "Resizing images before training drastically reduces training time without sacrificing accuracy.",
+    "CV closely tracks LB, making it a reliable proxy for leaderboard performance."
+  ],
+  "critical_findings": [
+    "Complex networks like SEResNeXt50/101 failed to work for seg2 despite theoretical advantages.",
+    "Using a combo loss of BCE and DICE made it difficult to improve neg-DICE and pos-DICE simultaneously.",
+    "Complicated networks hurt performance on seg1 and cls, likely due to noisy labels."
+  ],
+  "what_did_not_work": [
+    "Combo loss of BCE and DICE (hard to improve neg-DICE and pos-DICE simultaneously)",
+    "SEResNeXt50 and SEResNeXt101 for seg2 (failed to work)",
+    "Complicated networks for seg1 and cls (hurt performance due to noisy labels)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/naivelamb/kaggle-cloud-organization",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/understanding_cloud_organization/discussion/117949"
+}

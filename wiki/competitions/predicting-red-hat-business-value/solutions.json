@@ -1,0 +1,55 @@
+{
+  "overall_summary": "The competition focused on group-level binary prediction tasks where temporal alignment and intra-group consistency heavily influenced outcomes. Winning approaches prioritized data-centric strategies over model complexity, leveraging group-based timeline filtering, confidence-based pseudo-scores, and histogram-based feature engineering to capture structural patterns. Final submissions relied on iterative leaderboard refinement, rule-based leakage corrections, and simple model mixtures rather than intricate architectures.",
+  "competition_flows": [
+    "Raw data was processed through group-based timeline filtering and TF-IDF style aggregation, fed into ~15 XGBoost models for a two-level architecture, corrected with rule-based overrides for public LB leakage, and finalized via a simple average of the best public and private validation models.",
+    "Raw data is processed to align train/test dates and groupings, generating confidence-based pseudo-scores and modified leave-one-out encodings; these features feed into a simple XGBoost model, followed by a group-level post-processing step that heavily weights the most extreme prediction per group, with final rule-based overrides applied before submission.",
+    "The pipeline constructs a probabilistic temporal interpolation model for groups, derives histogram-based \"fuzzy\" binary encoding features per group/feature, trains a mixture of logistic regression, kNN, and XGBoost, and refines the submission using leaderboard feedback."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Removed group_1=17304 from train and test sets",
+    "Applied distinct operator for group_1 with 3000+ rows",
+    "Created random unstratified 5-fold CV based on people file",
+    "Aggregated features using TF-IDF principle",
+    "Added simple features (group_1 id, #activities, #people, min/max dates)"
+  ],
+  "features_engineering": [
+    "TF-IDF style aggregation: #of people with same attribute in a group / #of people with same attribute in population",
+    "group_1 id value",
+    "#activities in a group",
+    "#people in a group",
+    "min/max dates",
+    "Smart features to capture time trends within group/population",
+    "Confidence-based pseudo-scores derived from group_1 and date alignment (0/1, 0.05/0.95, 0.1/0.9, 0.025/0.975, 0.075/0.925, 0.5, 0.497)",
+    "Modified leave-one-out encoding for char_10 that excludes entire persons to calculate average outcomes",
+    "group_1 treated as a continuous feature",
+    "Group-level extreme prediction aggregation (90% weight to most extreme group prediction, 10% to raw activity prediction)",
+    "Per-group, per-feature histograms treated as new features, described as a \"fuzzy\" version of binary encoding."
+  ],
+  "models": [
+    "XGBoost",
+    "Logistic regression",
+    "k-Nearest Neighbors (kNN)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategies": [
+    "Random unstratified 5-fold CV based on people file, with a custom aggregated CV split scheme for the 2nd level model to handle group-based leakage."
+  ],
+  "ensembling": [
+    "Simple average of the best performing LB model and the best performing model on CV.",
+    "The final prediction is a mixture of logistic regression, kNN, and XGBoost, with leaderboard feedback used to guide the combination and refinement."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (long story of #1 solution): Public leaderboard leakage can be systematically exploited via manual overrides, making rule-based corrections necessary.",
+    "rank 3 (#3 Solution): Mimicking a data leak by calculating what each training sample's group/date score would be if it were in the test set significantly improved XGBoost performance.",
+    "rank 3 (#3 Solution): Predictions should be adjusted at the group level rather than just the activity level, as activities within the same group share outcomes.",
+    "rank 2 (#2 solution): Using histogram binning per group and feature captures intra-group variability more effectively than single-point aggregations.",
+    "rank 2 (#2 solution): Probabilistic interpolation can effectively model temporal decay for out-of-sample dates within training groups.",
+    "rank 1 (long story of #1 solution): Reducing a complex problem into smaller sub-problems and combining them in a 2nd level model is highly effective.",
+    "rank 3 (#3 Solution): char_10 requires a modified leave-one-out technique that excludes entire persons to prevent overfitting from its high cardinality."
+  ]
+}

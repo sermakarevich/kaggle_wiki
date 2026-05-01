@@ -1,0 +1,44 @@
+{
+  "summary": "The author achieved 9th place by fine-tuning Gemma2-9B-IT and Llama3-8B using LoRA on a combination of Kaggle's training data and pseudo-labeled samples from LMSYS-Chat-1M. They explored test-time augmentation via response swapping but found that training directly on augmented data and ensembling the two models yielded superior leaderboard performance. Inference was optimized through 8-bit quantization, LoRA weight merging, and dynamic batching to accommodate notebook constraints.",
+  "extensive_summary": "## Data Preparation & Pseudo-Labeling\nThe pipeline leveraged Kaggle's official training set alongside the LMSYS-Chat-1M dataset. To expand the training corpus, the author filtered LMSYS-Chat-1M for English, non-redacted entries, extracted unique prompts, and randomly sampled two distinct model responses per prompt. This sampling strategy generated approximately 45,000 additional pseudo-labeled training samples while controlling data volume. Inputs were formatted with explicit `<context>`, `<response_A>`, and `<response_B>` tags, and truncated on the left side with sequence lengths of 1536 for training and 1792 for inference.\n\n## Model Training & Architecture\nTwo models were fine-tuned using LoRA: Gemma2-9B-IT (r=32, alpha=64) and Llama3-8B (r=128, alpha=128). The Llama3 model utilized pretrained pair-preference weights from RLHFlow rather than the standard instruct variant. Both models were trained for one epoch with a linear learning rate scheduler, no warmup, and a global batch size of 16. Learning rates were set to 8e-5 for Gemma2 and 5e-5 for Llama3.\n\n## Inference & Optimization\nInitial experiments compared response-swap test-time augmentation (TTA) against training on augmented data. While TTA initially yielded a higher LB score, training on augmented data combined with model ensembling proved more robust. For inference, the author merged LoRA weights and applied 8-bit quantization to accelerate generation without accuracy loss. Dynamic batching based on token length was implemented to manage memory, and the Llama3 model was selectively applied only to samples with extreme token counts (\u2264512 or \u22651500) to save compute.",
+  "rank": 9,
+  "competition_flow": "Raw Kaggle and LMSYS-Chat-1M data are filtered and formatted into context/response pairs, fine-tuned via LoRA on Gemma2-9B-IT and Llama3-8B, and finally ensemble-predicted for submission.",
+  "data_reading": [
+    "Loaded as DataFrames (pandas implied) from Kaggle train files and LMSYS-Chat-1M dataset."
+  ],
+  "data_processing": [
+    "Filtered LMSYS-Chat-1M for English and non-redacted rows.",
+    "Extracted unique prompts and randomly sampled two responses per prompt to create ~45k pseudo-labeled training samples.",
+    "Formatted prompts with <context>, <response_A>, and <response_B> tags.",
+    "Applied left-side truncation with max lengths of 1536 for training and 1792 for inference."
+  ],
+  "features_engineering": [],
+  "models": [
+    "gemma2-9b-it",
+    "llama3-8b (RLHFlow/pair-preference-model-LLaMA3-8B)",
+    "LoRA"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Ensemble predictions from the fine-tuned Gemma2-9B-IT and Llama3-8B models without TTA.",
+  "insights": [
+    "Training on response-swapped augmented data yields better generalization than relying solely on TTA at inference.",
+    "Merging LoRA weights with 8-bit quantization significantly accelerates inference without degrading model performance.",
+    "Dynamic batching based on token length is essential for fitting multiple models within strict notebook time limits."
+  ],
+  "critical_findings": [
+    "Response swap TTA initially outperformed training on augmented data on the LB, but combining pseudo-label training with model ensembling ultimately improved the final score.",
+    "Using 8-bit quantization instead of 4-bit avoided the score drop typically associated with aggressive quantization while still providing a speedup."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion link for the 33k data source",
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/500973"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/527704"
+}

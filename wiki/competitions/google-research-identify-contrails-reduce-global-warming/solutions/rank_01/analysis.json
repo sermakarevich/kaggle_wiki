@@ -1,0 +1,58 @@
+{
+  "summary": "The author secured 1st place in the contrail detection competition by training U-Net models with a MaxViT encoder on 1024\u00d71024 ash color images. A key insight was discovering a systematic 0.5-pixel shift in the ground truth labels, which led to training on a symmetrized label (`y_sym`) and using a tiny convolution to map it back to the original alignment. The final submission combined two U-Net variants (single-time and 4-panel temporal) via weighted averaging, leveraging extensive rotation/shift-scale augmentations and TTA to prevent overfitting and improve generalization.",
+  "extensive_summary": "## Overview & Core Architecture\nThe solution centers on a U-Net architecture with a `maxvit_tiny_tf_512.in1k` encoder, processing standard ash color images resized to 1024\u00d71024. The target masks are soft, representing the average of individual annotations. To handle the temporal dimension, two model variants were developed: a single-time model (using only t=4) and a 4-panel model (packing t=1 to t=4 into a single 1024\u00d71024 image). The 4-panel model only passes the quarter of features corresponding to t=4 to the decoder, relying on MaxViT's self-attention to capture cross-temporal dependencies.\n\n## The 0.5-Pixel Shift Discovery\nA critical breakthrough was identifying that the ground truth labels were systematically shifted 0.5 pixels down and to the right relative to the actual contrails. Standard augmentations like flip and rot90 broke this alignment, causing score drops. To resolve this, the author created a symmetrized label `y_sym` by shifting the original label by 0.5 pixels using bilinear interpolation on a regular grid. The U-Net was trained to predict `y_sym`, and an additional tiny 5x5 convolution with stride 2 was trained to map `y_sym` back to the right-bottom aligned ground truth `y`. This mapping was learned on 5% of the data without random augmentations.\n\n## Training Strategy & Augmentation\nRotation and shift-scale augmentations were deemed essential to suppress overfitting, enabling training for 40-50 epochs instead of the typical 10-20. The augmentation pipeline used `albumentations` with `RandomRotate90`, `HorizontalFlip`, and `ShiftScaleRotate`. At inference, 8-pattern rot90 and flip TTA was applied to `y_sym`, followed by the trained 5x5 convolution. The final prediction was a weighted mean of the single-time and 4-panel models, with thresholds and weights tuned on the validation set.\n\n## Failed Attempts & Lessons\nThe author explicitly noted several unsuccessful approaches: 3D ResNet and ConvLSTM failed to work for temporal modeling; pseudo-labeling provided diminishing returns after 5-fold averaging; larger MaxViT variants (small/base) offered unclear improvements over the tiny variant; and post-processing small masks or cluster statistics actually degraded performance, as the U-Net outperformed manual filtering. Negative samples were also excluded during training for speed but proved detrimental to real prediction, highlighting the need for better classifier filtering.",
+  "rank": 1,
+  "competition_flow": "Raw ash color images are upscaled to 1024\u00d71024, augmented with rotation/shift-scale transforms, and fed into U-Net models with MaxViT encoders to predict soft masks, which are then post-processed via a learned 5x5 convolution and ensembled with TTA for final submission.",
+  "data_reading": [
+    "Standard ash color images upscaled to 1024\u00d71024; temporal frames (t=1-4) packed spatially into 1024\u00d71024 inputs for the 4-panel model."
+  ],
+  "data_processing": [
+    "Images upscaled to 1024\u00d71024; ground truth masks shifted by 0.5 pixels via bilinear interpolation to create `y_sym`; train-time augmentations include `RandomRotate90`, `HorizontalFlip`, and `ShiftScaleRotate`; inference uses 8-pattern rot90/flip TTA on `y_sym` followed by a learned 5x5 convolution to restore original alignment."
+  ],
+  "features_engineering": [],
+  "models": [
+    "U-Net",
+    "MaxViT",
+    "maxvit_tiny_tf_512.in1k"
+  ],
+  "frameworks_used": [
+    "albumentations"
+  ],
+  "loss_functions": [
+    "BCE (binary cross entropy)"
+  ],
+  "cv_strategy": "5-fold cross-validation (training on 5 folds, monitoring out-of-fold loss), with final scores averaged over 5 folds and 8 TTA patterns.",
+  "ensembling": "The final submission combines the single-time and 4-panel U-Net predictions via a weighted mean, with thresholds (~0.45) and weights tuned on the validation set, followed by 8-pattern rot90/flip TTA and a learned 5x5 convolution to correct label alignment.",
+  "insights": [
+    "Rotation augmentation is critical for suppressing overfitting and enabling longer training schedules in this competition.",
+    "Ground truth labels exhibit a systematic 0.5-pixel shift relative to the actual objects, requiring symmetrized targets and alignment correction.",
+    "Packing temporal frames spatially and relying on self-attention can effectively capture temporal dependencies without complex 3D architectures.",
+    "Manual post-processing can underperform the model's own predictions if the architecture is sufficiently expressive."
+  ],
+  "critical_findings": [
+    "Standard flip and rot90 augmentations caused score drops because they misaligned the systematically shifted ground truth labels.",
+    "Training exclusively on positive samples drastically reduced training time but severely degraded performance on negative test samples.",
+    "Removing even 1-pixel connected components from predictions actually hurt performance, as the U-Net naturally handled small masks better than manual filtering."
+  ],
+  "what_did_not_work": [
+    "3D ResNet and ConvLSTM for temporal modeling",
+    "Pseudo-labeling after 5-fold averaging",
+    "Larger MaxViT variants (small/base) over tiny",
+    "Training/evaluating exclusively on positive samples",
+    "Manual removal of small masks or cluster-statistic filtering"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/junkoda/kaggle_contrails_solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "CPMP's solution for G2Net gravitational wave detection competition",
+      "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275433"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/discussion/430618"
+}

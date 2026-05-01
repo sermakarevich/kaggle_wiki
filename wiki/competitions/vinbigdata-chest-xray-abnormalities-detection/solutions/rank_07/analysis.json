@@ -1,0 +1,38 @@
+{
+  "summary": "The author joined a team late and contributed to an ensemble of three object detection models (VFNet, YOLOv5, EfficientDet4) and three classifiers (EfficientNet B4, DenseNet201). The core insight was recognizing that the competition metric behaves like AUC, requiring global confidence score ranking across all bounding boxes per class rather than just optimizing individual box coordinates. To address this, they calibrated detector outputs using conditional probability from a separate finding/no-finding classifier and applied a power-law scaling formula to boost mAP. All ensemble weights, fold combinations, and post-processing steps were tuned via a local validation set that simulated the test distribution.",
+  "extensive_summary": "## Ensemble Architecture\nThe final submission combined three object detection models and three binary classifiers. The detectors were VFNet, YOLOv5, and EfficientDet4, all trained on 1024x1024 images with varying inference resolutions (800x800, 768x768, and 1024x1024 respectively). To handle the finding/no-finding problem, they trained three 15-class classifiers (outputting 15 binary predictions) using EfficientNet B4 at 512x512 and 768x768, plus DenseNet201 at 768x768.\n\n## Metric Insight & Confidence Calibration\nA pivotal realization was that the competition metric functions like AUC: confidence scores for all bounding boxes of a given class across the entire submission CSV must be correctly ranked. The authors discovered that training object detection models exclusively on images containing bounding boxes causes the model to output `prob(class | finding=True)`. To calibrate this to the true marginal probability, they multiplied it by `prob(finding=True)` from the classifier ensemble. They further refined this with a power-law scaling formula: `score = base * prob(class)^0.1 * prob(finding)^0.1`, where `base` is the detector's conditional probability.\n\n## Practical Scoring Tips\nThe writeup emphasizes that adding bounding boxes with confidence scores lower than the minimum for that class in the CSV never decreases the score, making probability calibration preferable to box removal. Additionally, they added a dummy Class 14 (finding/no finding) to every image with coordinates `0 0 1 1` and confidence equal to `prob(no finding)`, which maximized the mAP for that class given high classifier AUC. All ensemble weights and post-processing decisions were determined via local validation that simulated the test set by randomly keeping only one doctor's prediction per class per image.",
+  "rank": 7,
+  "competition_flow": "Raw images were processed through three object detection models and three classifiers, with confidence scores calibrated using conditional probability and power-law scaling, then combined via weighted box fusion and Bayesian statistics to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Removed images without bounding boxes during training",
+    "Used varying inference resolutions (800x800, 768x768, 1024x1024) across models",
+    "Simulated test set in validation by randomly keeping only one doctor's prediction per class per image"
+  ],
+  "features_engineering": [],
+  "models": [
+    "VFNet",
+    "YoloV5",
+    "EfficientDet4",
+    "EfficientNet B4",
+    "DenseNet201"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Local validation simulating test set by randomly keeping only one doctor's prediction per class per image; ensemble weights and fold combinations determined via this validation.",
+  "ensembling": "Combined three object detection models and three classifiers using weighted box fusion and Bayesian statistics, with confidence scores calibrated via conditional probability and power-law scaling, and ensemble weights/folds tuned via local validation.",
+  "insights": [
+    "The competition metric behaves like AUC, meaning confidence scores across all bounding boxes for a class must be correctly ranked globally.",
+    "Training object detection models only on images with bounding boxes yields conditional probabilities that require calibration via the marginal probability of finding presence.",
+    "Adding bounding boxes with confidence scores lower than the class minimum in the CSV never decreases the score, making probability calibration preferable to box removal."
+  ],
+  "critical_findings": [
+    "Simply reordering confidence scores without changing bounding box coordinates can increase the mAP by +0.12 for a class.",
+    "Training exclusively on images with bounding boxes causes the detector to output prob(class | finding=True), necessitating a multiplication by prob(finding=True) for proper calibration."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/discussion/229637"
+}

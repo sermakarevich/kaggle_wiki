@@ -1,0 +1,51 @@
+{
+  "summary": "The authors developed a video deepfake detection pipeline that uses MTCNN for face detection and cropping, followed by two self-attention-based sequence models that aggregate feature vectors extracted from an ImageNet-pretrained EfficientNet-B4. They implemented a cluster-based validation split to prevent actor leakage between training and validation sets, and applied extensive video-wise and image-wise augmentations during training. Inference involved averaging predictions from both models with test-time augmentation across multiple face crop margins and offsets. Despite a strong public leaderboard performance, the approach suffered a massive drop on the private leaderboard, highlighting the fragility of deepfake detection under distribution shift.",
+  "extensive_summary": "## Overview & Face Detection\nThe pipeline begins by resizing video frames to 1280x720 and detecting faces using MTCNN with thresholds [0.6, 0.7, 0.95] and a minimum face size of 720/30. Detected faces are cropped with a 2x extra margin, aligned using five facial landmarks, and used as inputs for feature extraction.\n\n## Model Architecture\nFeature vectors are extracted using an ImageNet-pretrained EfficientNet-B4, with the first four blocks frozen to manage GPU memory. Two distinct self-attention architectures are employed to process sequences of face features:\n- **Model 1** applies self-attention across all sampled faces in a video, followed by a fully connected layer for per-crop prediction, with the maximum prediction value taken as the final video score.\n- **Model 2** introduces a hierarchical attention mechanism, first computing self-attention between faces within the same frame, then across all sampled faces, before passing through the fully connected layer.\n\n## Training Strategy & Augmentation\nTraining utilizes a cluster-based split for real videos to ensure no actor appears in both training and validation sets, with corresponding fake videos split accordingly. Each epoch balances real and fake samples by randomly sampling fakes. Augmentations include video-wise quality transformations (referencing the DFDC preview paper), standard image transforms (rotation, equalization, solarization, posterization), random horizontal flips, and image-wise random cropping with varying margins/centers. Resize interpolation is varied across bilinear, bicubic, and nearest. Optimization uses SGD with momentum 0.9, linear warmup for 5 epochs, and cosine annealing over 40 epochs. Regularization includes weight decay (0.0001), dropout (p=0.4), and label smoothing (epsilon=0.01).\n\n## Inference & Ensembling\nDuring inference, 20 frames are sampled per video, and up to 3 faces are detected per frame. Predictions from both models are averaged. Test-time augmentation generates 8 crops per detected face by varying margins (1.1, 1.15), y-axis offsets (\u00b10.15), and horizontal flips. The authors note a massive private leaderboard drop but acknowledge lacking concrete evidence to pinpoint the failure cause.",
+  "rank": 1089,
+  "competition_flow": "Video frames are resized and processed through MTCNN for face detection and landmark-aligned cropping, followed by EfficientNet-B4 feature extraction and two self-attention sequence models that aggregate temporal face features for binary classification, with predictions averaged and augmented via TTA.",
+  "data_reading": [],
+  "data_processing": [
+    "Frames resized to 1280x720",
+    "MTCNN face detection with thresholds [0.6, 0.7, 0.95] and min_face_size (720/30)",
+    "2x extra margin on face crops",
+    "5-point facial landmark alignment",
+    "Uniform frame sampling (100 for training, 20 for inference)",
+    "Video-wise quality augmentation, image transforms (rotate, equalize, solarize, posterize), random horizontal flips",
+    "Image-wise random cropping with margin/center translation, varied resize interpolations (bilinear, bicubic, nearest)",
+    "Cluster-based train/val split to prevent actor leakage",
+    "Per-epoch random fake sampling for class balance"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MTCNN",
+    "EfficientNet-B4",
+    "Self-attention sequence model (Model 1)",
+    "Hierarchical self-attention sequence model (Model 2)"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "Cluster-based split of real videos to prevent actor leakage across train/val sets, with corresponding fake videos split accordingly; per-epoch random sampling of fake videos to balance real/fake counts.",
+  "ensembling": "Predictions from two self-attention models were averaged, with test-time augmentation applied per face crop using varied margins, y-axis offsets, and horizontal flips.",
+  "insights": [
+    "Cluster-based validation splitting is critical to prevent actor leakage between training and validation sets.",
+    "Balancing real and fake samples per training epoch helps stabilize learning.",
+    "Hierarchical self-attention across frames and across all faces provides complementary representations for video deepfake detection."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/jinhanpark/Deepfake-Detection-Challenge",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "DFDC preview dataset paper",
+      "url": "https://arxiv.org/abs/1910.08854",
+      "arxiv_id": "1910.08854"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/deepfake-detection-challenge/discussion/140829"
+}

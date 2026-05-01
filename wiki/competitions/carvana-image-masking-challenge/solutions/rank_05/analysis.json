@@ -1,0 +1,47 @@
+{
+  "summary": "The author achieved 5th place by training an ensemble of 7 weighted models based on a pretrained ResNet-50 fully convolutional network (FCN). They experimented with multiple high-resolution input scales and test-time augmentation (TTA) to generate diverse predictions, while carefully tuning augmentations to avoid performance degradation. A significant portion of their effort focused on custom contour-based post-processing to clean prediction artifacts, merge antenna structures, and close internal holes in the car masks. They found that a combined binary cross-entropy and log-dice loss, along with random image-level validation splits, provided stable local-to-private LB correlation.",
+  "extensive_summary": "## Model Architecture & Training\nThe core model was a pretrained ResNet-50 based FCN. All layers were fine-tuned using the Adam optimizer with learning rates decaying from 1e-4 to 1e-6. The author initially chose this architecture over UNet after quick experiments showed comparatively better performance at similar scales, though they later noted this limited ensemble diversity.\n\n## Input Scales & Augmentation\nSeven distinct model configurations were generated using different input scales: 1280x1280, 1600x1280, 1918x1280, and 2010x1340. Training augmentations included horizontal flips, rotations (capped at 10 degrees), height/width translation (~5%), and zooms (~+/-10%). The author explicitly reduced rotation strength from an initial 30 degrees after observing a performance drop. TTA applied horizontal flips and slight vertical translations, generating up to 6x permutations per model.\n\n## Loss & Validation\nThe primary loss function was `binary cross entropy - log(dice)`, which outperformed dice-only loss in local validation. A batch size of 1 was used. For validation, the author relied on random image-level splits (not car-level splits). Despite not matching the competition's grouping key, these splits yielded CV scores that closely tracked the public and private LB, allowing them to trust the validation curve.\n\n## Post-Processing Pipeline\nPost-processing consumed the majority of the author's time and significantly impacted the final score. The pipeline included:\n- **Antenna Merging:** Detecting small antenna artifacts by checking if they form a straight line (via R^2), training a linear regressor to add a point inside the main hull, and creating a `convexHull` around the artifacts plus thresholding.\n- **Hole Closing:** Closing holes inside the main contour using distance-based thresholds to avoid closing wheels or sidebars, and specifically targeting deep U-shaped concave contours to preserve pickup truck beds.\n- **Artifact Removal:** Applying two distance thresholds to purge small distant artifacts while preserving unmerged antennas, and removing large nearby objects.\n\n## Lessons & Hardware Constraints\nThe author noted that strong augmentations actively harmed performance and that fine-tuning only deep layers of larger ResNets (101/152) failed to beat ResNet-50's full fine-tuning. Hardware limitations (GTX1080Ti, GTX1080, GTX1070) restricted training to specific scales, with higher resolutions requiring >8GB VRAM. The author also regretted not exploring more diverse architectures due to time and compute constraints.",
+  "rank": 5,
+  "competition_flow": "Raw car images were resized to multiple high-resolution scales, passed through a fine-tuned pretrained ResNet-50 FCN with TTA, and the resulting probability maps were combined via a weighted ensemble before undergoing custom contour-based post-processing to clean artifacts and close holes for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Input scales: 1280x1280, 1600x1280, 1918x1280, 2010x1340",
+    "Train-time augmentations: horizontal flips, rotations (up to 10 degrees), height/width translation (~5%), zooms (~+/-10%)",
+    "TTA: horizontal flips and slight vertical translations (up to 6x permutations)",
+    "Post-processing: merging antenna artifacts via R^2 check and linear regressor, convexHull creation, closing holes inside main contour (distance-based to avoid wheels/sidebars), closing deep U-shaped concave contours, removing distant artifacts using two thresholds"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-50 FCN",
+    "UNet",
+    "ResNet-101",
+    "ResNet-152"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "binary cross entropy - log(dice)",
+    "dice loss"
+  ],
+  "cv_strategy": "Random image-level splits (not car-level), with CV scores closely tracking public/private LB.",
+  "ensembling": "The author combined 7 models trained at different input scales and TTA configurations using weighted averaging (weights ranging from 0.05 to 0.3), followed by extensive contour-based post-processing to merge antenna artifacts, close internal holes, and remove distant noise.",
+  "insights": [
+    "Strong augmentations (like 30-degree rotations) negatively impacted performance, so milder augmentations were preferred.",
+    "Using a pretrained ResNet-50 FCN initially outperformed UNet at similar scales, though it ultimately limited ensemble diversity.",
+    "Careful post-processing of prediction contours (specifically antenna merging and hole closing) provided a measurable boost to the private LB.",
+    "Random image splits for validation correlated well with LB, making them a reliable proxy despite not matching the competition's car-level split."
+  ],
+  "critical_findings": [
+    "Reducing rotation augmentation from 30 degrees to 10 degrees improved local and LB scores by a factor of 0.0001.",
+    "Post-processing steps that seemed complex and minor individually collectively improved the private LB from 0.997010 to 0.997209.",
+    "Fine-tuning only deep layers of larger ResNets (101/152) did not outperform fine-tuning all layers of ResNet-50."
+  ],
+  "what_did_not_work": [
+    "Using strong augmentations (e.g., 30-degree rotations) hurt performance.",
+    "Attempting ResNet-101/152 architectures ran out of memory beyond 1024x1024 and fine-tuning only deep layers yielded no improvement over ResNet-50.",
+    "Relying solely on a ResNet-50 FCN limited ensemble diversity, which the author later regretted."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/carvana-image-masking-challenge/discussion/40144"
+}

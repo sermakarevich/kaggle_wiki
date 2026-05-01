@@ -1,0 +1,45 @@
+{
+  "summary": "The author secured 2nd place by training a modified RetinaNet model using SE-ResNeXt101 as the backbone. Key architectural changes included adding an extra output for smaller anchors, incorporating an unused whole-image classification head, and fixing the handling of images with no bounding boxes. To address overfitting and train/test distribution shifts, the author applied targeted dropout, custom rotation box augmentation, and percentile-based anchor size adjustment during ensembling. These modifications, combined with a 4-fold stratified validation strategy, yielded a robust solution with minimal hyperparameter tuning overhead.",
+  "extensive_summary": "## Model Architecture & Modifications\nThe solution builds on the `pytorch-retinanet` implementation, chosen for its simplicity compared to Faster-RCNN or SSD architectures while maintaining comparable performance. The backbone was upgraded to SE-ResNeXt101, which outperformed SE-ResNeXt50. Several structural modifications were applied: an extra classification output was added to the level 2 pyramid layer to detect smaller anchors, and a separate whole-image classification head was introduced (predicting 'No Lung Opacity / Not Normal', 'Normal', 'Lung Opacity') to improve feature learning despite not being used in the final submission. The original code's bug that ignored images with no boxes was fixed to ensure loss calculation on all samples.\n\n## Training Strategy & Regularization\nClassification outputs were observed to overfit much faster than anchor position/size regression outputs. To synchronize their convergence, dropout was added to both the anchor and whole-image classification outputs. The model was trained for approximately 12 epochs, with each epoch taking about an hour on a single 1080Ti GPU.\n\n## Data Processing & Augmentation\nImages were scaled to 512x512 resolution, as 256x256 caused degradation and full resolution was impractical with heavier backbones. Augmentations included mild rotations (up to 6 degrees), shift, scale, shear, horizontal flips, and random blur, noise, and gamma adjustments. Brightness and gamma were intentionally limited to avoid invalidating labels. A custom rotation box augmentation was implemented by rotating points at the 1/3 and 2/3 edge lengths of each bounding box edge (8 points total) and recalculating the box via min/max coordinates, reducing distortion of box sizes during rotation.\n\n## Validation & Ensembling\nA 4-fold stratified split by class was used for validation. For submission, outputs from 4 folds and multiple checkpoints around the CV loss minimum were ensembled. Model outputs were averaged before applying thresholds and NMS. Recognizing a train/test distribution shift (likely due to different labeling methodologies), the author simulated the test set's tendency toward smaller boxes by replacing the mean anchor size output with the 20th percentile value, further scaled by the inter-model percentile difference. No external metadata was used to avoid potential leaks.",
+  "rank": 2,
+  "competition_flow": "Raw images are scaled to 512x512, processed with custom augmentations, and fed into a modified RetinaNet trained across 4 stratified folds; fold and checkpoint outputs are averaged, adjusted via percentile anchor scaling, and passed through NMS for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Scaled images to 512x512 resolution",
+    "Applied mild rotations (\u22646\u00b0), shift, scale, shear, h_flip, blur, noise, and gamma changes",
+    "Implemented custom rotation box augmentation using points at 1/3 and 2/3 edge lengths",
+    "Limited brightness/gamma augmentations to preserve label validity"
+  ],
+  "features_engineering": [],
+  "models": [
+    "RetinaNet",
+    "SE-ResNeXt101",
+    "SE-ResNeXt50"
+  ],
+  "frameworks_used": [
+    "pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "4 stratified folds split by class",
+  "ensembling": "Averaged outputs from 4 folds and checkpoints around CV loss minimum before thresholds and NMS, applying a 20th percentile anchor size reduction scaled by inter-model percentile differences to simulate test distribution shifts.",
+  "insights": [
+    "RetinaNet provides a simpler, more debuggable alternative to Faster-RCNN/SSD with comparable results.",
+    "Adding an unused whole-image classification head improves overall model performance.",
+    "Targeted dropout is necessary to balance the faster overfitting of classification heads against regression heads."
+  ],
+  "critical_findings": [
+    "The original implementation ignored images with no bounding boxes, causing missed loss signals that were fixed by calculating loss on all samples.",
+    "Classification outputs overfit significantly faster than regression outputs, requiring synchronized regularization to align convergence epochs.",
+    "Train/test distribution shifts likely stem from labeling methodology changes, necessitating percentile-based anchor reduction to match the test set's smaller box sizes."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/yhenon/pytorch-retinanet",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rsna-pneumonia-detection-challenge/discussion/70427"
+}

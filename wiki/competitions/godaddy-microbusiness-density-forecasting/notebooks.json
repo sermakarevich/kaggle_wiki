@@ -1,0 +1,159 @@
+{
+  "overall_summary": "The community's top-voted notebooks focus on time-series forecasting for county-level microbusiness density, heavily emphasizing target transformation to relative changes to align with the SMAPE metric. Contributors consistently engineer lag, rolling, and geospatial features, integrate external census data, and implement fallback strategies for low-activity or zero-density regions. Model architectures range from simple linear and seasonal baselines to complex stacking and voting ensembles of tree-based learners, with CatBoost, XGBoost, and LightGBM being the dominant frameworks.",
+  "common_purposes": [
+    "baseline",
+    "training",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads county-level time-series data, transforms the target to relative change, engineers lag and rolling features, trains XGBoost models via walk-forward validation, applies fallback logic for inactive regions, and generates a submission file.",
+    "Loads county-level microbusiness density time series, fits a linear regression model per county to detect linear trends, applies population and error thresholds to decide between linear predictions and a last-value baseline, and outputs a submission CSV.",
+    "Loads a pre-generated submission and census data, maps the known adult population to each row, rounds the predicted density to the nearest mathematically valid discrete value, and exports the improved submission file.",
+    "Loads county-level microbusiness density data and merges external census and geographic features, transforms the target for SMAPE, trains a stacked ensemble of tree models across time steps, and generates a submission with post-processing blends.",
+    "Loads train and test CSVs, splits the training data into a new training set and a holdout validation set based on a configurable month index, computes predictions using last-value, linear regression, and a custom seasonal trend model, ensembles the seasonal and linear predictions, evaluates them using SMAPE on the holdout, and writes the final predictions to a submission CSV.",
+    "Loads county-level microbusiness density data, merges census and geospatial features, engineers lag/rolling/geospatial features, trains a stacked ensemble of LightGBM, XGBoost, and CatBoost on relative target changes, and generates a submission blended with an external baseline.",
+    "Loads train and test CSVs, engineers lag/rolling features and handles zero-activity counties, trains a VotingRegressor of XGBoost, LightGBM, and CatBoost in a rolling time-step fashion, applies fallback logic for inactive regions, and generates a blended submission.",
+    "Loads raw county-level time-series data and external census CSVs, engineers lagged, rolling, and geographic features, trains a CatBoost regressor on a relative target transformation, and generates a rolling forecast submission.",
+    "Loads and merges training, test, and census data, engineers lag, rolling, and spatial features, trains a VotingRegressor ensemble on relative target changes, and generates a submission adjusted by adult population ratios.",
+    "Loads county-level time-series and census data, engineers lag/rolling features and a relative change target, trains a single CatBoost model with time-based splits, and generates a population-scaled submission."
+  ],
+  "data_reading": [
+    "pd.read_csv on train.csv, test.csv, census_starter.csv, and sample_submission.csv from a local input directory.",
+    "Data is loaded via pd.read_csv for both train and test sets, with the first_day_of_month column converted to datetime objects and sorted by cfips and first_day_of_month.",
+    "Reads a CSV submission file and a census CSV file using pandas, extracting cfips identifiers via string splitting and mapping them to integer indices.",
+    "Loaded via pd.read_csv from local Kaggle inputs, including train, test, revealed_test, census, coordinates, and co-estimation datasets, then merged on the cfips identifier.",
+    "pd.read_csv for train and test files, converts first_day_of_month to datetime objects, sorts data by cfips and first_day_of_month.",
+    "Uses pd.read_csv to load train.csv, test.csv, sample_submission.csv, revealed_test.csv, census_starter.csv, cfips_location.csv, co-est2021-alldata.csv, and two census CSVs, then concatenates and sorts by cfips and first_day_of_month.",
+    "pd.read_csv from ../input/godaddy-microbusiness-density-forecasting/ for census_starter.csv, train.csv, test.csv, and sample_submission.csv.",
+    "Data is loaded via pd.read_csv from local Kaggle input paths (train.csv, test.csv, revealed_test.csv, sample_submission.csv, and external census files), with cfips used as the primary geographic key.",
+    "Reads train.csv, revealed_test.csv, test.csv, sample_submission.csv, census_starter.csv, and cfips_location.csv via pd.read_csv, concatenates train and revealed_test, sorts by cfips and first_day_of_month, and merges with county coordinates.",
+    "pd.read_csv for train.csv, test.csv, revealed_test.csv, sample_submission.csv, census_starter.csv, cfips_location.csv, and census CSVs, concatenates train and revealed test, sorts by cfips and first_day_of_month, merges on cfips with coordinates and census data."
+  ],
+  "data_processing": [
+    "Concatenates train and test, sorts by cfips and row_id, forward-fills county/state, extracts date components, creates cumulative time index, corrects outliers via threshold-based value adjustment, fills missing values with bfill, and clips target values during training.",
+    "Predictions are shifted to align with the last training value, and hard thresholds are applied on a custom MAPE-like error metric and the active population column to filter which counties receive linear regression predictions versus last-value predictions.",
+    "Joins the census adult population data to the submission rows via a dictionary lookup based on extracted cfips identifiers.",
+    "Applied a loop to correct target anomalies at specific timesteps, transformed the target to (next/current)-1 for SMAPE alignment, clipped target values, factorized categorical columns, merged external census/coordinate data, and applied sin/cos encoding with rotation transforms to latitude/longitude.",
+    "Splits training data into new train and validation sets based on VAL_MONTH, filters predictions by county population threshold (ACTIVE_THRESHOLD), and applies no explicit normalization, resizing, or augmentation.",
+    "Concatenates train and revealed test data, drops specific test dates, merges coordinates, forward-fills county/state, creates cumulative count and scaled day features, factorizes categories, smooths timestep 18 anomalies, clips target values to [-0.002, 0.006], and handles missing data.",
+    "Concatenates train/test, sorts by cfips/row_id, parses dates, extracts year/month, creates cumulative count, factorizes county/state, clips target values, applies threshold-based anomaly correction, and implements fallback logic for low-activity counties.",
+    "Handles time-series alignment by concatenating train/test, forward-filling county/state names, converting dates to datetime, and computing a day-scale feature. Applies a custom threshold-based outlier correction to microbusiness_density, transforms the target into a relative change (y_{t+1}/y_t) - 1, clips target values, and falls back to the last known value for counties with low activity. Coordinates are expanded using sin/cos frequency encoding and rotated at multiple angles.",
+    "Converts first_day_of_month to datetime, forward-fills county/state per cfips, and factorizes categorical/date columns. Clips target values during training, handles time-series anomalies by scaling based on rolling mean differences, and applies threshold-based fallbacks for low active counts or near-zero densities.",
+    "Converts first_day_of_month to datetime and creates a factorized time-scale feature, factorizes state, county, and combined county-state columns, handles anomalies/outliers via custom thresholding and value adjustment loops, clips target values, fills missing values, and applies demographic scaling to final predictions."
+  ],
+  "features_engineering": [
+    "Lag features for target and active count, rolling mean features over windows of 2, 4, and 6, factorized state/county indices, relative change target, and fallback indicators for inactive/zero-density counties.",
+    "Computes medians of the last 5 months, the same period 1 year prior, and 2 years prior to detect recurring annual upward or downward trends, uses linear regression residuals to determine if a time series is linear or requires a last-value fallback, and applies population-based filtering (active column) to decide which counties receive seasonal adjustments.",
+    "Lag features (1-9), rolling sum features, census demographic features, lat/lon encoding (sin/cos with frequency scaling), rotated lat/lon features, state/county factorization, scale features, and last active count.",
+    "Lag features (1-9) for density and active status, rolling sums of lags, census demographic columns, frequency-based positional encoding for coordinates, rotated coordinate features, and a 2020/2021 adult population ratio.",
+    "Lag features (mbd_lag_1, act_lag_1), rolling mean features over windows [2, 4, 6, 8, 10], factorized county/state indices, lastactive/lasttarget indicators, and target transformation to relative change (shift(-1)/current - 1).",
+    "Lagged target values (1-7), lagged active count differences, rolling sums of lags (windows 2,4,6,8,10), external census demographics (population estimates, births, deaths, migration changes), sin/cos frequency-encoded latitude/longitude, rotated lat/lon features, state/county categorical encodings, and a day-scale counter.",
+    "Lagged target and active count (1-7 timesteps), rolling sums of lagged targets over windows [2, 4, 6, 8, 10, 12, 14], merged census demographic columns, reverse-geocoded place names, PCA and UMAP embeddings of coordinates, and rotated coordinates (15/30/45 degrees), factorized time scale and adult population ratios from 2020/2021 census data.",
+    "Lag features (mbd_lag_1, act_lag_1), rolling sum features (mbd_rollmea{window}_{lag}), factorized state/county indices and time scale, census columns, lng/lat, lastactive, lasttarget, and relative change target ((y_next / y_current) - 1)."
+  ],
+  "models": [
+    "XGBRegressor",
+    "LinearRegression",
+    "Last Value Baseline",
+    "Custom Seasonal Rule-Based Model",
+    "LightGBM (LGBMRegressor)",
+    "CatBoost (CatBoostRegressor)",
+    "CatBoost (meta-model)",
+    "Stacking meta-model (CatBoost)",
+    "VotingRegressor containing XGBRegressor, LGBMRegressor, and CatBoostRegressor",
+    "VotingRegressor"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "pandas",
+    "numpy",
+    "tqdm",
+    "scikit-learn",
+    "lightgbm",
+    "catboost",
+    "matplotlib",
+    "umap-learn",
+    "reverse_geocoder",
+    "haversine",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "reg:pseudohubererror",
+    "MAE",
+    "MAPE",
+    "L1",
+    "SMAPE"
+  ],
+  "cv_strategies": [
+    "Walk-forward validation (time-series split) training on dcount < TS and validating on dcount == TS for TS in 29-37, with early_stopping_rounds=70.",
+    "Manual time-series split iterating over months/timesteps (dcount).",
+    "Single holdout validation using the last VAL_MONTH of training data as validation and the preceding months as training.",
+    "Single time-based holdout: trains on dcount < TS, validates on dcount == TS, predicts dcount == TS+1. No cross-validation loop is implemented.",
+    "Manual time-based split using dcount (row index per county) with dcount < TS for training and dcount == TS for validation; no cross-validation folds shown."
+  ],
+  "ensembling": [
+    "Averages predictions from two identically configured XGBoost models trained on the full training window.",
+    "Combines linear regression predictions with a last-value baseline by using a hard switch based on error and population thresholds, effectively creating a hybrid prediction strategy rather than a weighted average.",
+    "Applies a deterministic post-processing step that rounds predictions to the nearest valid discrete value based on the known adult population denominator, without combining multiple models.",
+    "Stacking base models (XGBoost, LightGBM, CatBoost) into a CatBoost meta-model, post-processed with a census ratio for the final month, and linearly blended (0.6/0.4) with another submission.",
+    "Averages the seasonal and linear model predictions, with fallback logic that uses the seasonal or linear prediction if only one deviates from the last-value baseline.",
+    "Stacks predictions from LightGBM, XGBoost, and CatBoost into a meta-CatBoost model, applies a fallback to the last known value for low-activity counties, and blends the final predictions with an external baseline submission using a 0.65/0.35 weight ratio.",
+    "Combines predictions from XGBoost, LightGBM, and CatBoost via VotingRegressor, then blends the final predictions with an external submission using a 0.55/0.45 weight ratio.",
+    "Combines LightGBM, XGBoost, and CatBoost via VotingRegressor with weights [3, 1, 3] (or two CatBoost models with [5, 3]), applies threshold-based fallbacks for low activity/target values, and scales final predictions by the ratio of 2020 to 2021 adult population counts.",
+    "None; explicitly removed LightGBM and XGBoost in favor of a single CatBoost model, noting that similar models learn the same data and add no value."
+  ],
+  "insights": [
+    "votes 509 (Use Discrete Nature of microbusiness_density): Rounding continuous predictions to the nearest mathematically valid discrete value based on known adult population improves SMAPE without retraining.",
+    "votes 1203 (Better XGB Baseline): Blacklisting specific states and counties prevents model overfitting to noisy or irrelevant regions.",
+    "votes 490 (GoDaddy: Tune Stacking): Geographic encoding via sin/cos and rotation improves spatial feature representation for county-level forecasting.",
+    "votes 339 (GoDaddy: Mixing technique): Spatial embeddings (PCA, UMAP, reverse geocoding, rotation) capture geographic patterns effectively for tabular time-series.",
+    "votes 330 (CatBoost only & tune): Using SymmetricTree growth policy with lower max_depth prevents overfitting in CatBoost for this task."
+  ],
+  "critical_findings": [
+    "SMAPE requires relative target transformation rather than absolute values to avoid division by zero and metric misalignment.",
+    "Some counties exhibit anomalies at specific timesteps that require manual threshold-based correction.",
+    "Zero-density counties must be handled separately to avoid misleading gradients and prediction instability.",
+    "Only 32 out of 3135 counties met the final criteria for using linear regression, and the resulting LB improvement over the baseline might be due to luck rather than a robust signal.",
+    "Target anomalies at specific timesteps (e.g., timestep 18) require explicit correction loops to avoid model confusion.",
+    "External census data must be carefully adjusted and merged, as raw merges initially broke the pipeline.",
+    "SMAPE's relative nature necessitates target scaling rather than direct regression on raw density values.",
+    "The author explicitly notes that while CV and LB are closely related, changes in the third decimal place of CV do not always correlate with the third decimal place of the public LB.",
+    "Counties with very low activity should be excluded from model predictions and fall back to historical values.",
+    "Two specific counties have hardcoded target adjustments due to data quirks.",
+    "SMAPE is a relative metric, so predicting relative changes and converting back to absolute values is necessary.",
+    "Counties with lastactive <= 1.8 or lasttarget <= 1.00 consistently perform better with a last-value fallback than with model predictions.",
+    "Certain states and specific cfips IDs are blacklisted due to data anomalies or zero activity.",
+    "The target variable contains anomalies around timestep 18 that require custom correction.",
+    "Census data initially failed to improve scores until adjusted.",
+    "Counties with low activity (lastactive <= 140) break the model and must be handled separately.",
+    "SMAPE's relative nature makes direct absolute prediction suboptimal for this competition.",
+    "Specific counties (28055, 48269) exhibit data quirks requiring manual target overrides.",
+    "Time-series anomalies can be mitigated by scaling values based on the mean difference of recent timesteps.",
+    "SMAPE is a relative metric, so predicting absolute values directly is suboptimal and requires a relative change target.",
+    "Counties with zero or near-zero density require special handling to avoid division by zero and model instability.",
+    "Using multiple similar tree models does not improve performance due to high correlation in learned patterns."
+  ],
+  "what_did_not_work": [
+    "The author explicitly comments out objective='reg:squarederror', indicating it was tried but abandoned in favor of reg:pseudohubererror for better robustness to outliers.",
+    "Using error thresholds of 5%, 3.8%, or 3% modified too few predictions to improve the baseline.",
+    "Version 7's approach of scaling global predictions to match the baseline total resulted in a worse LB score.",
+    "Raw external census data merges initially failed until the data was adjusted and formatted correctly.",
+    "Adjusting thresholds to improve CV scores (e.g., THRESHOLD=8, ACTIVE_THRESHOLD=9_000) resulted in a slightly worse leaderboard score, highlighting the disconnect between local validation and public LB for fine-tuning.",
+    "XGBoost and LightGBM were removed because CatBoost alone performed better.",
+    "L1 penalty was dropped as it provided no benefit.",
+    "Using two similar models was deemed ineffective due to structural redundancy and slow training.",
+    "Initial external census data did not work until adjusted.",
+    "The author notes that a blacklist feature is no longer used and removes it.",
+    "A KNN regressor pipeline was commented out and not utilized in the final approach.",
+    "Increasing subsample and adding feature sampling strategies were reverted to original settings after no improvement.",
+    "Training two CatBoost models with different depths was abandoned because they learn identical patterns and slow inference without boosting scores.",
+    "L1 regularization was found unnecessary and was removed to simplify the model."
+  ],
+  "notable_individual_insights": [
+    "votes 509 (Use Discrete Nature of microbusiness_density): Rounding continuous predictions to the nearest mathematically valid discrete value based on known adult population improves SMAPE without retraining.",
+    "votes 1203 (Better XGB Baseline): Blacklisting specific states and counties prevents model overfitting to noisy or irrelevant regions.",
+    "votes 490 (GoDaddy: Tune Stacking): Geographic encoding via sin/cos and rotation improves spatial feature representation for county-level forecasting.",
+    "votes 339 (GoDaddy: Mixing technique): Spatial embeddings (PCA, UMAP, reverse geocoding, rotation) capture geographic patterns effectively for tabular time-series.",
+    "votes 330 (CatBoost only & tune): Using SymmetricTree growth policy with lower max_depth prevents overfitting in CatBoost for this task."
+  ]
+}

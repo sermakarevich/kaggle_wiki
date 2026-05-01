@@ -1,0 +1,136 @@
+{
+  "summary": "The author placed 13th in the PetFinder Adoption Prediction competition by building an ensemble of five heterogeneous models: XGBoost, LightGBM, CatBoost, xlearn (FFM), and a custom XDeepFM neural network. The pipeline relied heavily on modality-specific feature engineering, including external socioeconomic data, language detection, TFIDF with SVD, GloVe embeddings for specific metadata fields, and DenseNet image features with SVD and mean pooling. To prevent data leakage, the author replaced standard stratified folding with GroupKFold stratified by rescuer ID, acknowledging that while it yielded worse local validation scores, it correctly reflected the non-overlapping train/test rescuer distribution. Post-processing was critical, with threshold tuning to align the prediction histogram with the training distribution proving more effective than public leaderboard alignment.",
+  "extensive_summary": "## Feature Engineering & Data Processing\nThe author constructed a multi-modal feature set starting with tabular cutoffs for `Age`, `Quantity`, `VideoAmt`, and `PhotoAmt`. External data was integrated, including state GDP information and breed ratings (limited to 4 keys shared by dogs and cats). Language detection via `langdetect` was added as a categorical feature (English, Malay, Chinese), driven by the cultural insight that Malaysia's Muslim population largely avoids dog ownership. For text, TFIDF followed by SVD was applied to `Description`, `metadata_annots_top_desc`, and `sentiment_entities`. GloVe embeddings (`glove.6B.200d.txt`) were extracted exclusively for `metadata_annots_top_desc`, as applying them to full descriptions or sentiment fields degraded performance. Image data was processed by extracting DenseNet features (1024-dim, skipping AveragePooling1D), applying SVD, and mean-pooling across up to 10 images per pet. DenseNet was selected over ChainerCV alternatives because it captures both shallow and deep features simultaneously.\n\n## Validation & Modeling Strategy\nTo address the non-overlapping train/test rescuer split, the author implemented GroupKFold stratified by `rescuerid`. Although this produced worse local validation scores than StratifiedKFold, it was deemed the correct approach to prevent leakage. The final submission used 10 folds.\n\nFive models were trained: XGBoost (GPU-accelerated, with categorical-to-numeric conversion via one-hot encoding and truncated breed/color fields), LightGBM, and CatBoost (both leveraging native categorical handling), xlearn (using FFM for sparse categories with discretized numeric bins), and a custom XDeepFM neural network. The XDeepFM implementation required extensive regularization to combat severe overfitting, including permutation augmentation, spectral normalization, dropout, weight decay, and weight tying within the CIN network. Optuna was used for hyperparameter tuning during the neural network development phase.\n\n## Ensembling & Post-Processing\nPredictions were combined via a simple arithmetic mean across 50 models (10 folds \u00d7 5 architectures). Threshold tuning was identified as a decisive factor. The author evaluated four histogram-alignment strategies and found that aligning the prediction histogram to the training distribution (Method 3) yielded the highest private leaderboard score (0.44091), outperforming alignment to the public LB histogram.",
+  "rank": 13,
+  "competition_flow": "Raw tabular, text, and image data were processed with external features and modality-specific embeddings, fed into five diverse models trained with GroupKFold on rescuer ID, then averaged and post-processed via histogram-aligned threshold tuning to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "cutoffs for Age, Quantity, VideoAmt, PhotoAmt",
+    "TFIDF -> SVD for text fields",
+    "GloVe word embedding extraction (6B.200d) for metadata_annots_top_desc",
+    "DenseNet image feature extraction with SVD and mean pooling across up to 10 images",
+    "discretize to bin for numeric data in xlearn",
+    "permutation augmentation for data augmentation",
+    "spectral normalization, dropout, weight decay, weight tying for CIN network"
+  ],
+  "features_engineering": [
+    "state gdp info",
+    "breed ratings (4 keys included in both dogs & cats)",
+    "language categories (English, Malay, Chinese) via langdetect",
+    "truncated breed/color encoding (minor breeds -> unknown, combined breed1/breed2, color1/color2/color3)",
+    "GloVe embeddings for metadata_annots_top_desc",
+    "DenseNet image embeddings with SVD and mean pooling"
+  ],
+  "models": [
+    "XGBoost",
+    "LightGBM",
+    "CatBoost",
+    "xlearn (FFM)",
+    "XDeepFM",
+    "DenseNet"
+  ],
+  "frameworks_used": [
+    "xlearn",
+    "ChainerCV",
+    "optuna",
+    "langdetect",
+    "XGBoost",
+    "LightGBM",
+    "CatBoost"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "GroupKFold stratified by rescuerid (4 folds locally, 10 folds for final submission).",
+  "ensembling": "Simple arithmetic mean of predictions from 50 models (10-fold GroupKFold \u00d7 5 architectures), followed by threshold tuning to align the prediction histogram with the training data distribution.",
+  "insights": [
+    "GroupKFold on rescuer ID is essential to prevent data leakage, even if it produces worse local validation scores than StratifiedKFold.",
+    "GloVe embeddings only improved performance when applied to metadata_annots_top_desc, not full descriptions or sentiment fields.",
+    "DenseNet outperformed other ChainerCV models for image extraction because it captures both shallow and deep features simultaneously.",
+    "Aligning the prediction histogram with the training data distribution during threshold tuning significantly boosted private leaderboard scores over public LB alignment."
+  ],
+  "critical_findings": [
+    "Language detection is highly meaningful for this dataset due to the cultural context of Malaysia, where the Muslim population largely avoids dog ownership.",
+    "GroupKFold showed worse local validation scores than StratifiedKFold, but this was a necessary trade-off to correctly model the non-overlapping train/test rescuer split.",
+    "XDeepFM was highly prone to overfitting despite extensive regularization, yet still provided a valuable diversity boost when included in the ensemble."
+  ],
+  "what_did_not_work": [
+    "A simple MLP model performed very poorly compared to tree-based and FFM approaches.",
+    "FastText word embeddings and GloVe embeddings applied to full descriptions or sentiment_entities yielded worse performance than the chosen setup.",
+    "XDeepFM had the worst individual validation score among all five models, though it still helped the ensemble."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/pfnet/optuna",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "xDeepFM",
+      "url": "https://arxiv.org/abs/1803.05170",
+      "arxiv_id": "1803.05170"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Author's own solution kernel",
+      "url": "https://www.kaggle.com/corochann/13-th-place-solution-ensemble-of-5-models"
+    },
+    {
+      "description": "Baseline kernel referenced for feature engineering",
+      "url": "https://www.kaggle.com/ranjoranjan/single-xgboost-model"
+    },
+    {
+      "description": "Discussion on state GDP data",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/78040"
+    },
+    {
+      "description": "Kernel for breed parameters",
+      "url": "https://www.kaggle.com/hocop1/cat-and-dog-breeds-parameters"
+    },
+    {
+      "description": "Discussion on stray animals and cultural context",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/86581"
+    },
+    {
+      "description": "Kernel for image feature extraction",
+      "url": "https://www.kaggle.com/christofhenkel/extract-image-features-from-pretrained-nn"
+    },
+    {
+      "description": "Discussion on ChainerCV models",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/75943#486597"
+    },
+    {
+      "description": "Discussion on GroupKFold vs StratifiedKFold",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/81809"
+    },
+    {
+      "description": "Discussion on xlearn FFM usage",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/81597"
+    },
+    {
+      "description": "Discussion on xlearn FFM usage",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/80937"
+    },
+    {
+      "description": "Kernel providing xlearn library for Kaggle",
+      "url": "https://www.kaggle.com/bminixhofer/xlearn"
+    },
+    {
+      "description": "Discussion on threshold tuning strategies",
+      "url": "https://www.kaggle.com/c/petfinder-adoption-prediction/discussion/83870"
+    },
+    {
+      "description": "Criteo competition referenced in xDeepFM paper",
+      "url": "https://www.kaggle.com/c/criteo-display-ad-challenge"
+    },
+    {
+      "description": "GloVe dataset reference",
+      "url": "https://www.kaggle.com/rtatman/glove-global-vectors-for-word-representation"
+    },
+    {
+      "description": "FastText dataset reference",
+      "url": "https://www.kaggle.com/facebook/fatsttext-common-crawl"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/petfinder-adoption-prediction/discussion/87733"
+}

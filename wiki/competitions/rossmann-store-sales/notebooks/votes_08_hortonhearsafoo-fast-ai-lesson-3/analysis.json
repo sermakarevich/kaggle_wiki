@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook demonstrates an end-to-end pipeline for predicting store sales using structured and time-series data, implementing a third-place Kaggle solution based on entity embeddings for categorical variables. It emphasizes practical feature engineering for temporal data, such as extracting date components, calculating elapsed days since events, and computing rolling window aggregations. The author highlights why standard cross-validation fails for temporal data and advocates for time-aware validation splits that mirror the test period. A key takeaway is that carefully engineered temporal features and entity embeddings can effectively capture complex patterns in real-world tabular datasets without relying on complex deep learning architectures.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads and merges raw CSV data with external weather and Google Trends datasets, engineers temporal and categorical features, trains entity-embedding neural networks and a random forest, and generates a sales prediction submission.",
+  "data_reading": [
+    "pd.read_csv with low_memory=False for all competition and external datasets",
+    "Manual CSV concatenation for external files (googletrend, weather)",
+    "Custom join_df wrapper around pd.merge for left/outer joins",
+    "Feather format for saving and reloading intermediate dataframes"
+  ],
+  "data_processing": [
+    "Boolean conversion for StateHoliday",
+    "Missing value imputation with signal constants (e.g., 1900 for years, 1 for months)",
+    "Clamping out-of-range values (e.g., CompetitionMonthsOpen capped at 24, Promo2Weeks capped at 25)",
+    "Log-transforming the target variable (yl = np.log(y))",
+    "Ordering categoricals and scaling continuous features via fastai's proc_df",
+    "Handling NAs through fastai's built-in mapper and dictionary"
+  ],
+  "features_engineering": [
+    "Date decomposition into Year, Month, Day, and Week",
+    "Duration features: CompetitionDaysOpen, CompetitionMonthsOpen, Promo2Days, Promo2Weeks",
+    "Elapsed time since/before SchoolHoliday, StateHoliday, and Promo per store",
+    "7-day forward and backward rolling sums of holiday/promo events per store",
+    "Entity embeddings for high-cardinality categoricals (Store, State, etc.)",
+    "Merging external Google Trends and weather data aligned by State, Year, Week, and Date"
+  ],
+  "models": [
+    "Entity Embedding Neural Network (fastai ColumnarModelData with embedding layers and dense layers [1000, 500])",
+    "Random Forest Regressor (sklearn)"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "fastai",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "RMSPE (metric) / MSE on log-transformed targets (implicit)"
+  ],
+  "cv_strategy": "Time-based holdout using the exact test period (August 1 to September 17, 2014) or the last 25% of rows sorted by date.",
+  "ensembling": "",
+  "insights": [
+    "Expanding datetime columns into granular categorical features is essential for capturing cyclical and trend patterns in time-series data.",
+    "Time-series cross-validation must respect temporal order and ideally match the test set's time span rather than using random splits.",
+    "Entity embeddings effectively handle high-cardinality categorical variables in structured data without one-hot encoding.",
+    "Removing closed-store or zero-sale periods can inadvertently remove valuable contextual information for predicting post-closure sales spikes."
+  ],
+  "critical_findings": [
+    "The original third-place solution removed zero-sale/closed store records, which likely lowered their ranking by eliminating data needed to model volatile post-refurbishment sales behavior.",
+    "Outer joins followed by null checks are a more robust practice than inner joins for verifying data alignment across multiple external datasets."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/hortonhearsafoo/fast-ai-lesson-3",
+  "votes": 215
+}

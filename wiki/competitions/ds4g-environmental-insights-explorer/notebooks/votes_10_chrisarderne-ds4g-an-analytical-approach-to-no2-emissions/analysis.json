@@ -1,0 +1,59 @@
+{
+  "summary": "The notebook demonstrates a physics-based analytical method to estimate the NO2 emissions factor (kg/MWh) for Puerto Rico's power grid using satellite observations and atmospheric modeling. It combines Sentinel-5P tropospheric NO2 column density, GFS wind data, and VIIRS night-time lights to isolate power plant emissions from background and traffic pollution. By fitting a Gaussian-decay plume model to line-density profiles on windy days, the author derives site-specific emission rates and disaggregates them using night-time light proxies. The approach proves that analytical atmospheric modeling can effectively estimate regional emissions factors without relying on machine learning, highlighting the importance of wind direction filtering, cloud masking, and non-power emission subtraction.",
+  "purpose": "tutorial",
+  "competition_flow": "Loads satellite NO2, wind, and power generation data \u2192 filters for windy/cloud-free days \u2192 fits a Gaussian plume decay model to line-density profiles to estimate site emissions \u2192 disaggregates power vs. non-power emissions using night-time lights \u2192 calculates weighted and marginal emissions factors (kg/MWh).",
+  "data_reading": [
+    "Loaded administrative boundaries via geopandas.read_file, power plant data via pandas.read_csv, and satellite/weather rasters (Sentinel-5P NO2, VIIRS night lights, GFS wind) via rasterio.open.",
+    "Parsed raster filenames to extract temporal metadata (dates/times) for time-series alignment."
+  ],
+  "data_processing": [
+    "Flipped Sentinel-5P rasters N-S to correct orientation and fixed affine transforms.",
+    "Filtered satellite data by cloud cover fraction (<0.3 or <0.5) to retain cloud-free observations.",
+    "Converted wind U/V components to magnitude and compass bearing using trigonometric transformations.",
+    "Merged GPPD and EIA power plant datasets with manual name mapping, calculated hourly generation and capacity factors, and merged geographically proximate plants.",
+    "Filtered for windy days (wind speed \u22652.5\u20133 m/s) to isolate plume dispersion signatures."
+  ],
+  "features_engineering": [
+    "Line density profiles calculated along wind axes (up/down-wind) for each site.",
+    "NO2 decay time (\u03c4) derived from plume decay distance and mean wind speed.",
+    "VIIRS night-time light sums within 5km buffers used as a proxy for non-power emissions.",
+    "Capacity factors, weighted emissions factors, and marginal emissions factors calculated based on fuel types and generation data."
+  ],
+  "models": [
+    "Custom Gaussian plume decay model (M = E * convolve(exp_decay, Gaussian) + B) fitted via scipy.optimize.curve_fit."
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scipy",
+    "geopandas",
+    "rasterio",
+    "rasterstats",
+    "shapely",
+    "matplotlib",
+    "seaborn",
+    "folium",
+    "branca",
+    "tqdm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Wind direction and speed are critical for plume dispersion; filtering for windy days effectively isolates emission signatures from background noise.",
+    "Night-time lights serve as a viable linear proxy for disaggregating traffic/non-power NO2 from power plant emissions in urban areas.",
+    "Analytical atmospheric modeling can accurately estimate emissions factors without ML, provided assumptions like point-source emissions and constant wind are acknowledged.",
+    "Capacity factors are significantly below 100%, making actual generation data essential over installed capacity for accurate emissions calculations."
+  ],
+  "critical_findings": [
+    "Puerto Rico's consistent easterly winds prevent pollution inflow but require careful downwind plume sampling to avoid underestimating emissions.",
+    "The Costa Sur/EcoElectrica site showed no detectable NO2 plume despite high generation, likely due to measurement limitations or low NO2 intensity.",
+    "Assuming non-power emissions scale linearly with night-time lights is a major simplification that may introduce bias in dense or industrial urban areas."
+  ],
+  "what_did_not_work": [
+    "The Costa Sur/EcoElectrica site's line density profile made no physical sense and lacked a clear NO2 jump, forcing its exclusion from the analysis.",
+    "Monthly EF calculations stretched assumptions thin due to limited daily NO2 images and mismatched generation data years, prompting the author to halt further temporal analysis."
+  ],
+  "source_url": "https://www.kaggle.com/code/chrisarderne/ds4g-an-analytical-approach-to-no2-emissions",
+  "votes": 38
+}

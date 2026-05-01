@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook demonstrates a practical recipe for ensembling gradient boosting models (LightGBM and XGBoost) with a linear baseline (OLS) for a regression competition. It walks through data loading, target-based outlier filtering, feature type conversion, and model training, then systematically tunes ensemble weights using leaderboard scores and quadratic approximation. The author highlights the importance of memory management, handling non-determinism in gradient boosting libraries, and iterative weight optimization to squeeze out marginal leaderboard gains.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads property and transaction CSVs, preprocesses features and target outliers, trains separate LightGBM, dual XGBoost, and OLS models on the full training set, combines their predictions using leaderboard-tuned weights, and exports the final submission CSV.",
+  "data_reading": [
+    "pd.read_csv() for properties_2016.csv, train_2016_v2.csv, and sample_submission.csv",
+    "parse_dates=['transactiondate'] applied during the OLS section"
+  ],
+  "data_processing": [
+    "Fills missing values with median (LightGBM) or -1 (XGBoost/OLS)",
+    "Converts object columns to boolean or label encodes them",
+    "Casts numerics to float32",
+    "Filters target outliers (logerror between -0.4 and 0.419)",
+    "Parses transaction dates into year, month, and quarter",
+    "Aggressively deletes intermediate DataFrames and calls gc.collect() for memory management"
+  ],
+  "features_engineering": [
+    "Extracts transactiondate_year, transactiondate_month, and transactiondate_quarter from the transaction date column",
+    "Drops fireplacecnt and fireplaceflag features based on external recommendations"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost (two separate fits)",
+    "LinearRegression (OLS)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "xgboost",
+    "lightgbm",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "L1/MAE (explicitly set as metric='l1' for LightGBM and eval_metric='mae' for XGBoost)",
+    "Squared error (implicit in scikit-learn's LinearRegression)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Combines LightGBM, two XGBoost models, a mean baseline, and OLS predictions using weighted sums, where weights are iteratively tuned via leaderboard scores and quadratic approximation to maximize performance.",
+  "insights": [
+    "Quadratic approximation of leaderboard scores effectively guides optimal ensemble weight selection.",
+    "Target-based outlier filtering significantly impacts model stability and score.",
+    "Gradient boosting libraries can exhibit non-deterministic behavior across runs or code changes.",
+    "Careful memory management is critical when merging large property and transaction datasets."
+  ],
+  "critical_findings": [
+    "LightGBM predictions change unexpectedly when only comments are modified, suggesting library version sensitivity or non-deterministic behavior.",
+    "Removing fireplacecnt and fireplaceflag features improved leaderboard performance.",
+    "The optimal sub_feature parameter for LightGBM was found to be implausibly low via quadratic approximation, highlighting the limits of mathematical extrapolation on noisy leaderboard metrics."
+  ],
+  "what_did_not_work": [
+    "Adding the taxvaluedollarcnt/taxamount ratio feature worsened the score and was removed.",
+    "Certain sub_feature values (e.g., 0.18, 0.345) and weight adjustments led to worse leaderboard results.",
+    "Attempting to keep a persistent copy of the properties DataFrame caused memory crashes."
+  ],
+  "source_url": "https://www.kaggle.com/code/aharless/xgboost-lightgbm-and-ols",
+  "votes": 242
+}

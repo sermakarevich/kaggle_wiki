@@ -1,0 +1,78 @@
+{
+  "summary": "The author trained a single object detection model across 10 folds using YOLOv5L6 on high-resolution images. The core innovation was implementing a post-processing confidence threshold after applying Weighted Boxes Fusion (WBF) to filter out low-confidence fused boxes, which significantly improved the F2 metric score. They also experimented with fewer folds, TTA, and different model sizes post-competition, confirming the threshold's effectiveness and demonstrating that mixing backbones further boosts performance.",
+  "extensive_summary": "## Model Training & Inference\nThe author trained a single object detection model across 10 folds using `YOLOv5L6`. Each fold was trained for 10 epochs with a batch size of 8 on 4xV100 GPUs, exclusively using positive frames. Both training and inference were conducted at a fixed image size of 3072x3072, which the author found yielded the best cross-validation scores. Inference was performed with a low confidence threshold (`conf = 0.05`) and `iou = 0.4`.\n\n## Key Innovation: WBF with Threshold\nThe core technical contribution is a post-processing step applied after fusing predictions from the 10 folds using the Weighted Boxes Fusion (WBF) library. The author observed that standard WBF averages confidence scores across models, which dilutes the confidence of boxes detected by only a subset of folds (e.g., a box found by 3 models with confidences 0.3, 0.2, 0.1 yields an average of 0.06). To address this, the author implemented a custom confidence threshold (`WBF_CONF = 0.1`) that filters out fused boxes falling below the threshold. This simple addition boosted the Private LB from 0.609 to 0.684.\n\n## Metric Considerations & Clarifications\nThe author emphasizes that this thresholding is critical for metrics like F2 that penalize false positives, but unnecessary for mAP. They also clarify that WBF's built-in `skip_box_thr` parameter only filters input boxes, not output boxes, making the custom post-fusion filter necessary. Post-competition updates revealed that mixing `YOLOv5M6` and `YOLOv5L6` folds (5 each) with the threshold further improved the score to 0.709, and adding TTA provided additional gains.",
+  "rank": 69,
+  "competition_flow": "Raw video frames are processed at 3072x3072 resolution, trained across 10 YOLOv5L6 folds, inferred with a low confidence threshold, fused via Weighted Boxes Fusion, and filtered with a custom post-fusion confidence threshold before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Resized/padded to 3072x3072 for both training and inference",
+    "Trained exclusively on positive frames"
+  ],
+  "features_engineering": [],
+  "models": [
+    "YOLOv5L6",
+    "YOLOv5M6"
+  ],
+  "frameworks_used": [
+    "yolov5",
+    "weighted-boxes-fusion"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "10-fold cross-validation, selecting the best model each epoch based on the YOLO F2 metric.",
+  "ensembling": "Weighted Boxes Fusion (WBF) across 10 folds, followed by a post-fusion confidence threshold filter (WBF_CONF=0.1) to remove low-confidence boxes; post-competition updates included mixing YOLOv5M6 and YOLOv5L6 folds and adding TTA.",
+  "insights": [
+    "WBF dilutes confidence scores for boxes detected by only a subset of models, making a post-fusion threshold necessary for metrics like F2.",
+    "The `skip_box_thr` parameter in WBF only filters input boxes, not output boxes, so it does not solve the low-confidence fusion problem.",
+    "Applying a confidence threshold after WBF is critical when the evaluation metric penalizes false positives, but irrelevant for mAP."
+  ],
+  "critical_findings": [
+    "Adding a simple `WBF_CONF = 0.1` threshold after WBF boosted the Private LB from 0.609 to 0.684.",
+    "Mixing different backbone sizes (YOLOv5M6 and YOLOv5L6) and applying the threshold further improved the score to 0.709 and 20th place."
+  ],
+  "what_did_not_work": [
+    "Using public tracking code did not improve the CV score.",
+    "Initially skipping TTA to save inference time (though later updates showed it helped)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ultralytics/yolov5",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/ZFTurbo/Weighted-Boxes-Fusion",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Training script",
+      "url": "https://www.kaggle.com/steamedsheep/yolov5-high-resolution-training"
+    },
+    {
+      "description": "CV fold strategy",
+      "url": "https://www.kaggle.com/julian3833/reef-a-cv-strategy-subsequences"
+    },
+    {
+      "description": "YOLO F2 metric reference",
+      "url": "https://www.kaggle.com/sanchitvj"
+    },
+    {
+      "description": "YOLO F2 metric reference",
+      "url": "https://www.kaggle.com/c/tensorflow-great-barrier-reef/discussion/300638#1658343"
+    },
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/awsaf49/great-barrier-reef-yolov5-infer"
+    },
+    {
+      "description": "Competition metric implementation",
+      "url": "https://www.kaggle.com/bamps53/competition-metric-implementation"
+    },
+    {
+      "description": "mAP vs F2 metric discussion",
+      "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/226637"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/discussion/307609"
+}

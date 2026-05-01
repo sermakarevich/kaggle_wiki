@@ -1,0 +1,163 @@
+{
+  "overall_summary": "The community's top notebooks primarily establish classical and gradient-boosting baselines for NCAA tournament prediction, heavily relying on seed differentials, Massey Ordinals, and aggregated regular-season statistics. Several contributors focus on exploratory data analysis and advanced feature engineering, such as pace, offensive/defensive ratings, and temporal leakage prevention. A few also explore utility tools like Monte Carlo bracket simulation and per-season team strength modeling to refine predictive signals.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "feature_engineering",
+    "utility"
+  ],
+  "competition_flows": [
+    "Loads historical tournament seeds and compact results, computes the seed difference feature, trains a logistic regression model with grid search, and generates a clipped probability submission file",
+    "Loads regular season and tournament CSVs, transforms and duplicates match data to handle team positions, fits a per-season logistic regression to estimate team quality, ranks the results into power rankings, and evaluates their predictive correlation against expert seeds",
+    "Loads historical tournament and regular-season CSV files, computes pairwise delta features for team statistics and rankings, trains a logistic regression model via leave-one-year-out validation, applies team-specific probability biases and clipping, and exports a CSV submission file",
+    "Loads historical NCAA basketball game logs and team rankings, aggregates detailed game statistics per matchup, trains a linear regression model on tournament games, and generates a win probability submission file",
+    "Loads historical NCAA tournament results and team seeds, computes the seed difference as the sole feature, trains a LightGBM classifier on a 90/10 holdout split, and generates a tournament prediction submission",
+    "Loads historical NCAA tournament and regular season CSVs, constructs a match-level dataset with shifted scoring features and seed differences, trains baseline classifiers via 5-fold stratified CV, and generates probability predictions for the submission format",
+    "Reads a CSV of pairwise win probabilities, runs 100,000 Monte Carlo tournament simulations, scores a deterministic bracket against each realization, and outputs distributions of expected scores and champion probabilities",
+    "Loads raw regular-season and tournament CSVs, aggregates game stats into team-season metrics, constructs tournament matchups with delta features, and evaluates feature predictive power via correlation and ROC analysis without training a final model",
+    "Loads historical NCAA tournament and regular season data, engineers delta features between competing teams, trains logistic regression and ExtraTrees models using leave-one-year-out validation, applies team-specific bias adjustments, and outputs a CSV submission file"
+  ],
+  "data_reading": [
+    "pd.read_csv is used to load NCAATourneySeeds.csv and NCAATourneyCompactResults.csv from the ../input/datafiles/ directory",
+    "Reads NCAATourneySeeds.csv, NCAATourneyCompactResults.csv, and RegularSeasonCompactResults.csv using pandas.read_csv",
+    "pd.read_csv() is used to load tournament compact results, team seeds, Massey Ordinals rankings, and regular season detailed results from local input directories",
+    "Reads multiple CSV files from the Kaggle input directory using pd.read_csv(), including team rosters, season/tournament results, seeds, and external Massey Ordinals rankings",
+    "NCAATourneyCompactResults.csv, NCAATourneySeeds.csv, SampleSubmissionStage1.csv",
+    "Reads multiple CSV files from `../input/` and `../input/datafiles/` using `pd.read_csv` and `glob`, handles latin-1 encoding for `TeamSpellings.csv`, and loads the sample submission file",
+    "Reads six CSV files (RegularSeasonCompactResults.csv, RegularSeasonDetailedResults.csv, Teams.csv, NCAATourneySeeds.csv, TeamCoaches.csv, NCAATourneyCompactResults.csv) from ../input/datafiles/ using pd.read_csv",
+    "Parses a CSV file line-by-line, splitting on 'beats' and ':' delimiters to extract team names and float probabilities",
+    "Reads CSV files (NCAATourneyCompactResults.csv, NCAATourneySeeds.csv, MasseyOrdinals.csv, RegularSeasonDetailedResults.csv) using pd.read_csv, filters by season >= 2003, and parses team IDs and seeds as integers"
+  ],
+  "data_processing": [
+    "Strips regional prefixes from seed strings to extract integer values",
+    "Drops irrelevant columns (scores, location, overtime)",
+    "Merges winner and loser seeds into a single dataframe",
+    "Creates a balanced training set by flipping the sign of the seed difference for losses",
+    "Shuffles the training data using sklearn.utils.shuffle",
+    "Swaps team IDs and scores to standardize home/away locations, renames columns for consistency, converts team IDs to strings for categorical modeling, filters tournament games to post-selection rounds (DayNum >= 136), clips quality scores to [0, 1000], and computes dense ranks per season and division",
+    "Filters records by season (>= 2003), converts seed strings to integers with error coercion, fills missing values with zeros, clips predicted probabilities to [0.0001, 0.9999], and applies multiplicative/divisive bias factors to specific team matchups",
+    "Maps categorical win locations to integers (A:1, H:2, N:3)",
+    "Sorts team IDs to create consistent matchup keys and fills missing values with -1",
+    "Filters training data to tournament games only to avoid season bias",
+    "Applies identical feature mappings and aggregations to the submission set",
+    "Extracts numeric seed values from string labels",
+    "Drops irrelevant columns (DayNum, WScore, LScore, WLoc, NumOT, Seed)",
+    "Merges tournament results with seed data for both teams",
+    "Reshapes features to 2D arrays",
+    "Applies a random train/validation split",
+    "Shifts regular season season column by +1 to prevent temporal leakage",
+    "Fills NaNs with 0",
+    "Applies StandardScaler to score features for linear models",
+    "Reorients the target variable so Team1 always has the lower ID",
+    "Cleans team and seed data, parses seed strings into integer ranks and regions, defaults missing seeds to 20/NoTour, standardizes winner/loser column names, merges datasets on Season and TeamID, and fills NaN values with 0 for visualization",
+    "Rounds probabilities to 0 or 1 for generating a deterministic submitted bracket; otherwise uses raw probabilities for stochastic simulation",
+    "Filters data by season, fills missing values with 0, replaces NaNs with -1 before model fitting, and clips predicted probabilities to [0.0001, 0.9999]"
+  ],
+  "features_engineering": [
+    "SeedDiff (winner seed minus loser seed), with a mirrored negative version for losses to create a balanced binary classification target",
+    "Per-season team quality scores derived from logistic regression coefficients (exp(beta)), dense power rankings of team quality per season/division, expert tournament seed values, and division identifiers",
+    "Pairwise delta features including seed difference, Massey Ordinals difference, win percentage difference, and per-game differences in points for/against, field goals, rebounds, assists, turnovers, steals, blocks, and personal fouls. Aggregated from regular-season game logs by team and season",
+    "Computes seed differences and Massey Ordinals rank differences between teams",
+    "Aggregates 28 detailed game statistics (e.g., field goals, rebounds, assists, turnovers) per matchup using sum, mean, median, max, min, std, skew, and nunique",
+    "Creates normalized score differences and binary win indicators aligned to a consistent team ordering",
+    "Computes the difference between winner and loser team seeds (WS - LS)",
+    "Creates a binary target (1 for winner, 0 for loser)",
+    "Duplicates games with flipped seed differences to create balanced positive/negative samples",
+    "Seed difference between teams, mean winning/losing scores from the previous season, and team name spelling frequency count",
+    "Computes per-game possessions, offensive/defensive/net ratings, and pace",
+    "Aggregates these into team-season metrics (means, counts, win/loss splits by location, opponent seed tier, and last 30 days)",
+    "Creates tournament matchup features by calculating deltas (delta_w_pct, delta_seed_int, delta_net_rating_m, etc.) between left and right teams",
+    "Delta features between competing teams: seed difference, Massey Ordinal rank difference, win percentage difference, and per-game averages for points, field goals, rebounds, assists, turnovers, steals, blocks, and fouls"
+  ],
+  "models": [
+    "Logistic Regression",
+    "Linear Regression",
+    "LightGBM",
+    "XGBoost",
+    "CatBoost",
+    "ExtraTrees Classifier",
+    "Binomial GLM"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "matplotlib",
+    "statsmodels",
+    "seaborn",
+    "lightgbm",
+    "xgboost",
+    "eli5",
+    "shap",
+    "mlxtend"
+  ],
+  "loss_functions": [
+    "neg_log_loss",
+    "Binomial log-likelihood (implicit via statsmodels GLM with Binomial family)",
+    "Log-likelihood (MLE, default for statsmodels.Logit)",
+    "Log loss used for evaluation via -np.log(pred).mean()",
+    "log_loss (used for CV scoring)",
+    "binary objective (LightGBM)",
+    "Log loss (binary cross-entropy)"
+  ],
+  "cv_strategies": [
+    "Leave-one-year-out time-series split (training on all years except the current one, testing on the current year, iterated from 2003 to 2018)",
+    "Holdout split (90% train, 10% validation via train_test_split)",
+    "StratifiedKFold(n_splits=5, shuffle=True, random_state=42)"
+  ],
+  "ensembling": [
+    "Not implemented in the final submission; models are trained and exported individually, though the training function supports internal fold averaging."
+  ],
+  "insights": [
+    "The win probability monotonically decreases as the seed differential decreases, confirming that higher-seeded teams are more likely to win",
+    "A simple seed difference feature is sufficient to establish a reasonable baseline for tournament prediction",
+    "Team strength varies annually, so models must be fit per season rather than pooling historical data",
+    "Logistic regression coefficients follow a logarithmic scale, requiring exponentiation to yield linearly comparable team strengths",
+    "Data-driven power rankings correlate strongly with expert seeds but reveal significant evaluation challenges for mid-tier teams",
+    "Ranking raw quality scores improves predictive performance compared to using raw coefficients or expert seeds directly",
+    "Pairwise delta features effectively capture relative team strength for tournament prediction",
+    "Historical regular-season statistics and pre-tournament rankings serve as strong baseline predictors",
+    "Manual probability scaling for historically dominant programs can improve baseline performance",
+    "Clipping probabilities prevents extreme log loss penalties during evaluation",
+    "Aggregating detailed game statistics per matchup captures team competitiveness better than raw scores alone",
+    "Filtering training data to tournament games prevents season-long performance bias from affecting tournament predictions",
+    "Using external rankings like Massey Ordinals alongside team seeds provides strong baseline predictive signals",
+    "A single feature representing the seed gap between competing teams is sufficient to train a functional baseline model",
+    "Using early stopping during LightGBM training helps prevent overfitting on a small holdout set",
+    "Transforming tournament games into two separate samples simplifies binary classification setup",
+    "Shifting regular season data by one year is critical to prevent temporal leakage when predicting tournament outcomes",
+    "Standardizing score features is necessary for linear models like Logistic Regression",
+    "Pairwise competition data can be standardized by always ordering teams by ID and setting the target to 1 if the lower-ID team won",
+    "Mean team scores peaked around 1900 and have generally declined over time, though they recently increased again, with the author noting insufficient historical context to explain the trend",
+    "Overall and top-seed performance metrics show high correlation with tournament outcomes, making them strong predictors",
+    "Recent form (last 30 days) shows lower predictive accuracy but may still be useful for early tournament games",
+    "Seed differential and net rating deltas are key features to evaluate for model input",
+    "Monte Carlo simulation of tournament outcomes allows users to estimate the expected score of their bracket before games are played",
+    "Splitting score distributions by correct versus incorrect champion prediction reveals a strongly bimodal distribution, highlighting the outsized impact of the final game on total score",
+    "Using raw probabilities for simulation while rounding them for the submitted bracket effectively separates uncertainty quantification from deterministic submission requirements",
+    "The author explicitly warns that simulation accuracy is entirely dependent on the input probabilities being accurate, urging users to validate them on a test dataset",
+    "The score distribution is strongly bimodal due to the high point value assigned to correctly predicting the tournament champion",
+    "Delta features (differences between competing teams) are more predictive than raw team statistics",
+    "Historical tournament results can be used to validate baseline models against past Kaggle competition benchmarks",
+    "Applying multiplicative bias factors to specific historically dominant teams can simulate their expected performance",
+    "Clipping predicted probabilities away from 0 and 1 prevents infinite log loss penalties"
+  ],
+  "critical_findings": [
+    "Expert #1 seeds only align with data-driven rankings 76.5% of the time, likely due to the model ignoring late-season form and player health",
+    "Raw exponentiated quality scores underperform ranked versions, indicating that the per-season modeling approach or transformation needs refinement",
+    "Pooling all seasons into a single model is explicitly dismissed as ineffective because team rosters and quality change yearly",
+    "Using raw exp(beta) quality scores directly yields worse predictive performance than ranking them, prompting the need for alternative modeling strategies"
+  ],
+  "what_did_not_work": [
+    "Pooling all seasons into a single model is explicitly dismissed as ineffective because team rosters and quality change yearly",
+    "Using raw exp(beta) quality scores directly yields worse predictive performance than ranking them, prompting the need for alternative modeling strategies"
+  ],
+  "notable_individual_insights": [
+    "votes 199 (Basic Starter Kernel - NCAA Men's Dataset 2019): The win probability monotonically decreases as the seed differential decreases, confirming that higher-seeded teams are more likely to win.",
+    "votes 180 (Team power rankings): Team strength varies annually, so models must be fit per season rather than pooling historical data.",
+    "votes 150 (Basic Logistic Regression with Cross Validation): Manual probability scaling for historically dominant programs can improve baseline performance.",
+    "votes 115 (Courtside Seat 2019M #Competitiveness): Filtering training data to tournament games only prevents season-long performance bias from affecting tournament predictions.",
+    "votes 74 (Lgbm_str): Transforming tournament games into two separate samples with flipped seed differences simplifies binary classification setup and balances the dataset.",
+    "votes 57 (NCAA Men's EDA and models): Shifting regular season data by one year is critical to prevent temporal leakage when predicting tournament outcomes."
+  ]
+}

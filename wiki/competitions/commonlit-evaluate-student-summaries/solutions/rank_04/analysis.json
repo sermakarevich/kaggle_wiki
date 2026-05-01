@@ -1,0 +1,101 @@
+{
+  "summary": "The authors merged teams and shifted from a 4-fold CV approach to a single full-training dataset to compress information and enable ensembling more models. They focused heavily on robustness, experimenting with multiple DeBERTa-v3 configurations, custom prompt formatting, attention pooling, and an ArcFace auxiliary loss. A key technical choice was extending the inference maximum sequence length well beyond the training length, which significantly boosted validation and public leaderboard scores. Finally, they opted for a simple mean ensemble optimized via hill climbing, deliberately avoiding complex post-processing to prevent overfitting.",
+  "extensive_summary": "## Team Merge & Training Strategy\nThe authors initially trained models using 4-fold CV but merged efforts with a teammate who had been exploring a full-training approach. By replacing 4-fold CV with a single fulltrain dataset, they aimed to compress the information across folds, prevent score variation on the private test set, and ensemble a larger number of models.\n\n## Model Architectures & Inputs\nThe core architecture relied on `deberta-v3-large` and `deberta-v3-large-squad2`. They experimented with multiple input configurations: standard text-prompt pairs separated by `[SEP]`, and a custom prompt prefix (\"Evaluating the summarized text and calculating content and wording score : \"). Some models utilized attention pooling specifically on the prompt portion, while others used standard CLS or mean pooling. They also applied layerwise learning rate decay and early stopping based on 4-fold CV scores.\n\n## Loss Functions & Preprocessing\nOne model incorporated `Arcface` as an auxiliary loss to leverage a discovered 38-class structure in the training data. Preprocessing involved adding explicit spaces after periods and commas to correct tokenizer splitting behavior, though they noted this had minimal score impact.\n\n## Inference & Ensembling\nA major score driver was extending the inference maximum length (e.g., from 850 to 1500) beyond the training length, which improved CV and public LB scores. They considered GBDT post-processing, Optuna, and Nelder-Mead but rejected them due to overfitting risks. The final submission used a simple mean ensemble of 7 models, with weights optimized via a hill climb technique. An \"insurance\" submission kept training and inference lengths equal to test robustness.",
+  "rank": 4,
+  "competition_flow": "Raw text and prompt data are tokenized and fed into multiple DeBERTa-v3 model variants with varying max lengths, pooling strategies, and auxiliary losses; outputs are then combined via a hill-climb-optimized simple mean ensemble to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Added spaces after periods and commas to fix tokenizer splitting behavior",
+    "Concatenated text and prompt with [SEP] or custom prefix",
+    "Varied training and inference maximum sequence lengths",
+    "Applied layerwise learning rate decay and early stopping"
+  ],
+  "features_engineering": [],
+  "models": [
+    "deberta-v3-large",
+    "deberta-v3-large-squad2"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "catboost",
+    "xgboost",
+    "optuna"
+  ],
+  "loss_functions": [
+    "Arcface"
+  ],
+  "cv_strategy": "Initially used 4-fold CV; final best solution trained on 1 fulltrain dataset without CV.",
+  "ensembling": "Simple mean ensemble of 7 models with weights optimized via hill climbing; considered but rejected GBDT post-processing, Optuna, and Nelder-Mead to avoid overfitting.",
+  "insights": [
+    "Robustness is critical due to an unstable public leaderboard and very few training prompts.",
+    "Extending inference max length beyond training max length significantly improves validation and public scores.",
+    "Simple mean ensemble with hill climb outperformed complex GBDT post-processing.",
+    "Compressing 4-fold information into 1 fulltrain allows ensembling more models and stabilizes private scores."
+  ],
+  "critical_findings": [
+    "Extending inference maxlen (e.g., 850 to 1500) improved CV and public LB, though private LB impact was smaller.",
+    "Models trained with expanded inference maxlen sometimes degraded, necessitating an insurance submission with equal training/inference lengths.",
+    "Adding spaces after punctuation fixed tokenizer splitting but had minimal score impact."
+  ],
+  "what_did_not_work": [
+    "mlm",
+    "awp",
+    "svr",
+    "other model",
+    "regression from classification model"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/chumajin/kaggle-commonlit",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/kurokuroB/kaggle-commonlit2-4th_place_solution-my_training_code",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Fulltrain reference 1",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-english-language-learning/discussion/369578"
+    },
+    {
+      "description": "Fulltrain reference 2",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-effectiveness/discussion/347536"
+    },
+    {
+      "description": "Fulltrain reference 3",
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/424330#2354068"
+    },
+    {
+      "description": "Freezing reference",
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/433754#2405543"
+    },
+    {
+      "description": "37-38 classification reference 1",
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/430705"
+    },
+    {
+      "description": "37-38 classification reference 2",
+      "url": "https://www.kaggle.com/code/alexandervc/commonlit-levenshtein-distances?scriptVersionId=141542492&cellId=23"
+    },
+    {
+      "description": "Postprocess reference",
+      "url": "https://www.kaggle.com/code/tsunotsuno/updated-debertav3-lgbm-with-spell-autocorrect"
+    },
+    {
+      "description": "Model selection reference 1",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-english-language-learning/discussion/369609"
+    },
+    {
+      "description": "Model selection reference 2",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-english-language-learning/discussion/369567"
+    },
+    {
+      "description": "Inference code",
+      "url": "https://www.kaggle.com/code/chumajin/commonlit2-4th-place-inference"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion/446524"
+}

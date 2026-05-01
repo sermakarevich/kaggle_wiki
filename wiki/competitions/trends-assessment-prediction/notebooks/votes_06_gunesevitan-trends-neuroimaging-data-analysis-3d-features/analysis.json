@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook provides a comprehensive exploratory data analysis and visualization pipeline for the TReNDS Neuroimaging competition, systematically examining three distinct data modalities: static functional network connectivity matrices, source-based morphometry loadings, and 3D fMRI spatial maps. The author investigates target variable distributions, feature correlations, and scanner site effects to uncover critical data quirks that impact model generalization. It demonstrates practical techniques for loading, reorienting, and visualizing complex neuroimaging data using Python libraries like nilearn and h5py. Readers should take away actionable strategies for handling site bias, understanding target variable structures, and preparing neuroimaging features for downstream modeling. The analysis ultimately warns against over-optimistic public leaderboard metrics by simulating a site-aware validation split.",
+  "purpose": "eda",
+  "competition_flow": "Loads and merges tabular neuroimaging features with 3D fMRI spatial maps, analyzes target distributions and site/scanner effects, and simulates a site-aware validation split to estimate private leaderboard performance.",
+  "data_reading": [
+    "Tabular data loaded via pandas.read_csv",
+    "3D fMRI spatial maps read from .mat files using h5py",
+    "Reference brain mask loaded via nilearn.image.load_img"
+  ],
+  "data_processing": [
+    "Data merged on Id, types cast to uint8/uint16",
+    "Missing target values noted but not imputed",
+    "3D data axes reoriented with np.moveaxis",
+    "Features filtered using Kolmogorov\u2013Smirnov tests to remove site-shifted variables"
+  ],
+  "features_engineering": [
+    "Synthetic target 'domain1' created by summing domain1_var1 and domain1_var2 to observe distribution changes",
+    "Site classifier trained on shifted FNC and loading features to identify and flag site-biased features"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    "lightgbm",
+    "h5py",
+    "nilearn",
+    "nibabel"
+  ],
+  "loss_functions": [
+    "RMSE"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=2) for site classifier; simulated 0.9 train/test split based on site prediction probabilities for leaderboard estimation.",
+  "ensembling": "",
+  "insights": [
+    "Training age is rounded to the nearest year for privacy, but test age has higher precision, making direct overfitting detrimental.",
+    "Domain 1 and Domain 2 target variables consist of independent components that can be summed to create smoother, more predictive synthetic targets.",
+    "Site/scanner effects cause significant distribution shifts in loading and FNC features, requiring careful feature selection based on site-wise KS tests.",
+    "Ridge regression on a site-simulated validation split reveals a realistic gap between public and private leaderboard scores, warning against over-optimistic public metrics."
+  ],
+  "critical_findings": [
+    "Age in the training set is rounded to the nearest year for privacy, while the test set retains higher precision, creating a distribution mismatch that penalizes overfitting.",
+    "domain1_var1 and domain1_var2 (and similarly domain2 variables) have zero correlation between their components despite being part of the same domain, indicating they are independent measurements.",
+    "IC_20 loading feature shows a severe distribution shift between training and test sets, making it a highly dangerous feature for site bias.",
+    "The private leaderboard score gap is wider than the public one due to site 2 data, meaning models optimized for public metrics may fail on private validation."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/gunesevitan/trends-neuroimaging-data-analysis-3d-features",
+  "votes": 199
+}

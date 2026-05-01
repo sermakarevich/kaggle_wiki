@@ -1,0 +1,89 @@
+{
+  "summary": "The authors secured 2nd place in the AIMO competition by fine-tuning a DeepSeek-Math-7B-RL model as a policy model for code generation and training a separate outcome reward model (ORM) to score candidates. They constructed a diverse, label-balanced reward dataset using parameter interpolation and multi-epoch fine-tuning to ensure both correct and incorrect solutions were sampled. During inference, they leveraged vLLM for fast sampling with iterative code execution feedback, then applied a weighted majority voting scheme using the geometric mean of ORM scores to select the final integer answer.",
+  "extensive_summary": "## Model Training & Data Construction\nThe solution relies on two fine-tuned DeepSeek-Math-7B-RL models: a policy model for generating code-based solutions and an outcome reward model (ORM) for scoring. The policy model was trained on a curated dataset combining AMC, AIME, and Odyssey-Math problems filtered for integer answers, with AMC multiple-choice options removed. GPT-4 was used to generate code solutions via few-shot prompting, which served as the training data.\n\nFor the reward model, the authors emphasized the need for solution diversity and label balance (equal correct/incorrect examples per problem). They achieved this through two sampling strategies: parameter interpolation between the RL and Base models to create varying capability levels, and fine-tuning the RL model for 0 to 3 epochs to generate diverse outputs. Collected solutions were filtered to remove non-integer wrong answers and balance positive/negative labels at a strict 1:1 ratio per problem.\n\n## Inference & Scoring Pipeline\nThe policy model generates 42 candidate solutions per problem using vLLM with a temperature of 0.9 and iterative code execution feedback. If the code output is not an integer, the model is prompted to retry. The ORM scores the problem + code pairs via a forward pass, and the final answer is selected using weighted majority voting. Instead of summing weights, they use the geometric mean of ORM scores multiplied by the number of solutions per answer to prevent over-optimization and false positives. A penalty is also applied to the answer 0 due to an observed generation bias.",
+  "rank": 2,
+  "competition_flow": "Math problems are filtered for integer answers, fine-tuned into a policy model for code generation, scored by a reward model via iterative sampling, and aggregated using weighted geometric mean voting to produce final integer answers.",
+  "data_reading": [],
+  "data_processing": [
+    "Filtered problems to only those with integer answers",
+    "Removed multiple-choice options from AMC problems",
+    "Generated code solutions via GPT-4 few-shot prompting",
+    "Collected reward dataset via parameter interpolation and multi-epoch fine-tuning",
+    "Filtered out wrong solutions with non-integer answers",
+    "Balanced positive and negative labels at 1:1 per problem"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeepSeek-Math-7B-RL",
+    "DeepSeek-Math-7B Base",
+    "GPT-4"
+  ],
+  "frameworks_used": [
+    "vLLM",
+    "transformers",
+    "pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Weighted majority voting using the geometric mean of ORM scores multiplied by the count of solutions per answer, with a penalty applied to answer 0.",
+  "insights": [
+    "Reward model training requires both diverse solutions and a balanced ratio of correct to incorrect labels per problem.",
+    "Using geometric mean times N for weighting prevents over-optimization and false positives from the reward model.",
+    "Prompting the policy model to integrate natural language reasoning with code execution improves solution quality."
+  ],
+  "critical_findings": [
+    "Parameter interpolation between RL and Base models yields diverse solutions with better label balance than sampling from a single model.",
+    "The policy model exhibits a strong tendency to generate solutions with the wrong answer 0, necessitating a specific penalty.",
+    "Sampling with the RL model alone yields mostly wrong answers on AIMO/Odyssey, while the base model fails to output correct answers on some problems."
+  ],
+  "what_did_not_work": [
+    "De-duplicating similar solutions in the policy model training dataset.",
+    "Including GPT-4's wrong solutions in the policy model training dataset.",
+    "Keeping all sampled solutions with labels in the reward training dataset without filtering.",
+    "Using a label ratio range of 1:2 to 2:1 instead of 1:1 for the reward dataset."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/AIMO-CMU-MATH/CMU_MATH-AIMO",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/protagolabs/odyssey-math",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/AIMO-CMU-MATH/AIMO-2nd-Solution",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/hendrycks/math",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/vllm-project/vllm",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/Edward-Sun/gpt-accelera",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Easy-to-Hard Generalization: Scalable Alignment Beyond Human Supervision",
+      "url": "https://arxiv.org/abs/2403.09472",
+      "arxiv_id": "2403.09472"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Author's notebook",
+      "url": "https://www.kaggle.com/code/edwardsun0909/aimo-2nd-place-solution"
+    },
+    {
+      "description": "Dataset discussion",
+      "url": "https://www.kaggle.com/competitions/ai-mathematical-olympiad-prize/discussion/492945"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ai-mathematical-olympiad-prize/discussion/518964"
+}

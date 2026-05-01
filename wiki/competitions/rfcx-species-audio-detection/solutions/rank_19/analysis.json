@@ -1,0 +1,48 @@
+{
+  "summary": "The author developed a sliding window convolutional classifier trained on both true positive (TP) and false positive (FP) annotations to achieve a public leaderboard score of 0.937/0.939. Key architectural modifications included removing the first max pooling layer in resnet34 to reduce the backbone stride from 32 to 16, and applying heavy dropout throughout training. The final submission was an ensemble of this network with different CNN backbones, leveraging a high-end workstation for rapid experimentation and large batch size training.",
+  "extensive_summary": "## Data Preprocessing & Representation\nThe pipeline begins by converting raw audio clips into log mel spectrograms using a modified PCEN (per-channel energy normalization) denoising technique. Each 10-second clip is transformed into a 128x938 mel spectrogram using an `n_fft` of 2048, `win_length` of 2048, `hop_length` of 512, and `num_freq` of 128.\n\n## Model Architecture & Training Strategy\nThe core model is a slide window network built on resnet34. A critical architectural tweak involved removing the first max pooling layer to reduce the backbone's effective stride from 32 to 16, allowing finer temporal resolution for crop classification based on mean annotation boxes. The model was trained using both TP and FP annotations, explicitly avoiding pseudo-labels due to time constraints. Heavy dropout was applied throughout training. The author monitored separate validation log loss of TP and FP, alongside LRAP assumpting one label (i.e. top-1 correctness), to guide early stopping and learning rate scheduling.\n\n## Augmentation & Hardware Impact\nAugmentations were applied in the temporal time domain rather than the frequency domain. TP annotations underwent random shifts of 0.02 seconds, while FP annotations received random shift widths, random flips, mixup, and cut and paste operations on the original annotations and their shifted versions. The author notes that increasing FP augmentation directly reduced validation FP BCE loss and improved the public LB score. Training was heavily dependent on a high-end HP Z8 workstation with an RTX 8000 GPU and NVLink, enabling large batch sizes that yielded superior results compared to smaller batch sizes with gradient accumulation on older hardware.\n\n## Final Submission & Insights\nThe final submission achieved a public/private LB of 0.945/0.943 by ensembling the sliding window network with different CNN backbones. The author emphasizes that treating the problem strictly as multi-instance learning (MIL) without bag-level labels was a fundamental flaw in many public kernels, and that leveraging FP annotations during training was a crucial, often overlooked step. The rapid experimental feedback loop enabled by powerful hardware was highlighted as a key driver for discovering these architectural and training insights within a tight 13-day timeframe.",
+  "rank": 19,
+  "competition_flow": "Raw 10-second audio clips are converted to 128x938 log mel spectrograms with modified PCEN denoising, fed into a sliding window CNN classifier trained on TP/FP annotations with temporal augmentations, and finally ensembled across different CNN backbones for submission.",
+  "data_reading": [
+    "_10-second audio clips converted to 128x938 log mel spectrograms using modified PCEN denoising"
+  ],
+  "data_processing": [
+    "_Modified PCEN denoising for log mel spectrograms; temporal domain augmentations including random shifts (0.02s for TP, variable width for FP), random flips, mixup, and cut and paste on annotations; heavy dropout applied during training."
+  ],
+  "features_engineering": [
+    "_"
+  ],
+  "models": [
+    "_resnet34",
+    "_efficientB0",
+    "_resnet50",
+    "_slide window network"
+  ],
+  "frameworks_used": [
+    "_"
+  ],
+  "loss_functions": [
+    "_BCE loss",
+    "_log loss",
+    "_LRAP assumpting one label (i.e. top-1 correctness)"
+  ],
+  "cv_strategy": "_5 fold model",
+  "ensembling": "_The final submission is an ensemble of the sliding window network with different CNN backbones.",
+  "insights": [
+    "_Leveraging false positive (FP) annotations during training is critical and was overlooked by many public solutions.",
+    "_Training with large batch sizes on high-memory GPUs yields superior results compared to smaller batch sizes with gradient accumulation on older hardware."
+  ],
+  "critical_findings": [
+    "_Removing the first max pooling layer to reduce the backbone stride from 32 to 16 significantly improved temporal resolution for crop classification.",
+    "_Treating the problem as standard multi-instance learning is flawed because the dataset lacks bag-level labels but provides instance-level annotations.",
+    "_Increasing FP-specific augmentations directly reduces validation FP BCE loss and improves the public leaderboard score."
+  ],
+  "what_did_not_work": [
+    "_Monitoring separate validation log loss of TP and FP alongside LRAP for early stopping and learning rate scheduling was noted as suboptimal.",
+    "_Pseudo-labeling was attempted but abandoned due to time constraints and the lack of clip-level training data, which prevented effective error propagation control."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/rfcx-species-audio-detection/discussion/220309"
+}

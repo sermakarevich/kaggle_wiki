@@ -1,0 +1,46 @@
+{
+  "summary": "The notebook introduces a novel \"Returner Quality\" metric for NFL kick/punt returns by combining expected return yardage and tackle avoidance probability. It details a two-stage LightGBM pipeline trained on 2018-2020 player tracking and play data to estimate these metrics per frame. The author demonstrates how spatial tracking features can be engineered into a composite evaluation metric that corrects the sample-size bias of traditional per-return averages. Readers should learn how to leverage frame-by-frame tracking data, apply group-wise cross-validation to prevent play-level leakage, and construct interpretable player evaluation metrics from model outputs.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads NFL tracking and play data (2018-2020), trains two LightGBM models to predict tackle probability and expected return yards, combines their out-of-sample predictions into a composite \"Returner Quality\" metric, and ranks player-seasons.",
+  "data_reading": [
+    "Reads nflfastR CSVs, plays.csv.zip, players.csv, PFFScoutingData.csv.zip, and season-specific tracking*.csv.zip files using pandas.read_csv with compression='zip'."
+  ],
+  "data_processing": [
+    "Custom cleaning functions handle direction flipping (playDirection), speed/direction conversion to Cartesian components (sx, sy), distance calculations to the football and nearest blocker using scipy.spatial.distance.cdist, aggregation of burst/displacement stats, and merging tracking with play/PFF data. Standardization aligns coordinates for left/right plays."
+  ],
+  "features_engineering": [
+    "Standardized position/speed coordinates, distances to football and nearest blocker, player physical stats, pre-snap burst metrics, tackle probability predictions, and position differences. Composite metric combines z-scaled expected return yards over expected and scaled tackle avoidance probability."
+  ],
+  "models": [
+    "LightGBM (Classifier for tackle probability, Regressor for expected return yards)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "optuna",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "Binary cross-entropy (via LightGBM objective='binary'), RMSE (via LightGBM metric='rmse')"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) grouped by gameId and playId (combined as gameIdPlayId) to prevent frame-level leakage within plays.",
+  "ensembling": "Combines out-of-sample predictions from two separate LightGBM models (tackle probability and expected return yards) by z-scaling each and summing them to create a single composite \"Returner Quality\" metric.",
+  "insights": [
+    "Frame-by-frame tracking data enables more accurate player evaluation than season totals or per-return averages.",
+    "Vertical running correlates more strongly with returner quality than horizontal elusiveness.",
+    "The metric successfully identifies underappreciated returners who perform well on expected yards despite low traditional stats."
+  ],
+  "critical_findings": [
+    "Per-return averages are misleading for players with few returns due to sample size bias.",
+    "The tackle probability model struggles when returners rely on blockers to create space, potentially indicating overfitting to tackler distance."
+  ],
+  "what_did_not_work": [
+    "The tackle probability model has trouble assigning tackle probability when a returner's optimal path requires blocker usage, suggesting it may be overfitting to tackler distance and would benefit from a model incorporating future areas controlled by the returning team."
+  ],
+  "source_url": "https://www.kaggle.com/code/nickwan/returner-quality",
+  "votes": 47
+}

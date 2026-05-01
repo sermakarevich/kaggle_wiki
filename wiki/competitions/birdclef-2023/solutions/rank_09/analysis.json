@@ -1,0 +1,56 @@
+{
+  "summary": "The author achieved 9th place in BirdClef 2023 by training and ensembling seven CNN models (EfficientNet-B0, ECANet-FNet-L0, ConvNeXt-Tiny) on mel-spectrograms of 5-second audio clips. The training pipeline evolved over four rounds, incorporating historical competition data, pseudo-labeling, and a suite of audio/image augmentations. Inference was optimized using OpenVino and batched audio loading, while ensembling strategies and activation function tuning were carefully calibrated to maximize leaderboard performance.",
+  "extensive_summary": "## Training Pipeline\nThe solution relied on a multi-round training strategy using mel-spectrograms derived from 5-second audio clips. Spectrogram parameters evolved across rounds, starting with a hop size of 512 and image size 64x313 (upscaled to 128x636), then settling on a hop size of 320 and 64x501 (upscaled to 128x1002 for EfficientNet-B0). Training data expanded from 2022/2023 to include 2021 data. Augmentations included horizontal flips, random cutout, pixel dropout, and various audio noise injections (pink, Gaussian, random volume).\n\n## Model Training & Pseudo-Labeling\nThree architectures were used: efficientnet_b0, eca_nfnet_l0, and convnext_tiny. Training progressed through competition labels, distillation, and finally pseudo-labeling. Pseudo-labeling was a key driver of performance improvement; the author created secondary labels with a hard probability of 0.5 to add diversity, particularly fine-tuning the ConvNeXt model on targets where secondary labels existed. Techniques like AWP, SWA, and attention heads were also employed in later rounds.\n\n## Inference & Optimization\nInference speed was significantly boosted by using OpenVino and batching 8 audio files simultaneously to mitigate slow initial load times, yielding a 20% speed increase. The final submission consisted of 7 models (2 of efficientnet_b0, 2 of eca_nfnet_l0, plus 3 convnext_tiny). Activation function tuning revealed that softmax initially outperformed sigmoid up to a public LB score of ~0.82, after which sigmoid became superior. Weight averaging was also found to be more effective when sigmoid was applied after averaging rather than before.\n\n## Ensembling & Post-Processing\nThe core submission was an ensemble of the 7 CNN models. The author also experimented with ensembling alongside BirdNet, which yielded high variance but was ultimately rejected due to private LB instability. Post-processing attempts included boosting class confidence by 1.5x if any prediction exceeded 0.96, which performed well on the public LB but was abandoned to avoid overfitting.",
+  "rank": 9,
+  "competition_flow": "Raw audio clips are converted into mel-spectrograms, processed through multiple rounds of CNN training with evolving augmentations and pseudo-labeling, optimized for inference using OpenVino and batched loading, and finally combined via model ensembling and activation tuning to produce the final submission.",
+  "data_reading": [
+    "Loading audio in batches via a data loader; inference optimized by loading 8 audios at once to mitigate slow initial batch processing."
+  ],
+  "data_processing": [
+    "Mel-spectrogram generation (n_mels=64, hop sizes 512/320)",
+    "Bilinear image resizing (64x313/64x501 to 128x636/128x1002)",
+    "Train-time augmentations: HFlip, Random Cutout, Pixel Dropout, Pink Noise, Gaussian Noise, Noise Injection, Random Volume",
+    "Pseudo-labeling with secondary labels assigned a hard probability of 0.5",
+    "Inference optimization via OpenVino and batched audio loading"
+  ],
+  "features_engineering": [],
+  "models": [
+    "efficientnet_b0",
+    "eca_nfnet_l0",
+    "convnext_tiny",
+    "BirdNet"
+  ],
+  "frameworks_used": [
+    "OpenVino"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Validation set consisted of the first 5 seconds of the audio clips; training data expanded across competition years (2021, 2022, 2023).",
+  "ensembling": "Ensemble of 7 CNN models (2 efficientnet_b0, 2 eca_nfnet_l0, 3 convnext_tiny) with sigmoid applied after weight averaging; also tested BirdNet ensemble but rejected due to high variance.",
+  "insights": [
+    "Pseudo-labeling significantly improved model scores by introducing secondary labels with 0.5 probability.",
+    "Sigmoid activation outperformed softmax after reaching a public LB score of ~0.82.",
+    "Applying sigmoid after weight averaging yielded better results than applying it before averaging.",
+    "Batching 8 audio files simultaneously during inference reduced initial load overhead and increased speed by 20%."
+  ],
+  "critical_findings": [
+    "Validation on the first 5 seconds of clips was not always consistent with the leaderboard but provided a reliable performance estimate.",
+    "Confidence boosting (1.5x multiplier for predictions >0.96) worked on the public LB but risked overfitting on the private LB.",
+    "Pseudo-labeling improved scores but introduced a mild data leak that required careful handling."
+  ],
+  "what_did_not_work": [
+    "SED models",
+    "Q-Transform",
+    "Training on more than 5s clips",
+    "Rolling mean with last and next 5s segment",
+    "Confidence boosting post-processing (overfitted to public LB)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/kahst/BirdNET-Analyzer",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/birdclef-2023/discussion/412794"
+}

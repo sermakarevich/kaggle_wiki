@@ -1,0 +1,46 @@
+{
+  "summary": "The notebook implements a two-stage retrieval and ranking pipeline for curriculum recommendation, combining unsupervised dense retrieval with supervised paraphrase scoring. It first extracts sentence embeddings using multiple transformer models to perform fast KNN search over a content corpus, then scores topic-content pairs with a fine-tuned XLM-RoBERTa model. Predictions are filtered by language match and probability thresholds, then merged across three model configurations to generate a final submission. Readers learn how to balance inference speed and accuracy by narrowing candidates with dense embeddings before applying a heavier cross-encoder-style model. The approach demonstrates that language alignment and threshold tuning are critical for reducing false positives in recommendation tasks.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads topic and content CSVs, extracts dense embeddings via sentence transformers, retrieves top-1000 candidates using KNN, scores topic-content pairs with a fine-tuned XLM-RoBERTa model, applies language and threshold filters, and merges results from three model configurations into a single submission CSV.",
+  "data_reading": [
+    "pd.read_csv for topics.csv, content.csv, and sample_submission.csv",
+    "merges topics with submission to isolate test set",
+    "fills NaN titles with empty strings",
+    "sorts by title length to optimize inference batching"
+  ],
+  "data_processing": [
+    "drops unused metadata columns",
+    "sorts inputs by sequence length to improve dynamic padding efficiency",
+    "creates paired text inputs using [SEP] delimiter",
+    "applies language matching and probability thresholding (0.0006) during post-processing",
+    "uses DataCollatorWithPadding for variable-length tokenization"
+  ],
+  "features_engineering": [],
+  "models": [
+    "sentence-transformers/all-mpnet-base-v2",
+    "sentence-transformers/all-MiniLM-L6-v2",
+    "stsb-roberta-base-v2-exp1",
+    "xlm-roberta-base"
+  ],
+  "frameworks_used": [
+    "torch",
+    "transformers",
+    "cuml",
+    "cupy",
+    "pandas",
+    "numpy",
+    "tqdm"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Combines predictions from three different sentence-transformer configurations by concatenating their submission CSVs, exploding and deduplicating candidate content IDs per topic, and joining them back into a final submission.",
+  "insights": [
+    "Dense retrieval with sentence transformers efficiently narrows down large corpora before applying slower supervised models.",
+    "Language matching between topics and content significantly improves precision and should be enforced during post-processing.",
+    "Sorting inputs by sequence length optimizes dynamic padding and reduces overall inference time."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/yuiwai/lecr-stsb-roberta-base",
+  "votes": 420
+}

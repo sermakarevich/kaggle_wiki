@@ -1,0 +1,87 @@
+{
+  "overall_summary": "The IEEE-CIS Fraud Detection competition centers on predicting fraudulent clients rather than individual transactions, with the primary challenge being generalization to unseen clients and handling severe distribution shifts over time. Winning approaches consistently shifted the prediction target to the client level, leveraging temporal cross-validation, aggressive feature aggregation, and client-level post-processing to mitigate overfitting. The top solutions converged on stacking or blending multiple gradient boosting models while carefully engineering sequence-based and time-consistent features to capture long-term fraud patterns.",
+  "competition_flows": [
+    "Grouping by client UID to compute aggregated features, avoiding direct UID usage, then feeding into gradient boosting models for client-level fraud prediction",
+    "Processing raw data via grouping, PCA/averaging, UID generation, time consistency feature selection, training across temporal holdouts, stacking/averaging, and client-level prediction averaging",
+    "Identifying clients via card columns, generalizing UID, engineering categorical features, training with temporal GroupKfold, and combining via equal-weight horizontal/vertical blending",
+    "Processing data with train/test grouping keys, feeding into a two-stage pipeline, and refining with rule-based post-processing and internal blend",
+    "Cleaning via frequency encoding, forward-chaining CV for feature selection/tuning, augmenting with sequence aggregates and target-encoded UIDs, and blending with temporal fraud-persistence post-processing",
+    "Processing data to identify users via timestamp features, aggregating transaction counts/amounts, feeding into gradient boosting models, and applying postprocessing/pseudo-labeling"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Aggregated group features computed via `df.groupby('uid')[CM_columns].agg(['mean'])`",
+    "Client UIDs and identifying columns (D, V, ID) dropped to prevent overfitting",
+    "Transaction day derived from `TransactionDT / (24*60*60)`",
+    "Grouped V-columns by missing value structure and reduced them via PCA, uncorrelated subset selection, or averaging",
+    "Applied feature selection techniques including forward selection, recursive elimination, permutation importance, adversarial validation, correlation analysis, train/test distribution analysis, and time consistency checks",
+    "Post-processed predictions by replacing all transaction-level scores for a single client with that client's average prediction",
+    "uid generalization by aggregation to remove train set overfitting for known clients and cards",
+    "Grouping keys applied across train and test data",
+    "Train/test split bug corrected by combining datasets for key extraction",
+    "Rule-based post-processing applied to model outputs",
+    "Frequency encoding of categorical features to align train/test distributions",
+    "Discarding raw features that cause distribution shifts",
+    "Forward-chaining cross-validation scheme for time-series data",
+    "Target encoding of derived user IDs and transaction chains",
+    "Post-processing overrides based on temporal fraud persistence"
+  ],
+  "features_engineering": [
+    "`D1n = TransactionDay - D1` (card start day)",
+    "`D3n = TransactionDay - D3` (last transaction day)",
+    "Aggregated group features (mean of C and M columns per client)",
+    "Client-level label aggregation (entire account becomes isFraud=1 upon first fraud)",
+    "Generated unique client identifiers (UIDs) using both a deterministic script and machine learning models",
+    "Grouped highly correlated V-columns and reduced dimensionality via PCA or averaging",
+    "Applied time consistency and client consistency checks to filter features",
+    "client identification (uid) using card/D/C/V columns",
+    "categorical features",
+    "supportive features",
+    "Group-based aggregations using V307, deviceinfo & id, cardid + D (D2/D15), and amt + days + addr1 as keys",
+    "V307 processed via fe_V307.py",
+    "deviceinfo & id extracted via fd_key.py",
+    "D features run through full dataset via fi_yu.py",
+    "cardid + D used as embedding key",
+    "Frequency encoding of all features",
+    "Composite user IDs (`uid1`, `uid2`) combining `(day - D1)`, `card1`, `addr1`, and `P_emaildomain`",
+    "Aggregate sequence features over UIDs including transaction counts, next transaction time deltas, and mean/std/median of time deltas and amounts",
+    "Target encoding of UIDs and team-derived transaction chains",
+    "('2017-11-30' + TransactionDT - D1) for date features",
+    "V95, V97, V96: previous transaction counts in day, week, month",
+    "V126, V128, V127: cumulative amount of transactions by user in previous day, week, month"
+  ],
+  "models": [
+    "CatBoost",
+    "LightGBM",
+    "XGBoost",
+    "Neural Network"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategies": [
+    "train/test adversarial validation",
+    "Multiple temporal holdouts (train 4/skip 1/predict 1, train 2/skip 2/predict 2, train 1/skip 4/predict 1), GroupKFold using month as the group key, and analysis of known vs. unknown vs. questionable UIDs",
+    "6 folds / GroupKfold by month",
+    "Forward-chaining time-series cross-validation with 4 folds mimicking long-term forecasting (e.g., 0 | 2 3 4 5 6, 0 1 | 3 4 5 6, etc.), averaging AUC scores across folds for evaluation and feature selection",
+    "Time-based holdout split: first 3 months for training, 1-month gap removed, last 2 months for validation"
+  ],
+  "ensembling": [
+    "Stacking/ensembling methodology (detailed in Part 2)",
+    "Stacking ensemble (LightGBM on top of CAT/XGB predictions) and equal-weight ensemble with client-level average prediction post-processing",
+    "Simple equal-weight horizontal blend of CatBoost, LightGBM, and XGBoost, followed by vertical blend by client post-processing",
+    "Two-stage models combined with rule-based post-processing and internal blend",
+    "Blending predictions from LightGBM, XGBoost, and CatBoost with post-processing overrides for temporal fraud persistence",
+    "User identification integrated across pipeline via direct features, postprocessing, and pseudo-labeling instead of traditional weighted ensemble"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution - Part 1): Adversarial validation yields an AUC of 1.0 due to radical client turnover over time, not temporal shifts in fraud behavior.",
+    "rank 1 (1st Place Solution - Part 2): Approximately 5% of features appeared consistent during training but had validation AUCs around 0.40, indicating they captured present-only patterns that actively harmed future predictions.",
+    "rank 21 (Solution and code from 21st): Grouping keys must be applied across train and test data together to function effectively as embeddings.",
+    "rank 2 (2nd Solution, CPMP View): Iterative lag-based stacking (averaging past predictions to create a temporal shift feature) caused CV to skyrocket while LB dropped, highlighting the risk of temporal leakage or distribution shift in this approach.",
+    "rank 9 (9th place solution notes): A cross-validation setup that correlates well with the public leaderboard can still mislead on the private leaderboard, causing significant rank drops.",
+    "rank 1 (1st Place Solution - Part 2): Client-level averaging post-processing significantly boosts leaderboard scores by smoothing noisy transaction-level predictions."
+  ]
+}

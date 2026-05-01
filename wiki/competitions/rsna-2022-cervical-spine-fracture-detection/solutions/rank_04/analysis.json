@@ -1,0 +1,76 @@
+{
+  "summary": "The author implemented a two-stage pipeline combining 3D segmentation and 3D classification to identify cervical fractures. To mitigate overfitting common in pure 3D networks, they leveraged video-action classification models pretrained on ig65m/kinetics datasets rather than ImageNet. The segmentation stage uses a UNet-like architecture with an ir-CSN-50 encoder and (2+1)d convolutions, while the classification stage employs a 4-fold ensemble of ir-CSN-152 models on cropped vertebra regions. Key technical choices include memory-mapped data loading, z-axis subsampling, and label adjustments for partially visible vertebrae.",
+  "extensive_summary": "The solution adopts a late-stage, two-stage approach to tackle the 3D cervical fracture detection task. Recognizing that pure 3D convolutional networks often overfit and struggle with training stability, the author pivoted to architectures proven in video/action classification. The pipeline begins with a UNet-like multiclass segmentor that uses an ir-CSN-50 encoder and a standard UNet decoder equipped with (2+1)d convolutions to avoid NaNs during AMP training. Data preparation involves memory mapping to reduce I/O overhead, 2x linear downsampling, and 2x z-axis subsampling. Training the segmentor utilizes a focal-jaccard optimized loss, AdamW with weight decay, cosine LR annealing, and lightweight 2D augmentations via Albumentations' ReplayCompose.\n\nFor the classification stage, the author crops 40 slices (80 in original resolution) around each vertebra, resizes them to 256x256, and feeds them into a 4-fold ensemble of ir-CSN-152 models with global max pooling. The input consists of three channels: the original image, a duplicate, and an integer-encoded segmentation mask. Classification targets 8 vertebra classes, with a specific rule to set a vertebra's label to 0 and recompute the overall label if less than 30% of it is visible. This stage uses BCE loss, the competition's target metric for validation, and more aggressive 2D augmentations (flips, rotations, geometric transforms) to combat overfitting. The author emphasizes that pretrained models from ig65m/kinetics datasets significantly outperform ImageNet pretraining for this domain, and that CSN architectures remain superior to transformers for small medical datasets requiring speed and accuracy.",
+  "rank": 4,
+  "competition_flow": "Raw 3D medical data is loaded via memory mapping and downsampled, passed through a UNet-based 3D segmentor to localize vertebrae, cropped into 40-slice regions, and classified using a 4-fold ensemble of ir-CSN-152 models before final submission.",
+  "data_reading": [
+    "Memory mapping to reduce IO/CPU overhead",
+    "2x linear downsampling",
+    "2x z-axis subsampling (slicing ::2)"
+  ],
+  "data_processing": [
+    "2x linear downsampling",
+    "2x z-axis subsampling",
+    "Memory mapping",
+    "Resizing crops to 256x256",
+    "Label adjustment for <30% visible vertebrae (set to 0 and recompute overall label)",
+    "2D augmentations via ReplayCompose in Albumentations (flips, rotations, geometric transforms, hflip)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet-like multiclass segmentor",
+    "ir-CSN-50",
+    "ir-CSN-152",
+    "(2+1)d convolutions"
+  ],
+  "frameworks_used": [
+    "mmaction2",
+    "Albumentations"
+  ],
+  "loss_functions": [
+    "focal-jaccard optimized loss",
+    "BCE loss"
+  ],
+  "cv_strategy": "4 folds for classification, with the target metric used directly as the validation metric.",
+  "ensembling": "No explicit ensembling strategy was described beyond training the classification models across 4 folds.",
+  "insights": [
+    "Pretraining on ig65m/kinetics datasets yields better results than ImageNet pretraining for this task.",
+    "CSN architectures outperform transformers on small medical datasets requiring fast and accurate 3D processing.",
+    "Pure 3D convolutions are often unnecessary and prone to overfitting compared to inflated 2D nets or video-classification backbones."
+  ],
+  "critical_findings": [
+    "Pure 3D convolutions in the decoder caused NaNs during AMP training, necessitating (2+1)d convolutions.",
+    "Adjusting labels for partially visible vertebrae (<30% visibility) and recomputing the overall label was critical for accurate classification.",
+    "Using the target metric directly as the validation metric improved the training pipeline."
+  ],
+  "what_did_not_work": [
+    "Failed attempts with pure 3D networks for classification due to overfitting.",
+    "Inflating state-of-the-art 2D nets (like EffNets) and introducing 3D convolutions from the 2nd or 3rd block still tended to overfit.",
+    "ImageNet pretraining was suboptimal compared to ig65m/kinetics pretraining."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/selimsef/rsna_cervical_fracture",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "ir-CSN-152",
+      "url": "https://arxiv.org/abs/1904.02811",
+      "arxiv_id": "1904.02811"
+    },
+    {
+      "title": "(2+1)d convolutions",
+      "url": "https://arxiv.org/abs/1711.11248v3",
+      "arxiv_id": "1711.11248"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel and weights",
+      "url": "https://www.kaggle.com/code/selimsef/rsna-csn-segmentor-classifier"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection/discussion/364837"
+}

@@ -1,0 +1,67 @@
+{
+  "summary": "The authors achieved 2nd place in the Google Isolated Sign Language Recognition competition by treating 3D kinematic landmark sequences as image-like spectrograms and classifying them with an EfficientNet-B0 CNN. They complemented this with custom transformer models (BERT and DeBERTa) trained on hand-crafted motion, distance, and angle features. The pipeline relied heavily on extensive geometric and temporal augmentations, Optuna-based hyperparameter tuning, and a dynamically weighted cross-entropy loss to handle class imbalance and semantic similarity. Final predictions were ensembled from a single-fold CNN and full-dataset transformers, with a notable performance boost achieved by skipping softmax during inference.",
+  "extensive_summary": "## Approach & Data Representation\nThe solution treats isolated sign language recognition as a sequence classification problem analogous to audio spectrogram classification. Raw 3D landmark coordinates (lips, pose, hands) are normalized and interpolated to fixed temporal lengths, then fed into either a CNN or a transformer. For the CNN, the 160x80x3 tensor (time x points x XYZ) is processed directly. For the transformer, only lip and hand points are retained, with sequences padded or truncated to 96 frames.\n\n## Feature Engineering & Augmentations\nThe transformer branch relies on extensive hand-crafted kinematic features, including future and history motion, full 210 pairwise distances among hand points, 15 finger joint angles, and randomly sampled lip distances/angles. Both branches undergo rigorous augmentation: random affine transformations, time-axis interpolation, coordinate flipping, finger tree rotation, mixup, part replacement, and torchaudio-style frequency/time masking. NaN values are filled with zeros rather than dropped.\n\n## Training & Optimization\nThe CNN (EfficientNet-B0) and transformer (custom 4-layer and distilled 3-layer models) are trained with Optuna-tuned hyperparameters. The CNN uses a OneCycle scheduler with warmup and a weighted CrossEntropyLoss that dynamically increases weights for poorly predicted classes and semantically similar pairs. The transformer employs a Ranger optimizer with a mixed flat and cosine annealing schedule, along with knowledge distillation from the 4-layer to the 3-layer model. A hypercolumn is extracted from EfficientNet's 5 blocks.\n\n## Inference & Optimization\nModels are converted from PyTorch to Keras and then to TFLite for deployment, with a custom hard-coded DepthwiseConv2D implementation drastically reducing inference latency. Ensemble weights are calculated using local fold scores and applied to full-dataset models. A critical inference trick involves removing softmax before ensembling, which consistently improves the score by ~0.01.",
+  "rank": 2,
+  "competition_flow": "Raw 3D landmark sequences are normalized, interpolated, and augmented to form fixed-size tensors or kinematic feature sets, which are then trained on EfficientNet-B0 and custom transformer models with Optuna-tuned hyperparameters, converted to TFLite for fast inference, and combined via weighted ensemble without softmax.",
+  "data_reading": [
+    "3D landmark coordinates (lips, pose, hands) extracted and normalized, then interpolated to fixed temporal lengths (160 for CNN, 96 for transformer) to form 160x80x3 tensors or kinematic feature sequences."
+  ],
+  "data_processing": [
+    "Standard normalization with NaN values filled with zeros",
+    "Nearest-neighbor time-axis interpolation to fixed lengths",
+    "Random affine transformations, coordinate flipping, finger tree rotation, mixup, part replacement, and torchaudio-style frequency/time masking",
+    "Hand-crafted kinematic feature extraction (motion, pairwise distances, joint angles) for transformer inputs"
+  ],
+  "features_engineering": [
+    "Future and history motion vectors",
+    "Full 210 pairwise distances among 21 hand points",
+    "15 finger joint angles (cosine of angles)",
+    "Randomly sampled pairwise distances and angles among 40 lip points"
+  ],
+  "models": [
+    "EfficientNet-B0",
+    "BERT",
+    "DeBERTa",
+    "Custom 4-layer Transformer",
+    "Distilled 3-layer Transformer"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "keras",
+    "tflite",
+    "optuna",
+    "torchaudio",
+    "onnx"
+  ],
+  "loss_functions": [
+    "Weighted CrossEntropyLoss"
+  ],
+  "cv_strategy": "Single fold (fold 0) from 8 randomly split folds for CNN training; full dataset for transformer training; ensemble weights derived from local fold 0 validation scores.",
+  "ensembling": "Models trained on fold 0 and the full dataset were combined using weights derived from local fold 0 validation scores, with a consistent ~0.01 score boost achieved by removing softmax before ensembling.",
+  "insights": [
+    "Removing softmax before ensembling consistently improves the leaderboard score by approximately 0.01.",
+    "Depthwise convolution-based CNNs significantly outperform standard CNNs and ViTs for this landmark sequence task.",
+    "Treating 3D kinematic sequences as image-like spectrograms enables effective classification with lightweight CNNs like EfficientNet-B0."
+  ],
+  "critical_findings": [
+    "A standard full convolution with higher FLOPs can run faster in TFLite than a mathematically equivalent depthwise convolution due to backend optimization quirks.",
+    "Manually rewriting DepthwiseConv2D drastically reduces inference time but introduces graph instability due to excessive node count.",
+    "Converting EfficientNet models via ONNX yields approximately 5x faster inference speeds compared to TFLite conversion."
+  ],
+  "what_did_not_work": [
+    "Direct Keras-to-TFLite conversion resulted in lower inference speed, and the pytorch-onnx-tf-tflite pipeline generated excessive, unnecessary tensor shape operations."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ffs333/2nd_place_GISLR",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/AlexanderLutsenko/nobuco",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/asl-signs/discussion/406306"
+}

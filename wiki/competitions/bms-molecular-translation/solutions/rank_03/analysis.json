@@ -1,0 +1,51 @@
+{
+  "summary": "The author achieved 3rd place by structuring the solution into three phases: image captioning training, InChI candidate generation via beam search across multiple vision-language models, and a reranking stage. A key insight was addressing a train/test distribution shift by adding salt-and-pepper noise augmentation during training to align CV and LB scores. The final score was driven by a reranking strategy that validated candidates with RDKit and sorted them by averaged cross-entropy/focal loss across models.",
+  "extensive_summary": "The solution is divided into three distinct phases. Phase 1 focuses on image captioning training, where the team identified a critical distribution shift: the test set contained significantly more salt-and-pepper noise than the training set. This discrepancy caused a gap between cross-validation and the leaderboard, which they resolved by explicitly adding salt-and-pepper noise augmentation during training.\n\nPhase 2 handles InChI candidate generation. To ensure high-quality and diverse candidates, they employed beam search across five different vision-language architectures: Swin Transformer + BERT Decoder, Transformer in Transformer + BERT Decoder, EfficientNet-v2 followed by ViT + BERT Decoder, EfficientNet-B4 + Transformer Decoder (416x736), and EfficientNet-B4 + Transformer Encoder/Decoder (300x600).\n\nPhase 3 introduces a reranking mechanism that proved essential for the final score. While individual models only achieved LB scores around 0.8\u20130.9, reranking multiple models' outputs pushed the score to 0.54. The reranking logic first validates each InChI candidate using `rdkit.Chem.MolFromInchi`. It then computes the training loss (cross-entropy or focal loss) for each candidate across all models and averages these losses. Candidates are sorted first by validity (descending) and then by averaged loss (ascending), with the top-ranked candidate selected as the final output.\n\nThe author also documents several failed attempts, including object detection for atoms and bonds using YOLOv5, MLM pre-training on an external approved InChI dataset, and pointwise rank learning using beam-search-generated fake negatives.",
+  "rank": 3,
+  "competition_flow": "Raw images are processed through multiple vision-language models to generate InChI candidates via beam search, which are then validated with RDKit and reranked by averaged model loss to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Added salt-and-pepper noise augmentation during training to match test set distribution",
+    "Used multiple image resolutions (416x736, 300x600) across different model variants"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Swin Transformer",
+    "BERT Decoder",
+    "Transformer in Transformer",
+    "EfficientNet-v2",
+    "ViT",
+    "EfficientNet-B4",
+    "Transformer Encoder/Decoder",
+    "YOLOv5"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "cross entropy",
+    "focal loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Reranked candidates from multiple models by first filtering for RDKit validity, then sorting by averaged cross-entropy/focal loss across models to select the final output.",
+  "insights": [
+    "The test set exhibited a higher level of salt-and-pepper noise than the training set, which was the primary cause of the CV/LB score gap.",
+    "Reranking generated candidates using a validity check and averaged loss across models was the decisive factor for achieving a top-3 score."
+  ],
+  "critical_findings": [
+    "Single model outputs only reached LB 0.8\u20130.9, but a carefully designed reranking pipeline pushed the final score to LB 0.54.",
+    "The distribution shift in noise levels between train and test data was a non-obvious but critical factor that required targeted augmentation to resolve."
+  ],
+  "what_did_not_work": [
+    "Object detection for atoms and bonds with YOLOv5",
+    "MLM pre-training using extra_approved_InChIs.csv",
+    "Pointwise rank learning using beam-search-generated fake negatives"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/huggingface/transformers",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243932"
+}

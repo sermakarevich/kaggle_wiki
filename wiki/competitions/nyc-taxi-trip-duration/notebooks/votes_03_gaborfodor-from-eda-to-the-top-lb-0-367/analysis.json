@@ -1,0 +1,63 @@
+{
+  "summary": "This notebook demonstrates a complete machine learning workflow for predicting NYC taxi trip durations, with a strong emphasis on geospatial and temporal feature engineering. It covers data loading, validation strategy selection based on train/test distribution overlap, and the creation of 59 hand-crafted features including PCA-transformed coordinates, Haversine/Manhattan distances, directional bearings, temporal aggregations, and external OSRM routing data. The author trains an XGBoost regressor, analyzes feature importance via backward elimination, and conducts a parameter search. Readers should learn how to systematically engineer domain-specific features for geospatial time-series data, validate feature distributions between train/test sets, and interpret XGBoost importance scores cautiously.",
+  "purpose": "feature_engineering",
+  "competition_flow": "Loads NYC taxi trip data, extracts 59 geospatial, temporal, and external routing features, trains an XGBoost regressor on a log-transformed target, and generates a leaderboard submission.",
+  "data_reading": [
+    "pd.read_csv for train, test, and sample submission files",
+    "pd.to_datetime converts pickup and dropoff timestamps"
+  ],
+  "data_processing": [
+    "Converts store_and_fwd_flag to binary (1/0)",
+    "Validates target consistency with timestamps",
+    "Applies log transformation to the target variable (np.log(trip_duration + 1))",
+    "Performs an 80-20 random train-validation split",
+    "Verifies train/test distribution overlap for dates and coordinates"
+  ],
+  "features_engineering": [
+    "PCA on pickup/dropoff coordinates",
+    "Haversine and dummy Manhattan distances",
+    "Bearing/direction",
+    "Midpoint coordinates",
+    "Datetime components (hour, weekday, weekofyear, total seconds since min, week_hour)",
+    "Binned lat/long and time intervals",
+    "MiniBatchKMeans clustering (100 clusters)",
+    "Temporal aggregations (groupby mean speed/duration)",
+    "Rolling window trip counts shifted by 120 minutes",
+    "External OSRM fastest route features (distance, travel time, steps)"
+  ],
+  "models": [
+    "XGBoost (xgb.train)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "xgboost",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn"
+  ],
+  "loss_functions": [
+    "reg:linear (objective)",
+    "rmse (eval metric)"
+  ],
+  "cv_strategy": "Random 80-20 holdout split via sklearn's train_test_split",
+  "ensembling": "The author notes that a linear combination of multiple models achieved LB 0.368 and stacking provided a marginal improvement to 0.367, though the notebook code only demonstrates training a single XGBoost model.",
+  "insights": [
+    "PCA rotation of coordinates improves decision tree splits by aligning feature axes.",
+    "External OSRM routing data significantly boosts performance over raw coordinates.",
+    "XGBoost feature importance scores are biased by correlation and cardinality, making backward elimination more reliable.",
+    "Binary features like vendor_id may have low importance scores but high predictive impact when removed.",
+    "Lower learning rates, higher subsample ratios, and smaller minimum child weights generally improve XGBoost performance.",
+    "Local CV scores are consistently slightly lower than leaderboard scores, which is normal but requires monitoring for leakage."
+  ],
+  "critical_findings": [
+    "The maximum trip duration reaches ~1000 hours, but the RMSLE metric naturally mitigates outlier impact.",
+    "Train and test sets exhibit complete overlap in dates and coordinates, justifying unsupervised feature extraction on the combined dataset.",
+    "XGBoost's built-in feature importance can be misleading, as highly correlated features may show high scores without being individually critical."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/gaborfodor/from-eda-to-the-top-lb-0-367",
+  "votes": 1176
+}

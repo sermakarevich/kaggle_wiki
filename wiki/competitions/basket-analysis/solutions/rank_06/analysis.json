@@ -1,0 +1,41 @@
+{
+  "summary": "The author achieved 6th place by heavily relying on exhaustive feature engineering for a user-product reorder prediction task. The pipeline trains a log-loss model for user-product pairs and a separate log-loss model for the \"None\" class, then optimizes the combined probabilities for F1 score. Key techniques include crafting dozens of temporal, categorical, and similarity-based features for users, products, and their interactions, alongside leveraging product substitution patterns to capture switching behavior. The final prediction combines an ensemble of CatBoost models with a threshold-tuning strategy.",
+  "extensive_summary": "## Approach Overview\nThe solution follows a standard two-stage classification pipeline: a primary log-loss model predicts user-product reorder probabilities, while a secondary log-loss model predicts the \"None\" class (no reorder). Probabilities from both models are combined and optimized for F1 score.\n\n## Feature Engineering\nThe core of the approach is exhaustive feature engineering across three categories:\n- **Product-only features:** Binary indicators for top-200 most popular products, aisle/department membership, and temporal intervals between product orders.\n- **User-only features:** Temporal features (day/hour of week), reorder ratios over recent orders/days, and Jaccard similarity between sequential or same-day order product sets.\n- **User-product features:** Extensive temporal and frequency-based metrics, including days/orders since last interaction, streak lengths, rolling shares of product purchases over various windows (last N orders, last M days, since first purchase), and average positions within orders.\n\n## Product Similarity & Substitution Detection\nA novel insight involves detecting product substitution patterns. By calculating the conditional probability ratio of buying product A given product B appears in the current order versus historical baselines, the author identifies pairs where purchasing one significantly lowers the probability of purchasing the other. These detected substitution pairs are used to generate features tracking how many similar products a user bought since their last order of a target product.\n\n## Modeling & Training Strategy\nThe primary model is an average of 8 CatBoost models, utilizing product ID as a categorical feature. The training set was expanded by appending the last prior order for test users with at least 5 historical orders. The \"None\" classifier is a single CatBoost model trained on the same users, using per-user features from the main model alongside features derived from its predictions. Despite acknowledging that using main model predictions on training data causes distribution shifts, this approach yielded better results than splitting the training set.\n\n## F1 Optimization\nInitial F1 optimization used Monte-Carlo simulation to find optimal thresholds per user. However, the author adopted an alternative approach (referenced as \"Faron's approach\") that significantly improved results.",
+  "rank": 6,
+  "competition_flow": "Raw order data is transformed into extensive temporal, categorical, and similarity-based user/product features, which feed into an ensemble of CatBoost models for user-product and None-class prediction, followed by F1-threshold optimization to generate the final submission.",
+  "data_reading": [],
+  "data_processing": [],
+  "features_engineering": [
+    "Product-only: top-200 popularity binaries, aisle/department binaries, temporal intervals between product orders",
+    "User-only: day/hour binaries, reorder ratios over recent orders/days, Jaccard similarity of sequential/same-day order sets",
+    "User-product: temporal intervals, streak lengths, rolling purchase shares over N orders/M days/since first purchase, average position, substitution probability ratios, month-aggregated shares with linear extrapolation"
+  ],
+  "models": [
+    "CatBoost"
+  ],
+  "frameworks_used": [
+    "catboost"
+  ],
+  "loss_functions": [
+    "logloss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The primary model averages 8 CatBoost models, while the None-classifier is a single CatBoost model; final probabilities are threshold-optimized for F1 score using an external optimization approach.",
+  "insights": [
+    "Expanding the training set by appending the last prior order for test users with at least 5 historical orders improves performance.",
+    "Using main model predictions as features for the None-classifier outperforms splitting the training set despite causing distribution shifts.",
+    "Product substitution patterns can be effectively detected by analyzing conditional probability ratios of co-occurring products in orders."
+  ],
+  "critical_findings": [
+    "Using main model predictions as features for the None-classifier causes a training/test distribution shift but still yields considerably better results than splitting the training set.",
+    "Smoothing the historical reorder probability with the user-specific reorder probability failed to improve results."
+  ],
+  "what_did_not_work": [
+    "Smoothing historical reorder probability with user-specific reorder probability.",
+    "Splitting the training set between the main and None classifiers."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/basket-analysis/discussion/38112"
+}

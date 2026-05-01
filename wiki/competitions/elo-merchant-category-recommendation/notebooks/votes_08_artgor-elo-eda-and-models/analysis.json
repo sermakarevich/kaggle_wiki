@@ -1,0 +1,64 @@
+{
+  "summary": "This notebook provides an exploratory data analysis and baseline modeling pipeline for the Elo Merchant Category Recommendation competition. It systematically inspects raw transaction and merchant data, identifies data quirks like heavy normalization and missing value indicators, and engineers aggregated temporal and categorical features at the card level. The author then trains and compares four gradient boosting and linear models, demonstrating both simple averaging and stacking ensembling strategies to generate a baseline submission. Readers should learn how to handle highly normalized financial data, construct card-level aggregations from transaction logs, and implement a reproducible cross-validation and ensembling workflow.",
+  "purpose": "eda",
+  "competition_flow": "Loads Elo transaction and merchant CSVs, performs extensive EDA and card-level feature aggregation, trains LightGBM, XGBoost, Ridge, and CatBoost models via 5-fold CV, and generates submissions using simple averaging and stacking ensembles.",
+  "data_reading": [
+    "pd.read_csv for train, test, historical_transactions, new_merchant_transactions, merchants, and sample_submission",
+    "pd.read_excel for Data_Dictionary",
+    "parse_dates=['first_active_month'] applied during loading"
+  ],
+  "data_processing": [
+    "Memory reduction by downcasting numeric columns to smaller int/float types",
+    "Converting categorical columns to category dtype",
+    "Filling one missing first_active_month in test with a conditional min date",
+    "Mapping binary/string categories to integers",
+    "Converting purchase_date to datetime then int64 nanoseconds",
+    "Filling all remaining NaNs with 0",
+    "Label encoding feature_1 and feature_2",
+    "Normalizing specific features by dividing by their global mean",
+    "Capping infinite values in merchant lag features"
+  ],
+  "features_engineering": [
+    "Extracted date parts (year, weekday, month) and elapsed_time from first_active_month",
+    "Aggregated historical and new merchant transactions by card_id using sum, mean, max, min, std, nunique, ptp, and count on purchase amounts, installments, categories, and merchant/location IDs",
+    "Computed per-month aggregations grouped by card_id and month_lag then averaged by card",
+    "Created ratio features by dividing max/mean purchase features by their global mean"
+  ],
+  "models": [
+    "LightGBM",
+    "XGBoost",
+    "RidgeCV",
+    "CatBoost"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "plotly"
+  ],
+  "loss_functions": [
+    "RMSE"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42)",
+  "ensembling": "Simple average of four base models, followed by a stacking ensemble where out-of-fold predictions serve as meta-features for a second-level LightGBM and RidgeCV model.",
+  "insights": [
+    "Anonymized categorical features show nearly identical target distributions across categories, indicating low standalone predictive power.",
+    "Purchase amounts are heavily normalized with a dense cluster between -1 and 0, requiring careful handling of outliers.",
+    "Installment values of -1 and 999 likely represent missing value fillers, with 999 potentially signaling fraud due to low authorization rates.",
+    "Merchant numerical features are highly redundant, with 90% of merchants having identical values for numerical_1 and numerical_2.",
+    "Aging and lag features in merchant data contain infinite values that must be capped to prevent model instability."
+  ],
+  "critical_findings": [
+    "The target variable contains a distinct cluster of samples at exactly -33.219..., suggesting a special data generation case or label noise.",
+    "Over 50% of merchant numerical_1 values are equal to the absolute minimum, indicating extreme skewness.",
+    "Purchase amount normalization results in almost all transactions falling within the (-1, 0) range, masking true monetary scale.",
+    "The test set contains a single missing first_active_month value that requires conditional imputation based on feature values."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/artgor/elo-eda-and-models",
+  "votes": 455
+}

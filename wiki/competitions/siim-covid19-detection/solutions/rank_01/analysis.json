@@ -1,0 +1,71 @@
+{
+  "summary": "The author secured 1st place by implementing a multi-task classification and segmentation pipeline for chest X-rays, leveraging pretraining on external datasets (CheXpert, Chest14) and pseudo-labeling on external test data. Key technical choices included weighted loss functions to address class imbalance, careful test-time augmentation, and a diverse ensemble of segmentation models with varying encoders and decoders. Additionally, a lung detector (YOLOv5) was built to reduce background noise, and a separate detection ensemble was used to generate pseudo-labels for further training. These strategies collectively improved both cross-validation and public leaderboard scores.",
+  "extensive_summary": "## Cross-Validation & Pipeline Overview\nThe training data was split into 5 folds by `patientid`. The end-to-end pipeline combined multi-task classification and segmentation with a dedicated lung localization step and a detection ensemble for pseudo-label generation.\n\n## Multi-task Classification + Segmentation\nThe core approach trained a multi-task model for classification (normal/pneumonia, then 4 classes: negative, typical, indeterminate, atypical) and segmentation (converting opacity boxes to masks). The encoder was pretrained on CheXpert and Chest14 datasets. Training utilized a weighted loss function: `aux loss = 0.6weighted bce + 0.4dice`, with BCE weights set to `0.2negative + 0.2typical + 0.3indeterminate + 0.3atypical` to focus on the weaker classes. The optimizer was Adam with an initial learning rate of 0.0001, scheduled via CosineAnnealingLR. Exponential moving average (EMA) with a decay of 0.997 was applied, yielding a +0.001~0.002 LB gain. Augmentations included RandomResizedCrop, ShiftScaleRotate, HorizontalFlip, VerticalFlip, Blur, CLAHE, IAASharpen, IAAEmboss, RandomBrightnessContrast, and Cutout.\n\n## Lung Detector & Pseudo-labeling Strategy\nTo reduce background noise and improve performance with larger inputs, the author annotated 6,334 training images using labelImg and trained a lung localizer with YOLOv5. A single-fold lung detector improved the LB by +0.003 over a simple 80% center-crop. For pseudo-labeling, the author predicted on the SIIM-COVID testset plus external datasets (Padchest, Pneumothorax, VIN). Images were filtered by `negative prediction < 0.3` and `max(typical, indeterminate, atypical) > 0.7`, keeping the top 2 boxes per image as pseudo labels. These were combined with RSNA pneumonia labels to retrain the model.\n\n## Detection Ensemble\nA separate detection ensemble was built using YOLOv5X6 (768), EfficientDet D7 (768), Faster R-CNN FPN ResNet101 (1024), and Faster R-CNN FPN ResNet200 (768). Backbones were pretrained on CheXpert + Chest14, trained on RSNA pneumonia boxes, then fine-tuned on SIIM-COVID. Augmentations included Scale, RandomResizedCrop, Rotate (max 10\u00b0), HorizontalFlip, VerticalFlip, Blur, CLAHE, IAASharpen, IAAEmboss, RandomBrightnessContrast, Cutout, Mosaic, and Mixup. Loss was FocalLoss. TTA varied per model (2TTA for EfficientDet, 3TTA for YOLOv5, 3TTA for Faster R-CNN).\n\n## Ensembling & Final Submission\nThe final submission combined 4 segmentation models with diverse encoder/decoder/input size combinations: SeResnet152-Unet (512), EfficientnetB5-DeeplabV3+ (512), EfficientnetB6-Linknet (448), and EfficientnetB7-Unet++ (512). They were weighted ensembled as `0.3[eb5/deeplabv3] + 0.2[eb6/linknet] + 0.2[eb7/unet++] + 0.3[sr152/unet]`. Test-time augmentation used 8TTA (original, center-crop 80%, horizontal flip, vertical flip, horizontal+vertical flip, scaled versions), increasing CV/LB by +0.003~0.004. The final submission swapped the center-crop for the lung detector model.",
+  "rank": 1,
+  "competition_flow": "The pipeline split training data into 5 patient-based folds, pretrained encoders on external chest X-ray datasets, trained multi-task classification/segmentation models with weighted losses and EMA, generated pseudo-labels via a detection ensemble and lung detector, and combined four diverse segmentation models with weighted ensembling and TTA for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Split trainset to 5 folds by patientid",
+    "Pretrained encoder with chexpert + chest14 dataset",
+    "Augmentations: RandomResizedCrop, ShiftScaleRotate, HorizontalFlip, VerticalFlip, Blur, CLAHE, IAASharpen, IAAEmboss, RandomBrightnessContrast, Cutout, Scale, Rotate(maximum 10 degrees), Mosaic, Mixup",
+    "TTA: 8TTA (original, center-crop 80%, horizontal flip, vertical flip, horizontal+vertical flip), 2TTA/3TTA for detection models",
+    "Pseudo-label filtering: negative prediction < 0.3 and max(typical, indeterminate, atypical) > 0.7",
+    "Avoided bimcv + ricord dataset due to duplicates with siim covid train/test",
+    "Input sizes: 512, 448, 768, 1024"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SeResnet152-Unet",
+    "EfficientnetB5-DeeplabV3+",
+    "EfficientnetB6-Linknet",
+    "EfficientnetB7-Unet++",
+    "YOLOv5",
+    "YOLOv5X6",
+    "EfficientDet D7",
+    "Faster R-CNN FPN ResNet101",
+    "Faster R-CNN FPN ResNet200"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "weighted bce",
+    "dice",
+    "FocalLoss"
+  ],
+  "cv_strategy": "split trainset to 5 folds by patientid",
+  "ensembling": "Weighted ensembling of 4 segmentation models (0.3[eb5/deeplabv3] + 0.2[eb6/linknet] + 0.2[eb7/unet++] + 0.3[sr152/unet]) combined with 8TTA and a lung detector, while the detection ensemble used weighted boxes fusion with IoU 0.6.",
+  "insights": [
+    "Increasing input image size improves modeling performance, but only when paired with a lung detector to reduce background noise.",
+    "Weighting the BCE loss to focus on weaker classes (indeterminate and atypical) improves both CV and LB scores.",
+    "EMA with decay 0.997 provides a consistent +0.001~0.002 LB gain.",
+    "8TTA significantly boosts both CV and public LB by +0.003~0.004."
+  ],
+  "critical_findings": [
+    "Increasing the classification model input size to 1024 yielded almost unchanged CV and public LB scores compared to 512.",
+    "Using bimcv + ricord datasets was avoided because most images were duplicates of the siim covid train/test sets, risking data leakage."
+  ],
+  "what_did_not_work": [
+    "Multi-task classification + detection",
+    "Stack multi classification models using cnn or lgbm",
+    "Mixup + cutmix for classification models",
+    "Increase the input size of classification model to 1024 (score almost unchanged)",
+    "Using bimcv + ricord dataset (due to duplicates/data-leak)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tzutalin/labelImg",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/dungnb1333/SIIM-COVID19-Detection",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/nguyenbadung/siim-covid19-2021?scriptVersionId=69474844"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/siim-covid19-detection/discussion/263658"
+}

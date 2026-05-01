@@ -1,0 +1,96 @@
+{
+  "summary": "The team achieved 5th place by treating the competition as a retrieval-augmented generation task, building a custom-parsed Wikipedia dataset to preserve missing mathematical content. They combined sparse BM25 retrieval with two dense embedding strategies, routing predictions through a three-stage confidence-based pipeline that leverages Mistral-7B for easy questions and Llama-2-70B for hard ones. Key technical decisions included layer-by-layer inference with quantized weights to fit a 70B model on Kaggle GPUs, and a memory-efficient test-time augmentation that rotates answer choices via concatenated attention masks rather than separate passes.",
+  "extensive_summary": "## Dataset Preparation\nThe authors identified retrieval as the core bottleneck and constructed a custom Wikipedia dataset to address gaps in public dumps. They replaced the `mwparserfromhell` parser with `wikitextparser` plus manual template processing to preserve `{val}`, `{math}`, and `<math>` tags. For local validation, they generated a 1,000-sample QA dataset using ChatGPT 3.5 with a strict prompt template, achieving ~0.995 accuracy on the training set to trust their local metric.\n\n## Retrieval Strategy\nThe pipeline combined three retrieval methods. Sparse retrieval used BM25 via the `pyserini` library (backed by Apache Lucene) over 74M paragraph-indexed Wikipedia records. Dense retrieval employed two embedding models: `instructor-xl` for sentence-wise Wikipedia blocks (quantized from 300GB to 10GB via FAISS) and `bge-large-en` for paragraph-wise STEM270k blocks. Title information was appended to dense blocks to resolve pronoun ambiguity.\n\n## Model Inference & Optimization\nThe final submission used Mistral-7B and Llama-2-70B base models (no instruction tuning). Instead of fine-tuning, they computed token probabilities for answer choices directly. For Llama-2-70B, they implemented layer-by-layer inference with registered quantized weights and applied `xformers`' `memory_efficient_attention` to keep GPU memory usage around 6GB. Test-time augmentation rotated answer choices 5 times, but instead of 5 separate passes, they concatenated all permutations with an appropriate `attention_mask` to compute the shared context only once.\n\n## Multi-Stage Inference Pipeline\nTo balance speed and accuracy, they implemented a three-stage routing system. Stage 1 ran Mistral-7B with BM25 and dense contexts on all data. Stage 2 routed the bottom 40% of low-confidence predictions to Llama-2-70B with BM25 and dense contexts. Stage 3 sent the bottom 5% of remaining low-confidence predictions to Llama-2-70B with extended BGE contexts. This cascading approach yielded a private score of 0.926.",
+  "rank": 5,
+  "competition_flow": "Raw questions are routed through a three-stage pipeline where Mistral-7B handles all data initially, followed by Llama-2-70B processing low-confidence predictions, with retrieval contexts (BM25, instructor-xl, bge-large-en) dynamically injected and answer probabilities computed via token scoring and choice-order TTA.",
+  "data_reading": [
+    "Custom parsing of Wikipedia dumps using `wikitextparser` with manual template processing to preserve `{val}`, `{math}`, and `<math>` tags",
+    "QA dataset generated via ChatGPT 3.5 prompts"
+  ],
+  "data_processing": [
+    "Wikipedia pages split by `\\n\\n` into paragraphs",
+    "Dense retrieval blocks split sentence-wise or paragraph-wise with titles appended",
+    "FAISS index quantized from 300GB to 10GB",
+    "Answer choices rotated 5 times for TTA",
+    "Multi-stage confidence-based routing applied"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Llama-2-7B",
+    "Llama-2-13B",
+    "Llama-2-70B",
+    "Mistral-7B",
+    "instructor-xl",
+    "bge-large-en"
+  ],
+  "frameworks_used": [
+    "pyserini",
+    "anserini",
+    "Apache Lucene",
+    "faiss",
+    "xformers",
+    "bitsandbytes",
+    "PEFT",
+    "QLoRA"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Holdout validation using three separate datasets (train.csv, @yalickj dataset, and a custom 1000-sample dataset) to prevent public leaderboard overfitting.",
+  "ensembling": "The final submission combines a three-stage confidence-based routing pipeline (Mistral-7B followed by two Llama-2-70B stages) with test-time augmentation that rotates answer choices five times and averages token probabilities via concatenated attention masks.",
+  "insights": [
+    "Traditional IR systems like BM25 are sufficient for tasks where the questioner already knows the answer.",
+    "Preserving mathematical templates and `<math>` tags during Wikipedia parsing is critical for science-focused retrieval.",
+    "Concatenating all choice-order permutations with a single attention mask drastically reduces inference time while preserving TTA benefits.",
+    "Multi-stage routing based on model confidence effectively balances computational cost and prediction accuracy."
+  ],
+  "critical_findings": [
+    "Public Wikipedia datasets drop crucial number and math information due to parser limitations, necessitating a custom parse.",
+    "Running a 70B model on Kaggle requires layer-by-layer inference with quantized weights and memory-efficient attention to stay within GPU limits.",
+    "Embedding model fine-tuning and custom query formulations failed locally and were abandoned to avoid public LB overfitting."
+  ],
+  "what_did_not_work": [
+    "Custom query formulations and embedding model fine-tuning performed poorly on local validation and were not submitted."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/castorini/pyserini",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/castorini/anserini",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/facebookresearch/faiss",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "ORQA",
+      "url": "https://aclanthology.org/P19-1612/"
+    },
+    {
+      "title": "BERTserini",
+      "url": "https://aclanthology.org/N19-4013/"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Notebook for running pyserini on Kaggle",
+      "url": "https://www.kaggle.com/code/strifonov/pyserini-scibert"
+    },
+    {
+      "description": "Discussion on custom query formulation",
+      "url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/discussion/442595#2454966"
+    },
+    {
+      "description": "External Wikipedia dataset",
+      "url": "https://www.kaggle.com/datasets/yalickj/dataset-wiki-new-1"
+    },
+    {
+      "description": "External STEM270k dataset",
+      "url": "https://www.kaggle.com/datasets/mbanaei/all-paraphs-parsed-expanded"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/discussion/446293"
+}

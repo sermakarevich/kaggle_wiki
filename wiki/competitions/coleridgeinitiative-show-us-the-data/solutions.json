@@ -1,0 +1,78 @@
+{
+  "overall_summary": "This competition focused on extracting dataset names from academic text, with top solutions diverging between end-to-end transformer approaches and hybrid rule-based pipelines. Winning strategies largely bypassed direct string matching, instead leveraging heavy label augmentation, deep metric learning, semantic context similarity, or Schwartz-Hearst pattern extraction to identify citations. Post-processing via frequency thresholds and keyword heuristics proved consistently critical for filtering spurious matches and maximizing leaderboard scores.",
+  "competition_flows": [
+    "Raw text data is processed with heavy label augmentation (95% replacement with random external labels), fed into a GPT-based causal language model with a modified XLNet decoder head for sequential start-end span prediction, followed by beam search inference, probability thresholding, and frequency/keyword-based post-processing to generate the final submission.",
+    "Raw documents are processed by the Schwartz-Hearst algorithm to extract candidate LONG-FORM (ACRONYM) patterns, which are filtered by a fine-tuned RoBERTa binary classifier and cross-referenced against a dynamically built table of dataset names using document frequency thresholds to generate final predictions.",
+    "Raw text inputs are split into support and query sets, processed through a shared BERT model to extract masked and token embeddings, compared via cosine similarity, fed into a NER model with BCE loss, and finally ensembled across SciBERT and BioMedRoBERTa with a frequency threshold of 2 for submission.",
+    "Raw text documents are processed through a regex pattern matcher and a segmented BERT NER model to predict dataset name boundaries, which are then filtered and combined into an ensemble for final candidate selection."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Replaced 95% of dataset name mentions in the training set with random labels from external sources, notably the Kaggle datasets page.",
+    "Applied post-processing filters: kept predictions appearing at least 4 times in the corpus, and allowed rare predictions only if they contained keywords like 'Data' or 'Survey'.",
+    "Random splitting of inputs into Support and Query sets",
+    "Masking dataset titles with `<MASK>` token in the Support Set",
+    "Scaling cosine similarity to (-10, 10) and applying sigmoid activation",
+    "Thresholding detected citations at a frequency of 2",
+    "Documents split into sentences of 200-400 characters for BERT input.",
+    "Training data sampled with a 90% tagged / 10% untagged ratio.",
+    "Regex patterns targeting uppercase letters and initial capitalization."
+  ],
+  "features_engineering": [],
+  "models": [
+    "GPT",
+    "RoBERTa",
+    "SciBERT",
+    "XLNet",
+    "BERT",
+    "BioMedRoBERTa"
+  ],
+  "frameworks_used": [
+    "tensorflow"
+  ],
+  "loss_functions": [
+    "ArcFace Loss",
+    "BCE Loss"
+  ],
+  "cv_strategies": [
+    "Public LB used for validation due to inability to perform clean local validation."
+  ],
+  "ensembling": [
+    "The team attempted an ensemble but found it unstable, so they submitted the metric learning model and the GPT text extraction model separately instead.",
+    "No model ensembling was used; predictions were post-processed by applying a 0.9 probability threshold on the classifier, a minimum document frequency threshold of 50, and combining matches from both acronym and LONG-FORM searches.",
+    "The final submission is an ensemble of allenai/scibert and allenai/biomed_roberta, with post-processing applying a threshold frequency of 2 to filter out spurious dataset title matches.",
+    "The regex and BERT NER outputs are combined into an ensemble; additional attempts to search known datasets or tweak BERT configurations did not improve the final score."
+  ],
+  "insights": [
+    "Using a causal language model (GPT) forces the model to rely on prior context for boundary prediction, preventing the overfitting seen with masked language models like RoBERTa.",
+    "Heavy label augmentation (replacing 95% of mentions with random external labels) significantly improves model robustness, even when the augmentation source has zero overlap with the true labels.",
+    "Post-processing via frequency filtering and simple keyword heuristics can outperform adding complex external NLP tools like scispacy.",
+    "Injecting semantic context into models degraded public LB accuracy, so the approach focused purely on title-like structures.",
+    "Academic papers frequently follow a regular naming convention of mixed-case words followed by an acronym in parentheses.",
+    "Semantic context is critical for generalizing dataset citation detection beyond simple title keywords.",
+    "Segmenting documents into 200-400 character sentences works well for BERT NER."
+  ],
+  "critical_findings": [
+    "RoBERTa's contextual awareness actually harms text extraction tasks because it overfits to substrings resembling dataset names without needing to process the full context.",
+    "The Kaggle datasets page was the most effective source for random label augmentation despite having zero overlap with the competition's public or private labels.",
+    "Adding scispacy's abbreviation detector to boost predictions actually lowered the final score, demonstrating that trusting the model's raw outputs is sometimes better than adding external heuristics.",
+    "Applying a minimum document frequency threshold to candidate matches significantly improved public LB accuracy by filtering out spurious finds.",
+    "Training data contains many dataset titles mentioned only 1-2 times, making a higher frequency threshold necessary to avoid overfitting to spurious matches in the private test set."
+  ],
+  "what_did_not_work": [
+    "Modifying RoBERTa and SciBERT with future masking to turn them into CLMs did not work as well as GPT.",
+    "Adding scispacy's abbreviation detector for additional predictions lowered the score.",
+    "End-to-end Transformer solutions with minimal text processing were problematic and unsuited for long document sequences, ultimately requiring heavy preprocessing and postprocessing to perform well.",
+    "String rules-based methods were tested but did not significantly affect the final result.",
+    "Searching among known datasets and experimenting with other BERT approaches did not improve the results."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution: Metric learning and GPT): Heavy label augmentation (replacing 95% of mentions with random external labels) significantly improves model robustness, even when the augmentation source has zero overlap with the true labels.",
+    "rank 1 (1st place solution: Metric learning and GPT): RoBERTa's contextual awareness actually harms text extraction tasks because it overfits to substrings resembling dataset names without needing to process the full context.",
+    "rank 2 (2nd place solution overview): Injecting semantic context into models degraded public LB accuracy, so the approach focused purely on title-like structures.",
+    "rank 2 (2nd place solution overview): External scraped data was unnecessary and potentially misaligned with the annotators' dataset definition.",
+    "rank 1 (1st solution: Matching the <MASK>: Context Similarity via Deep Metric Learning and Beyond): Training data contains many dataset titles mentioned only 1-2 times, making a higher frequency threshold necessary to avoid overfitting to spurious matches in the private test set.",
+    "rank 5 (5th place solution): Segmenting documents into 200-400 character sentences works well for BERT NER.",
+    "rank 5 (5th place solution): A 3-class labeling scheme (no class, first word, last word) effectively captures dataset name boundaries."
+  ]
+}

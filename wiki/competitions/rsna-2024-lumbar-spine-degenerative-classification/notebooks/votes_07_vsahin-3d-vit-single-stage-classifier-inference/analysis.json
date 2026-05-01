@@ -1,0 +1,50 @@
+{
+  "summary": "This inference notebook demonstrates a single-stage 3D Vision Transformer pipeline for classifying lumbar spine degenerative conditions from multi-sequence DICOM medical images. It converts variable-slice DICOM data into aligned 3D voxel grids using point cloud transformations and max-sampling, then processes them through a pretrained `maxvit_rmlp_tiny_rw_256` backbone. The model employs ordinal regression via `LogisticCumulativeLink` heads to predict severity probabilities across multiple spinal conditions and vertebral levels. Readers should understand how to handle slice spacing gaps in medical imaging via point clouds, why ordinal regression improves severity scoring, and how to efficiently structure a patient-level test dataset for inference.",
+  "purpose": "inference",
+  "competition_flow": "Loads test DICOM series, converts them into aligned 3D voxel grids via point cloud sampling, runs them through a pretrained 3D ViT with ordinal regression heads, and generates a CSV submission with severity probabilities for each condition and spinal level.",
+  "data_reading": [
+    "Reads test_series_descriptions.csv to map study and series IDs to descriptions.",
+    "Iterates through DICOM files using pydicom to extract pixel arrays, affine transforms, pixel spacing, and slice thickness."
+  ],
+  "data_processing": [
+    "Resizes 2D slices before affine transformation to reduce runtime.",
+    "Applies DICOM affine transforms to align points to patient coordinate space.",
+    "Duplicates points along the slice thickness axis to reduce empty space between slices.",
+    "Samples points into a 3D voxel grid using coordinate scaling and np.maximum.at.",
+    "Maps T1/T2/T2/STIR sequences to 3 channels via padding.",
+    "Applies torchio.RescaleIntensity([0, 1]) normalization."
+  ],
+  "features_engineering": [],
+  "models": [
+    "maxvit_rmlp_tiny_rw_256",
+    "CNN_Model_3D_Multihead"
+  ],
+  "frameworks_used": [
+    "torch",
+    "timm_3d",
+    "torchio",
+    "spacecutter",
+    "pydicom",
+    "open3d",
+    "numpy",
+    "pandas",
+    "cv2"
+  ],
+  "loss_functions": [
+    "LogisticCumulativeLink"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Aligning DICOM slices to a common patient coordinate space via point clouds effectively handles variable slice spacing and gaps.",
+    "Duplicating points along the slice thickness axis preserves spatial continuity without warping relative anatomical ordering.",
+    "Using ordinal regression captures the continuous nature of disease severity, improving classification performance over standard cross-entropy.",
+    "Resizing slices before affine transformation drastically reduces computational overhead during point cloud processing."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [
+    "Dropped open3d's native voxelization in favor of a custom coordinate scaling and max-sampling approach due to slow runtime."
+  ],
+  "source_url": "https://www.kaggle.com/code/vsahin/3d-vit-single-stage-classifier-inference",
+  "votes": 481
+}

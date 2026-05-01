@@ -1,0 +1,51 @@
+{
+  "summary": "This notebook demonstrates a memory-efficient baseline pipeline for a large-scale tabular classification problem (~45M rows). It leverages chunked data loading, LightGBM for efficient training, and Optuna for automated hyperparameter tuning. The author emphasizes maintaining temporal data order by avoiding standard cross-validation folds, instead using repeated sampling on a 10% data subset. Key takeaways include the necessity of checking train/test distribution alignment, the efficiency of LightGBM's native categorical handling, and how stacking multiple sampled models compensates for reduced data volume.",
+  "purpose": "baseline",
+  "competition_flow": "Loads tab-separated data in chunks, applies correlation-based feature combinations and categorical encoding, trains multiple LightGBM models with Optuna-tuned parameters on sampled subsets, and generates a submission via rank-weighted model averaging.",
+  "data_reading": [
+    "pd.read_csv with chunksize=1000000, sep='\\t', explicit column names, and dtype/encoding parameters; applies sample_ratio during chunk iteration to reduce memory footprint."
+  ],
+  "data_processing": [
+    "Iterative chunk sampling, temporal train/validation/test splitting (shuffle=False), conversion of object columns to category dtype, and application of CountEncoder (though commented out in final execution)."
+  ],
+  "features_engineering": [
+    "Pairwise multiplication of highly correlated continuous features (e.g., I1*I7), categorical-continuous string concatenation (e.g., C9_I5), and count encoding on categorical variables."
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "optuna",
+    "category_encoders",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "joblib",
+    "pickle"
+  ],
+  "loss_functions": [
+    "binary_logloss (via sklearn.metrics.log_loss)"
+  ],
+  "cv_strategy": "Explicitly avoids cross-validation to preserve temporal order; uses a single temporal train/validation split on sampled data with shuffle=False.",
+  "ensembling": "Trains 10 models on repeated 10% data samples and combines predictions using a weighted average based on each model's validation logloss rank.",
+  "insights": [
+    "Chunk loading is mandatory for datasets exceeding available RAM to prevent OOM errors.",
+    "Verifying train/test distribution alignment is critical before modeling to avoid silent performance degradation.",
+    "LightGBM natively handles high-cardinality categoricals efficiently, avoiding manual one-hot encoding and dimensionality explosion.",
+    "Automated tuning with Optuna is essential when scaling to multiple model iterations to save time and find robust parameter combinations.",
+    "Stacking models trained on repeated samples effectively mitigates information loss from aggressive data sampling."
+  ],
+  "critical_findings": [
+    "The target variable Y=1 ratio is 0.25, indicating no severe class imbalance requiring special handling.",
+    "Column I10 ranges from 0 to 11, suggesting it is an ordered categorical variable disguised as continuous.",
+    "Columns I12 and C22 contain approximately 80% missing values, requiring careful handling or imputation strategies.",
+    "Train and test sets exhibit similar distributions, ruling out major distribution shift as a primary concern."
+  ],
+  "what_did_not_work": [
+    "Manually increasing n_estimators to 10,000 and adjusting min_data_in_leaf and bagging parameters failed to mitigate overfitting or improve validation scores.",
+    "Feature engineering via correlated feature multiplication and count encoding did not yield significant performance gains despite appearing in feature importance rankings."
+  ],
+  "source_url": "https://www.kaggle.com/code/lee71053311/lgbm-categorical-encoder-optuna-ensemble-0-46",
+  "votes": 51
+}

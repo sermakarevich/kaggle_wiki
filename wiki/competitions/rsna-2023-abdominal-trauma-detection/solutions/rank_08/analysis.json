@@ -1,0 +1,65 @@
+{
+  "summary": "The author approached the RSNA abdominal trauma CT injury detection task by decomposing it into three independent subtasks: solid organ injury, bowel injury, and extravasation. Each subtask utilized a 2.5D CNN-transformer pipeline where 2D CNNs (MobileNetV3, ConvNeXt-tiny) extracted slice-level features, which were aggregated into fixed-length sequences and passed through a 3-layer transformer for series-level prediction. Key technical choices included converting DICOMs to 3-channel PNGs representing different CT windows, using a crop model to remove empty space, and resampling volumes to standardized lengths. Post-processing involved averaging predictions across series, applying softmax normalization, and scaling probabilities with a square root to optimize the competition metric.",
+  "extensive_summary": "## Data Preparation & Preprocessing\nThe author converted raw DICOM files into 3-channel PNGs, with each channel corresponding to a specific CT window (soft tissue, liver, and angiography). To eliminate empty black space, a crop model was trained to predict bounding boxes, which were then used to crop individual slices. Volumes were resampled to fixed lengths (128 slices) to standardize input sequences across the pipeline.\n\n## Model Architecture & Training\nThe solution decomposed the problem into three independent subtasks. For solid organ injury, a ConvNeXt-tiny model processed cropped slices (288x384) and output 256-dimensional features. These features formed sequences of shape 128x256, which were passed through a 3-layer transformer for series-level prediction. The bowel injury model followed a similar CNN-transformer pipeline but used larger inputs (384x512) and cropped only slices rather than volumes. For extravasation, the author generated 12 non-overlapping 128x128 patches per image, extracted features via ConvNeXt-tiny, and trained a two-stage transformer pipeline to capture spatial context. All models used a weighted binary cross-entropy loss designed to approximate the competition metric.\n\n## Inference & Post-Processing\nFinal predictions were derived from a 5-fold ensemble. Patient-level scores were computed by averaging series predictions, applying softmax normalization per label group, and scaling all probabilities by their square root, which notably improved the private leaderboard score.",
+  "rank": 8,
+  "competition_flow": "Raw DICOMs were converted to 3-channel PNGs, processed through slice-level CNN feature extractors, aggregated into fixed-length sequences, and passed through 3-layer transformers for series-level prediction, followed by a 5-fold ensemble and probability scaling for final submission.",
+  "data_reading": [
+    "DICOMs converted to 3-channel PNGs (soft tissue, liver, angiography windows)"
+  ],
+  "data_processing": [
+    "Crop model to remove empty black space via bounding boxes",
+    "Resizing to 256x256, 288x384, or 384x512",
+    "Resampling CT volumes to 128 slices",
+    "Generating 12 non-overlapping 128x128 patches for extravasation subtask"
+  ],
+  "features_engineering": [],
+  "models": [
+    "MobileNetV3-small_0.5",
+    "ConvNeXt-tiny",
+    "3-layer Transformer",
+    "CNN-transformer 2.5D models"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Weighted binary cross-entropy loss (constructed to mimic competition metric)"
+  ],
+  "cv_strategy": "5-fold cross-validation",
+  "ensembling": "5-fold ensemble of the three subtask models was used for final inference, with patient-level predictions averaged across series, normalized via softmax per label group, and scaled by taking the square root to improve the private LB loss.",
+  "insights": [
+    "Using a second-stage transformer to extract features from resampled slices improved performance over training a 2D CNN directly on whole images.",
+    "Training models on stacked slices as channels yielded similar or slightly worse performance compared to the 2.5D approach.",
+    "Incorporating laterality for kidney injury likely provided minimal benefit."
+  ],
+  "critical_findings": [
+    "Scaling all predicted probabilities by taking the square root improved the private LB loss by 0.4.",
+    "Training 3D models was too slow and underperformed compared to the 2.5D pipeline.",
+    "Concatenating features from the three separate models into a single transformer resulted in worse performance."
+  ],
+  "what_did_not_work": [
+    "3D models (too slow, lower performance)",
+    "Training segmentation models on cropped organs (insufficient time)",
+    "Stacking slices as channels (similar/worse performance)",
+    "Single transformer on concatenated features from the three models (worse performance)"
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Extravasation bounding box labels dataset",
+      "url": "https://www.kaggle.com/datasets/vaillant/rsna-abdominal-trauma-extravasation-bounding-boxes"
+    },
+    {
+      "description": "Organ injury slice labels dataset",
+      "url": "https://www.kaggle.com/datasets/vaillant/rsna-abd-trauma-organ-injury-slice-labels"
+    },
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/code/vaillant/rsna-trauma-submission-v2-1"
+    },
+    {
+      "description": "Source code dataset",
+      "url": "https://www.kaggle.com/datasets/vaillant/rsna-trauma-src"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion/447706"
+}

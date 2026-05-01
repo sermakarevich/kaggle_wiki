@@ -1,0 +1,55 @@
+{
+  "summary": "The author developed a four-stage entity matching pipeline that begins with candidate generation using TF-IDF cosine similarity and Haversine distance, followed by LightGBM filtering to reduce the candidate pool. Matching is performed using XLM-RoBERTa-base and mDeBERTa-v3 with multitask learning and text augmentation, and the final stage applies a Graph Neural Network to resolve matches via node classification on 2-hop subgraphs. The core innovation lies in directly optimizing the competition metric with a custom IoU loss and leveraging relational graph structure, which significantly improved both cross-validation and leaderboard scores.",
+  "extensive_summary": "## Pipeline Overview\nThe solution follows a four-stage architecture designed to progressively refine entity matches: candidate generation, LightGBM filtering, language model matching, and GNN post-processing.\n\n## Candidate Generation & Filtering\nThe first stage generates 60 candidates per query ID by combining 30 candidates from TF-IDF cosine similarity on concatenated text fields (name, categories, address, city, state) and 30 candidates from Haversine distance. These candidates are filtered down to 3.7M high-probability pairs using LightGBM. The model leverages ForestInference for fast inference and relies on features like missing value indicators, Jaro and Levenshtein string distances, Haversine distance, TF-IDF cosine similarity, and mean top-k distances (k=5, 10, 15).\n\n## Matching Stage\nThe third stage predicts matches using XLM-RoBERTa-base and mDeBERTa-v3 in a multitask learning setup that jointly optimizes match prediction and country prediction. Inputs concatenate paired text fields with `[SEP]` and `[COL]` tokens alongside numerical features. Training employs `nlpaug` for word-level augmentations (swap, delete, split at p=0.1) and ID flipping for both training and test-time augmentation (TTA).\n\n## GNN Post-Processing (Core Innovation)\nThe final stage constructs a 2-hop subgraph for each query ID to capture relational context. The problem is framed as node classification rather than link prediction by introducing a binary marker feature (1 for the query ID, 0 for candidates). A custom GCN architecture built with PNAConv layers, aggregators/scalers, and batch normalization processes node and edge features (including model predictions and string distances). The network is trained with a custom IoU loss combined with BCE loss to directly optimize the leaderboard metric. This stage alone improved CV and LB scores by approximately 0.02, demonstrating the value of graph-based relational reasoning and metric-aligned optimization.",
+  "rank": 13,
+  "competition_flow": "Raw entity pairs are filtered via TF-IDF/Haversine candidate generation and LightGBM scoring, refined by XLM-RoBERTa/mDeBERTa-v3 matching predictions with augmentation, and finally resolved through a 2-hop subgraph GNN node classification stage optimized with IoU loss to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Text fields concatenated with [SEP] and [COL] tokens for model input.",
+    "Missing value indicators added for all text fields.",
+    "Train-time augmentation via nlpaug (RandomWordAug swap/delete, SplitAug at p=0.1) and ID flipping.",
+    "TTA via ID flipping."
+  ],
+  "features_engineering": [
+    "Missing value indicators for name, categories, address, city, state, zip, url, phone",
+    "Jaro string distance",
+    "Levenshtein string distance",
+    "Haversine distance",
+    "TF-IDF cosine similarity",
+    "Mean top-k Haversine and TF-IDF distances (k=5, 10, 15)",
+    "Node marker feature (1 for query ID, 0 for candidate)",
+    "Edge features: mDeBERTa pred, XLM-RoBERTa pred, LightGBM pred, Jaro distance"
+  ],
+  "models": [
+    "LightGBM",
+    "XLM-RoBERTa-base",
+    "mDeBERTa-v3",
+    "SimpleGCN",
+    "PNAConv",
+    "ForestInference"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "nlpaug"
+  ],
+  "loss_functions": [
+    "IoU loss",
+    "Binary Cross-Entropy (BCE) loss"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=2, group='point_of_interest')",
+  "ensembling": "The pipeline stacks LightGBM and XLM-RoBERTa/mDeBERTa-v3 predictions, applies thresholding on GNN node outputs, and uses ID-flip TTA to finalize matches.",
+  "insights": [
+    "Constructing 2-hop subgraphs captures relational context that significantly boosts matching performance.",
+    "Framing entity matching as a node classification problem with a query marker feature is more effective than link prediction.",
+    "Directly optimizing the leaderboard metric via a custom IoU loss yields substantial score improvements."
+  ],
+  "critical_findings": [
+    "The competition suffered from a data leak that obscured the line between robust solutions and overfitting.",
+    "Adding a country prediction task as a multitask learning objective provided a measurable score boost (+0.003)."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/336124"
+}

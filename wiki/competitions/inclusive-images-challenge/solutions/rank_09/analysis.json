@@ -1,0 +1,43 @@
+{
+  "summary": "The author trained a NASNetLarge model from scratch on a merged subset of training data, filtering out rare labels to reduce the label space to 3,862 classes. Training was guided by a custom f@2 metric, and predictions were post-processed using a low probability threshold of 0.049 to maximize the metric. While individual experiments with Xception and VGG-16 underperformed, blending all three architectures in the first stage yielded a slight leaderboard improvement, though the final submission relied solely on the NASNetLarge model.",
+  "extensive_summary": "## Data Preparation\nDue to internet speed constraints, the author only downloaded `train_00.zip` and `train_08.zip`. These were merged to yield over 343,042 images and 1,983,191 labels. To manage the label space, labels appearing fewer than 50 times were dropped, reducing the total labels to ~1.6M and the unique class count to 3,862.\n\n## Model Architecture & Training\nThe core model was a Keras `NASNetLarge` trained from scratch on 224x224x3 images. Training was monitored using a custom `f@2` metric evaluated after each epoch on a small validation set. The model was trained for several epochs until the validation `f@2` reached approximately 0.63.\n\n## Augmentation & Inference\nImage augmentations were implemented using the `albumentations` library, featuring a `Compose` pipeline with CLAHE, HorizontalFlip, ShiftScaleRotate, Blur, OpticalDistortion, GridDistortion, and HueSaturationValue. For inference, 4x Test-Time Augmentation (TTA) was applied, pushing the validation `f@2` to ~0.64. A threshold search revealed that a cutoff of 0.049 maximized the validation metric, meaning all categories with a predicted probability >= 0.049 were output for each image.\n\n## Ensembling & Final Submission\nThe author experimented with `Xception` and `VGG-16` architectures, both of which scored lower than `NASNetLarge` individually. However, blending the three models in stage 1 improved the leaderboard score by approximately +0.01. For stage 2, the author reverted to using only the `NASNetLarge` model for the final solution.",
+  "rank": 9,
+  "competition_flow": "The pipeline involved merging a subset of training archives, filtering rare labels, training a NASNetLarge model from scratch with albumentations augmentations, applying 4x TTA, optimizing a probability threshold of 0.049 for the f@2 metric, and blending with Xception/VGG-16 for stage 1 before submitting a final NASNetLarge-only solution for stage 2.",
+  "data_reading": [
+    "Merged train_00.zip and train_08.zip archives (exact format unspecified)"
+  ],
+  "data_processing": [
+    "Dropped labels with frequency less than 50 to reduce unique classes to 3862",
+    "Resized images to 224x224x3",
+    "Applied train-time augmentations via albumentations (CLAHE, HorizontalFlip, ShiftScaleRotate, Blur, OpticalDistortion, GridDistortion, HueSaturationValue)",
+    "Applied 4x TTA during inference",
+    "Filtered predictions using a probability threshold of 0.049"
+  ],
+  "features_engineering": [],
+  "models": [
+    "NASNetLarge",
+    "Xception",
+    "VGG-16"
+  ],
+  "frameworks_used": [
+    "keras",
+    "albumentations"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Small validation set (exact scheme not specified)",
+  "ensembling": "Stage 1 used a blend of NASNetLarge, Xception, and VGG-16 predictions, while stage 2 relied solely on NASNetLarge; predictions were post-processed by filtering categories with probabilities below 0.049 and applying 4x TTA.",
+  "insights": [
+    "Filtering out rare labels (frequency < 50) effectively reduced the label space to 3,862 classes without sacrificing performance.",
+    "A very low probability threshold of 0.049 significantly boosted the f@2 metric, indicating that the model outputs many low-confidence but correct predictions.",
+    "Blending multiple architectures in stage 1 yielded a measurable leaderboard improvement, highlighting the value of architectural diversity in early competition phases."
+  ],
+  "critical_findings": [
+    "Applying 4x TTA only improved the validation f@2 by ~0.01, suggesting limited benefit from inference-time augmentation for this specific metric.",
+    "Individual Xception and VGG-16 models scored lower than NASNetLarge, yet their combination in stage 1 still provided a +0.01 leaderboard gain, showing that weaker models can contribute positively when blended."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/inclusive-images-challenge/discussion/71525"
+}

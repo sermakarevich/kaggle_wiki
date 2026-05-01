@@ -1,0 +1,114 @@
+{
+  "overall_summary": "The community's top notebooks focus on comprehensive EDA of multi-table event recommendation data, establish fast tabular and deep learning baselines, and demonstrate essential preprocessing techniques like parsing nested string lists and handling class imbalance. While most approaches rely on straightforward holdout validation and embedding-based collaborative filtering, a few notebooks highlight the importance of temporal feature engineering and efficient large-scale data loading with Dask. The collective effort prioritizes robust data preparation and interpretable baselines over complex ensembling or advanced architectures.",
+  "common_purposes": [
+    "baseline",
+    "eda",
+    "feature_engineering"
+  ],
+  "competition_flows": [
+    "Loads and parses five raw CSV datasets containing user interactions, event details, attendance, demographics, and social graphs, then performs statistical and visual exploration to understand data distributions and prepare for downstream feature engineering.",
+    "Loads raw user, event, and attendee CSVs, merges and engineers temporal/demographic features, balances the target class, trains a multi-input Keras neural network with embeddings, and generates binary predictions for the test set.",
+    "Loads event and user data via Dask, preprocesses timestamps and types, trains a Logistic Regression pipeline with one-hot encoding and SVD on an 80/20 split, predicts user-event interest, and formats top-200 recommendations per user into a submission CSV.",
+    "Loads multi-table event recommendation data using Dask, preprocesses and maps IDs, trains a custom TensorFlow matrix factorization model on an 80/20 holdout split, and generates a CSV submission of top-200 recommended events per user.",
+    "Loads raw event, user, and attendance CSVs, parses nested list columns into flat tables, engineers temporal and behavioral features, and outputs a merged training dataset ready for downstream modeling.",
+    "Loads event and user data using Dask, maps categorical IDs to indices, trains a PyTorch embedding-based recommender model on an 80/20 train-validation split, and generates a top-200 event recommendation submission for each test user."
+  ],
+  "data_reading": [
+    "pd.read_csv for users.csv, train.csv, and test.csv",
+    "pd.read_csv with gzip compression for event_attendees.csv.gz and events.csv.gz",
+    "Uses dask.dataframe.read_csv to load train.csv, test.csv, users.csv, user_friends.csv.gz, events.csv.gz, and event_attendees.csv.gz.",
+    "Applies explicit dtype overrides for categorical and numeric columns during loading.",
+    "Loaded via Dask DataFrame with explicit dtype specifications for categorical/numeric columns, then converted to Pandas using .compute().",
+    "pd.read_csv with compression='gzip' for event_attendees, user_friends, and events",
+    "Standard pd.read_csv for users, train, and test"
+  ],
+  "data_processing": [
+    "Checks for missing values and computes basic value counts and distributions",
+    "Converts space-delimited string fields into list objects",
+    "String splitting to count attendees from yes/maybe/no/invited columns",
+    "Regex-based parsing to extract user_city and user_country from location strings",
+    "Timestamp conversion to datetime and Unix epoch seconds",
+    "Missing value imputation (fillna/SimpleImputer) and NaN row removal",
+    "Label encoding for categorical features",
+    "RandomUnderSampler for class balancing",
+    "Converts Dask DataFrames to Pandas via .compute()",
+    "Coerces timestamp/date columns to datetime and converts birthyear to numeric",
+    "Scales features with StandardScaler(with_mean=False)",
+    "Maps user/event IDs to contiguous integer indices",
+    "Filters test set to training-observed IDs",
+    "Explodes space-separated string lists into separate rows",
+    "Drops NaNs post-explode",
+    "Performs left merges on event_id and user_id",
+    "Converts arrays to PyTorch tensors",
+    "No normalization, augmentation, or feature scaling applied"
+  ],
+  "features_engineering": [
+    "Attendee counts (num_yes, num_maybe, num_no, num_invited)",
+    "Derived location features (user_city, user_country)",
+    "User age calculated from birthyear",
+    "Time difference between interaction and event",
+    "Timestamp features converted to epoch seconds",
+    "One-hot encoding of user and event columns",
+    "Dimensionality reduction using TruncatedSVD",
+    "Mapping categorical IDs to contiguous integer indices",
+    "hrs_to_event (hours until event)",
+    "minsToEvent_frmJoin (minutes since user join)",
+    "Weekday preference counts from historical attendance pivoted to wide format"
+  ],
+  "models": [
+    "Multi-input Keras neural network (Embedding layers for categorical features, Flatten, Concatenate, Dense(128, relu), Dense(64, relu), Dense(1, sigmoid))",
+    "LogisticRegression",
+    "Custom TensorFlow/Keras matrix factorization model with user/event embeddings (size 50), user/event biases, L2 regularization, and sigmoid output",
+    "RecommenderNet (custom PyTorch model with user/event embeddings and biases)"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "tensorflow",
+    "keras",
+    "scikit-learn",
+    "imbalanced-learn",
+    "dask",
+    "pytorch"
+  ],
+  "loss_functions": [
+    "binary_crossentropy"
+  ],
+  "cv_strategies": [
+    "Holdout split (80% train, 20% validation) via train_test_split",
+    "Single 80/20 random holdout split with fixed random_state",
+    "train_test_split with test_size=0.2 and fixed random_state"
+  ],
+  "ensembling": [],
+  "insights": [
+    "The dataset comprises five interconnected tables requiring explicit parsing of relational string data.",
+    "All feature correlations are uniformly low, indicating that most attributes should be retained for analysis.",
+    "Users can view events without clicking either Interested or Not Interested, resulting in 0,0 label pairs.",
+    "Event metadata includes pre-computed word stem counts, suggesting text-based features are already partially engineered in the raw data.",
+    "Multi-input Keras models can effectively combine categorical embeddings with numerical tabular features.",
+    "Label encoding is sufficient for low-to-medium cardinality categorical variables in this context.",
+    "Under-sampling the majority class helps mitigate class imbalance before training.",
+    "Demonstrates how to quickly build a recommendation baseline using Keras Embedding layers and biases without external recommendation libraries.",
+    "Exploding space-separated string lists into separate rows is required to analyze individual user-event interactions in tabular format.",
+    "Temporal features like hours until event and time since user join exhibit skewed distributions that benefit from binning or transformation before modeling.",
+    "Historical attendance patterns can be aggregated into wide-format weekday preference features to capture consistent user behavioral biases.",
+    "Embedding-based collaborative filtering can serve as a simple yet effective baseline for event recommendation tasks.",
+    "Mapping categorical IDs to dense integer indices is a standard and efficient way to prepare data for PyTorch Embedding layers.",
+    "Filtering the test set to only include train-observed users and events prevents out-of-vocabulary errors during inference."
+  ],
+  "critical_findings": [
+    "Inter-feature correlations are consistently low, implying that linear relationships are weak and complex modeling will be necessary.",
+    "The interested and not_interested columns are not mutually exclusive, meaning passive event views are a significant portion of the data."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 35 (event-recommendation-mldm-EDA): Inter-feature correlations are consistently low, implying that linear relationships are weak and complex modeling will be necessary.",
+    "votes 35 (event-recommendation-mldm-EDA): The interested and not_interested columns are not mutually exclusive, meaning passive event views are a significant portion of the data.",
+    "votes 5 (recommandationSystem): Multi-input Keras models can effectively combine categorical embeddings with numerical tabular features.",
+    "votes 2 (notebookf8c11970ec): Handling large-scale tabular data efficiently requires converting Dask DataFrames to Pandas and applying a streamlined sklearn pipeline with SVD.",
+    "votes 1 (notebookda31d395bb): Mapping categorical IDs to dense integer indices is a standard and efficient way to prepare data for embedding layers.",
+    "votes 0 (EventRecommandationSystem): Exploding space-separated string lists into separate rows is required to analyze individual user-event interactions in tabular format."
+  ]
+}

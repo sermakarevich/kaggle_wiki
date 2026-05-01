@@ -1,0 +1,88 @@
+{
+  "summary": "The team achieved 11th place by developing and ensembling two distinct neural architectures: a modified GraphNet GNN and a Transformer-based model, followed by a trainable MLP ensemble. They iteratively improved the GNN by adding EdgeConv layers, increasing k-nearest neighbors, expanding the Layers MLP, and switching from regression to a 576-class classification task. The Transformer processed variable-length pulse sequences using multi-head attention and a GRU integrator, employing dynamic batching and sequence-length-aware memory optimization to handle computational constraints. Combining these models via a trained neural ensemble significantly reduced the mean angular error.",
+  "extensive_summary": "## GNN Architecture & Iterative Improvements\nThe solution leverages a modified GraphNet architecture where each node represents a sensor pulse, connected via a k-nearest neighbors (knn) graph. The graph passes through sequential layers that update features and topology, with outputs concatenated and fed into a `Layers MLP` (expanded from 336 to 2048 features) before min/max/mean pooling. A key breakthrough was replacing the regression head with a classification head, binning azimuth and zenith angles into 24x24=576 classes and using `CrossEntropyLoss`. Additional gains came from increasing the neighbor count to 16 and carefully unfreezing layers during incremental training.\n\n## Transformer Model & Data Handling\nThe Transformer component processes variable-length pulse sequences using fully connected blocks, a multi-head attention mechanism (16 heads), and a GRU-based integrator. To manage memory constraints with quadratic scaling, the authors implemented dynamic batching where batch size scales inversely with sequence length squared (`batch_size = min(int(batch_size * (T_max/T)**2), batch_max)`). They also grouped examples by sequence length every 5 batches to avoid padding/masking overhead. Position embeddings were omitted as time was already a pulse feature.\n\n## Ensemble Strategy\nSince the GNN and Transformer predictions were not strongly correlated, the team combined multiple variants of each into a trainable ensemble. They first computed regression weights for a linear combination, then trained a simple MLP with one hidden layer (128-2048 neurons) on the concatenated model outputs. The ensemble was optimized using cosine similarity between predicted and target direction vectors, achieving the final score of 0.9796 on validation.",
+  "rank": 11,
+  "competition_flow": "Raw pulse and event data is processed into graph structures for a GNN and sequence tensors for a Transformer; both models predict direction vectors or class probabilities, which are then combined via a trainable MLP ensemble to output the final neutrino direction.",
+  "data_reading": [],
+  "data_processing": [
+    "Dynamic batching based on sequence length to avoid masking overhead",
+    "Grouping examples by sequence length every 5 batches",
+    "Sorting pulses in reverse chronological order for the GRU integrator",
+    "Binning azimuth and zenith angles into 24x24 classes for classification",
+    "Using cosine of zenith for uniform distribution"
+  ],
+  "features_engineering": [
+    "Event-level features aggregated across all pulses (24 features) and pulses with aux=0 flag (24 features)",
+    "Pulse features (9 features)",
+    "Time as a pulse feature",
+    "Binning azimuth/zenith angles into 576 classes for classification"
+  ],
+  "models": [
+    "GraphNet (modified GNN with EdgeConv)",
+    "Transformer (with fully connected blocks, attention, GRU)",
+    "Layers MLP",
+    "Classification MLP",
+    "trainable MLP ensemble"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "CrossEntropyLoss",
+    "cosine similarity loss"
+  ],
+  "cv_strategy": "Validation on the first 5 batches of the public leaderboard data; validation, public, and private scores were noted to be very close.",
+  "ensembling": "Multiple GNN and Transformer variants were combined using a trainable MLP ensemble optimized with cosine similarity loss, which outperformed simple linear weighting or averaging.",
+  "insights": [
+    "Using the cosine of zenith instead of raw zenith angle provides a more uniform distribution for binning.",
+    "Dynamic batching with sequence-length-aware memory allocation is crucial for training Transformers on variable-length pulse sequences without masking overhead.",
+    "The GNN and Transformer predictions are not strongly correlated, making ensembling highly effective.",
+    "Position embeddings are unnecessary in the Transformer because time is already included as a pulse feature."
+  ],
+  "critical_findings": [
+    "Switching the GNN from regression to a 576-class classification task yielded a significant score drop (0.9964 \u2192 0.9919).",
+    "Increasing the GNN's k-nearest neighbors from 8 to 16 improved performance without increasing parameter count, though it slowed training.",
+    "Expanding the Layers MLP dimension to 2048 after adding an EdgeConv layer was necessary to prevent bottlenecking and further reduced error."
+  ],
+  "what_did_not_work": [
+    "Separately predicting zenith and azimuth angles.",
+    "Changing convolution type to SAGE or GAT.",
+    "Inserting a transformer after Layers MLP.",
+    "Replacing pooling with RNN (GRU) in the GNN.",
+    "Inserting a TopKPooling layer.",
+    "Using 4 or more features to build the event graph.",
+    "Training the ensemble with complex architectures like transformers instead of a simple MLP."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/graphnet-team/graphnet",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/QuDataAI/IceCube",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "GraphNeT Baseline Submission",
+      "url": "https://www.kaggle.com/code/rasmusrse/graphnet-baseline-submission"
+    },
+    {
+      "description": "Tensorflow LSTM Model Training TPU",
+      "url": "https://www.kaggle.com/code/rsmits/tensorflow-lstm-model-training-tpu"
+    },
+    {
+      "description": "IceCube-Ensemble-submit",
+      "url": "https://www.kaggle.com/andreybeyn/icecube-ensemble-submit"
+    },
+    {
+      "description": "IceCube_QuData_Line-fit_Method",
+      "url": "https://www.kaggle.com/code/synset/icecube-qudata-line-fit-method"
+    },
+    {
+      "description": "IceCube_QuData_Anisotropy",
+      "url": "https://www.kaggle.com/code/synset/icecube-qudata-anisotropy"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice/discussion/402920"
+}

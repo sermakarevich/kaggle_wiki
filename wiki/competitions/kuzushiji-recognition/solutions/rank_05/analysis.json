@@ -1,0 +1,81 @@
+{
+  "summary": "The author developed a modified one-stage CenterNet implementation in Keras to solve a character recognition detection task. Key architectural changes included swapping the Hourglass backbone for ResNet50/101 with an FPN decoder, simplifying the loss to binary cross-entropy, and removing offset/size regression heads. Training a single ResNet101 model for 125 epochs with extensive Albumentations augmentations yielded a validation score of 0.938, which was slightly improved to 0.939 using scale TTA. The author emphasizes that a unified detection pipeline outperforms multi-stage alternatives and that complex data tricks like class flipping offer no benefit.",
+  "extensive_summary": "## Model Architecture & Modifications\nThe author reimplemented CenterNet from scratch in Keras, replacing the computationally heavy Hourglass network with ResNet50 and ResNet101 paired with an FPN decoder. To streamline training and inference, the regression heads for height, width, and x/y offsets were removed, as the metric only requires center coordinates and offsets beyond +-2 pixels are unnecessary. The standard Gaussian heatmap around object centers was also simplified; a 3x3 kernel or even a single center pixel with a lowered threshold produced nearly identical results.\n\n## Training & Loss\nA single ResNet101 model was trained for 125 epochs using the `gluon_resnet101_v1d` variant from `timm`, which incorporates improvements from the Bag of Tricks for Image Classification paper. The loss function was changed from the original focal loss to binary cross-entropy, which reduced hyperparameter tuning while maintaining performance. The final model achieved a validation score of 0.938.\n\n## Data Augmentation & Processing\nTraining relied heavily on Albumentations for geometric and photometric transforms. The pipeline included ShiftScaleRotate, RandomCrop (512x512), ToGray, CLAHE, GaussNoise, GaussianBlur, RandomBrightnessContrast, RandomGamma, RGBShift, and HueSaturationValue. Bounding boxes were formatted in COCO style with a `min_visibility` of 0.75 to prevent partial letter predictions. Inference was conducted at 1536x1536 resolution.\n\n## Results & Lessons Learned\nScale TTA with scales [0.75, 1.0, 1.25] provided a marginal gain to 0.939. The author notes that multi-stage detection/classification pipelines consistently underperform (~0.85) because a one-stage approach allows the model to learn spatial relationships directly from the image. Additionally, doubling the class count via flipped characters and increasing inference resolution beyond 1536x1536 yielded no validation improvements while adding unnecessary complexity.",
+  "rank": 5,
+  "competition_flow": "Raw images are augmented with Albumentations, fed into a modified one-stage CenterNet model (ResNet101 + FPN) trained with binary cross-entropy, and predictions are aggregated via scale TTA to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Training inputs are randomly cropped to 512x512 and augmented with ShiftScaleRotate, RandomCrop, ToGray, CLAHE, GaussNoise, GaussianBlur, RandomBrightnessContrast, RandomGamma, RGBShift, and HueSaturationValue.",
+    "Bounding boxes are formatted in COCO style with a min_visibility threshold of 0.75 to avoid partial letter predictions.",
+    "Inference is run at 1536x1536 resolution.",
+    "Scale TTA applied during inference with scales [0.75, 1.0, 1.25]."
+  ],
+  "features_engineering": [],
+  "models": [
+    "CenterNet",
+    "ResNet50",
+    "ResNet101",
+    "FPN decoder",
+    "gluon_resnet101_v1d"
+  ],
+  "frameworks_used": [
+    "keras",
+    "timm",
+    "albumentations",
+    "numpy",
+    "opencv"
+  ],
+  "loss_functions": [
+    "binary cross-entropy"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The author applied scale Test-Time Augmentation (TTA) with scales [0.75, 1.0, 1.25] to improve the validation score from 0.938 to 0.939, with no other ensembling techniques used.",
+  "insights": [
+    "A single-stage detection architecture consistently outperforms multi-stage approaches because it allows the model to learn spatial relationships directly from the image.",
+    "Simplifying the loss function from focal loss to binary cross-entropy reduced hyperparameters while maintaining performance.",
+    "Using a minimal 3x3 Gaussian kernel or a single center pixel with a lowered threshold yields results nearly identical to the standard CenterNet Gaussian heatmap.",
+    "Doubling the class count by adding flipped versions of characters did not improve validation scores and only added unnecessary complexity."
+  ],
+  "critical_findings": [
+    "Increasing the inference resolution beyond 1536x1536 provided no performance gains despite the model's capacity to handle it.",
+    "The original CenterNet Gaussian heatmap around object centers is largely unnecessary; a sparse kernel or single-pixel target works almost identically.",
+    "Multi-stage pipelines with separate detection and classification stages significantly underperform (~0.85) compared to a unified one-stage approach."
+  ],
+  "what_did_not_work": [
+    "Multi-stage approaches with separate detection and classification stages (scored ~0.85).",
+    "Increasing inference resolution beyond 1536x1536 (no improvement observed).",
+    "Doubling the number of character classes by adding flipped versions (validation score remained the same while adding code complexity)."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/see-/kerascenternet",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/see--/keras-centernet",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/poodarchu/learn_aug_for_object_detection.numpy",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/see--/kuzushiji-recognition",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "CenterNet",
+      "url": "https://arxiv.org/abs/1904.07850",
+      "arxiv_id": "1904.07850"
+    },
+    {
+      "title": "Bag of Tricks for Image Classification",
+      "url": "https://arxiv.org/abs/1812.01187",
+      "arxiv_id": "1812.01187"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/kuzushiji-recognition/discussion/112771"
+}

@@ -1,0 +1,67 @@
+{
+  "summary": "The author achieved 3rd place in the SIIM-ACR pneumothorax segmentation competition by prioritizing memory efficiency and leveraging external data through a pseudo-labeling strategy. They first trained a UNet to segment lungs from large 1024x1024 images, cropping the region of interest to 576x576 or 704x704 to reduce computation. To compensate for limited labeled data, they generated pseudo-labels from CheXpert and NIH datasets using a ResNet34-UNet trained on competition data, filtering positive samples based on model confidence. The final submission combined three SE-ResNeXt50 models trained on different input sizes and pseudo-label combinations, using Lovasz loss and EMA for stabilization.",
+  "extensive_summary": "## Pipeline Overview\nThe solution addresses the challenge of segmenting pneumothoraces in large medical images by prioritizing memory efficiency and leveraging external data through pseudo-labeling. The pipeline begins with a lung segmentation step to crop the region of interest, followed by training segmentation models on the cropped regions.\n\n## Data Strategy and Pseudo-Labeling\nDue to the large original image sizes, the author first trained a UNet with a ResNet34 backbone to predict lungs from 1024x1024 images. This allowed cropping to 576x576 or 704x704, significantly reducing memory and computation. To compensate for limited labeled data, the author utilized CheXpert and NIH datasets. Recognizing that direct use of their labels was unreliable, they generated pseudo-labels by running a ResNet34-UNet (trained on competition data with a public LB score of 0.858) over CheXpert positive samples. Only samples confidently predicted as positive were retained, maintaining a 0.5 ratio of pseudo-positive to normal samples. The NIH dataset labels were ignored entirely in favor of the model's own predictions. Negative samples from CheXpert were simply treated as negatives without explicit prediction.\n\n## Model Architecture and Training Details\nThe core models were based on UNet architectures with ResNet34 and SE-ResNeXt50 backbones. The final submission consisted of three SE-ResNeXt50 models: one trained on 704x704 images without pseudo-labels, one on 576x576 images with CheXpert pseudo-labels, and a third on 576x576 images with both CheXpert and NIH pseudo-labels. Training used the Adam optimizer with a fixed learning rate of 0.0001 for 15 epochs. Batch sizes were 3 per GPU (9 total across 3 1080Ti GPUs) for 576x576 inputs and 2 per GPU for 704x704 inputs. The author explicitly avoided synchronized batch normalization and gradient accumulation. Model parameters were averaged (EMA) after epoch 6. The loss function was Lovasz Loss, and the CBAM attention module was applied. No classification head or loss was used, and a fixed threshold of 0.5 was applied without search.\n\n## Ensembling and Results\nThe final submission was an ensemble of the three SE-ResNeXt50 models. Interestingly, the author noted that ensembling did not yield significant improvements, as one fold of the CheXpert pseudo-labeled model alone reached 0.8809 on the public LB and 0.8642 on the private LB.",
+  "rank": 3,
+  "competition_flow": "Raw images are lung-segmented and cropped to 576x576 or 704x704, combined with pseudo-labeled external data (CheXpert/NIH), and fed into an ensemble of three SE-ResNeXt50-based UNet models trained with Lovasz loss and EMA to produce final segmentation masks.",
+  "data_reading": [
+    "1024x1024 images processed and lung-segmented",
+    "cropped to 576x576 or 704x704"
+  ],
+  "data_processing": [
+    "Lung segmentation via UNet to crop 1024x1024 images",
+    "Pseudo-labeling CheXpert and NIH datasets",
+    "Maintained equal positive/negative sample ratio",
+    "Pseudo samples kept at 0.5 ratio relative to normal samples"
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet",
+    "ResNet34",
+    "SE-ResNeXt50",
+    "CBAM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Lovasz Loss",
+    "Active Contour Loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "The final submission was an ensemble of three SE-ResNeXt50 models trained on different input sizes and pseudo-label combinations, with a fixed prediction threshold of 0.5 and no additional post-processing or calibration.",
+  "insights": [
+    "Cropping to lung regions significantly reduces memory and computation for large medical images.",
+    "Pseudo-labeling external datasets can effectively supplement limited competition data when original labels are unreliable.",
+    "Ensembling did not yield significant improvements in this competition, as individual model folds performed strongly on their own.",
+    "Using a fixed threshold of 0.5 without search is viable when relying solely on pixel-level segmentation without a classification head."
+  ],
+  "critical_findings": [
+    "Individual folds of the CheXpert pseudo-labeled model achieved strong private LB scores (0.8642) without needing ensembling.",
+    "Active Contour Loss did not improve local CV compared to Lovasz Loss.",
+    "Ignoring provided NIH dataset labels and relying entirely on model predictions yielded better results than using the original labels."
+  ],
+  "what_did_not_work": [
+    "Active Contour Loss did not bring local CV increase.",
+    "Using original labels from CheXpert and NIH datasets directly was deemed unreliable due to poor label quality.",
+    "Introducing a classification model and loss was avoided as it made threshold selection on the private dataset difficult."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ajbrock/BigGAN-PyTorch",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/vacancy/Synchronized-BatchNorm-PyTorch",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/NVIDIA/apex",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/bestfitting/kaggle",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/siim-acr-pneumothorax-segmentation/discussion/107981"
+}

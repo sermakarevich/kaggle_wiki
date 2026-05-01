@@ -1,0 +1,62 @@
+{
+  "overall_summary": "The competition centered on fine-grained image retrieval, where top solutions converged on fine-tuning large-scale pre-trained vision transformers (ViT-L/H) with ArcFace-based losses. Winning approaches consistently emphasized strategic learning rate stratification, careful resolution/patch management, and diverse augmentation or weight-averaging techniques to maximize embedding space variance without overfitting.",
+  "competition_flows": [
+    "Collect large-scale pre-trained ViT weights, fine-tune with a two-stage process (linear head then backbone) using ArcFace loss, apply dataset iteration and training tricks (dropout, freezing FC, lower LR), adjust resolution and patch overlap, and ensemble models with different resolutions before final submission.",
+    "Load curated external fine-grained image datasets, sample/resample to balance class distributions, train a ViT-H14 backbone with an ArcFace head using dynamic margins and stratified learning rates, and apply test-time flipping for submission.",
+    "Process raw images through diverse augmentation pipelines to fine-tune two CLIP architectures, average weights to produce 512D embeddings, concatenate them into a 1024D vector, and reduce to 64D via PCA for submission."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Adjusted input resolutions (224, 280, 290) and applied 4-pixel patch overlap",
+    "Used reduced-dimension mean pooling on embedding vectors to prevent feature vanishing",
+    "External fine-grained image datasets used with minimal selection",
+    "Training data sampled with class limits (max 100, min 3) and lightly resampled to balance class weights (min 20 per class)",
+    "Test-time augmentation via flipping",
+    "Images resized to target size and converted to RGB",
+    "Diverse augmentation pipelines (ShiftScaleRotate, CLAHE, Sharpen, ToGray, ColorJitter, HorizontalFlip, Cutout, ImageCompression, AutoAugment)",
+    "Final embeddings concatenated and reduced via PCA"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ViT-Large",
+    "ViT-Huge",
+    "Laion-400M 31ep weights",
+    "Laion-2B ViT-H weights",
+    "linear projection layer (downsize to 64-d)",
+    "ArcFace head",
+    "sub-center ArcFace head",
+    "EfficientNet-B0",
+    "FC layer with dropout 0.2",
+    "CLIP"
+  ],
+  "frameworks_used": [
+    "open_clip",
+    "open_clip_torch",
+    "albumentations",
+    "torchvision"
+  ],
+  "loss_functions": [
+    "ArcFace (margin 0.5, s=30)",
+    "ArcFace loss with dynamic margin",
+    "sub-center ArcFace with adaptive margin loss"
+  ],
+  "cv_strategies": [
+    "ObjectNet (offline validation only)"
+  ],
+  "ensembling": [
+    "Ensemble of models fine-tuned with different hyperparameters and resolutions (224 and 280) boosted performance, but was dropped for the larger ViT-H model due to compute constraints.",
+    "Experimented with backbone ensembling but found it yielded slow score improvements; relied on test-time augmentation via flipping rather than explicit model ensembling.",
+    "Averaged weights of nine fine-tuned models to create two 'model soups', concatenated their 512D outputs into a 1024D vector, and applied PCA to reduce it to 64 dimensions for submission."
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Using fewer values from embedding vectors for mean pooling prevents feature vanishing and boosts score.",
+    "rank 1 (1st place solution): Ensemble effectiveness depends on embedding space variance; models with similar F(C,X) spaces do not ensemble well.",
+    "rank 2 ([2nd place] Solution): Using a stratified learning rate with a very low backbone factor (0.001) preserves pretrained representations and drives significant score gains.",
+    "rank 2 ([2nd place] Solution): Simply unfreezing the backbone and fine-tuning it without stratified learning rates caused the score to drop rapidly.",
+    "rank 4 (GUIE 4th Place Solution): Diversifying training augmentations across models is essential for creating effective weight-averaged 'model soups'.",
+    "rank 4 (GUIE 4th Place Solution): Adding more training data beyond Google Landmarks 2020 and Products-10k provided no fine-tuning benefit because they already cover approximately 50% of the competition distribution."
+  ]
+}

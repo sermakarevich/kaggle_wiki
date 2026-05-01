@@ -1,0 +1,63 @@
+{
+  "summary": "The author developed a 4th-place solution for the Lux Season 2 strategy game using deep reinforcement learning and imitation learning. Key ideas included simplifying the action and observation spaces, designing a custom \"DoubleCone\" neural architecture optimized for CPU inference, and implementing multi-step action queues via forward prediction. The pipeline combined imitation learning on top agent data, shaped reward RL with self-play, and QDagger-inspired transfer learning to a smaller student model for efficient inference on Kaggle's CPU-only VMs.",
+  "extensive_summary": "## Problem & Space Design\nThe competition involved a complex two-player zero-sum strategy game on a 48x48 map with bidding, sequential placement, and simultaneous main phases. To manage complexity and CPU constraints, the author simplified the action and observation spaces. The action space used discrete grids for bidding, spawning, and unit actions (noop, build, move, dig, etc.). The observation space combined 0/1 actor positions, continuous normalized variables (power, resources, rubble), and 16-dimensional embeddings for lichen ownership. Global features and 3 turns of history were stacked, resulting in a 48x48x105 observation tensor.\n\n## Architecture Search & Imitation Learning\nA custom \"DoubleCone\" architecture was developed to balance CPU performance, receptive field, and sample efficiency. It processes compute at a downscaled 12x12 resolution with skip connections and full-resolution ResBlocks. The author experimented with layer optimizations, removing normalization layers, avoiding bottleneck blocks, and using SqueezeAndExcitation instead of activations after convolutions. Imitation learning was performed on ~300GB of HDF5 data derived from ~2000 top-scoring matches, evaluating architectures via unit accuracy.\n\n## Reinforcement Learning & Rewards\nRL training used a single-learner-multiple-actor setup with Vtrace for advantage calculation and TD(\u03bb) for value targets. Rewards transitioned from heavily shaped, selfish resource-gathering bonuses to zero-sum relative rewards (game result, lichen advantage, factory/unit counts). To address rare bidding/spawning events, a dedicated spawn actor upsampled these actions. An \"expected communications cost\" technique randomly applied action queue update costs during training to align expectations with inference.\n\n## Inference Optimization & Action Queues\nCPU-only Kaggle VMs severely limited inference speed, making multi-step planning essential. The author implemented forward prediction to fill action queues, using a larger teacher model for the first 3-5 steps and a smaller, QDagger-trained student model to fill the rest. Pattern matching and predictive time management handled queue completion and VM latency. Attempts to use ONNX/OpenVino failed due to environment constraints, forcing a pivot to smaller models and architectural efficiency.",
+  "rank": 4,
+  "competition_flow": "Raw game logs were converted into HDF5 datasets for imitation learning to train a teacher network, which was then used alongside shaped rewards in a custom Vtrace-based RL loop with self-play, followed by QDagger transfer learning to a smaller student model optimized for multi-step forward prediction on CPU-only VMs.",
+  "data_reading": [
+    "Compressed HDF5 datasets loaded via fast random access (no full RAM loading)"
+  ],
+  "data_processing": [
+    "Continuous variables normalized to -1\u20131 range",
+    "Lichen ownership encoded via 16-dim embeddings summed with player ID embeddings",
+    "Global features repeated across spatial dimensions",
+    "3-turn history stacked",
+    "Self-collision moves canceled during early RL",
+    "Expected communications cost randomly applied during training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DoubleCone(4, 6, 4)",
+    "DoubleCone(2, 6, 2)",
+    "ResNet",
+    "Critic architecture"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "python multiprocessing"
+  ],
+  "loss_functions": [
+    "TD(\u03bb) value loss",
+    "Vtrace policy gradient loss",
+    "KL divergence (entropy regularization)",
+    "KL divergence (teacher matching)"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Simplifying the action and observation space is critical for managing complexity and CPU constraints in strategy games.",
+    "Using a downscaled resolution with skip connections in the DoubleCone architecture effectively balances receptive field, sample efficiency, and inference speed.",
+    "Multi-step forward prediction is essential for performance due to action queue energy costs, requiring careful time management on unreliable VMs.",
+    "QDagger-inspired transfer learning allows a smaller student model to efficiently extend the action queue of a larger teacher model."
+  ],
+  "critical_findings": [
+    "Canceling self-collisions during early RL dramatically increased learning speed by preventing harmful exploration collisions.",
+    "Kaggle's CPU-only VMs made fast inference runtimes like OpenVino impossible to use, forcing a pivot to smaller models and architectural optimizations.",
+    "The action queue update cost creates a massive power penalty, making 4-6 step predictions mandatory while single-step prediction is crippling.",
+    "Bidding and spawning occur so rarely (~1% of steps) that a dedicated upsampled actor is required for stable learning."
+  ],
+  "what_did_not_work": [
+    "Training a larger DoubleCone(6, 8, 6) model was canceled due to runtime performance issues.",
+    "Packaging and using onnxruntime with OpenVino failed due to environment constraints and debugging impossibility.",
+    "Static/dynamic post-training quantization, model compression, and JIT tracing failed due to long setup times or poor accuracy-performance trade-offs.",
+    "Explicit embeddings for discrete observations showed no performance difference compared to continuous variables."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/RoboEden/jux",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/lux-ai-season-2/discussion/406702"
+}

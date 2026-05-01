@@ -1,0 +1,55 @@
+{
+  "summary": "This notebook provides a comprehensive baseline recipe for the HMS Brain Activity Classification competition, demonstrating how to train and ensemble multiple models across different input modalities (Kaggle spectrograms, EEG spectrograms, raw EEG, and hybrids). It details a custom data generation pipeline that handles multi-label vote targets, applies knowledge distillation, and structures inputs for both CNN and 1D temporal architectures. The author shows how to prevent data leakage by grouping folds by patient ID and normalizes targets to sum to one for KL divergence loss. Readers should learn how to build a robust multi-modal starter, leverage pre-computed datasets, and implement a reliable ensemble strategy for medical signal classification.",
+  "purpose": "baseline",
+  "competition_flow": "Loads Kaggle and EEG spectrograms alongside raw EEG signals, preprocesses them into standardized tensor formats, trains EfficientNetB2, WaveNet, and ResNet1D-GRU models using KL divergence loss with knowledge distillation, and averages predictions across 10 model/data variations and 5 folds to generate a submission.",
+  "data_reading": [
+    "Reads EEG and spectrogram data from Kaggle parquet files and pre-computed numpy arrays using pd.read_parquet and np.load, storing them in dictionaries keyed by eeg_id or spec_id.",
+    "Test data is loaded by iterating through directory files and converting raw EEG parquets into spectrograms on the fly."
+  ],
+  "data_processing": [
+    "Custom DataGenerator handles NaN filling (mean or zeros), log transformation and per-image min-max standardization for spectrograms.",
+    "Concatenates multiple modalities into a single 512x512x3 image for hybrid inputs.",
+    "Raw EEG is downsampled (every 5th sample), filtered with a butterworth low-pass filter (20Hz cutoff), and standardized.",
+    "Targets are normalized to sum to 1 per row to create probability distributions for KL divergence loss.",
+    "Albumentations horizontal flip augmentation is applied during training."
+  ],
+  "features_engineering": [
+    "Computes pairwise channel differences (e.g., Fp1-T3, T3-O1, Fp2-C4, etc.) from raw EEG to create 8 derived temporal features.",
+    "Applies butterworth low-pass filtering and downsampling to raw signals to match the 2000-sample input shape expected by temporal models."
+  ],
+  "models": [
+    "EfficientNetB2",
+    "WaveNet (custom dilated 1D conv blocks)",
+    "ResNet1D-GRU (custom 1D conv blocks + Bidirectional GRU)",
+    "Hybrid EfficientNetB2+WaveNet"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "tensorflow.keras",
+    "numpy",
+    "pandas",
+    "scipy.signal",
+    "albumentations",
+    "matplotlib",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "KLDivergence"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=5) split by patient_id",
+  "ensembling": "Averages predictions across 10 distinct model/data variations (K, E, R, R2, KE, KR, ER, KER, K+E, K+E+KE) and 5 CV folds. For augmented data types, intra-batch predictions are averaged before final averaging. Final submission is the mean of all fold predictions.",
+  "insights": [
+    "GroupKFold by patient_id is critical to prevent data leakage since test data contains only single crops per eeg_id.",
+    "Knowledge distillation substantially improves cross-validation scores across all modalities.",
+    "Combining multiple input modalities (spectrograms + raw EEG) consistently outperforms single-modality baselines.",
+    "KL divergence loss effectively handles multi-label vote targets when normalized to sum to one per sample."
+  ],
+  "critical_findings": [
+    "Test data distribution differs from training in that it lacks multiple crops per eeg_id, requiring strict 1-crop-per-id filtering during validation.",
+    "Raw EEG signals contain significant NaN values that must be carefully imputed or zeroed to avoid corrupting downstream spectral and temporal features.",
+    "KL divergence loss expects probability distributions, so raw vote counts must be row-normalized before training to prevent gradient instability."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/nartaa/features-head-starter",
+  "votes": 808
+}

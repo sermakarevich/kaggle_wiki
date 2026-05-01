@@ -1,0 +1,72 @@
+{
+  "summary": "The author developed a hybrid LLM 20 Questions agent combining rule-based protocols, a pre-defined keyword-question matrix, and Llama 3.1-8B-IT augmented with Wikipedia context. Key technical choices include a novel E metric for question selection that balances information gain and clarity, a tiered scoring system to buffer answer discrepancies, and a strategic fallback to binary search when facing Agent Alpha. The solution heavily relies on custom dataset creation, iterative LLM generation, and Wikipedia title matching to extend the model's knowledge base. This approach secured a gold medal and 9th place overall.",
+  "extensive_summary": "## Answer Agent Pipeline\nThe solution prioritizes a cascading answer pipeline to maximize accuracy. First, rule-based protocols handle ~15% of responses, generalized across case variations and quote styles. Second, a pre-defined keyword-question matrix covers ~5% of cases, achieving near 100% self-play success when values align perfectly. Third, the core ~80% relies on Llama 3.1-8B-IT with strict parameters (`do_sample=False`, `max_tokens=1`, and extensive `bad_words_ids`). To overcome knowledge gaps, the author retrieves relevant Wikipedia text by matching the secret keyword against titles (exact, case-insensitive, or normalized), boosting CV score from 17.1% to 31.4%. Texts are filtered by length (<280 chars discarded, >2048 chars truncated) and fed as context.\n\n## Asker and Guesser Mechanics\nThe Asker agent selects questions using a custom E metric that quantifies expected candidate reduction while penalizing low-clarity questions via a 'Tie' option. The author observed that real-world question p-values cluster around 0.33 rather than the theoretical 0.25, prompting adjustments to the reduction factor formula `p^2 + (1-p)^2`. The Guesser agent maintains a tiered scoring system (Tiers 1-4 with initial offsets of 0.0 to -1.5) to buffer discrepancies between pre-determined and actual answers, preventing candidate exhaustion by Round 10. Scores update dynamically based on Yes/No consistency, with Ties left unchanged.\n\n## Dataset Construction and Agent Alpha Handling\nDataset creation involved iterative LLM generation of keywords from the public 'Things' category, merging shared community datasets, and manually curating 521 high-clarity questions. Questions were sorted by initial E values, and keywords were tiered to prevent over-reliance on a single pool. When Round 1 yields 'Yes' to 'Is it Agent Alpha?', the agent switches to a two-phase binary search using primary (2,046) and supplementary (~100,000) keyword sets to exhaust the search in exactly 10 turns before falling back to the standard approach.",
+  "rank": 9,
+  "competition_flow": "The pipeline generates a custom keyword-question dataset via LLM and Wikipedia, runs a hybrid answer agent (rules \u2192 matrix \u2192 LLM+Wikipedia), iteratively selects questions and guesses keywords using a scoring system and E metric, and falls back to binary search for Agent Alpha before submitting.",
+  "data_reading": [],
+  "data_processing": [
+    "LLM iterative keyword generation",
+    "Wikipedia title matching (exact, case-insensitive, normalized)",
+    "Question collection from episodes and shared datasets",
+    "Removal of unclear/correlated questions",
+    "Dataset sorting by E metric",
+    "Keyword tiering (1-4) with score offsets",
+    "Text truncation at 2048 characters",
+    "Lowercasing and stripping"
+  ],
+  "features_engineering": [
+    "E metric for question selection",
+    "Tiered keyword scoring system with initial score offsets",
+    "Reduction factor calculations",
+    "Keyword-question matrix",
+    "Protocol matching rules",
+    "Tie option for clarity"
+  ],
+  "models": [
+    "Llama 3.1-8B-IT"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The solution uses a prioritized hybrid pipeline (rule-based \u2192 keyword matrix \u2192 LLM+Wikipedia) and submits two diversified configurations (Tiers 1-4 vs. Tiers 1+2 treated as Tier 1) to maximize robustness.",
+  "insights": [
+    "Clarity and independence are more critical than pure information gain when selecting questions for the 20 Questions game.",
+    "A tiered scoring system effectively buffers discrepancies between pre-determined and actual answers, preventing early candidate exhaustion.",
+    "Wikipedia title matching significantly extends the LLM's knowledge base and improves answer accuracy without fine-tuning.",
+    "Agent Alpha is highly effective but requires a binary search fallback to handle false positives and conserve turns."
+  ],
+  "critical_findings": [
+    "Real-world question p-values cluster around 0.33 rather than the theoretical 0.25, requiring adjustment of the reduction factor formula.",
+    "Pre-determined vs actual answer discrepancies exhaust keyword candidates by Round 10 without a scoring buffer.",
+    "Agent Alpha consumes one turn and suffers significant losses against false pair bots, making the binary search fallback essential."
+  ],
+  "what_did_not_work": [
+    "Initially used different temperatures for diverse answers, but switched to a single prompt with 'unsure' and 'irrelevant' for Tie answers."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Isaka-code/llm-20-questions",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Discussion on simulating the reduction factor for each round of the 20 Questions game",
+      "url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/520021"
+    },
+    {
+      "description": "Shared system prompt configuration",
+      "url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/524258"
+    },
+    {
+      "description": "Offline policy questioner agent",
+      "url": "https://www.kaggle.com/code/khahuras/offline-policy-questioner-agent"
+    },
+    {
+      "description": "Reference discussion for Llama 3.1-8B-IT Kaggle environment fix",
+      "url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/523619"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/llm-20-questions/discussion/529525"
+}

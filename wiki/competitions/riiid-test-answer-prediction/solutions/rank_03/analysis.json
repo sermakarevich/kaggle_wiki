@@ -1,0 +1,80 @@
+{
+  "summary": "The authors secured 3rd place in the Riiid competition by developing a mixture of two Transformer models with custom causal and task-container-aware attention mechanisms. They engineered time-based and repetition-based features to accelerate convergence and improve AUROC, while implementing a novel time-aware adaptive ensembling strategy called \"The Blindfolded Gunslinger\" to optimize inference time on the private test set. Key architectural choices included using T-Fixup initialization, omitting LayerNorms, and carefully masking answer-specific features to prevent future leakage.",
+  "extensive_summary": "## Architecture & Initialization\nThe solution relies on two separately trained Transformer models. Transformer 1 consists of 3+3 layers (encoder+decoder) with ReLU activations, d_model=512, no LayerNorms, and T-Fixup initialization. Transformer 2 uses 4+4 layers, GELU activations, d_model=512, no LayerNorms, and T-Fixup initialization. Both models feed all features to the encoder and decoder. Continuous variables are projected directly to d_model, while categorical variables are mapped to low-dimensional embeddings before projection to d_model to mitigate overfitting. Question tags utilize an embedding bag.\n\n## Data Handling & Feature Engineering\nTraining sequences consist of 500 non-overlapping interaction chunks sampled randomly from user stories. To prevent future leakage, the encoder input (questions + answers) is shifted right, and answer-specific features (user_answer, answered_correctly, qhe, qet) are hidden from the decoder. The authors engineered several derived features to help the model converge faster and achieve higher AUROC: `qet` and `qhe` (shifted prior values), `tsli` (time since list interaction), `clipped_tsli` (clipped to 20 minutes), `ts_mod_1day` and `ts_mod_1week` (to capture daily/weekly attention patterns), and `attempt_num`, `attempts_correct`, `attempts_correct_avg` (tracking repeated questions).\n\n## Attention Mechanism\nA causal attention mask is applied to prevent future interaction leakage. However, the authors introduced a critical modification based on `task_container_id`. Separate masks are computed for the encoder and decoder: the encoder mask prevents attending to past interactions of the same task, while the decoder mask allows attending to all interactions of the same task. An additional encoder-to-decoder mask prevents information leakage from encoder residual connections.\n\n## Inference & Ensembling\nThe authors implemented a dynamic ensembling strategy dubbed \"The Blindfolded Gunslinger.\" Recognizing that the public test set corresponds to the first 20% of the test set, they skip model inference on this portion to maximize compute time for the last 80% (private test set). This approach dynamically fires two models as much as possible within the time limit. Inference utilizes the last 500 interactions and summaries stored in pickle files and memory-mapped numpy matrices. The solution was built using PyTorch 1.7.1 and fastai with distributed training and mixed precision.",
+  "rank": 3,
+  "competition_flow": "Raw interaction data is chunked into sequences of 500 interactions with engineered time and repetition features, processed through two separately trained Transformers with custom causal and task-aware attention masks, and dynamically ensembled during inference to optimize for the private test set time limit.",
+  "data_reading": [],
+  "data_processing": [
+    "Sequences of 500 non-overlapping interaction chunks sampled randomly",
+    "Continuous variables projected to d_model",
+    "Categorical variables mapped to low-dimensional embeddings then projected to d_model",
+    "Answer-specific features hidden from decoder",
+    "Input shifted to prevent future leakage"
+  ],
+  "features_engineering": [
+    "qet, qhe (shifted prior values)",
+    "tsli (time since list interaction)",
+    "clipped_tsli (clipped to 20 minutes)",
+    "ts_mod_1day",
+    "ts_mod_1week",
+    "attempt_num",
+    "attempts_correct",
+    "attempts_correct_avg (tracking repeated questions)"
+  ],
+  "models": [
+    "Transformer (3+3 layers)",
+    "Transformer (4+4 layers)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fastai"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "2.5% of users held out for validation. Training data split into 500 non-overlapping chunks per user story, sampled randomly.",
+  "ensembling": "Dynamic time-aware ensembling ('The Blindfolded Gunslinger') that skips inference on the first 20% of the test set to maximize compute for the last 80%, firing two models as much as possible within the time limit.",
+  "insights": [
+    "Using T-Fixup initialization and removing LayerNorms improved training stability and performance.",
+    "Task-container-aware attention masks are critical for preventing information leakage while allowing relevant context sharing.",
+    "Tracking repeated questions and their attempt history significantly boosts model convergence and AUROC.",
+    "Time-based modulo features (day/week) help capture user attention patterns."
+  ],
+  "critical_findings": [
+    "The smaller 3+3 Transformer model outperformed the larger 4+4 model despite fine-tuning attempts.",
+    "The public test set corresponds to the first 20% of the test set, allowing inference time to be reallocated to the private test set's last 80%.",
+    "Answer-specific features must be strictly hidden from the decoder to prevent future leakage."
+  ],
+  "what_did_not_work": [
+    "The larger 4+4 Transformer model underperformed compared to the 3+3 model.",
+    "Renting additional cloud hardware (190 GB RAM + 6x3090) in the final 8 hours did not help much."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/jamarju/riiid-acp-pub",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Prior qet/qhe feature discussion",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/194184"
+    },
+    {
+      "description": "Clipped tsli feature hint",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/195632"
+    },
+    {
+      "description": "Repeated questions feature thread",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/194266"
+    },
+    {
+      "description": "Blindfolded gunslinger meme thread",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/208356#1137339"
+    },
+    {
+      "description": "Public test set location discussion",
+      "url": "https://www.kaggle.com/c/riiid-test-answer-prediction/discussion/203383#1115680"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/riiid-test-answer-prediction/discussion/209585"
+}

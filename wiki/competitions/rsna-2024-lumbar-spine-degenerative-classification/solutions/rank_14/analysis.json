@@ -1,0 +1,60 @@
+{
+  "summary": "The author achieved 14th place in the RSNA 2024 Lumbar Spine Degenerative Classification competition by designing a multi-stage, multi-condition pipeline that leverages anatomical keypoint localization to guide precise image cropping. They utilized DINOv2 backbones enhanced with zero-initialized LSTM adapters and mixing layers to effectively process 3D medical imaging sequences across Sagittal and Axial modalities. The solution combines a single-stage attention-based aggregation model with a two-stage approach where a segmentation model first identifies landmarks to crop targeted spinal regions for a second-stage classifier. Final predictions are aggregated via condition-specific weighted averaging of logits, revealing that different imaging sources contribute unevenly to specific degenerative targets.",
+  "extensive_summary": "### Pipeline Overview\nThe solution tackles lumbar spine degenerative classification using a multi-stage, multi-condition architecture. The core insight is that accurately localizing anatomical landmarks first enables precise cropping of relevant spinal regions, which significantly improves downstream classification performance across different imaging modalities.\n\n### Single-Stage Approach (s12)\nThe author initially explored a single-stage model that predicts a 3D voxel grid of attention weights and targets. By applying spatial softmax to the attention weights and weighting the targets accordingly, the model aggregates spatial information into scalar predictions. An auxiliary loss using Gaussians approximates annotated key points to guide attention. An alternative design uses a cross-attention decoder with 25 learnable queries per slice to predict targets, positions, and validity probabilities, though it performed similarly. For the backbone, DINOv2 B was chosen for its ability to assign vertebral levels reliably. To handle sequence data, zero-initialized LSTM adapters were added for side views, and an LSTM mixing layer was used for axial views. The model was pre-trained on the Spider segmentation dataset.\n\n### Two-Stage Multi-Condition Approach (s1+s2)\nThe final pipeline splits the task into two stages. Stage 1 (s1) is a single-slice segmentation model applied to center slices from Sagittal T1 and Sagittal T2/STIR sources to predict 10 publicly shared key points. These points are reprojected to locate corresponding slices in Axial T2, with cross-checking to filter noisy data. Stage 2 (s2) crops targeted stacks of images around these landmarks. For side views, this yields 5 stacks of 16x3x192x192 crops, while axial views produce 5x8x3x320x320 sequences. The s2 model uses ConvNeXtv2 nano with an LSTM mixing layer and concat pooling for side views, and DINOv2 for axial views. The competition metric approximation is used as the primary loss.\n\n### Aggregation & Ensembling\nPredictions from all models and conditions are combined using a learned weighting matrix applied to logits. The weights reveal that certain sources are highly specialized for specific degenerative targets, with the multi-stage single-condition model contributing the most overall. This targeted aggregation strategy yielded a CV score of 0.379 and a LB score between 0.35 and 0.41.",
+  "rank": 14,
+  "competition_flow": "Raw medical images are normalized with CLAHE, processed through a two-stage pipeline where a keypoint detection model locates landmarks to guide precise cropping, followed by modality-specific classification models (DINOv2/ConvNeXtv2 with LSTM mixing) that output logits aggregated via condition-specific weighted averaging for final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "CLAHE normalization of inputs",
+    "Resizing/padding sequences to fixed dimensions (16x448x448 for side, 48x332x332 for axial) with image repetition for shorter sequences",
+    "Keypoint-guided cropping to generate targeted image stacks (5x16x3x192x192 for side views, 5x8x3x320x320 for axial views)",
+    "Coordinate reprojection and cross-checking to filter noisy side-view points",
+    "Pre-training on the Spider segmentation dataset"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DINOv2 B",
+    "ConvNeXtv2 nano",
+    "Attention-based aggregation",
+    "cross-attention layer decoder",
+    "LSTM adapters",
+    "LSTM mixing layer"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "competition metric approximation",
+    "auxiliary loss on attention using Gaussians",
+    "cross-entropy (CE) on validity probability p",
+    "MSE on xy positions"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Predictions are aggregated by applying a learned, condition-specific weighting matrix to the logits of each model and target, with no additional threshold tuning or calibration mentioned.",
+  "insights": [
+    "ViT-based architectures are preferable for tasks requiring global image context to distinguish visually indistinguishable vertebrae.",
+    "Pre-training on external segmentation data (Spider) helps the backbone reliably assign vertebral levels.",
+    "Using a two-stage pipeline with keypoint-guided cropping isolates relevant anatomical regions, improving classification accuracy over single-stage approaches.",
+    "Different imaging sources contribute unevenly to specific degenerative targets, necessitating condition-specific logit weighting rather than uniform averaging."
+  ],
+  "critical_findings": [
+    "The cross-attention decoder approach, which predicts target class, position, and slice validity simultaneously, performs similarly to the attention-based aggregation method despite its different architectural design.",
+    "Axial views are significantly messier and harder for point detection than lateral views, so the author deliberately skipped keypoint detection on axial data to avoid propagating errors."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Multi-stage single-condition model shared by @tamotamo",
+      "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/539459#3012444"
+    },
+    {
+      "description": "Publicly shared key point annotation dataset",
+      "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/528653"
+    },
+    {
+      "description": "Competition metric approximation code",
+      "url": "https://www.kaggle.com/code/junkoda/optimize-the-evaluation-metric"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/discussion/539459"
+}

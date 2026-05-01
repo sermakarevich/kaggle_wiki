@@ -1,0 +1,79 @@
+{
+  "summary": "The author achieved first place by blending six DeBERTa models trained with masked language modeling (MLM), pseudo-labeling, adversarial weight averaging (AWP), and sentence removal augmentation. They constructed a robust validation scheme using GroupStratifiedKFolds and built CV from out-of-fold predictions on 50% of the training data. Key technical choices included using soft pseudo-labels at a 90/10 ratio, implementing a 3-channel auxiliary target learning scheme, and carefully stripping leading/trailing whitespace during post-processing. Each major technique (AWP and MLM) contributed approximately a 0.002 CV improvement, with the final submission leveraging weighted blends of specific folds.",
+  "extensive_summary": "## Solution Overview\nThe author blended six DeBERTa variants (v3-large, v2-xlarge, large, v2-large) to maximize cross-validation performance. Each model was trained using masked language modeling (MLM), pseudo-labeling, adversarial weight averaging (AWP), and sentence removal augmentation. The validation strategy relied on GroupStratifiedKFolds, where models were trained on 5 out of 10 folds plus all data, and CV was constructed from the resulting 50% train data OOF predictions. The final submission used weighted blends of specific folds due to time constraints.\n\n## Key Techniques & Insights\n**AWP & MLM:** Adversarial weight averaging with `adv_lr=1.0` and `adv_eps=0.01` improved CV by ~0.002. MLM pre-training was performed on `patient_notes.csv` excluding the `train.csv` data, yielding another ~0.002 CV gain.\n\n**Pseudo-labeling & Augmentation:** A 90% pseudo-label to 10% train data ratio with soft labels outperformed hard labels. Surprisingly, randomly sampling from the entire dataset for pseudo-labeling worked better than filtering for high-confidence predictions (>0.95). Sentence removal augmentation (p=0.2) had minimal direct impact but was retained for regularization.\n\n**Auxiliary Target Learning:** The target was expanded to a 3-channel format: channel 0 for the normal target, channel 1 for start markers, and channel 2 for end markers. This provided a slight CV improvement and facilitated better ensemble blending.\n\n**Post-processing & CV Strategy:** Removing leading and trailing whitespace was critical for DeBERTa/RoBERTa performance. Switching from GroupKFolds to GroupStratifiedKFolds was identified as a major validation improvement.\n\n## Failed Attempts\nShuffle augmentation degraded CV. Label smoothing loss and gradient clipping (`clip_grad_norm_` with values 10 and 1000) also worsened performance.\n\n## References\nThe author credits several external notebooks for AWP implementation, MLM strategies, and whitespace handling, alongside their own notebooks for CV verification and final submission.",
+  "rank": 1,
+  "competition_flow": "Raw clinical text data is pre-trained via MLM, augmented with sentence removal, and expanded with pseudo-labels and auxiliary 3-channel targets, then fine-tuned across six DeBERTa variants using AWP and GroupStratifiedKFolds, followed by fold-weighted blending and whitespace post-processing for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "MLM pre-training on patient_notes.csv excluding train.csv data",
+    "Pseudo-labeling at 90/10 ratio with soft labels",
+    "Sentence removal augmentation (p=0.2)",
+    "Post-processing to remove leading and trailing whitespace"
+  ],
+  "features_engineering": [
+    "3-channel auxiliary target learning (channel 0: normal target, channel 1: start marker, channel 2: end marker)"
+  ],
+  "models": [
+    "deberta-v3-large",
+    "deberta-v2-xlarge",
+    "deberta-large",
+    "deberta-v2-large"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "huggingface transformers"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "GroupStratifiedKFolds (changed from GroupKFolds); trained 5 out of 10 folds plus all data; CV built from 50% train data OOF predictions.",
+  "ensembling": "Blended six models with fold-specific weights due to time limitations; suggests averaging two pseudo-label predictions could further improve accuracy.",
+  "insights": [
+    "AWP with adv_lr=1.0 and adv_eps=0.01 improved CV by ~0.002.",
+    "MLM pre-training on patient notes excluding train data improved CV by ~0.002.",
+    "Soft pseudo-labels outperformed hard labels.",
+    "Auxiliary target learning slightly improved CV and aided ensembles.",
+    "Switching to GroupStratifiedKFolds was a major validation improvement."
+  ],
+  "critical_findings": [
+    "Randomly sampling the entire dataset for pseudo-labeling worked better than filtering for high-confidence predictions.",
+    "Removing leading/trailing whitespace was crucial for DeBERTa/RoBERTa.",
+    "Shuffling sentences during augmentation degraded CV."
+  ],
+  "what_did_not_work": [
+    "Shuffle augmentation degraded CV.",
+    "Label smoothing loss worsened performance.",
+    "Gradient clipping (clip_grad_norm_ with values 10 and 1000) worsened performance."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "AWP implementation reference",
+      "url": "https://www.kaggle.com/code/wht1996/feedback-nn-train/notebook"
+    },
+    {
+      "description": "MLM strategy reference",
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/316172"
+    },
+    {
+      "description": "AWP code reference",
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/323095#1777969"
+    },
+    {
+      "description": "Whitespace post-processing reference",
+      "url": "https://www.kaggle.com/code/junkoda/be-aware-of-white-space-deberta-roberta"
+    },
+    {
+      "description": "Author's CV verification notebook",
+      "url": "https://www.kaggle.com/code/currypurin/nbme-final-cv-ver2?scriptVersionId=94661636"
+    },
+    {
+      "description": "Author's MLM notebook",
+      "url": "https://www.kaggle.com/code/currypurin/nbme-mlm/"
+    },
+    {
+      "description": "Author's final submission notebook",
+      "url": "https://www.kaggle.com/code/currypurin/nbme-final-submit-currypurin"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/323095"
+}

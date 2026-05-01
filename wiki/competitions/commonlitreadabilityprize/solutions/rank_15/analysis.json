@@ -1,0 +1,61 @@
+{
+  "summary": "The team prioritized model diversity to mitigate overfitting on a small training dataset, combining multiple transformer architectures with varied training heads and schedules. They extracted sentence embeddings from fine-tuned models and fed them into linear regression heads (Bayesian Ridge and RAPIDS SVR) to boost performance. A key validation strategy involved strictly filtering models that showed strong correlation across cross-validation, public leaderboard, and private leaderboard scores. Post-processing included correcting a train-test mean shift by subtracting 0.02 from predictions.",
+  "extensive_summary": "## Core Strategy: Diversity and Validation Alignment\nThe team tackled the CommonLit Readability Prize by emphasizing model diversity to combat overfitting on a limited training set. Rather than optimizing a single architecture, they assembled an ensemble of diverse NLP transformer models (DeBERTa, RoBERTa, Electra, Funnel) trained with PyTorch and TensorFlow. The foundational insight was that a strong alignment between cross-validation (CV), public leaderboard (LB), and private LB scores was critical; only models demonstrating good performance across all three metrics were included in the final ensemble.\n\n## Model Architectures and Training Schedules\nEach team member contributed distinct configurations. Mobassir used DeBERTa-Large with a self-attention head, layerwise learning weight decay, and AdamW (lr=3e-5) over 7 epochs. Ragnar trained RoBERTa-Large in TensorFlow using a two-stage schedule (with and without a frozen backbone) and experimented with cls-token, last-hidden-layer, and SVR heads. Ertugrul fine-tuned Electra-Large, Funnel-Large, and RoBERTa-Large via HuggingFace, extracting sentence embeddings using Sentence Transformers. Ivan contributed Microsoft DeBERTa-Large variants with self-attention and Bayesian Ridge heads. All models utilized a maximum sequence length of 300 and a bin-based stratified 5-fold cross-validation scheme.\n\n## Creative Heads and Post-Processing\nA major technical contribution was the use of non-standard prediction heads. Instead of relying solely on standard classification/regression heads, the team extracted final hidden layer activations (sentence embeddings) concatenated with CLS tokens to form a 2048-dimensional feature vector. These embeddings were fed into a Bayesian Ridge regressor and a RAPIDS cuml SVR model. The SVR head notably boosted CV and LB scores by +0.002. Additionally, the team discovered a distribution shift where the test set's mean target was 0.02 lower than the training set's. Correcting this by subtracting 0.02 from final predictions yielded an additional +0.001 LB improvement. Ensemble weights were optimized using Out-Of-Fold (OOF) scores.",
+  "rank": 15,
+  "competition_flow": "Fine-tuned diverse transformer models on a stratified 5-fold CV scheme, extracted sentence embeddings, trained linear regression heads (Bayesian Ridge, SVR) on those embeddings, combined predictions using OOF-optimized weights, and applied a -0.02 mean shift correction before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Tokenization with max_length=300",
+    "Bin-based stratified 5-fold cross-validation",
+    "Extraction of last-layer and CLS token embeddings concatenated into 2048-dim vectors",
+    "Correction of test/train mean target shift by subtracting 0.02 from predictions"
+  ],
+  "features_engineering": [],
+  "models": [
+    "DeBERTa-Large",
+    "RoBERTa-Large",
+    "Electra-Large",
+    "Funnel-Large",
+    "Microsoft DeBERTa-Large",
+    "DeBERTa-Large-MNLI",
+    "RoBERTa-Base",
+    "Bayesian Ridge",
+    "RAPIDS cuml SVR"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "TensorFlow",
+    "Huggingface Transformers",
+    "Sentence Transformers",
+    "RAPIDS cuml"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Bin-based stratified 5-fold cross-validation; strict filtering of models based on strong correlation between CV, Public LB, and Private LB scores.",
+  "ensembling": "Combined predictions from multiple transformer models with varied heads (self-attention, CLS, last hidden layer, Bayesian Ridge, SVR) using OOF scores to determine optimal combination ratios, followed by subtracting 0.02 from final predictions to correct a train-test mean shift.",
+  "insights": [
+    "Model diversity is essential for small datasets to prevent overfitting.",
+    "Maintaining strong alignment between CV, public LB, and private LB scores is a reliable indicator of final ranking.",
+    "Combining embedding-based linear regression predictions with neural network outputs significantly boosts leaderboard performance."
+  ],
+  "critical_findings": [
+    "Training a RAPIDS cuml SVR head on top of transformer sentence embeddings consistently boosted CV and LB scores by +0.002.",
+    "The test dataset exhibited a systematic mean target shift of -0.02 relative to the training data, which was corrected by subtracting 0.02 from predictions.",
+    "Setting dropout to 0 improved generalization for the embedding-based heads."
+  ],
+  "what_did_not_work": [
+    "Adding an SVR head to Mobassir's DeBERTa-Large model did not improve CV further because the self-attention head was already sufficiently trained."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle discussion link referenced for excerpt compare model idea",
+      "url": "https://www.kaggle.com/c/commonlitreadabilityprize/discussion/257446"
+    },
+    {
+      "description": "Kaggle discussion link referenced for dropout=0 explanation",
+      "url": "https://www.kaggle.com/c/commonlitreadabilityprize/discussion/260729"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/discussion/260800"
+}

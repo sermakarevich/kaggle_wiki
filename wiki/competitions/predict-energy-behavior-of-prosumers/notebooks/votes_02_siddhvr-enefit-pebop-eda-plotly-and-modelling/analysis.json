@@ -1,0 +1,56 @@
+{
+  "summary": "This notebook demonstrates a complete baseline pipeline for the Enefit Predict Energy Behavior of Prosumers competition, combining interactive EDA with a LightGBM-based regression model. It highlights an object-oriented approach to feature engineering using Polars for efficient memory management and code organization. A core methodological insight is predicting the difference between the current target and a historical target (specifically 48 hours prior) rather than the absolute target value, which stabilizes gradient boosting learning. The author also explores temporal patterns and frequency spectra via FFT to validate seasonal and cyclical behaviors in energy data. Readers should take away practical techniques for handling large tabular time-series data, lag-based feature construction, and separating consumption/production modeling for better performance.",
+  "purpose": "baseline",
+  "competition_flow": "Loads CSV data via Polars, generates temporal, weather, and lagged target features, trains a VotingRegressor of LightGBM models to predict the 48-hour target difference, and submits predictions using the official enefit environment API.",
+  "data_reading": [
+    "polars.read_csv with explicit column lists and try_parse_dates=True for all CSV files (train, client, gas/electricity prices, forecast/historical weather, station mapping)",
+    "Filters training data to datetime >= 2022-01-01"
+  ],
+  "data_processing": [
+    "Casts latitude/longitude to Float32",
+    "Filters forecast weather to hours_ahead between 22 and 45",
+    "Converts Polars DataFrames to Pandas for modeling",
+    "Casts categorical columns to category dtype",
+    "Reduces memory by casting Float64 to Float32",
+    "Clips final predictions to [0, infinity]"
+  ],
+  "features_engineering": [
+    "Time-based encodings (dayofyear, hour, day, weekday, month, year, sin/cos transformations)",
+    "Segment concatenation (county, is_business, product_type, is_consumption)",
+    "Estonian holiday flags",
+    "Lagged global and county-level weather averages (0h, 7d, 14d, 28d lags)",
+    "Lagged target features (24h to 336h lags, aggregated by type/county)",
+    "Target mean/std over first 4 lags",
+    "Target ratios across different lag windows",
+    "Log transforms for installed_capacity, target_mean, target_std",
+    "Rolling differences for temperature, dewpoint, and wind components"
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)",
+    "VotingRegressor"
+  ],
+  "frameworks_used": [
+    "polars",
+    "pandas",
+    "numpy",
+    "plotly",
+    "lightgbm",
+    "scikit-learn",
+    "holidays"
+  ],
+  "loss_functions": [
+    "regression_l1"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Combines 12 LightGBM models via VotingRegressor separately for consumption and production targets; post-processes predictions by clipping to [0, infinity].",
+  "insights": [
+    "Predicting the difference between the current target and a historical target (e.g., 48h prior) stabilizes learning compared to absolute target prediction.",
+    "Object-oriented feature engineering with Polars significantly improves memory efficiency and code modularity.",
+    "FFT analysis confirms strong weekly and seasonal periodicity in energy consumption/production data.",
+    "Modeling consumption and production separately captures distinct underlying patterns more effectively."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/siddhvr/enefit-pebop-eda-plotly-and-modelling",
+  "votes": 726
+}

@@ -1,0 +1,83 @@
+{
+  "overall_summary": "This machine unlearning competition focused on efficiently erasing specific data from trained models while preserving performance on retained data. Winning approaches predominantly leveraged multi-stage training pipelines combining KL-divergence minimization, contrastive learning, and targeted layer resets, often relying on implicit ensembling techniques or strategic pseudo-labeling rather than complex architectural changes.",
+  "competition_flows": [
+    "Raw images are split into forget and retain sets, passed through a neural network, and trained via a two-stage pipeline combining KL-divergence minimization, custom contrastive learning, and cross-entropy fine-tuning to produce the final unlearned model weights.",
+    "The pipeline involves loading a pretrained model, applying either weight transposition or pseudo-label generation on the retain/forget sets, fine-tuning for a few epochs, and ensembling the resulting models to produce the final submission.",
+    "The pipeline trains a student model initialized with a good teacher's weights, then unlearns forget data by aligning student logits to a bad teacher on forget samples and to the good teacher on a similarity-sampled, weighted retain set using KL-divergence, with smart batch construction to optimize the destruction-reconstruction cycle.",
+    "Follows the starter notebook's data pipeline, resets the first and last layers of a pretrained model, runs a KL-divergence warm-up phase on a filtered validation set, fine-tunes on the retain set with combined cross-entropy and KL losses using cosine annealing, and submits two variations based on warm-up data selection."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "No additional data augmentations applied",
+    "Validation set filtered to include only classes 0 and 1 for one submission variant"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Target Model",
+    "Good Teacher",
+    "Bad Teacher",
+    "Pretrained Model",
+    "Student Model",
+    "Teacher Model"
+  ],
+  "frameworks_used": [
+    "PyTorch"
+  ],
+  "loss_functions": [
+    "KL-divergence between logits and uniform pseudo label",
+    "Instance-scale self-supervised contrastive learning (SCL)",
+    "Cross-entropy loss",
+    "KL-divergence between logits",
+    "Kullback-Leibler (KL) divergence",
+    "Standard cross-entropy loss",
+    "Soft cross-entropy loss"
+  ],
+  "cv_strategies": [
+    "Holdout validation set used for warm-up and fine-tuning; no cross-validation or grouping key specified."
+  ],
+  "ensembling": [
+    "Mismatched step sizes between the forget and retain dataloaders cause random shuffles at different checkpoints, which the author leverages as an implicit ensembling technique.",
+    "The final submission blends models from both the transposed-weight retraining and pseudo-label fine-tuning approaches in two different ratios (246+266 and 266+246), with the latter combination achieving the best private leaderboard score.",
+    "No formal ensembling was used; instead, two separate pipeline variations were submitted (full validation set vs. classes 0/1 only) with no post-processing or threshold tuning."
+  ],
+  "insights": [
+    "Applying CosineAnnealingLR during the forget rounds significantly improves unlearning performance.",
+    "Balancing the forget and retain rounds is critical, as eight epochs with a batch size of 256 yields optimal results.",
+    "Instance-scale SCL effectively enforces unlearning by pushing forget samples away from retain samples in feature space.",
+    "Transposing Conv2D weights during early training helps the model forget specific data while preserving useful features for faster and more stable convergence.",
+    "Using pseudo-labels derived from model mistakes on the forget-set effectively guides fine-tuning for unlearning.",
+    "Similarity-based sampling of the retain set significantly improves unlearning efficiency by focusing on feature-space neighbors of the forget set.",
+    "Weighting retain samples by their proximity to multiple forget points better reflects real-world data deletion scenarios.",
+    "Smart batch construction that interleaves destruction and reconstruction phases within epochs prevents early-stage KL-divergence stagnation.",
+    "Resetting the first and last layers effectively disrupts hidden representations and output distributions, facilitating unlearning without requiring the forget set.",
+    "Empirical weight similarity analysis on CIFAR-10 shows negative cosine similarity between full and retain-set models specifically in the first and last layers.",
+    "Filtering the warm-up phase to match the forget set's class distribution (classes 0 and 1) significantly improves private leaderboard performance."
+  ],
+  "critical_findings": [
+    "Using the entire retain batch as negatives for forget samples in a contrastive setup successfully drives feature-space separation for unlearning.",
+    "Intentionally mismatching dataloader step sizes creates beneficial random shuffles that act as implicit ensembling without extra code.",
+    "State-of-the-art unlearning methods like Relax Loss and SCRUB failed because the competition's unlearning metric was too stringent and their defenses against MIA were insufficient.",
+    "Manually tuning parameters remains a significant limitation when applying this solution to real-world problems.",
+    "Baseline unlearning algorithms (eu-k, cf-k, bad teaching, SCRUB) failed to outperform simple fine-tuning.",
+    "Starting retraining from an ImageNet pretrained model resulted in low scores or exploding gradients, making it unsuitable for this pipeline."
+  ],
+  "what_did_not_work": [
+    "The first proposed contrastive loss formulation performed worse than the second and was discarded due to time constraints.",
+    "Class weights",
+    "Approach to each layer like LLRD, init/freeze",
+    "Softmax labels / KL Loss",
+    "Relax Loss",
+    "SCRUB",
+    "Algorithms that did not employ resetting resulted lower scores",
+    "Variants of retraining starting from an ImageNet pretrained model resulted in low scores or threw exceptions probably due to exploding gradients"
+  ],
+  "notable_individual_insights": [
+    "rank 2 (2nd place solution): Applying CosineAnnealingLR during the forget rounds significantly improves unlearning performance.",
+    "rank 5 (5th place solution): Transposing Conv2D weights during early training helps the model forget specific data while preserving useful features for faster and more stable convergence.",
+    "rank 12 (Our Approach - Similarity-Based Sampling Bad Teaching (12th on public leaderboard)): Similarity-based sampling of the retain set significantly improves unlearning efficiency by focusing on feature-space neighbors of the forget set.",
+    "rank 6 (6th Place Solution for the NeurIPS 2023 - Machine Unlearning Competition): Resetting the first and last layers effectively disrupts hidden representations and output distributions, facilitating unlearning without requiring the forget set.",
+    "rank 2 (2nd place solution): Intentionally mismatching dataloader step sizes creates beneficial random shuffles that act as implicit ensembling without extra code.",
+    "rank 5 (5th place solution): State-of-the-art unlearning methods like Relax Loss and SCRUB failed because the competition's unlearning metric was too stringent and their defenses against MIA were insufficient.",
+    "rank 6 (6th Place Solution for the NeurIPS 2023 - Machine Unlearning Competition): Filtering the warm-up phase to match the forget set's class distribution (classes 0 and 1) significantly improves private leaderboard performance."
+  ]
+}

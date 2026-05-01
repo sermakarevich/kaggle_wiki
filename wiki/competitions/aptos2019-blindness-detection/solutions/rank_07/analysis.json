@@ -1,0 +1,88 @@
+{
+  "summary": "The author achieved 7th place in a blindness detection competition by prioritizing a robust training pipeline over complex preprocessing or heavy ensembling. Key strategies included pre-training on external datasets (2015 data, Idrid, Messidor), pseudo-labeling the test set and additional datasets, and fine-tuning only the model heads. The author also emphasized heavy augmentations, mixed-precision training, and a novel task formulation using a 4-element tensor with sigmoid activation and Cauchy loss to handle ordinal regression.",
+  "extensive_summary": "## Preprocessing & Data Handling\nThe author initially experimented with various preprocessing techniques, including CLAHE, dropping the red channel, and spherical image unwarping, but found that using images as-is yielded the best results. The final pipeline was minimal: cropping to remove black regions outside the eye's boundary, padding to a square, and resizing to 512x512 pixels. The author attributes the lack of preprocessing benefit to the high capacity and generalization power of modern architectures.\n\n## Task Formulation & Loss Functions\nRather than treating the task strictly as classification or regression, the author formulated it as an ordinal-like problem. The final linear layer outputs a tensor of 4 elements with sigmoid activation, followed by summation to bound predictions within [0, 4]. This allowed the use of MSE loss initially, but the author ultimately settled on Cauchy loss for the final models. During experimentation, soft-CE, focal + kappa, WingLoss, and Huber loss were also tested.\n\n## Training Strategy & Augmentations\nTraining leveraged mixed-precision (fp16) via Apex to increase batch sizes on 3x1080Ti GPUs. To combat overfitting, a heavy augmentation pipeline was implemented using Albumentations, combining shift/scale/rotate, optical distortion, random crops, brightness/contrast/gamma adjustments, color shifts, CLAHE variants, and flips. The author also highlights RAdam as the default optimizer and notes that fine-tuning only the model heads after pseudo-labeling was highly effective.\n\n## Models & Ensembling\nThe author experimented with advanced pooling heads (global weighted average, concat of avg/max, Coord-Conv + FPN, Coord-Conv + LSTM) but found standard Global Average Pooling (GAP) performed best. The final ensemble averaged predictions from four models: SeResNext50, SeResNext101, and two InceptionV4s (one fine-tuned on pseudo-labeled data). The author also notes that simple averaging outperformed complex stacking or threshold tuning, though optimized thresholds later revealed a top-4 score.",
+  "rank": 7,
+  "competition_flow": "Raw retinal images were cropped, padded, and resized to 512x512, then fed into SeResNext and InceptionV4 models trained with mixed-precision, heavy Albumentations, and pseudo-labeling, with final predictions averaged across four models.",
+  "data_reading": [],
+  "data_processing": [
+    "Crop to remove black regions outside the eye's boundary",
+    "Pad to square size",
+    "Resize to 512x512 pixels",
+    "Heavy Albumentations pipeline (ShiftScaleRotate, OpticalDistortion, RandomSizedCrop, brightness/contrast/gamma adjustments, color shifts, CLAHE variants, flips)",
+    "Pre-training on external datasets (2015 data, Idrid, Messidor)",
+    "Pseudo-labeling test set, Messidor 2, and previous competition data"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SeResNext50",
+    "SeResNext101",
+    "InceptionV4",
+    "EfficientNet",
+    "Senet154",
+    "Resnext152",
+    "Densenet201"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "catalyst",
+    "albumentations",
+    "apex"
+  ],
+  "loss_functions": [
+    "soft-CE (label smoothing)",
+    "focal + kappa",
+    "MSE",
+    "WingLoss",
+    "Huber loss",
+    "Cauchy loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Averaged predictions from four models (SeResNext50, SeResNext101, and two InceptionV4s) with horizontal flip TTA; simple averaging outperformed complex stacking, though optimized thresholds later revealed a higher score.",
+  "insights": [
+    "Preprocessing has vanishing impact on complex models with high capacity.",
+    "Formulating the task as an ordinal-like problem with a 4-element sigmoid tensor and Cauchy loss works best.",
+    "Heavy augmentations are crucial to prevent overfitting.",
+    "Fine-tuning only the model head after pseudo-labeling is highly effective.",
+    "RAdam is a strong default optimizer."
+  ],
+  "critical_findings": [
+    "Complex preprocessing methods like CLAHE and spherical unwarping failed to outperform using raw images.",
+    "Heavy models like Senet154 and Densenet201 overfit badly despite aggressive regularization.",
+    "Simple averaging of regression scores outperformed complex stacking approaches."
+  ],
+  "what_did_not_work": [
+    "Unsupervised Data Augmentation",
+    "Disease augmentation (artificially generating lesions)",
+    "Mixup / MixMatch",
+    "EfficientNet (trained from scratch)",
+    "Heavy models (Senet154, Resnext152, Densenet201)",
+    "Stacking (KNN, LogisticRegression, Trees)"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/BloodAxe/pytorch-toolbelt",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/BloodAxe/Kaggle-2019-Blindness-Detection",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/albu/albumentations",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/catalyst-team/catalyst",
+      "role": "library"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Unsupervised Data Augmentation",
+      "url": "https://arxiv.org/abs/1904.12848",
+      "arxiv_id": "1904.12848"
+    }
+  ],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/aptos2019-blindness-detection/discussion/108058"
+}

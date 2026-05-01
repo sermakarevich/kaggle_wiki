@@ -1,0 +1,59 @@
+{
+  "summary": "The author developed a two-stage neural network pipeline for a single-cell perturbation regression task, leveraging SMILES sequences as a richer, order-dependent feature compared to the original sm_name column. The core approach involved optimizing a custom neural network with embedding layers and truncated singular value decomposition (SVD) using Optuna, followed by pseudolabeling on the test set to retrain a diverse ensemble of 20 models. Key insights included the necessity of cell-type-aware cross-validation, the significant performance gains from training on the full dataset, and the counterintuitive finding that adding small amounts of Gaussian noise to labels can improve robustness. The final submission was derived from a weighted ensemble of median predictions, clipped to column-wise min/max bounds.",
+  "extensive_summary": "## Integration of Biological Knowledge & Data Exploration\nThe author initially explored using SMILES sequences with an LSTM neural network, noting that SMILES provides richer, order-dependent information compared to the sm_name column. Although this approach yielded unsatisfactory public scores, it informed the decision to treat the problem as a regression task with 2 feature columns and 18,211 targets. Analysis of the mrrmse metric revealed its sensitivity to outliers, prompting the author to examine value ranges per column. Most columns fell within a (4, 50) interval, so column-wise MSE standardized by standard deviation was used to identify the hardest and easiest genes to predict.\n\n## Cross-Validation Strategy\nRecognizing that cell types vary significantly in learnability (e.g., T cells CD4+ and NK cells learn well, while T regulatory cells are harder), the author designed a custom 4-fold cross-validation scheme. Each fold contained one specific cell type from the public/private test set, ensuring the validation split closely mirrored the test distribution. The author later proposed a refined split where randomly selected examples were moved to training per fold, ultimately concluding that training on the full dataset with a minimal validation set yielded the most reliable results.\n\n## Model Design & Optimization\nThe final solution employed a two-stage pipeline. Stage 1 trained a neural network optimized via Optuna to generate pseudolabels for the 255 test rows. Hyperparameters tuned included dropout, layer sizes, embedding output dimensions, epochs, learning rate, batch size, and the number of dimensions for truncated singular value decomposition. The optimization used a custom 4-fold CV with 2 repeats per fold to prevent Optuna overfitting, averaging the MRRMSE as the criterion. Seven models were ensembled using Optuna to find optimal linear combination weights.\n\nStage 2 retrained the model using the generated pseudolabels. To maximize diversity, 20 models were trained with optimized parameters across different experiments. Due to high variance, each model was trained 10 times on the full dataset, and the median prediction was taken. The final output was clipped to column-wise min and max values.\n\n## Robustness & Key Findings\nThe author tested robustness by scaling the training dataset (starting from 40% due to SVD constraints) and adding Gaussian noise to labels and inputs. Increasing data size significantly improved performance, while adding noise to inputs failed due to categorical/nominal values behaving like continuous values. Surprisingly, adding a small amount of label noise (0.01 * std) improved performance, demonstrating the model's robustness. The solution ran efficiently on CPU in about an hour.",
+  "rank": 3,
+  "competition_flow": "The pipeline optimizes a neural network with embedding layers and truncated SVD via Optuna on a custom cell-type-aware CV to generate pseudolabels, then retrains a diverse ensemble of 20 models on the full dataset plus pseudolabels, averaging median predictions and clipping to column-wise bounds for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "replacing sm_name with SMILES sequences",
+    "clipping predictions to column-wise min and max",
+    "adding Gaussian noise to labels for robustness testing"
+  ],
+  "features_engineering": [
+    "truncated singular value decomposition (SVD) for dimensionality reduction"
+  ],
+  "models": [
+    "neural network",
+    "LSTM"
+  ],
+  "frameworks_used": [
+    "optuna"
+  ],
+  "loss_functions": [
+    "MRRMSE",
+    "MAE",
+    "Huber"
+  ],
+  "cv_strategy": "Custom 4-fold CV stratified by cell type (each fold contains one test cell type), with 2 repeats per fold averaged to prevent Optuna overfitting",
+  "ensembling": "Stage 1 ensembled 7 models via Optuna-optimized linear combination weights; Stage 2 trained 20 diverse models, each repeated 10 times on the full dataset, taking the median prediction, applying Optuna-weighted linear combination, and clipping outputs to column-wise min/max bounds.",
+  "insights": [
+    "Cell-type-aware cross-validation closely matching the test distribution is critical for reliable metric estimation.",
+    "Training on the full dataset with minimal validation data yields better performance than strict holdout splits.",
+    "Increasing training data size significantly improves model performance, especially when combined with dimensionality reduction.",
+    "Adding a small amount of Gaussian noise to labels can surprisingly improve model robustness and performance."
+  ],
+  "critical_findings": [
+    "Adding noise to inputs failed completely because nominal/categorical values started behaving like continuous values, which is detrimental.",
+    "The optimal validation split size is model-dependent, and theoretically reducing it to one example mimics full-dataset training, which proved most effective.",
+    "Replacing one-hot encoding with an embedding layer and switching from MAE to MRRMSE loss were pivotal score-moving changes."
+  ],
+  "what_did_not_work": [
+    "label normalization",
+    "standardization",
+    "chained regression",
+    "denoising dataset",
+    "removal of outliers",
+    "adding noise to labels",
+    "training on selected easy / hard to predict columns",
+    "huber loss"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/okon2000/single_cell_perturbations",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/open-problems-single-cell-perturbations/discussion/458750"
+}

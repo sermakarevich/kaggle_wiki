@@ -1,0 +1,126 @@
+{
+  "overall_summary": "The top-voted notebooks primarily focus on foundational exploratory data analysis to uncover data sparsity, temporal splits, and geographic skew, alongside simple statistical baselines that leverage frequency smoothing and regularization. Several entries also introduce efficient modeling approaches, including a custom Keras Factorization Machine and a from-scratch FTRL-Proximal implementation, highlighting techniques like hash trick encoding and strategic data leakage to boost performance in sparse CTR tasks.",
+  "common_purposes": [
+    "eda",
+    "baseline"
+  ],
+  "competition_flows": [
+    "Loads raw CSV files from the competition input, analyzes distributions and overlaps of ads, users, platforms, and document categories/topics, and highlights data sparsity and type inconsistencies to inform future modeling strategies.",
+    "The notebook loads `page_views.csv` and `events.csv` into a PySpark cluster, performs structural joins and subset checks to analyze their relationship, and outputs analytical findings.",
+    "Loads training data to compute ad-level click and impression frequencies, applies a regularized probability formula to rank candidate ad IDs, and outputs a submission file with sorted ad lists evaluated via MAP@12.",
+    "Loads a CSV of page views, filters and aggregates user counts by country and US state, maps codes to names, and generates choropleth maps to visualize geographic distribution.",
+    "The notebook accepts pre-formatted integer-encoded feature arrays, passes them through a custom Keras Factorization Machine architecture with pairwise interaction terms, trains it using a custom batch generator, and outputs binary predictions via a scikit-learn compatible interface.",
+    "Loads training and test CSVs alongside auxiliary data files, applies hash trick encoding to construct sparse feature vectors, trains an online FTRL-Proximal model with optional leakage features, and outputs a CSV submission of predicted click probabilities.",
+    "Loads raw event and click CSVs, extracts temporal features from timestamps, and visualizes hour/day distributions to characterize the time-based train/test split."
+  ],
+  "data_reading": [
+    "Reads clicks_train.csv, clicks_test.csv, events.csv, documents_topics.csv, and documents_categories.csv using pandas read_csv.",
+    "Loads `page_views.csv` and `events.csv` into a PySpark DataFrame on a local Spark cluster.",
+    "Loads clicks_train.csv and sample_submission.csv as pandas DataFrames, parsing display_id, ad_id, and clicked columns.",
+    "pd.read_csv(\"../input/page_views_sample.csv\", usecols=['uuid', 'geo_location'])",
+    "Uses Python's csv.DictReader and csv.reader to load clicks_train.csv, clicks_test.csv, promoted_content.csv, and events.csv row-by-row.",
+    "Reads events.csv, clicks_train.csv, and clicks_test.csv using pd.read_csv with dtype=np.int32, index_col=0, and specific usecols."
+  ],
+  "data_processing": [
+    "Casts the events.platform column to string to resolve float/string duplication.",
+    "Uses pandas groupby and value_counts for aggregation.",
+    "Applies gc.collect() and del for memory management.",
+    "Performs dataset joins, verifies subset relationships, and identifies additional page views between the two files.",
+    "Drops rows with missing geo_location",
+    "Filters out 'EU' and '--' codes",
+    "Removes duplicate uuids keeping the first occurrence",
+    "Slices strings to extract 2-letter country/state codes",
+    "Drops empty state strings",
+    "Maps codes to full names using hardcoded dictionaries",
+    "Creates a 10% holdout validation set by randomly sampling unique display_id values.",
+    "Computes ad-level frequency counts for clicked and total impressions, applies a regularized probability transformation cnt[k]/(cntall[k] + reg), and sorts space-separated ad ID strings by this probability.",
+    "Processes data as a generator to minimize memory usage.",
+    "Handles missing location data by padding with empty strings and splits location strings by '>' to extract sub-fields.",
+    "Caps sigmoid inputs to [-35, 35] and bounds probabilities away from 0 and 1 to prevent numerical instability during loss calculation.",
+    "Samples 10% of the train and test datasets for faster visualization.",
+    "Derives hour and day features from millisecond timestamps using integer division and modulo operations.",
+    "Normalizes histogram counts to fractions for distribution comparison.",
+    "Merges aggregated ad statistics into the test set, fills missing likelihood values with the global mean click rate, and sorts the test data by display_id and likelihood in descending order to prepare for ranking."
+  ],
+  "features_engineering": [
+    "Applies a hash trick to one-hot-encode all categorical features into a fixed-dimensional vector of size D=2^20.",
+    "Includes explicit leakage features by checking if ad_doc_id and uuid_val exist in a precomputed leak_uuid_dict and adding a hashed feature flag.",
+    "Optionally enables poly2 feature interactions via hash trick.",
+    "hour (hour of day)",
+    "day (days since June 14, 2016)",
+    "Computes a smoothed click likelihood per ad using the formula (sum(clicked) + 12 * global_mean) / (12 + count(clicked)), which acts as a Laplace-smoothed prior to handle cold-start or low-frequency ads."
+  ],
+  "models": [
+    "Factorization Machine (FM)",
+    "FTRL-Proximal"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "pyspark",
+    "plotly",
+    "keras",
+    "scikit-learn",
+    "itertools",
+    "ml_metrics"
+  ],
+  "loss_functions": [
+    "binary_crossentropy",
+    "logloss"
+  ],
+  "cv_strategies": [
+    "Holdout validation split (10% of unique display_id values randomly sampled without replacement).",
+    "Implements a configurable holdout strategy via holdafter (time-based validation on data after a specific date) or holdout (instance-based validation on every N-th training sample). Default parameters disable validation."
+  ],
+  "ensembling": [],
+  "insights": [
+    "The train and test distributions for the number of ads per display are identical, confirming a clean data split.",
+    "Extreme sparsity in ad and user frequencies means models cannot rely on individual historical counts and must instead learn cross-item or cross-user representations.",
+    "The platform column contains duplicate values stored as both floats and strings, requiring type standardization to avoid parsing errors.",
+    "Low user overlap between train and test sets limits the feasibility of building user-based recommendation profiles from this data alone.",
+    "Demonstrates how to efficiently explore and join large-scale CSV datasets using PySpark.",
+    "Shows how to verify subset relationships and identify additional records between two related datasets.",
+    "Highlights the practical workflow for running Spark-based EDA outside of Kaggle's environment.",
+    "A simple regularized frequency ratio can serve as a strong baseline for ad ranking tasks.",
+    "Sorting candidate items by click-through probability directly improves ranking metrics like MAP@12.",
+    "Regularization (adding a constant to the denominator) helps smooth probabilities for rare or unseen ad IDs.",
+    "Geographic data can be effectively explored by aggregating raw location codes into user counts and mapping them to readable names.",
+    "Interactive choropleth maps are a powerful tool for quickly identifying dominant regions in location-based datasets.",
+    "Cumulative percentage calculations help quantify the concentration of users across geographic hierarchies.",
+    "Custom Keras layers and itertools.combinations can efficiently implement pairwise feature interactions for Factorization Machines.",
+    "Using scikit-learn's BaseEstimator allows wrapping custom Keras models for seamless integration with sklearn pipelines and hyperparameter tuning tools.",
+    "Memory-efficient training can be achieved by implementing custom batch generators that yield data in chunks rather than loading everything into RAM.",
+    "FTRL-Proximal is highly effective for sparse, high-cardinality CTR problems due to its adaptive learning rates and L1/L2 regularization.",
+    "Hash trick allows efficient handling of millions of categorical features without explicit encoding or high memory overhead.",
+    "Online learning with generators enables training on datasets that exceed available RAM by processing data row-by-row.",
+    "Leakage features can significantly improve validation and test scores if allowed by competition rules.",
+    "The timestamp zero corresponds to June 14, 2016, at 04:00 UTC, indicating US-centric data collection.",
+    "The train/test split is strictly time-based, with the test set comprising roughly half the training period and the two days immediately following.",
+    "Weekday and weekend user activity patterns differ significantly, with weekends showing increased late-night activity and a lack of early afternoon peaks.",
+    "Simple groupby aggregations combined with Laplace smoothing can effectively handle sparse categorical features without training a model.",
+    "Ranking ads by their smoothed click probability within each impression is a valid and fast submission strategy for CTR/recommendation tasks.",
+    "Explicit dtype casting and column selection during loading can significantly reduce memory usage and speed up processing."
+  ],
+  "critical_findings": [
+    "Two-thirds of ads appear fewer than 10 times in training, making ad-level historical data nearly useless for direct prediction.",
+    "88% of users are unique, severely restricting the scope for user-profile building in this dataset.",
+    "The events.platform column exhibits a parsing artifact where numeric platform IDs are duplicated as both floats and strings.",
+    "The dataset exhibits extreme geographic skew, with more than 81% of all users located in the United States.",
+    "The author explicitly notes the use of leakage variables to boost performance, acknowledging it as a competition-specific trick rather than a generalizable technique.",
+    "The code caps the sigmoid input to [-35, 35] and bounds probabilities away from 0 and 1 to prevent numerical overflow/underflow during logloss calculation.",
+    "The dataset exhibits a clear temporal distribution shift between train and test sets, making random CV strategies inappropriate.",
+    "Approximately 80% of the data originates from the US, which explains the UTC-4 to UTC-6 activity concentration without timezone correction."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 555 (Outbrain EDA): Extreme sparsity in ad and user frequencies means models cannot rely on individual historical counts and must instead learn cross-item or cross-user representations.",
+    "votes 190 (Unveiling page_views.csv with PySpark): Demonstrates how to efficiently explore and join large-scale CSV datasets using PySpark outside of Kaggle's environment.",
+    "votes 117 (BTB 0.63523 + evaluation): A simple regularized frequency ratio can serve as a strong baseline for ad ranking tasks, directly improving metrics like MAP@12.",
+    "votes 116 (Explore user base by GEO): The dataset exhibits extreme geographic skew, with more than 81% of all users located in the United States.",
+    "votes 84 (keras based fm): Custom Keras layers and itertools.combinations can efficiently implement pairwise feature interactions for Factorization Machines.",
+    "votes 83 (FTRL Starter (with leakage vars)): FTRL-Proximal is highly effective for sparse, high-cardinality CTR problems due to its adaptive learning rates and L1/L2 regularization.",
+    "votes 64 (Date Exploration and Train/Test Split): The train/test split is strictly time-based, making random CV strategies inappropriate for this competition."
+  ]
+}

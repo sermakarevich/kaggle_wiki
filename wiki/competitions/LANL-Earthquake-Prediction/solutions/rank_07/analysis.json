@@ -1,0 +1,66 @@
+{
+  "summary": "The author developed a solution for the LANL Earthquake Prediction competition using a combination of LightGBM, Generalized Additive Models (GAM), and KNN. Key innovations included a nested cross-validation strategy to reliably estimate model performance, careful data segmentation with controlled overlap, and handling train/test distribution shifts by estimating earthquake cycle durations from academic paper images and applying cycle-specific sample weights. Post-processing adjustments to high-variance segments and binary outlier predictions further boosted the final score.",
+  "extensive_summary": "## Cross-Validation & Data Sampling\nThe author implemented a nested cross-validation strategy using 16 folds, resetting the time-to-failure (TTF) target per fold. This approach was chosen because standard CV showed poor correlation with the public leaderboard, whereas the nested setup reliably estimated model strength by averaging predictions across folds. Data was segmented into 150k-row chunks starting every 50k rows, with a 2-segment overlap on either side, which provided the optimal trade-off between runtime and accuracy.\n\n## Feature Engineering & Outlier Handling\nKey features included 7 MFCCs extracted via librosa (with the data artificially treated as 40kHz sampled to keep useful information in the lower coefficients), 4 features derived from the standard deviation of various signal quantiles, and a binary flag for high-variance segments corresponding to acoustic peaks. To address the difficulty of TTF not resetting at acoustic peaks, the author trained a binary model to predict outliers (points between peaks and TTF resets) and adjusted TTF targets to reset at peaks for certain models.\n\n## Model Selection & Training\nThe pipeline primarily relied on LightGBM with conservative settings (e.g., 7 leaves) and tried mse, gamma, and huber objectives. Generalized Additive Models (GAM) via pygam and KNN were also trained. Surprisingly, GAM outperformed LightGBM, which in turn outperformed KNN, with the GAM model alone achieving a gold-medal level score.\n\n## Distribution Shift & Ensembling\nA significant train/test distribution shift was addressed by using images from academic papers to estimate earthquake cycle durations (~6.35 vs actual 6.32). Cycle-specific sample weights were derived to map the train TTF distribution to the test distribution and were applied during both model evaluation and training. After teaming, the solution leveraged model diversity by averaging teammates' top models and stacking a LightGBM, GAM, and KNN (from the author) alongside teammates' LightGBM and NN models, using LightGBM as the second-level meta-learner. Post-processing involved setting high-variance segment TTFs to 0.31, combining binary models to fix segments at 0.2, and capping test predictions to 9.6/9.",
+  "rank": 7,
+  "competition_flow": "Raw seismic data was segmented with overlap, processed into MFCC and quantile-based features, fed into diverse models (LGB, GAM, KNN), stacked via a meta-learner, and adjusted with cycle-specific sample weights and post-processing thresholds to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Data segmented into 150k rows starting every 50k rows with a 2-segment overlap on either side.",
+    "Points between acoustic peaks and TTF resets treated as outliers.",
+    "TTF targets adjusted to reset at acoustic peaks for specific models.",
+    "Cycle-specific sample weights applied to map train TTF distribution to test distribution.",
+    "Test predictions capped to 9.6 then 9.",
+    "High-variance segment TTFs set to 0.31 and binary model outputs used to fix segments at 0.2."
+  ],
+  "features_engineering": [
+    "7 MFCCs from librosa (with assumed 40kHz sampling rate)",
+    "4 features based on the standard deviation of various signal quantiles",
+    "Binary feature indicating high-variance segments corresponding to acoustic peaks"
+  ],
+  "models": [
+    "LightGBM",
+    "Generalized Additive Models (GAM)",
+    "KNN",
+    "Neural Networks"
+  ],
+  "frameworks_used": [
+    "librosa",
+    "pygam",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "mse",
+    "gamma",
+    "huber"
+  ],
+  "cv_strategy": "Nested cross-validation with 16 folds, resetting the time-to-failure (TTF) per fold, and averaging predictions across folds to reliably estimate model strength.",
+  "ensembling": "Averaged diverse base models from teammates, stacked them with a second-level LightGBM meta-learner, and applied post-processing thresholds to high-variance segments and binary outlier predictions, along with capping test predictions to 9.6/9.",
+  "insights": [
+    "Nested CV with fold-level TTF resets provides a much more reliable indicator of model strength than public LB correlation.",
+    "Using cycle-specific sample weights to align train and test TTF distributions is more effective than TTF-only weights.",
+    "Applying sample weights during both model evaluation and training yields better results than using them for evaluation alone.",
+    "Conservative model settings and simpler models like GAM can outperform complex architectures on this task."
+  ],
+  "critical_findings": [
+    "Public LB correlation was poor for standard CV, making nested CV essential for reliable model selection.",
+    "Pretending the data was sampled at 40kHz shifted the useful information to the lower MFCCs, whereas the true sampling rate would push useful info to the 20th MFCC.",
+    "Generalized Additive Models (GAM) outperformed LightGBM and KNN, achieving a gold-medal level score on their own.",
+    "Overfitting the public LB was trivial due to the large gap between public and private LB scores among competitors, achieved simply by capping predictions."
+  ],
+  "what_did_not_work": [
+    "Neural network models did not perform well enough to be useful in the stack, and attempts to apply them to processed data (SFFT or Hilbert envelope) were abandoned due to time constraints."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "@antoine's view",
+      "url": "https://www.kaggle.com/c/LANL-Earthquake-Prediction/discussion/94359#latest-542974"
+    },
+    {
+      "description": "@stecasasso's view",
+      "url": "https://www.kaggle.com/c/LANL-Earthquake-Prediction/discussion/94408"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/LANL-Earthquake-Prediction/discussion/94407"
+}

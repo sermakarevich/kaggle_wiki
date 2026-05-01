@@ -1,0 +1,52 @@
+{
+  "summary": "This notebook demonstrates a resource-efficient, CPU-only inference pipeline for the Optiver trading competition, focusing on deploying a LightGBM ensemble without GPU acceleration. It emphasizes algorithmic parsimony by leveraging Numba JIT compilation for rapid feature computation and strict memory management via sliding windows and garbage collection. The author shows how temporal order book data can be transformed into high-signal imbalance and rolling statistics, then aggregated across multiple pre-trained models. Readers should take away that competitive predictive performance is achievable on commodity hardware through disciplined feature engineering, temporal context handling, and simple ensemble weighting rather than brute-force compute.",
+  "purpose": "ensemble",
+  "competition_flow": "Loads Optiver order book CSV data, generates temporal and imbalance features using Numba-optimized functions, loads multiple pre-trained LightGBM models from Kaggle datasets, aggregates predictions via weighted averaging, applies a zero-sum correction and clipping, and submits via the optiver2023 environment.",
+  "data_reading": [
+    "pd.read_csv on /kaggle/input/optiver-trading-at-the-close/train.csv",
+    "drops rows with missing target",
+    "resets index"
+  ],
+  "data_processing": [
+    "drops missing target values",
+    "replaces infinite values with 0",
+    "uses a sliding window cache retaining only the last 21 observations per stock_id during inference",
+    "triggers garbage collection to manage memory"
+  ],
+  "features_engineering": [
+    "triplet price/size imbalance statistics",
+    "rolling window averages (windows 1, 2, 3, 10)",
+    "pairwise price imbalances",
+    "liquidity/size/matched imbalances",
+    "price spread, spread intensity, price pressure, market urgency, depth pressure",
+    "statistical aggregations (mean, std, skew, kurtosis) over prices/sizes",
+    "shifted/return/diff features (windows 1, 2, 3, 10)",
+    "time features (day of week, seconds, minutes)",
+    "global stock-level aggregations (median, std, ptp of size/price)"
+  ],
+  "models": [
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "numba",
+    "pandas",
+    "numpy",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "Mean Absolute Error (MAE)"
+  ],
+  "cv_strategy": "Fixed temporal split by date_id (\u2264435 for training, >435 for validation)",
+  "ensembling": "Loads multiple pre-trained LightGBM models from Kaggle datasets, assigns equal weights (1/N), averages their predictions, applies a volume-based zero-sum correction to align predictions with market constraints, and clips outputs to [-64, 64].",
+  "insights": [
+    "CPU-only inference can match GPU-accelerated baselines when paired with algorithmic parsimony and strict memory management.",
+    "Numba JIT compilation drastically accelerates vectorized feature calculations for temporal order book data.",
+    "Maintaining a sliding window cache of recent observations per stock_id enables efficient temporal context without excessive RAM usage.",
+    "Simple equal-weighted ensembling combined with domain-aware post-processing (zero-sum correction) often yields robust competitive results."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/verracodeguacas/xgboost-lightgbm-order-book-fusion-cpu",
+  "votes": 654
+}

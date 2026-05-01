@@ -1,0 +1,78 @@
+{
+  "summary": "The author achieved 3rd place by training a large ensemble of CNN models (Inception, DenseNet, ResNet, VGG, Xception) on JPEG images converted from TIFFs. They used a two-level stacking approach: first-level CNN predictions and neighbor-based features were fed into second-level XGBoost and Keras blenders. Key techniques included extensive Test Time Augmentation (TTA) with 32 variations per image, 5-fold cross-validation, and hyperparameter randomization for the blenders. The pipeline leveraged multiple GPUs for parallel training and relied heavily on probabilistic outputs rather than direct metric optimization during training.",
+  "extensive_summary": "## Software & Hardware Setup\nThe solution was built on Windows 10 with Python 3.4/3.5, using Keras 1.2.1 as the primary framework, Theano and Tensorflow as backends, and XGBoost/LightGBM for the second-level blenders. OpenCV handled image preprocessing. Training was parallelized across 6 GPUs (2x1080Ti + 4x1080), reducing the full pipeline time from a month on a single GPU to roughly one week.\n\n## Dataflow & CNN Models\nDue to TIFF processing issues, all CNN models consumed JPEG images. The first level consisted of 30 CNN models: 11 multi-class architectures (INCEPTION_V3, INCEPTION_V4, DENSENET_121/169/161, RESNET50/101/152, VGG16/19, XCEPTION) with 17 sigmoid outputs; 1 DENSENET_121 for weather classes (4 softmax outputs); 1 DENSENET_121 for land classes (13 outputs); and 17 single-class DENSENET_121 models with 1 output each. Single-class models used 50/50 balanced batches to address class imbalance.\n\n## Training & Augmentation\nModels were trained using the Adam optimizer (~0.00003 learning rate) and logloss. Batch sizes ranged from 16 to 20 depending on model size, with batches generated on the fly to avoid memory bottlenecks. Train-time augmentations included random crops resized to 224x224 or 299x299, random mirrors, 90-degree rotations (8 total orientations), and random intensity changes.\n\n## Validation, TTA & Blending\nA 5 KFold Cross Validation scheme was applied. To maximize accuracy, Test Time Augmentation (TTA) processed each image 32 times with different transformations, averaging the predictions (yielding ~1.2M train and ~9.6M test predictions). These probabilistic outputs, combined with neighbor-derived features (average predictions across 4, 8, and whole panorama IDs), were stacked into second-level models. The blenders included randomized XGBoost runs (varying folds, learning rate, max depth, subsample, and colsample by tree) and a Keras neural net blender (varying neurons, dropout, activations, batch size, learning rate, and early stopping) to capture class mutual influences.\n\n## Final Ensemble\nThe final submission combined the outputs of the XGBoost and Keras blenders. The author noted that direct F2-score optimization during training performed worse than logloss, and that the Keras blender, while sometimes slightly less accurate than tree models, provided valuable complementary signal by modeling class dependencies.",
+  "rank": 3,
+  "competition_flow": "Raw TIFF images were converted to JPEGs and fed into an ensemble of 30 CNN models trained with 5-fold CV and extensive TTA; their probabilistic outputs and neighbor-derived features were stacked into randomized XGBoost and Keras blenders to produce the final multi-label predictions.",
+  "data_reading": [
+    "TIFFs converted to JPEG images due to TIFF processing issues",
+    "Batches created on the fly without storing all data in memory"
+  ],
+  "data_processing": [
+    "Random crops resized to 224x224 or 299x299",
+    "Random mirrors and 90-degree rotations (8 possibilities)",
+    "Random intensity changes",
+    "50/50 balanced batches for single-class models",
+    "Test Time Augmentation with 32 variations per image"
+  ],
+  "features_engineering": [
+    "Average CNN predictions for 4 neighbours",
+    "Average CNN predictions for 8 neighbours (including diagonal elements)",
+    "Average CNN predictions for whole Panorama ID",
+    "Panorama ID and Panorama Size features (assigned 'N/A' if panorama has only one element or lacks train/test overlap)"
+  ],
+  "models": [
+    "INCEPTION_V3",
+    "INCEPTION_V4",
+    "DENSENET_121",
+    "DENSENET_169",
+    "DENSENET_161",
+    "RESNET50",
+    "RESNET101",
+    "VGG16",
+    "VGG19",
+    "RESNET152",
+    "XCEPTION",
+    "XGBoost",
+    "LightGBM",
+    "Keras neural net"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "Theano",
+    "Tensorflow",
+    "XGboost",
+    "LightGBM",
+    "OpenCV"
+  ],
+  "loss_functions": [
+    "logloss"
+  ],
+  "cv_strategy": "5 KFold Cross Validation",
+  "ensembling": "Probabilistic outputs from 30 CNN models and neighbor-derived features were stacked into randomized XGBoost runs and a Keras neural net blender, with TTA (32 variations) applied during inference to average predictions.",
+  "insights": [
+    "Directly optimizing F2-score during training yielded worse results than using logloss.",
+    "Using a Keras neural net as a second-level blender allows capturing mutual influences between classes, complementing tree-based models.",
+    "TTA with 32 variations significantly boosted accuracy by averaging diverse image transformations."
+  ],
+  "critical_findings": [
+    "Single-class models trained on 50/50 balanced batches were necessary to handle rare classes effectively.",
+    "Neighbor-based features (average predictions across 4, 8, and whole panorama) provided crucial spatial context that improved second-level model performance."
+  ],
+  "what_did_not_work": [
+    "Direct usage of F2-score in the training process gave worse results."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZFTurbo/Kaggle-Planet-Understanding-the-Amazon-from-Space",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Neighbors feature discussion thread",
+      "url": "https://www.kaggle.com/c/planet-understanding-the-amazon-from-space/discussion/36738"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/planet-understanding-the-amazon-from-space/discussion/38831"
+}

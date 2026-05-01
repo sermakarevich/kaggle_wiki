@@ -1,0 +1,57 @@
+{
+  "summary": "This notebook implements a baseline for the Novozymes Enzyme Stability Prediction competition by adapting the ThermoNet architecture to predict thermodynamic stability changes (\u0394\u0394G) upon point mutations. It demonstrates how to convert 3D protein structures into voxel grids using the HTMD library and train a custom 3D CNN regression model. The author highlights that training exclusively on forward mutations yields better performance than the original paper's unbiased approach. Readers learn that simple VGG-style 3D CNNs can effectively capture structural stability features without needing complex architectures or heavy data augmentation. The notebook also provides a practical recipe for handling non-replace mutations and ensembling multiple public submissions.",
+  "purpose": "baseline",
+  "competition_flow": "Loads pre-generated PDB structures and CSV labels, extracts 3D voxel features using HTMD, trains an ensemble of 10 VGG-style 3D CNNs via K-Fold cross-validation, and generates a submission with post-processed predictions for insert/delete mutations.",
+  "data_reading": [
+    "Loads test and training CSVs via pandas.",
+    "Loads precomputed voxel features from .npy files via numpy.",
+    "Parses protein sequences to identify mutation types using the Levenshtein library."
+  ],
+  "data_processing": [
+    "Parses point mutations (replace, delete, insert) from protein sequences.",
+    "Handles missing/invalid mutations by assigning quantile or zero values.",
+    "Rearranges feature array axes for model input.",
+    "Post-processes predictions by assigning fixed DDG values for non-replace mutations."
+  ],
+  "features_engineering": [
+    "Generates 3D voxel grids (16x16x16) from wildtype and mutant PDB structures using HTMD.",
+    "Extracts 7 physicochemical properties (hydrophobicity, aromaticity, H-bond acceptor/donor, ionizable groups) and occupancy.",
+    "Concatenates wildtype and mutant features to form a 14-channel input."
+  ],
+  "models": [
+    "Custom VGG-style 3D CNN (Conv3D layers with 16/24/32 filters, MaxPooling3D, Flatten, Dense, Dropout)"
+  ],
+  "frameworks_used": [
+    "tensorflow",
+    "keras",
+    "numpy",
+    "pandas",
+    "htmd",
+    "Levenshtein",
+    "sklearn",
+    "plotly"
+  ],
+  "loss_functions": [
+    "mse"
+  ],
+  "cv_strategy": "GroupKFold(n_splits=10) with a toggle flag; defaults to standard sample-wise splitting when GROUP_KFOLD is False.",
+  "ensembling": "Averages predictions from an ensemble of 10 trained 3D CNN models; also demonstrates rank-averaging ensembling of 5 public notebook submissions.",
+  "insights": [
+    "Training on forward mutations only aligns better with the competition's test distribution than the paper's unbiased bidirectional approach.",
+    "3D voxel representations of protein structures effectively capture stability-determining features for point mutations.",
+    "A relatively simple VGG-style 3D CNN architecture outperforms more complex ResNet variants for this specific regression task."
+  ],
+  "critical_findings": [
+    "The original ThermoNet paper's unbiased training mode (using both forward and reverse mutations) is suboptimal for this challenge's test set.",
+    "GroupKFold splitting by protein name yields slightly worse leaderboard performance than standard sample-wise splitting."
+  ],
+  "what_did_not_work": [
+    "GroupKFold by protein name.",
+    "ResNet-style models with skip connections.",
+    "One cycle learning rate scheduler.",
+    "BatchNormalization or InstanceNormalization layers.",
+    "Random rotation data augmentations at the PDB-to-voxel stage."
+  ],
+  "source_url": "https://www.kaggle.com/code/vslaykovsky/nesp-thermonet",
+  "votes": 338
+}

@@ -1,0 +1,39 @@
+{
+  "summary": "This notebook provides a complete inference pipeline for the HuBMAP kidney segmentation competition, demonstrating how to process gigapixel whole-slide images efficiently. It splits large TIFFs into 256x256 tiles, filters out empty patches, and runs predictions using a custom PyTorch architecture. The pipeline combines outputs from four pre-trained models with test-time augmentation to produce stable segmentation masks. Readers should learn how to handle complex TIFF formats, manage GPU memory via tiling, and robustly merge tile-level predictions back into image-level masks for submission.",
+  "purpose": "inference",
+  "competition_flow": "Loads test TIFF images, splits them into padded 256x256 tiles, filters empty patches, runs inference with four pre-trained models using TTA, upscales and merges tile predictions, applies a threshold, converts to RLE, and saves a submission CSV.",
+  "data_reading": [
+    "Uses rasterio to open TIFF files, explicitly handles multi-layer/subdataset TIFFs by iterating through subdatasets, and includes fallback logic for non-standard formats that rasterio cannot parse directly."
+  ],
+  "data_processing": [
+    "Tiles images into 256x256 patches with symmetric padding, resizes tiles by a factor of 4 using cv2.INTER_AREA, filters out tiles with low saturation/value or insufficient pixel count, normalizes with precomputed mean/std, applies TTA (original plus three axis flips), upscales predictions via bilinear interpolation, applies a 0.43 threshold, and converts binary masks to RLE encoding."
+  ],
+  "features_engineering": [],
+  "models": [
+    "UneXt50"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "fastai",
+    "rasterio",
+    "cv2",
+    "numpy",
+    "pandas"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "Averages probability maps from four pre-trained models combined with test-time augmentation (original image plus three axis flips), then divides by the total number of predictions to compute the final mask.",
+  "insights": [
+    "Tiling large whole-slide images is necessary to fit gigapixel data into GPU memory.",
+    "rasterio handles complex TIFF formats more reliably than standard libraries but requires careful windowing and padding logic.",
+    "Combining multiple models with TTA stabilizes predictions and reduces noise in segmentation masks.",
+    "Tile-level filtering based on saturation and value thresholds prevents wasted computation on empty background patches."
+  ],
+  "critical_findings": [
+    "Some TIFF files contain non-standard multi-layer structures that require explicit subdataset iteration to avoid crashes.",
+    "Using rasterio versus tifffile can cause slight pixel-level differences in predictions due to compression handling, though the final leaderboard score remains unchanged."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/iafoss/hubmap-pytorch-fast-ai-starter-sub",
+  "votes": 734
+}

@@ -1,0 +1,45 @@
+{
+  "summary": "This notebook demonstrates a complete training pipeline for multilingual toxic comment classification using PyTorch/XLA on TPUs. It focuses on efficient data loading, custom NLP augmentations via an Albumentations-style interface, and class-balanced sampling to address severe label imbalance. The author implements a lightweight classifier head over XLM-RoBERTa that concatenates mean and max pooled token embeddings. Key takeaways include the importance of language-aware class balancing, the effectiveness of pseudo-labeled parallel corpus augmentation, and practical patterns for distributed TPU training with Catalyst and torch_xla.",
+  "purpose": "training",
+  "competition_flow": "Loads multilingual toxic comment CSVs, applies custom text cleaning and pseudo-labeling augmentations, trains an XLM-RoBERTa model with mean/max pooling on TPUs using class-balanced sampling and label smoothing, and generates a submission CSV.",
+  "data_reading": [
+    "pd.read_csv for train, validation, and test sets; extracts comment_text, toxic (label), and lang columns."
+  ],
+  "data_processing": [
+    "Regex-based cleaning (removes numbers, hashtags, @mentions, URLs, duplicate sentences); sentence tokenization via nltk; custom Albumentations-style transforms (shuffle sentences, exclude duplicates/numbers/hashtags/@mentions/URLs); XLMRobertaTokenizer with max_length=224 and pad_to_max_length=True; pseudo-labeling augmentation mixing toxic/non-toxic texts from open-subtitles dataset."
+  ],
+  "features_engineering": [],
+  "models": [
+    "XLM-RoBERTa-large",
+    "custom ToxicSimpleNNModel (mean + max pooling, dropout 0.3, linear head)"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "transformers",
+    "catalyst",
+    "torch_xla",
+    "albumentations",
+    "pandarallel",
+    "sklearn",
+    "nltk"
+  ],
+  "loss_functions": [
+    "LabelSmoothing (smoothing=0.1)"
+  ],
+  "cv_strategy": "Single validation set (validation.csv) with DistributedSampler; training uses BalanceClassSampler (downsampling) wrapped in DistributedSamplerWrapper for multi-TPU distribution.",
+  "ensembling": "",
+  "insights": [
+    "Class balance and language-aware sampling are critical for multilingual toxic comment classification.",
+    "Pseudo-labeled parallel corpus augmentation acts as an effective NLP equivalent to CutMix.",
+    "Concatenating mean and max pooled transformer outputs provides a robust, lightweight classification head.",
+    "Distributed TPU training requires careful sampler configuration and xm.optimizer_step for gradient synchronization."
+  ],
+  "critical_findings": [
+    "The training dataset is too large for Kaggle's 16GB TPU RAM, necessitating Colab Pro or memory optimization.",
+    "Severe class imbalance heavily impacts model performance, making balanced sampling by language highly impactful.",
+    "Pseudo-labeled open-subtitles data introduces noise but significantly improves generalization when mixed with real comments."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/shonenkov/tpu-training-super-fast-xlmroberta",
+  "votes": 457
+}

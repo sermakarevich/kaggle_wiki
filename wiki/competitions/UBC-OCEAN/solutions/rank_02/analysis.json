@@ -1,0 +1,72 @@
+{
+  "summary": "The author addresses whole slide image (WSI) classification by implementing a pipeline that crops WSIs into patches, extracts features using pretrained Vision Transformers, and aggregates them via Multiple Instance Learning (MIL) models. A key technical choice is using thumbnail-based coordinate mapping to efficiently sample patches, combined with background filtering and adaptive sampling ratios tailored to WSI dimensions. The author also highlights that incorporating external labeled data does not improve performance due to quality and domain mismatch issues. Ultimately, the solution relies on efficient patch extraction, DINO ViT feature extractors, and MIL architectures like ABMIL, DSMIL, and TransMIL to achieve a strong ranking.",
+  "extensive_summary": "## Overview & Pipeline\nThe solution follows a standard WSI classification workflow: cropping entire WSIs into thousands of patches, extracting features with pretrained extractors, and training MIL models for final classification. The author notes that while WSI resolution is extremely high, it is manageable compared to typical WSIs.\n\n## Patch Extraction & Data Handling\nA custom `SingleWSIDataset` class handles data loading using `pyvips`. Instead of directly cropping from the full-resolution WSI, the author maps coordinates from a thumbnail to the full image, calculating scaling ratios (`h_r`, `w_r`). Patches are filtered by removing black backgrounds (`mean < 20`) and white backgrounds (`mean > 235`). To balance computational cost and information retention, an adaptive sampling ratio (`R_ratio`) is applied based on WSI dimensions: 0.8 for images under 40,000px, 0.6 for under 80,000px, and 0.5 otherwise. Patches are resized to 224x224 and normalized with `mean=[0.2585, 0.2556, 0.2506], std=[0.229, 0.224, 0.225]`.\n\n## Feature Extraction & MIL Models\nFeatures are extracted using `dino_vit_small_patch16_200ep.torch` and `dino_vit_small_patch8_200ep.torch` from the `lunit-io/benchmark-ssl-pathology` repository. These features are fed into MIL models, specifically ABMIL, DSMIL, and TransMIL, to aggregate patch-level representations into slide-level predictions.\n\n## External Data & Insights\nThe author experimented with two external labeled datasets but found they provided no significant score improvement. They attribute this to quality issues and domain differences relative to the competition data, concluding that external data is unnecessary for this task.",
+  "rank": 2,
+  "competition_flow": "Load WSI PNGs and thumbnails via pyvips -> crop patches using thumbnail-scaled coordinates with background filtering and adaptive sampling -> extract features using pretrained DINO ViT models -> train MIL models (ABMIL, DSMIL, TransMIL) for slide-level classification.",
+  "data_reading": [
+    "pyvips.Image.new_from_file for WSI PNGs and thumbnails, wrapped in a custom SingleWSIDataset class"
+  ],
+  "data_processing": [
+    "Crop patches based on thumbnail coordinates",
+    "Filter black (mean < 20) and white (mean > 235) backgrounds",
+    "Apply adaptive sampling ratio (R_ratio) based on WSI dimensions",
+    "Resize to 224x224",
+    "Normalize with mean=[0.2585, 0.2556, 0.2506], std=[0.229, 0.224, 0.225]"
+  ],
+  "features_engineering": [],
+  "models": [
+    "dino_vit_small_patch16_200ep.torch",
+    "dino_vit_small_patch8_200ep.torch",
+    "ABMIL",
+    "DSMIL",
+    "TransMIL"
+  ],
+  "frameworks_used": [
+    "pyvips",
+    "torchvision"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "",
+  "ensembling": "The solution trains multiple MIL models (ABMIL, DSMIL, TransMIL) which are likely combined or compared for final predictions, though specific ensembling weights or post-processing steps are not detailed.",
+  "insights": [
+    "External labeled data is unnecessary due to quality and domain mismatch with competition data.",
+    "Adaptive sampling ratios based on WSI dimensions balance computational cost and information retention.",
+    "Thumbnail-based coordinate mapping efficiently handles high-resolution WSIs without direct full-image cropping."
+  ],
+  "critical_findings": [
+    "Incorporating external data with labels yielded no significant score improvement, likely due to quality issues or domain shifts."
+  ],
+  "what_did_not_work": [
+    "Using external data with labels."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ZeningZeng/UBC-OCEAN",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/lunit-io/benchmark-ssl-pathology",
+      "role": "library"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "wsi-train",
+      "url": "https://www.kaggle.com/code/zznznb/wsi-train"
+    },
+    {
+      "description": "wsi-inference-public-0-6-private-0-58",
+      "url": "https://www.kaggle.com/code/zznznb/wsi-inference-public-0-6-private-0-58"
+    },
+    {
+      "description": "2nd-0-61-train-abmil-dsmil-transmil",
+      "url": "https://www.kaggle.com/code/hustzx/2nd-0-61-train-abmil-dsmil-transmil"
+    },
+    {
+      "description": "2nd-0-61-infernece-abmil-dsmil-transmil",
+      "url": "https://www.kaggle.com/code/hustzx/2nd-0-61-infernece-abmil-dsmil-transmil"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/UBC-OCEAN/discussion/465410"
+}

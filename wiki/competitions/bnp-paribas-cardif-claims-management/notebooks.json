@@ -1,0 +1,129 @@
+{
+  "overall_summary": "The top-voted notebooks primarily establish strong tree-based baselines (XGBoost, ExtraTrees, Random Forest, CatBoost, LightGBM) while exploring creative feature engineering techniques for tabular and forecasting tasks. Several contributions emphasize novel preprocessing strategies, such as reversing implicit feature scaling, GPU-accelerated interaction generation, and clustering items by stockout patterns. Additionally, exploratory analyses highlight how distributional shifts and systematic missingness can serve as predictive signals in anonymized or retail datasets.",
+  "common_purposes": [
+    "baseline",
+    "feature_engineering",
+    "eda",
+    "tutorial"
+  ],
+  "competition_flows": [
+    "Loads M5 sales data, filters to a single store and high-demand items, clusters items based on binary stockout patterns using scipy, and outputs cluster assignments as a potential feature for downstream forecasting.",
+    "Loads train and test CSVs, applies categorical encoding, numerical rescaling, and target encoding, then uses a custom Bayesian optimization loop with a Gaussian Process to tune Random Forest hyperparameters via log-loss on a 10% holdout split, outputting the best parameters and score.",
+    "Loads anonymized train and test CSVs, estimates and reverses implicit feature scaling, encodes categoricals and imputes missing values, trains an ExtraTreesClassifier, and exports predicted probabilities to a CSV submission file.",
+    "Loads train and test CSVs, combines them, applies a custom hexavigesimal encoding to a string feature, factorizes categorical columns, fills missing values with -1, and generates comparative histogram and CDF plots to analyze feature distributions relative to the target variable.",
+    "Loads train and test CSVs, applies digit extraction and missing value imputation, drops specified columns, factorizes/rounds data, generates new features via a greedy linear regression forward selection algorithm, trains an ExtraTreesClassifier, and saves a CSV submission.",
+    "Loads train and test CSVs, imputes missing values and encodes categorical features, trains a single XGBoost classifier, and exports predicted probabilities to a CSV submission file.",
+    "Loads train and test CSVs, selects a fixed set of features, imputes missing values, trains an Extra Trees Classifier, and exports predicted probabilities to a CSV submission file.",
+    "Loads train and test CSVs, converts them to feather format, applies GPU-accelerated feature engineering (label encoding, target encoding, categorical/arithmetic combinations), trains CatBoost and LightGBM models, and generates a blended submission file."
+  ],
+  "data_reading": [
+    "Reads sales_train_validation.csv using pd.read_csv with usecols for store/item IDs and daily sales columns, sets a multi-index on store_id and item_id, and casts the DataFrame to np.uint16.",
+    "pd.read_csv('../input/train.csv') and pd.read_csv('../input/test.csv') with 'ID' set as index and dropped.",
+    "pd.read_csv('../input/train.csv')",
+    "pd.read_csv('../input/test.csv')",
+    "Reads train and test datasets from CSV files using pandas, then drops the 'ID' and 'target' columns to isolate features and labels.",
+    "Reads train.csv.zip and test.csv.zip from Kaggle inputs, concatenates them, selects a predefined set of columns, and saves the combined dataset as a feather file."
+  ],
+  "data_processing": [
+    "Filters to store CA_1, computes row-wise median sales to retain items with median >= 4, drops the last 672 columns (last two years), replaces zeros with NaN for visualization, and converts the DataFrame to a binary boolean mask for clustering.",
+    "Fills numerical missing values with a sentinel value, linearly rescales numerical features to [0, 1], drops low-frequency categories, removes NA indicator features highly correlated with 'v2_na', and drops features present in only one dataset.",
+    "Estimates feature scaling denominators by analyzing consecutive sorted value differences and multiplies features by their inverse",
+    "Rounds numeric values to 5 decimals",
+    "Factorizes categorical columns using the training set indexer",
+    "Fills missing values with -999",
+    "Combines train and test sets with a placeholder target column (-999) for test",
+    "Factorizes object columns into integers",
+    "Fills all NaNs with -1",
+    "Splits back into train and test based on the placeholder",
+    "Normalizes data for plotting",
+    "Iterates through columns to handle missing values: factorizes object columns using pandas factorize and get_indexer, and fills numerical NaNs with the training column mean. Drops 'ID' and 'target' columns before training.",
+    "Factorizes object columns via pd.factorize",
+    "Replaces numeric NaNs with -999",
+    "Selects a fixed subset of 30 features (v3, v10, v12, etc.)",
+    "Converts data between pandas and cuDF dataframes for GPU acceleration, saves intermediate feature sets as feather files, and applies cross-validated target encoding to prevent data leakage during feature generation."
+  ],
+  "features_engineering": [
+    "Generates cluster labels using scipy.cluster.hierarchy.linkage with Ward's method on binary sales presence/absence patterns, then assigns cluster IDs via fcluster with maxclust=12.",
+    "One-hot encoding for low-cardinality categorical features, binary NA indicator columns for numerical features, and target (weight) encoding for high-cardinality object features based on class distribution.",
+    "Custom hexavigesimal base conversion for feature v22 (string to integer)",
+    "Factorization of object columns into integers",
+    "Custom greedy forward selection using LinearRegression to iteratively add features that minimize log-loss, creating composite features named by sorted column indices",
+    "Extracts individual digit ASCII values from 'v22' via padding and ord()",
+    "Label encoding of categorical features",
+    "Target encoding with 5-fold CV",
+    "2-order, 3-order, and 11-order categorical combinations",
+    "Rounding numerical features to create categorical bins",
+    "2-order arithmetic combinations (+) on numerical features"
+  ],
+  "models": [
+    "RandomForestClassifier",
+    "ExtraTreesClassifier",
+    "XGBoost",
+    "CatBoost",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "numpy",
+    "pandas",
+    "missingno",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "sklearn.preprocessing",
+    "xgboost",
+    "cudf",
+    "xfeat",
+    "catboost",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "log_loss",
+    "binary:logistic",
+    "Logloss",
+    "binary_logloss"
+  ],
+  "cv_strategies": [
+    "holdout 10%",
+    "KFold(n_splits=5, shuffle=True, random_state=111) used for target encoding to prevent leakage."
+  ],
+  "ensembling": [
+    "Linear blending of CatBoost and LightGBM predictions with weights 0.6 and 0.4 respectively."
+  ],
+  "insights": [
+    "Traditional retail groupings (family/department) often fail to capture event-driven demand that crosses category boundaries.",
+    "Clustering items by binary stockout patterns reveals latent demand relationships that align with real-world purchasing behavior.",
+    "Scipy's hierarchical clustering can be directly applied to binary sales masks to generate meaningful item groupings for forecasting.",
+    "Bayesian optimization with a Gaussian Process can efficiently tune hyperparameters compared to grid or random search by modeling the objective function.",
+    "Target encoding effectively captures class distribution patterns for high-cardinality categorical features.",
+    "Linear rescaling to [0, 1] and sentinel-based missing value handling are practical preprocessing steps for tree-based models.",
+    "Estimating and reversing implicit feature scaling can effectively normalize anonymized tabular data, allowing tree-based models to learn meaningful feature magnitudes.",
+    "Feature v50 exhibits a clear distributional shift between classes, indicating high predictive power.",
+    "Missing values are more prevalent in the positive class, suggesting that the absence of data correlates with specific business logic rather than random noise.",
+    "Hexavigesimal encoding of v22 reveals large-scale structure in the probability density function and potential patterns in the CDF difference plot.",
+    "Greedy forward selection with linear models can automatically discover useful feature combinations by tracking log-loss improvements.",
+    "Simple string manipulation and digit extraction on numeric-looking columns can reveal hidden structure.",
+    "Rounding numeric features and factorizing categoricals provides a robust baseline preprocessing pipeline.",
+    "A simple XGBoost model with minimal preprocessing can quickly establish a reliable baseline score.",
+    "Properly handling missing values through mean imputation for numerics and factorization for categoricals is essential before training.",
+    "Using ntree_limit=clf.best_iteration prevents overfitting by automatically selecting the optimal number of boosting rounds.",
+    "GPU-accelerated feature engineering with xfeat and cuDF can significantly speed up data processing compared to standard pandas.",
+    "Cross-validated target encoding is necessary to prevent data leakage when generating target-based features.",
+    "High-order categorical interactions and arithmetic combinations can be systematically generated and encoded for tree-based models."
+  ],
+  "critical_findings": [
+    "Assuming zero sales indicate stockouts is acknowledged as potentially inaccurate but serves as a practical proxy for pattern analysis.",
+    "Lowest-level hierarchical clusters tend to stay within departments, but higher-level clusters naturally cross department and family lines.",
+    "Most features show a higher proportion of missing values when the target is true, which is counterintuitive and implies missingness carries signal.",
+    "The first histogram column (representing missing values encoded as -1) typically shows a large spike, highlighting the dataset's heavy missingness."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "votes 136 (Grouping Items by Stockout Pattern): Clustering items by binary stockout patterns reveals latent demand relationships that align with real-world purchasing behavior.",
+    "votes 93 (Bayesian Hyperparam Optimization of RF): Bayesian optimization with a Gaussian Process can efficiently tune hyperparameters compared to grid or random search by modeling the objective function.",
+    "votes 88 (ET classifier): Estimating and reversing implicit feature scaling can effectively normalize anonymized tabular data, allowing tree-based models to learn meaningful feature magnitudes.",
+    "votes 87 (Exploring BNP Data Distributions): Missing values are more prevalent in the positive class, suggesting that the absence of data correlates with specific business logic rather than random noise.",
+    "votes 85 (Nearest Neighbour Linear Features): Greedy forward selection with linear models can automatically discover useful feature combinations by tracking log-loss improvements.",
+    "votes 60 (Simple XGBoost (0.46146)): A simple XGBoost model with minimal preprocessing can quickly establish a reliable baseline score.",
+    "votes 53 (xfeat + cuDF + LightGBM + CatBoost (WIP)): GPU-accelerated feature engineering with xfeat and cuDF can significantly speed up data processing compared to standard pandas."
+  ]
+}

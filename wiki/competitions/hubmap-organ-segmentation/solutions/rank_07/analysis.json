@@ -1,0 +1,46 @@
+{
+  "summary": "The author achieved 7th place by combining strong data augmentation with a dual-branch inference strategy that processes both whole-slide and tiled images simultaneously. They trained 9 modified UNet models (7 with EfficientNet-B5 encoders and 2 with ConvNeXt-Base encoders) using BCE and Tversky loss. The pipeline leverages adaptive tiling during training and inference, along with extensive TTA and threshold-based ensemble post-processing. External histology data from GTEx and HuBMAP was incorporated, though limited to single slides per organ.",
+  "extensive_summary": "## Overview & Key Ideas\nThe solution prioritizes robust data augmentation and a simultaneous whole-image/tile processing strategy to handle varying organ scales and slide resolutions. The author trained 9 CNN-based segmentation models, combining EfficientNet-B5 and ConvNeXt-Base encoders with a modified UNet decoder.\n\n## Training & Data Processing\nInput images were resized to 800x800 and processed with a comprehensive augmentation pipeline including `RandomCrop` (which dynamically switches between whole-slide and tile views), `ShiftScaleRotate`, noise/blur filters, `HorizontalFlip`, `ColorJitter`, and `RGBShift`. The author incorporated external histology datasets from the GTEx Portal and HuBMAP, though they restricted usage to a single slide per organ after observing minimal score gains. Training ran for 65 epochs using RAdam optimizer and a composite BCE + Tversky loss.\n\n## Inference & Ensembling\nDuring inference, the model processes both whole images and adaptively tiled crops (1900x1900 patches, scaling from 1 to 9 tiles based on original dimensions). TTA applies rotations and horizontal flips to both branches. Predictions are thresholded per branch, summed across models, and then passed through a final organ-specific threshold (e.g., 0 for lung, 4 for kidney, 2 for others) to produce the final segmentation masks. A simple pixel-value offset trick (`img + 15`) was also applied during test-time preprocessing.",
+  "rank": 7,
+  "competition_flow": "Raw TIFF whole-slide images are loaded via tifffile, resized to 800x800, and augmented with a dynamic whole/tile cropping strategy before being fed into 9 modified UNet models trained with BCE+Tversky loss; inference applies adaptive tiling, multi-rotation TTA, and organ-specific thresholded ensembling to generate final segmentation masks.",
+  "data_reading": [
+    "tifffile.imread for TIFF files"
+  ],
+  "data_processing": [
+    "Resize to 800x800",
+    "RandomCrop (p=0.5 switching between whole/tile)",
+    "ShiftScaleRotate",
+    "GaussNoise",
+    "GaussianBlur or MotionBlur",
+    "HorizontalFlip",
+    "ColorJitter",
+    "RGBShift",
+    "External data from GTEx Portal and HuBMAP (1 slide per organ)",
+    "Test-time pixel offset (+15) applied"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet-B5",
+    "ConvNeXt-Base",
+    "modified UNet decoder"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "BCE loss",
+    "Tversky loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Each model's whole and tile predictions are thresholded and summed, then all model outputs are aggregated and passed through organ-specific thresholds (lung: 0, kidney: 4, others: 2) to produce the final mask.",
+  "insights": [
+    "Simultaneously processing whole-slide and tiled images captures both global context and fine-grained details.",
+    "Strong, dynamic data augmentation is critical for handling slide variability."
+  ],
+  "critical_findings": [
+    "Incorporating external histology data (GTEx/HuBMAP) provided minimal score improvement when limited to one slide per organ."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-organ-segmentation/discussion/354859"
+}

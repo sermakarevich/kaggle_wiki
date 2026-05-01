@@ -1,0 +1,78 @@
+{
+  "summary": "The authors tackled the HuBMAP + HPA histology segmentation challenge by focusing on domain adaptation across wildly varying pixel sizes and stain protocols. They rescaled images to target resolutions, integrated progressively pseudo-labeled external GTEX and HPA data, and applied heavy augmentations including organ-specific CutMix and color manipulation to force structural learning. The final solution ensembled multiple UNet and UNet++ variants with EfficientNet and MiT encoders, leveraging weight averaging, TTA, and area-based thresholding to achieve a top-3 finish.",
+  "extensive_summary": "## Data Preparation & Scaling\nThe core challenge was adapting to pixel sizes ranging from 0.2um/pixel to 6.3um/pixel across different organs. The team rescaled the training dataset to the target HuBMAP resolution while maintaining a parallel dataset with original HPA scales to provide scaling information and aid HPA predictions. They applied additional downscalers for larger images and upscalers for the prostate to optimize the receptive field. Initially, certain lung IDs were dropped as mislabeled, though they were later clarified as a valid sectioning style; they were too few to help initially and were later pseudo-labeled and reintroduced.\n\n## External Data & Pseudo-Labeling\nExternal data from GTEX (H&E stained) and HPA (DAB stained) portals were heavily utilized. The team progressively added around 140 GTEX images and 57-61K HPA images per organ to the training pipeline. All external data was pseudo-labeled using their ensemble and randomly sampled for training, inspired by semi-supervised seismic segmentation techniques. This iterative pseudo-labeling was repeated twice.\n\n## Augmentations & Training\nTraining relied on heavy augmentations: geometric, color, distortion, and scale transforms. A key insight was using aggressive CutMix (prob 0.5, alpha 1.0) strictly within single organ classes to prevent cross-organ leakage. Color augmentation was applied to teach the model to ignore stain variations, supplemented by histogram matching training images to H&E stained GTEX/HubMap slides to handle DAB/H&E shifts. CNNs were trained on 512x512 crops, while SegFormers required 1024x1024 crops. Non-empty masks were sampled with 0.5 probability. Losses combined softbce, tversky, focal, jaccard, and PointRand loss (used as regularization). Training used Adam (1e-3), ReduceLROnPlateau, and FP16.\n\n## Validation & Inference\nThe pipeline used 5-fold CV stratified by organs. Inference averaged weights of the 3 best checkpoints per fold, computed mean fold predictions, applied 4-flip TTA, and filtered small regions using a <0.5 quantile threshold derived from HPA data. Sliding windows (1024, 0.75 overlap) were only used for SegFormers due to VRAM constraints.\n\n## Model Performance Insights\nCNNs outperformed SegFormers on the public HubMap LB (~0.61 vs ~0.60), but SegFormers outperformed CNNs on local validation (~0.85-0.86 vs ~0.83-0.84) and ultimately the private LB. Increasing CNN crop size improved local validation but hurt the HubMap LB score, highlighting a critical generalization gap.",
+  "rank": 3,
+  "competition_flow": "Raw histology slides are rescaled to target pixel sizes, mixed with pseudo-labeled external data, and trained with heavy augmentations using CNN and Transformer segmentation models; predictions are then ensembled across folds and checkpoints, refined with TTA and area-based thresholding, and submitted.",
+  "data_reading": [],
+  "data_processing": [
+    "Rescaling images to target HuBMAP resolution and original HPA scales",
+    "Applying additional downscalers/upscalers for receptive field adjustment",
+    "Organ-specific CutMix (prob 0.5, alpha 1.0)",
+    "Heavy geometric, color, distortion, and scale augmentations",
+    "Histogram matching to H&E stained GTEX/HubMap images to mitigate DAB/H&E color shifts",
+    "Sampling non-empty masks with probability 0.5",
+    "Cropping to 512x512 (CNN) or 1024x1024 (SegFormer)",
+    "Pseudo-labeling external GTEX and HPA data and iteratively adding it to training",
+    "Dropping initially mislabeled lung IDs (later re-added)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet++",
+    "UNet",
+    "SegFormer",
+    "EfficientNet-B7 (Noisy Student pretrain)",
+    "MiT-B5 (ImageNet pretrain)",
+    "MiT-B3 (ImageNet pretrain)"
+  ],
+  "frameworks_used": [
+    "segmentation_models.pytorch"
+  ],
+  "loss_functions": [
+    "softbce",
+    "tversky",
+    "focal",
+    "jaccard",
+    "PointRand loss"
+  ],
+  "cv_strategy": "5-fold CV stratified by organs",
+  "ensembling": "Average weights of the 3 best checkpoints per fold, compute mean fold predictions, apply 4-flip TTA, and filter predictions using an area-based threshold (<0.5 quantile on HPA data); final submission combines multiple UNet/UNet++ variants with different encoders and pseudo-labeling iterations.",
+  "insights": [
+    "Adapting to wildly varying pixel sizes across organs was critical for model generalization.",
+    "Color augmentation and histogram matching successfully forced models to ignore stain color shifts and focus on structural features.",
+    "SegFormers required larger training crops (1024) to perform well, while CNNs performed better on 512 crops for public LB but worse on private LB.",
+    "Progressively pseudo-labeling and adding external GTEX and HPA data significantly boosted final performance."
+  ],
+  "critical_findings": [
+    "CNNs outperformed SegFormers on the public HubMap LB (~0.61 vs ~0.60) but SegFormers outperformed CNNs on the private LB.",
+    "Increasing the training crop size for CNNs improved local validation scores but decreased the HubMap LB score.",
+    "Initially dropped 'mislabeled' lungs were later clarified as a valid sectioning style, but they were too few to help and initially confused the models."
+  ],
+  "what_did_not_work": [
+    "Increasing training crop size for CNNs improved local validation but decreased the HubMap LB score.",
+    "Initially dropping lung samples with specific IDs confused models without providing meaningful data, though they later turned out to represent a valid sectioning style."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/qubvel/segmentation_models.pytorch",
+      "role": "library"
+    },
+    {
+      "url": "https://github.com/VSydorskyy/hubmap_2022_htt_solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Semi-Supervised Segmentation of Salt Bodies in Seismic Images using an Ensemble of Convolutional Neural Networks",
+      "url": "https://arxiv.org/pdf/1904.04445.pdf%3C/p%3E",
+      "arxiv_id": "1904.04445"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Inference kernel referenced by author",
+      "url": "https://www.kaggle.com/code/vladimirsydor/hubmap-2021-inference-v1/notebook?scriptVersionId=106283407"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/hubmap-organ-segmentation/discussion/354683"
+}

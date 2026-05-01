@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook addresses a critical distribution shift in the G2NET competition where 20% of test samples contain real detector noise rather than purely synthetic noise. The author generates realistic noise from external detector data, combines it with pure gravitational wave signals to create synthetic training samples, and trains a PyTorch model on this augmented dataset. It demonstrates how bridging the train-test gap with domain-specific data synthesis can improve model generalization. The workflow includes converting raw detector SFTs to images, training a dual-channel InceptionV4 across 5 folds, and blending the results with a baseline submission. Readers should learn how to simulate realistic test conditions and adapt training pipelines to mitigate distribution shifts.",
+  "purpose": "training",
+  "competition_flow": "Loads external realistic noise and pure signal data, synthesizes training images by overlaying signals on noise, trains a 5-fold InceptionV4 ensemble on PyTorch, converts raw test HDF5 files to images, generates predictions, and blends them with a public baseline submission.",
+  "data_reading": [
+    "Loads noise and signal PNGs from directories using `glob` and regex to extract IDs and detector names.",
+    "Reads test data from HDF5 files via `h5py`, extracting H1/L1 SFTs and timestamps.",
+    "Converts SFTs to images by bucketing time-series data and computing segment means."
+  ],
+  "data_processing": [
+    "Synthesizes training data by adding scaled signals to noise images and applying Gaussian noise during training.",
+    "Normalizes all images with `ToTensor` and `Normalize(mean=0.5, std=0.1)`.",
+    "Test SFTs are absolute-valued, bucketed, normalized to zero mean/unit variance, scaled to 0-255, and clipped."
+  ],
+  "features_engineering": [],
+  "models": [
+    "InceptionV4 (dual-channel)",
+    "ResNeXt50_32x4d",
+    "EfficientNetV2-RW-S",
+    "SEResNeXt50_32x4d"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "timm",
+    "wandb",
+    "optuna",
+    "h5py",
+    "cv2",
+    "scikit-learn"
+  ],
+  "loss_functions": [
+    "binary cross entropy with logits"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42) applied separately to noise and signal dataframes",
+  "ensembling": "Averages predictions across 5 trained fold models, then overwrites the target column in a prior public submission CSV with the new predictions for the specific test subset.",
+  "insights": [
+    "Simulating realistic test conditions by mixing external detector noise with synthetic signals effectively bridges the train-test distribution gap.",
+    "Adding Gaussian noise during training acts as a regularizer that prevents overfitting to synthetic artifacts.",
+    "Processing dual-detector (H1/L1) data as separate channels provides complementary signal information.",
+    "Converting raw SFT time-series data into normalized images preserves frequency-time structure while enabling standard CNN architectures."
+  ],
+  "critical_findings": [
+    "20% of test samples are constructed from real detector noise (L1/H1) with overlaid generated signals, while the training set only contains purely generated noise.",
+    "This creates an inevitable distribution shift that degrades standard models trained on synthetic data alone."
+  ],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/vslaykovsky/g2net-pytorch-generated-realistic-noise",
+  "votes": 459
+}

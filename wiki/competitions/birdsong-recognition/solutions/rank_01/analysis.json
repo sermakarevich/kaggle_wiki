@@ -1,0 +1,66 @@
+{
+  "summary": "The author adapted a baseline Sound Event Detection (SED) model for a bird call recognition competition by replacing its large CNN feature extractor with a pretrained DenseNet-121 and reducing the attention block size to 1024 to mitigate overfitting on limited per-class data. Training utilized AdamW, Cosine Annealing with warmup, SpecAugmentation, and Mixup across 4-fold and 5-fold configurations, alongside a custom scaled focal loss variant that was ultimately simplified to standard BCELoss. Inference relied on a 0.3 threshold applied to both clipwise and framewise outputs to suppress false positives, combined with 10-fold TTA. The final submission was driven by a 13-model voting ensemble, which proved more critical to the top score than individual model performance.",
+  "extensive_summary": "## Model Architecture & Modifications\nThe solution builds upon a baseline SED model but addresses its tendency to overfit (80M+ parameters) by swapping the CNN feature extractor for a pretrained DenseNet-121. The attention block size was reduced to 1024, and the attention clamp was replaced with a `tanh` activation based on community feedback in the baseline notebook.\n\n## Training Strategy & Loss\nTraining utilized AdamW with a weight decay of 0.01 and a Cosine Annealing Scheduler with warmup. The pipeline processed 30-second audio clips, applying SpecAugmentation during training and Mixup on four of the final models. A custom `SedScaledPosNegFocalLoss` was implemented to balance primary and secondary label predictions, though the default `BCELoss` was ultimately used for most models due to time constraints.\n\n## Inference & Thresholding\nDuring inference, the author applied a 0.3 threshold on both `framewise_output` and `clipwise_output` to filter false positives, requiring agreement between the clip-level and 5-second interval predictions. Ten-fold Test-Time Augmentation (TTA) was performed by batching the same audio sample ten times with SpecAugmentation enabled.\n\n## Ensemble & Validation\nDue to a significant mismatch between cross-validation and the public leaderboard, the author relied heavily on the LB for feedback. The final submission used a voting ensemble of 13 models with a 4-vote threshold, which outperformed a 3-vote approach on the private LB. The ensemble strategy proved more critical than individual model performance for achieving the top score.",
+  "rank": 1,
+  "competition_flow": "Raw audio files are split into 30-second clips, processed with SpecAugmentation and Mixup, passed through a DenseNet-121 feature extractor with a modified attention block, trained with a custom focal loss variant, and finally aggregated via a 13-model voting ensemble with thresholding and TTA for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Pink noise",
+    "Gaussian noise",
+    "Gaussian SNR",
+    "Gain (Volume Adjustment)",
+    "SpecAugmentation",
+    "Mixup",
+    "10-fold TTA"
+  ],
+  "features_engineering": [],
+  "models": [
+    "SED model",
+    "DenseNet-121"
+  ],
+  "frameworks_used": [
+    "torch"
+  ],
+  "loss_functions": [
+    "BCELoss",
+    "SedScaledPosNegFocalLoss"
+  ],
+  "cv_strategy": "4-fold and 5-fold cross-validation",
+  "ensembling": "The author used a voting-based ensemble of 13 models with a 4-vote threshold on clipwise and framewise outputs, which outperformed a 3-vote approach on the private leaderboard.",
+  "insights": [
+    "Relying on the public leaderboard was necessary because cross-validation scores did not correlate with LB performance.",
+    "Monitoring the F_loss_1 metric (loss for existing classes) was more indicative of LB performance than the overall F1 score.",
+    "A 4-vote ensemble threshold proved more robust than a 3-vote approach despite slightly lower public LB scores.",
+    "Reducing model capacity via DenseNet-121 and a smaller attention block helped prevent overfitting given the limited data per class."
+  ],
+  "critical_findings": [
+    "An increasing F1 score and loss for existing classes actually correlated with worse leaderboard performance, highlighting a CV/LB mismatch.",
+    "Individual models performed poorly on the public LB, making the ensemble voting strategy the primary driver of the score boost.",
+    "The 3-vote ensemble initially scored higher on the public LB but underperformed on the private LB, demonstrating the unreliability of public LB thresholds for final submission selection."
+  ],
+  "what_did_not_work": [
+    "A custom loss function that randomly removed primary label predictions from the loss to boost secondary label predictions was abandoned due to time and resource constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ryanwongsa/kaggle-birdsong-recognition",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Baseline SED notebook with community comments",
+      "url": "https://www.kaggle.com/hidehisaarai1213/introduction-to-sound-event-detection/comments#962915"
+    },
+    {
+      "description": "Inference notebook",
+      "url": "https://www.kaggle.com/taggatle/cornell-birdcall-identification-1st-place-solution"
+    },
+    {
+      "description": "Example training notebook",
+      "url": "https://www.kaggle.com/taggatle/example-training-notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion/183208"
+}

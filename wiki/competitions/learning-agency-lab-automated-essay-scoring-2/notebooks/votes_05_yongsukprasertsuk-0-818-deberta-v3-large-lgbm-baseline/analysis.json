@@ -1,0 +1,57 @@
+{
+  "summary": "The notebook demonstrates a hybrid modeling strategy for Automated Essay Scoring by combining DeBERTa-v3-large embeddings with gradient boosting features. It iteratively refines the pipeline through extensive text-based feature engineering, including paragraph/sentence/word statistics, n-gram vectorizers, and custom spelling error counts. The author shows how stacking DeBERTa out-of-fold predictions as features into a LightGBM model, followed by importance-based feature selection and custom metric optimization, consistently improves leaderboard performance. Readers learn that structured linguistic statistics and n-gram features can effectively complement transformer embeddings for ordinal regression tasks.",
+  "purpose": "baseline",
+  "competition_flow": "Loads CSV training and test data, extracts paragraph, sentence, and word statistics alongside TF-IDF and CountVectorizer features, appends DeBERTa-v3-large OOF predictions as additional features, trains a 15-fold LightGBM model with a custom QWK objective, and averages predictions for submission.",
+  "data_reading": [
+    "polars.read_csv() for train/test datasets",
+    "pandas.read_csv() for sample submission"
+  ],
+  "data_processing": [
+    "Text cleaning via regex (lowercasing, HTML/URL/number/@ removal, space/punctuation normalization)",
+    "Paragraph splitting by \\n\\n, sentence splitting by ., word splitting by space",
+    "Filtering short sentences/words",
+    "spacy lemmatization and spelling error counting against a custom English vocabulary"
+  ],
+  "features_engineering": [
+    "Paragraph-level statistics (length, sentence/word counts, spelling errors, min/max/mean/sum/kurtosis/quantiles across thresholds)",
+    "Sentence-level statistics (length, word counts, threshold counts)",
+    "Word-level statistics (length distribution, quantiles)",
+    "TF-IDF (ngram 3-6) and CountVectorizer (ngram 2-3/3-4/3-5)",
+    "DeBERTa OOF predictions as 6 features",
+    "Feature selection via LightGBM importance (top 13000)"
+  ],
+  "models": [
+    "DeBERTa-v3-large",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "transformers",
+    "datasets",
+    "torch",
+    "lightgbm",
+    "scikit-learn",
+    "polars",
+    "spacy",
+    "numpy",
+    "pandas",
+    "scipy"
+  ],
+  "loss_functions": [
+    "Custom quadratic weighted kappa (QWK) objective (gradient & hessian)"
+  ],
+  "cv_strategy": "StratifiedKFold(n_splits=15, shuffle=True, random_state=0) for LightGBM; 5-fold StratifiedKFold for DeBERTa (precomputed OOF)",
+  "ensembling": "Averages predictions across 15 LightGBM folds and 5 DeBERTa models; post-processing clips predictions to [1, 6] and rounds to integers.",
+  "insights": [
+    "Combining transformer embeddings with hand-crafted text statistics and n-gram features yields better ordinal regression performance than either alone.",
+    "Custom QWK optimization directly aligns the model with the competition metric.",
+    "Feature selection based on cross-validated importance prevents overfitting and reduces dimensionality."
+  ],
+  "critical_findings": [
+    "Fitting vectorizers on the entire training set before splitting may cause leakage and overly optimistic CV scores."
+  ],
+  "what_did_not_work": [
+    "HashingVectorizer was explicitly tried but abandoned as it did not improve performance."
+  ],
+  "source_url": "https://www.kaggle.com/code/yongsukprasertsuk/0-818-deberta-v3-large-lgbm-baseline",
+  "votes": 599
+}

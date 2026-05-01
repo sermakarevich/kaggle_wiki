@@ -1,0 +1,110 @@
+{
+  "overall_summary": "This autonomous driving competition focused on 3D vehicle pose estimation and detection, requiring robust handling of geometric consistency and metric sensitivity. Winning approaches universally leveraged specialized data augmentations, custom post-processing pipelines, and diverse ensembling strategies ranging from raw map averaging to Hungarian matching. Success heavily depended on aligning model outputs with the evaluation metric's strict translation and rotation sensitivities.",
+  "competition_flows": [
+    "Raw images undergo perspective transformation and heavy rotation/color augmentation, fed into a Keras Hourglass CenterNet trained with focal and Huber losses, then decoded with TTA and model blending, and refined via metric-probing-driven post-processing",
+    "Raw RGB images processed through an HTC+HRNet detector to generate bounding boxes, masks, and pose parameters, geometrically refined using z-as-oracle correction and NMR, merged via IoU-based confidence scoring across a 6-model weighted ensemble, and filtered against test-time ignore masks",
+    "Raw images preprocessed with depth transformations and bounding box generation, fed into two separately trained models (Mask R-CNN variant and CenterNet), and merged via a Hungarian algorithm-based linear assignment pipeline",
+    "Raw images cropped and augmented with principal-point-aligned transformations, fed into separate detection/orientation and depth segmentation models, and combined with camera intrinsics to compute final 3D bounding box coordinates",
+    "Raw images processed through ResNet18 or DLA34 backbones with FPN to predict 3D object heatmaps, offsets, depth, and pose, followed by masking, NMS, thresholding, and averaging raw output maps across 5 folds and two architectures"
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Horizontal flip",
+    "3-axis rotation",
+    "Color jitter",
+    "Noise",
+    "Blur",
+    "Perspective transform to normalize object scales and cover outliers",
+    "Random crop during training",
+    "Test-time augmentation via flips and multiple transformations",
+    "Integration of cleaned ApolloScape dataset annotations",
+    "Holdout of 400 Kaggle images for validation",
+    "Pixel-level image augmentation via Albumentations",
+    "Filtering test-time ignore masks with >20% overlap",
+    "Depth transformation: 1 / sigmoid(depth) - 1",
+    "Creation of 3D bounding boxes from labels converted to axis-aligned 2D boxes",
+    "Image resizing/cropping (800x2800, 1400x3300, 320x480)",
+    "Train/val splitting (9:1 or 8:2)",
+    "Augmentations: horizontal flip, shift, rotate, random brightness/contrast",
+    "Crops fixed image regions for Model B",
+    "Adds relative principal point coordinates as input channels",
+    "Groups cars by depth ranges for Model A",
+    "Applies principal-point-aligned flips and rotations",
+    "Applies RandomBrightnessContrast and random scaling/crop",
+    "Horizontal flips with pose sign inversion (yaw *= -1, roll *= -1)",
+    "RandomShift",
+    "RandomScale",
+    "RandomHueSaturationValue",
+    "RandomBrightness",
+    "RandomContrast",
+    "Mask regions ignored during loss calculation",
+    "Post-processing: mask multiplication, NMS (distance threshold 0.1), duplicate detection via imagehash, score thresholding"
+  ],
+  "features_engineering": [
+    "Relative principal point coordinates added as input channels",
+    "Local orientation targets computed via rotation matrices to decouple camera position from car appearance"
+  ],
+  "models": [
+    "CenterNet",
+    "Hourglass CenterNet",
+    "6D-VNet",
+    "Hybrid Task Cascade (HTC)",
+    "HRNet",
+    "Neural Mesh Renderer (NMR)",
+    "Mask R-CNN",
+    "ResNeXt101-32x4d",
+    "EfficientNet",
+    "SE-ResNet",
+    "Faster R-CNN",
+    "ResNet18",
+    "DLA34",
+    "FPN",
+    "Regression head for 6 DoF"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "MMDetection",
+    "Albumentations",
+    "Open3D",
+    "PyTorch",
+    "SciPy",
+    "Pandas",
+    "NumPy",
+    "tqdm",
+    "segmentation_models.pytorch",
+    "OpenCV",
+    "PIL"
+  ],
+  "loss_functions": [
+    "Focal Loss",
+    "Huber Loss",
+    "BCE",
+    "L1 Loss",
+    "Cross-entropy",
+    "L2 Loss",
+    "MSE normalized by ground truth distance"
+  ],
+  "cv_strategies": [
+    "Random holdout of 400 Kaggle training images for validation",
+    "Single fold validation with train/val splits of 9:1 or 8:2",
+    "K-fold cross-validation",
+    "5-fold cross-validation"
+  ],
+  "ensembling": [
+    "Weighted average of six model predictions after aligning to a common coordinate system combined with TTA",
+    "Weighted average ensemble of 6 models merged via IoU-based confidence scoring and NMS",
+    "Hungarian algorithm for linear assignment of heterogeneous predictions",
+    "Feature map level integration by averaging raw outputs",
+    "Averaging raw output maps across folds and architectures with duplicate detection via imagehash"
+  ],
+  "insights": [],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "Rank 1 (1st place solution (1/26 details updated)): The evaluation metric is confidence-independent and highly sensitive to translation and rotation, necessitating metric probing for effective post-processing.",
+    "Rank 2 (2nd Place solution): Treating the predicted `z` coordinate as an oracle to correct `x` and `y` predictions provides a significant geometric boost.",
+    "Rank 7 (7th place solution): Heterogeneous model outputs require custom geometric matching rather than standard probabilistic ensembling.",
+    "Rank 9 (9th Place Solution): Augmentations like flipping and rotation must be performed around the camera's principal point rather than the image center to maintain geometric consistency.",
+    "Rank 5 ((part of) 5th place solution): Increasing input size dramatically improves mAP, but deeper networks and excessively large inputs may fail to improve performance."
+  ]
+}

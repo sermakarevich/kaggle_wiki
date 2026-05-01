@@ -1,0 +1,92 @@
+{
+  "overall_summary": "This brain tumor radiogenomic classification competition featured multi-parametric MRI data with extreme validation and leaderboard noise, making reliable model evaluation highly challenging. Winning approaches converged on simple 3D CNN architectures processed via MONAI, emphasizing robust validation strategies, modality averaging, and pragmatic preprocessing over complex ensembling or feature engineering.",
+  "competition_flows": [
+    "Raw multi-parametric MRI DICOM data is loaded via MONAI, processed into 256x256 3D volumes using a central-slice windowing technique, fed into a 3D ResNet10, trained with BCE loss and Adam over 15 epochs, and predictions are averaged across modalities for submission.",
+    "Raw DICOM/NIfTI MRIs and masks are preprocessed (resized to 144^3, standardized, augmented), fed into 3D segmentation (SegResNet) and classification (DenseNet) models trained on stratified folds, and predictions are averaged across modalities and folds for submission."
+  ],
+  "data_reading": [
+    "MONAI library for loading and constructing 3D MRI volumes",
+    "DICOM and NIfTI files are loaded and converted to 16-bit numpy arrays for MRIs and uint8 for masks, then saved as `.npy` files."
+  ],
+  "data_processing": [
+    "Resized inputs to 256x256",
+    "Applied the \"best central image trick\" to extract consistent spatial brain windows across cases with variable slice counts",
+    "Excluded T2w modality in most final models",
+    "No explicit normalization or augmentation used",
+    "Resized to 144^3 spatial dimensions",
+    "Removed empty slices along X-Y, X-Z, and Y-Z axes",
+    "Standardized via `(mri - mri.mean()) / mri.std()`",
+    "Converted ground-truth masks to non-mutually exclusive one-hot encoded masks",
+    "Applied random 3D rotations (\u00b190 radians for Task 1, \u00b115 radians for Task 2)",
+    "Applied random 3D elastic deformations (100% chance for Task 2)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "3D ResNet10",
+    "SegResNet",
+    "3D DenseNet121",
+    "DenseNet169"
+  ],
+  "frameworks_used": [
+    "MONAI"
+  ],
+  "loss_functions": [
+    "BCE loss",
+    "dice loss",
+    "bce with logits loss"
+  ],
+  "cv_strategies": [
+    "Two-stage massive repeated training to combat high variance: initial ranking via 100 models per idea (20 runs \u00d7 5 folds), followed by 250 models per top idea (50 runs \u00d7 5 folds with different folds); ranked by average OOF score.",
+    "Task 1: single shuffled 80/20 train/test split with case directories as group key. Task 2: 5 shuffled stratified folds stratified on MGMT_value."
+  ],
+  "ensembling": [
+    "No traditional model ensembling was used; predictions were averaged across the 3-4 MRI modalities (FLAIR, T1w, T1wCE, T2w) as part of the model setup.",
+    "Simple average blending across all modalities and folds was used for submission, as weighted blending performed worse due to low prediction correlations."
+  ],
+  "insights": [
+    "Public LB scores were largely random and chasing them is counterproductive.",
+    "Simple models are more robust to validation noise and private LB shakeups than complex ones.",
+    "High CV variance requires massive repeated training to reliably evaluate architectural ideas.",
+    "Ensembling provided negligible score improvements in this competition.",
+    "Breaking perfect MRI alignment was necessary because Task 2 data lacked resampling and registration.",
+    "Validation loss only correlated with ROC AUC after reaching ~0.66-0.67, requiring many training runs to hit that threshold.",
+    "Simple average blending outperformed weighted blending because model predictions had low correlations and all contributed to the final score."
+  ],
+  "critical_findings": [
+    "CV scores were almost random/high variance even with fixed seeds, hardware, and data.",
+    "Larger models (EfficientNet, DenseNet, deep CNNs) failed or produced noisy scores.",
+    "Batch normalization in EfficientNet-PyTorch produced nonsensical outputs for 3D spatial inputs.",
+    "Using the largest brain slice as the central reference slightly improved CV scores.",
+    "Public LB scores dropped significantly in the private LB, invalidating many top public approaches.",
+    "Extracted features from segmentation masks or using predicted masks as additional channels did not improve scores.",
+    "Using U-Net variations for 3D segmentation was impossible due to memory constraints.",
+    "Filtering folds by >0.6 ROC AUC or using only FLAIR/T2w modalities hurt performance."
+  ],
+  "what_did_not_work": [
+    "2D CNNs",
+    "4 separate 3D CNN backbones per modality",
+    "Ensembling",
+    "Pretraining on brain images",
+    "Using DCIM metadata",
+    "Stacking CNN outputs with tree models",
+    "Deep CNNs",
+    "Voxel normalization tricks",
+    "2D segmentation by randomly selecting 3 slices",
+    "U-Net or U-Net variations for 3D segmentation",
+    "SegResNet with variational auto-encoder",
+    "Features extracted from segmentations",
+    "ResNet or EfficientNet classification models",
+    "Weighted blending",
+    "Only using folds with > 0.6 ROC AUC score",
+    "Only using FLAIR",
+    "Only using FLAIR and T2w"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution with very simple code): Public LB scores were largely random and chasing them is counterproductive.",
+    "rank 1 (1st place solution with very simple code): Batch normalization in EfficientNet-PyTorch produced nonsensical outputs for 3D spatial inputs.",
+    "rank 1 (1st place solution with very simple code): High CV variance requires massive repeated training to reliably evaluate architectural ideas.",
+    "rank 12 (12th Place Solution): Breaking perfect MRI alignment was necessary because Task 2 data lacked resampling and registration.",
+    "rank 12 (12th Place Solution): Validation loss only correlated with ROC AUC after reaching ~0.66-0.67, requiring many training runs to hit that threshold.",
+    "rank 12 (12th Place Solution): U-Net variations for 3D segmentation were impossible due to memory constraints."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "summary": "The author achieved 3rd place by implementing a straightforward 2D segmentation pipeline using UNet and UNet++ architectures with various backbones. A core innovation was refining sparse annotations into dense pseudo-labels by training initial models on dense data and retraining with the combined labels. The pipeline carefully emulated the private test set's lower magnification during training via targeted scaling augmentations and maintained stable thresholding across different kidney datasets to ensure consistent performance.",
+  "extensive_summary": "## Global Approach & Architecture\nThe solution relies entirely on **2D models** within a pipeline built exclusively on **smp** (segmentation models pytorch) and **timm** (pytorch image models). The core architectures are UNet and UNet++, paired with backbones including MaxViT-Large 512, SeResNext, EfficientNetv2s, and EfficientNetv2l. Inference and training were performed separately along the x, y, and z axes to handle the 3D medical imaging data effectively.\n\n## Refining Labels from Sparse to Dense\nA major technical contribution was the pseudo-labeling strategy. Since half the training data contained dense labels (kidney 1 and kidney 3) and the other half was sparse, the author first trained UNet models on the dense kidney 1 and kidney 3 data. These models generated supplemental pseudo-labels for the sparse kidney 3 and kidney 2 slices. Thresholds for pseudo-labels were carefully selected based on pixel counts to match the official annotation proportions disclosed by the organizers. After this refinement, the models were retrained on the combined real and pseudo-labeled data.\n\n## Emulating Test Set Magnification & Resolution Management\nThe private test set had a lower magnification (63um/voxel) compared to the training and public test sets (50um/voxel), meaning objects appeared smaller. To bridge this domain gap, the author set the scaling center to 0.8 (range 0.55 to 1.05) during training augmentations to simulate the private test resolution. Additionally, to prevent performance degradation on shorter axes during z-axis inference, the primary resolution was kept at 512, with selective switching to higher resolution weights (e.g., 832) only when slice dimensions allowed.\n\n## Training Strategy & Threshold Stability\nThe author observed stable convergence after roughly 20 epochs and decided to train on all available kidney data (including pseudo-labels) once convergence stabilized. Heavy intensity augmentations (`RandomBrightnessContrast`, `RandomGamma`) were applied to handle large inter-kidney intensity variance. Threshold selection was critical; the author noted that a stable threshold range (0.3\u20130.4 post-fusion) was vital, and thresholds derived from earlier validation sets transferred well to the final full-dataset models. The final submission consisted of a single MaxViT model and an unweighted ensemble of four models, both achieving a private LB score of 0.727.",
+  "rank": 3,
+  "competition_flow": "The pipeline loads 2D medical slices, generates pseudo-labels for sparse annotations using initial UNet models, re-trains UNet/UNet++ architectures with combined real and pseudo-labels under magnification-emulating augmentations, and produces final submissions via unweighted ensemble and single-model inference along separate spatial axes.",
+  "data_reading": [],
+  "data_processing": [
+    "Applied ShiftScaleRotate (shift_limit=0.3, scale_limit=(-0.45, 0.05), rotate_limit=45, border_mode=4, p=0.95) with a scaling center of 0.8 to emulate private test magnification.",
+    "Used heavy intensity augmentations (RandomBrightnessContrast p=1.0, RandomGamma p=0.8) to handle inter-kidney variance.",
+    "Generated pseudo-labels for sparse annotations by thresholding model outputs based on pixel quantity proportions.",
+    "Inference and training were performed separately along x, y, and z axes to manage slice dimensions and prevent resolution shake down."
+  ],
+  "features_engineering": [],
+  "models": [
+    "UNet",
+    "UNet++",
+    "MaxViT-Large 512",
+    "SeResNext101",
+    "EfficientNetv2s",
+    "EfficientNetv2l"
+  ],
+  "frameworks_used": [
+    "smp",
+    "timm",
+    "pytorch"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Holdout validation by kidney (k2 or k3), with final training on all kidneys due to stable convergence after ~20 epochs.",
+  "ensembling": "Final submission used an unweighted ensemble of four UNet/UNet++ models alongside a single MaxViT model, with post-inference thresholding in the 0.3\u20130.4 range.",
+  "insights": [
+    "Refining sparse annotations into dense pseudo-labels significantly boosts performance.",
+    "Emulating the private test set's lower magnification during training bridges the domain gap.",
+    "Maintaining appropriate resolution prevents performance degradation on shorter spatial axes.",
+    "Heavy intensity augmentations are necessary to handle large inter-kidney variance.",
+    "Identifying and maintaining a stable threshold range is critical for consistent segmentation scores."
+  ],
+  "critical_findings": [
+    "A single SeResNext model unexpectedly achieved the highest private LB score despite mediocre CV and public LB performance.",
+    "An unweighted ensemble of four models scored identically to a single MaxViT model on the private LB, despite MaxViT only contributing a quarter of the ensemble."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/discussion/475074"
+}

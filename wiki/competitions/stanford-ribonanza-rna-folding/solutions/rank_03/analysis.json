@@ -1,0 +1,82 @@
+{
+  "summary": "The author achieved 3rd place by blending two independent models: a smaller Squeezeformer-based architecture and a larger AlphaFold-inspired twin-tower model. The Squeezeformer model incorporated learnable BasePairProbability (BPP) biases into attention scores and was trained on both clean and synthetically augmented low signal-to-noise data. The twin-tower model adapted AlphaFold's dual-representation approach for RNA, replacing axial self-attention with relative multi-head attention and convolution to handle synthetic sequences lacking evolutionary signals. The final submission combined predictions from both models, with the twin-tower model trained exclusively on clean data and the Squeezeformer model benefiting from a novel synthetic data generation strategy that blended model confidence with experimental error estimates.",
+  "extensive_summary": "## Overview & Model Architecture\nThe solution relies on a blend of two independent models rather than a large ensemble. The first is a \"safer\" Squeezeformer-based model, and the second is a larger, riskier AlphaFold-style twin-tower architecture. The Squeezeformer model processes tokenized RNA sequences and BPP matrices through 14 blocks, each containing Relative MultiHeadSelfAttention, Convolution, and FeedForward modules. Instead of absolute positional encodings, it uses relative encodings and injects learnable BPP biases into the attention scores via a 2D convolution block. The attention calculation follows `(content score + relative position score)/sqrt(head_dim) + bpp_bias_score`.\n\nThe twin-tower model adapts AlphaFold's dual-representation approach for RNA. Since MSA data lacked evolutionary signals due to the synthetic nature of the sequences, axial self-attention was replaced with relative multi-head attention and convolution. The architecture processes tokenized sequences through MSANet and PairNet embedding networks, using Relative2D positional encodings for pair features with a maximum position clip of 32. The core trunk consists of 8 Chemformer blocks where MSA and pair representations communicate via outer product mean and pair representation bias. Pair updates use triangular multiplicative updates, while MSA updates are biased by projected logits from the pair stack. At submission, only the MSA feature pathway was used for predictions due to time constraints.\n\n## Data Strategy & Training\nTraining data was split into 4 folds, with evaluation primarily on fold 0. A key insight was the creation of synthetic training data for the Squeezeformer model. The twin-tower model was first trained on clean data for 60 epochs to generate confidence/error estimates (similar to pLDDT). These estimates were then combined with experimental reactivity errors from low SNR noisy data to \"fix\" the noisy labels, effectively doubling the training set for the Squeezeformer model. The twin-tower model itself was trained exclusively on clean data due to time constraints, though extending training from epoch 30 to completion yielded the best single-model score. Both models used AdamW with cosine scheduling, weight decay of 0.05, and warmup of 0.5.\n\n## Limitations & Future Work\nThe author notes several unutilized components that could improve performance: incorporating BPPs and loop types into the twin-tower model, using the synthetic dataset for the twin-tower, increasing block depth (8 to 12+), implementing recycling, adding triangular self-attention to the pair stack, and using dropout at inference for conformational averaging. The twin-tower model showed a larger generalization gap compared to the Squeezeformer model, prompting further investigation.",
+  "rank": 3,
+  "competition_flow": "Raw RNA sequences and BPP matrices are tokenized and split into 4 folds; a twin-tower model trained on clean data generates confidence estimates to synthesize improved low-SNR training data for a Squeezeformer model, and predictions from both models are blended for the final submission.",
+  "data_reading": [
+    "Tokenized RNA sequences and BPP matrices cached as .npz files"
+  ],
+  "data_processing": [
+    "BPP matrices cached as .npz files",
+    "Training data split into 4 folds with stable local CV-to-LB correlation",
+    "Synthetic dataset created by blending twin-tower model confidence/error estimates with low SNR noisy data (SNR between 0.35 and 1) to correct experimental reactivity errors",
+    "Clean data used exclusively for twin-tower training due to time constraints"
+  ],
+  "features_engineering": [
+    "Learnable BasePairProbability (BPP) matrices injected as attention biases via 2D convolution",
+    "Relative2D positional encodings for pair features with a maximum position clip of 32",
+    "Synthetic confidence/error estimates blended with experimental reactivity errors to generate improved training labels"
+  ],
+  "models": [
+    "Squeezeformer",
+    "AlphaFold-style twin-tower architecture",
+    "Chemformer blocks",
+    "RelativeMultiheadSelfAttention",
+    "MSANet",
+    "PairNet"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "4-fold split with stable local CV-to-LB correlation; primary evaluation conducted on fold 0.",
+  "ensembling": "Final submission is a direct blend of predictions from the twin-tower model (trained on clean data) and the Squeezeformer model (trained on clean and synthetically augmented data).",
+  "insights": [
+    "Blending model confidence estimates with experimental reactivity errors from low-SNR data effectively corrects noisy labels and significantly boosts training performance.",
+    "Replacing axial self-attention with relative multi-head attention and convolution allows the twin-tower architecture to adapt to synthetic RNA sequences lacking evolutionary MSA signals.",
+    "Using Relative2D positional encodings with a maximum position clip of 32 provides an inductive bias that prevents over-reliance on absolute nucleotide positions, improving generalization to variable sequence lengths.",
+    "The twin-tower model exhibits a larger generalization gap compared to the Squeezeformer model, suggesting that simpler architectures or better data utilization may be more robust for this task."
+  ],
+  "critical_findings": [
+    "Incorporating BPP matrices into attention scores improved performance despite the underlying software's inability to detect long-range pseudo-knots, proving the bias was still beneficial.",
+    "Lowering the SNR threshold for synthetic data generation increased dataset size but degraded label quality, highlighting a critical trade-off in data augmentation.",
+    "Extending training from epoch 30 to completion on the twin-tower model yielded significant score improvements, demonstrating that longer training on clean data can outperform complex synthetic data strategies under time constraints."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/GosUxD/OpenChemFold",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ChristofHenkel/kaggle-asl-fingerspelling-1st-place-solution",
+      "role": "reference"
+    },
+    {
+      "url": "https://github.com/baaihealth/OpenComplex",
+      "role": "reference"
+    }
+  ],
+  "papers": [
+    {
+      "title": "Squeezeformer: An Efficient Transformer for Automatic Speech Recognition",
+      "url": "https://doi.org/10.48550/arXiv.2206.00888",
+      "arxiv_id": "2206.00888"
+    },
+    {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "url": "https://doi.org/10.1038/s41586-021-03819-2",
+      "arxiv_id": null
+    },
+    {
+      "title": "E2Efold-3D: End-to-End Deep Learning Method for accurate de novo RNA 3D Structure Prediction",
+      "url": "https://doi.org/10.48550/arXiv.2207.01586",
+      "arxiv_id": "2207.01586"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle notebook used as reference for 4-fold data splitting strategy",
+      "url": "https://www.kaggle.com/code/iafoss/rna-starter-0-186-lb/notebook"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460403"
+}

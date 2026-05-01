@@ -1,0 +1,54 @@
+{
+  "summary": "This notebook demonstrates a complete segmentation pipeline for ship detection using a U-Net architecture built on a pretrained ResNet-34 encoder. It directly addresses the extreme foreground-background imbalance (~1:10,000 pixel ratio) by filtering out empty images and designing a custom loss function that combines Focal Loss with the negative log of Dice Loss. The training strategy employs progressive resizing (256 \u2192 384 \u2192 768 pixels) and differential learning rates to stabilize convergence and improve generalization. The approach proves that careful loss formulation and curriculum-style resolution scaling can yield high Dice scores (~0.87\u20130.90) even when training labels are pixelized bounding boxes rather than precise masks. Readers should take away the importance of matching loss functions to severe class imbalance and the effectiveness of gradually increasing input resolution during training.",
+  "purpose": "training",
+  "competition_flow": "Loads ship detection CSV and images, filters empty samples, parses RLE masks, trains a ResNet34-based U-Net with a custom Focal-Dice loss using progressive resizing and differential learning rates, and outputs segmentation masks evaluated with Dice and IoU metrics.",
+  "data_reading": [
+    "Reads train_ship_segmentations.csv indexed by ImageId",
+    "Lists image files from train/test directories",
+    "Parses RLE-encoded masks into binary arrays using a custom get_mask function",
+    "Loads images via PIL.Image and cv2.resize"
+  ],
+  "data_processing": [
+    "Drops images without ships to mitigate extreme class imbalance",
+    "Resizes images and masks to target resolutions (256, 384, 768)",
+    "Applies RandomRotate, RandomDihedral, and RandomLighting augmentations",
+    "Truncates incomplete batches",
+    "Freezes batch normalization layers during training"
+  ],
+  "features_engineering": [],
+  "models": [
+    "ResNet-34",
+    "U-Net"
+  ],
+  "frameworks_used": [
+    "fastai",
+    "pytorch",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "PIL",
+    "cv2"
+  ],
+  "loss_functions": [
+    "MixedLoss (Focal Loss scaled by 10 + negative log of Soft Dice Loss)"
+  ],
+  "cv_strategy": "holdout 5%",
+  "ensembling": "",
+  "insights": [
+    "Filtering out empty images significantly reduces training time and improves class balance for segmentation tasks.",
+    "A combined Focal and negative log-Dice loss effectively handles extreme foreground-background imbalance where standard BCE fails.",
+    "Progressive resizing from 256 to 768 pixels accelerates convergence and improves generalization by gradually introducing high-frequency details.",
+    "Differential learning rates (lower for base encoder, higher for decoder/head) prevent catastrophic forgetting while allowing fine-tuning."
+  ],
+  "critical_findings": [
+    "The pixel ratio of mask to total pixels is ~1:10,000 when including empty images, making standard loss functions ineffective without modification.",
+    "Balancing datasets by equalizing image counts across different ship quantities is ineffective for segmentation; loss function design and empty-image filtering are more critical.",
+    "Training on low-resolution images first forces the network to learn higher-order features, improving generalization before high-resolution fine-tuning."
+  ],
+  "what_did_not_work": [
+    "Simple Binary Cross-Entropy loss deteriorates training due to the 1:1000 pixel imbalance.",
+    "Balancing the dataset by equalizing image counts per ship quantity proved ineffective for segmentation tasks."
+  ],
+  "source_url": "https://www.kaggle.com/code/iafoss/unet34-dice-0-87",
+  "votes": 530
+}

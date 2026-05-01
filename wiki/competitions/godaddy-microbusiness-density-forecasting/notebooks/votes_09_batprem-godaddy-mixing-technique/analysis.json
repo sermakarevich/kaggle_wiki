@@ -1,0 +1,60 @@
+{
+  "summary": "This notebook demonstrates a time-series forecasting approach for the GoDaddy Microbusiness Density competition, focusing on adapting tree-based models to predict relative target changes rather than absolute values. It engineers extensive lag, rolling, and spatial features, then trains an ensemble of LightGBM, XGBoost, and CatBoost models. The author highlights handling temporal anomalies, leveraging geographic embeddings, and applying population-based scaling for the final submission. Readers should learn how to align model targets with relative evaluation metrics like SMAPE, effectively use spatial data for tabular time-series, and implement robust post-processing strategies for competition submissions.",
+  "purpose": "training",
+  "competition_flow": "Loads and merges training, test, and census data, engineers lag, rolling, and spatial features, trains a VotingRegressor ensemble on relative target changes, and generates a submission adjusted by adult population ratios.",
+  "data_reading": [
+    "Reads train.csv, revealed_test.csv, test.csv, sample_submission.csv, census_starter.csv, and cfips_location.csv via pd.read_csv.",
+    "Concatenates train and revealed_test, sorts by cfips and first_day_of_month, and merges with county coordinates."
+  ],
+  "data_processing": [
+    "Converts first_day_of_month to datetime, forward-fills county/state per cfips, and factorizes categorical/date columns.",
+    "Clips target values during training, handles time-series anomalies by scaling based on rolling mean differences, and applies threshold-based fallbacks for low active counts or near-zero densities."
+  ],
+  "features_engineering": [
+    "Lagged target and active count (1-7 timesteps).",
+    "Rolling sums of lagged targets over windows [2, 4, 6, 8, 10, 12, 14].",
+    "Merged census demographic columns.",
+    "Reverse-geocoded place names, PCA and UMAP embeddings of coordinates, and rotated coordinates (15/30/45 degrees).",
+    "Factorized time scale and adult population ratios from 2020/2021 census data."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)",
+    "XGBoost (XGBRegressor)",
+    "CatBoost (CatBoostRegressor)",
+    "VotingRegressor"
+  ],
+  "frameworks_used": [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "lightgbm",
+    "xgboost",
+    "catboost",
+    "umap-learn",
+    "reverse_geocoder",
+    "haversine"
+  ],
+  "loss_functions": [
+    "l1",
+    "reg:pseudohubererror",
+    "MAPE"
+  ],
+  "cv_strategy": "Single time-based holdout: trains on dcount < TS, validates on dcount == TS, predicts dcount == TS+1. No cross-validation loop is implemented.",
+  "ensembling": "Combines LightGBM, XGBoost, and CatBoost via VotingRegressor with weights [3, 1, 3] (or two CatBoost models with [5, 3]), applies threshold-based fallbacks for low activity/target values, and scales final predictions by the ratio of 2020 to 2021 adult population counts.",
+  "insights": [
+    "Transforming the target to relative change aligns better with SMAPE than predicting absolute values.",
+    "Spatial embeddings (PCA, UMAP, reverse geocoding, rotation) capture geographic patterns effectively for tabular time-series.",
+    "Falling back to the last known value prevents noisy predictions for counties with low activity or near-zero density."
+  ],
+  "critical_findings": [
+    "SMAPE's relative nature makes direct absolute prediction suboptimal for this competition.",
+    "Specific counties (28055, 48269) exhibit data quirks requiring manual target overrides.",
+    "Time-series anomalies can be mitigated by scaling values based on the mean difference of recent timesteps."
+  ],
+  "what_did_not_work": [
+    "The author notes that a blacklist feature is no longer used and removes it.",
+    "A KNN regressor pipeline was commented out and not utilized in the final approach."
+  ],
+  "source_url": "https://www.kaggle.com/code/batprem/godaddy-mixing-technique",
+  "votes": 339
+}

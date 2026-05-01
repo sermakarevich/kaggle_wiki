@@ -1,0 +1,42 @@
+{
+  "summary": "The author identifies a crucial data stratification trick by computing the minimum difference in visit months per patient, revealing two distinct cohorts: true patients and a control group. They filter and map training data based on these visit month differences, then train separate piecewise linear models for each cohort to optimize SMAPE. During inference, the pipeline iteratively records historical data to dynamically calculate visit month differences, refining predictions across multiple loops. This group-aware modeling approach significantly boosted their leaderboard scores.",
+  "extensive_summary": "The solution hinges on a key data stratification insight: the dataset contains two distinct patient groups that can be separated by analyzing the minimum difference in visit months (`visit_month_diff`) for each `patient_id`. By computing this metric across the `clinical` and `sup_clinical` dataframes, the author observes specific diff values (3, 5, 6, 12, 36) and strategically filters the training data to include only diffs 3, 6, 12, and 36, while mapping 3 and 36 to 6. Analysis of UPDRS values across these diffs shows that diffs 3, 6, and 36 correspond to higher disease progression, while diff 12 corresponds to lower progression, leading to the conclusion that diff 6 represents true patients and diff 12 represents the control group.\n\nTo leverage this split, the author implements a piecewise linear function to optimize predictions for both groups separately, targeting SMAPE. The model uses trend coefficients that are applied differently based on the predicted month, with a specific clipping adjustment for the `updrs_4` target. During inference, since the true `visit_month_diff` is initially unknown, the pipeline trains additional coefficients using a combined dataset of true patients and the control group. In subsequent loops, the system records historical data to dynamically compute the minimum `visit_month_diff`, allowing for refined predictions. This iterative, group-aware approach is highlighted as the primary driver of their score improvement, pushing results to the 54.2\u201354.8 range on the public board and 60.1\u201360.7 on the private board.",
+  "rank": 8,
+  "competition_flow": "Load clinical and sup_clinical data, compute minimum visit month differences per patient to stratify true patients from controls, train separate piecewise linear models for each group, and iteratively refine predictions using recorded history to optimize SMAPE.",
+  "data_reading": [],
+  "data_processing": [
+    "Computes `visit_month_diff` and `visit_month_diff_min` via groupby on `patient_id`",
+    "Filters training data to visit_month_diff values of 3, 6, 12, 36",
+    "Maps diffs 3 and 36 to 6",
+    "Clips predictions for `updrs_4` at 60"
+  ],
+  "features_engineering": [
+    "`visit_month_diff` and `visit_month_diff_min` per patient",
+    "Cohort stratification (true patients vs control group based on diff values)",
+    "Piecewise linear trend coefficients",
+    "Iterative history recording for dynamic diff calculation"
+  ],
+  "models": [
+    "piecewise linear function"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "SMAPE"
+  ],
+  "cv_strategy": "",
+  "ensembling": "",
+  "insights": [
+    "Stratifying data by minimum visit month difference reveals two distinct cohorts (true patients vs control group) that require separate modeling.",
+    "Iterative inference that records history allows dynamic calculation of visit month differences, improving prediction accuracy.",
+    "Piecewise linear functions with group-specific trend coefficients effectively optimize SMAPE for different patient progression patterns."
+  ],
+  "critical_findings": [
+    "visit_month_diff == 6 corresponds to true patients with higher UPDRS values, while visit_month_diff == 12 corresponds to the control group with lower UPDRS values.",
+    "The value 5 was identified as abnormal and dropped from training."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/amp-parkinsons-disease-progression-prediction/discussion/411395"
+}

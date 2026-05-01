@@ -1,0 +1,122 @@
+{
+  "overall_summary": "Top notebooks focus on EDA of the WNCAATourney dataset, emphasizing seed extraction, score distributions, and location impacts, alongside baseline modeling using seed differentials. Common approaches include Logistic Regression, LightGBM, and linear rating systems, with key insights highlighting the strong predictive power of seeds, the necessity of probability calibration via standard deviation tuning, and the challenges of isolating home-court advantage. The community demonstrates that simple features like seed differences can establish competitive baselines when combined with careful data balancing and validation strategies.",
+  "common_purposes": [
+    "baseline",
+    "eda"
+  ],
+  "competition_flows": [
+    "Loads WNCAATourneySeeds and WNCAATourneyCompactResults CSVs, computes the difference between winning and losing team seeds, trains a regularized logistic regression model via grid search, and generates clipped win-probability predictions for the sample submission file.",
+    "Loads multiple CSV files, merges them on team and season keys, converts seed strings to integers, and generates visualizations to explore score distributions, winning locations, and seed frequencies.",
+    "Loads raw NCAA basketball CSV files, merges team and seed information into game-level datasets, and generates visualizations of score distributions, team win/loss records, and point differentials by game location.",
+    "Loads historical tournament results and team seeds, computes the seeding difference between winning and losing teams to create a binary classification dataset, trains a LightGBM model with early stopping, and outputs a submission file with predicted win probabilities.",
+    "Loads regular season and tournament CSV data, constructs game-level matrices, fits three linear regression models per season to derive team ratings, predicts tournament game probabilities using a Gaussian CDF with tuned standard deviation, and evaluates log-loss to generate a final submission."
+  ],
+  "data_reading": [
+    "pd.read_csv on '../input/WNCAATourneySeeds.csv'",
+    "pd.read_csv on '../input/WNCAATourneyCompactResults.csv'",
+    "Uses pd.read_csv to load nine separate CSV files from the ../input/ directory.",
+    "Explicitly sets engine='python' for the WTeamSpellings.csv file.",
+    "pd.read_csv() on eight input files including WNCAATourneyCompactResults.csv, WRegularSeasonCompactResults.csv, WNCAATourneySeeds.csv, and WTeams.csv.",
+    "pd.read_csv('../input/WNCAATourneyCompactResults.csv')",
+    "pd.read_csv('../input/WNCAATourneySeeds.csv')",
+    "pd.read_csv('../input/WSampleSubmissionStage1.csv')",
+    "Reads WRegularSeasonCompactResults.csv, WNCAATourneyCompactResults.csv, and WSampleSubmissionStage1.csv using pd.read_csv.",
+    "Extracts Season, WTeamID, LTeamID, WScore, LScore, WLoc, and ID columns."
+  ],
+  "data_processing": [
+    "Strips regional prefixes from seed strings to extract integer values",
+    "Drops unused/irrelevant columns (DayNum, WScore, LScore, WLoc, NumOT)",
+    "Merges seed data for winning and losing teams via left joins on Season and TeamID",
+    "Creates a balanced binary classification dataset by mirroring seed differences for wins and losses",
+    "Shuffles training data using sklearn.utils.shuffle",
+    "Merges multiple DataFrames using left joins on keys including Season, TeamID, CityID, WTeamID, LTeamID, and DayNum",
+    "Converts seed strings to integers by extracting numeric values (e.g., last two characters or custom parsing)",
+    "Handles implicit table relationships through sequential pandas merges to create unified result tables",
+    "Calculates score differentials and filters for tournament-seeded teams",
+    "Fills missing values with zeros",
+    "Creates a binary target (1 for win, 0 for loss) and reshapes features to (-1, 1) for LightGBM",
+    "Creates a games DataFrame with margin of victory (MOV) and home/away location flags",
+    "Encodes team IDs to integers using LabelEncoder per season",
+    "Handles neutral site games by flipping the margin of victory",
+    "Constructs design matrices (U, V, W, y, x) for linear regression",
+    "Filters out specific tournament seasons (2014-2017) for validation"
+  ],
+  "features_engineering": [
+    "SeedDiff",
+    "SeedNumber",
+    "WSeed",
+    "LSeed",
+    "AverageTeamSeed",
+    "ScoreDiff",
+    "WTeamName",
+    "LTeamName",
+    "Aggregated win/loss counts per team",
+    "Design matrices for linear regression",
+    "Team-specific home and away ratings",
+    "Margin of victory"
+  ],
+  "models": [
+    "LogisticRegression",
+    "LightGBM (GBDT)",
+    "Basic least-squares team rating model",
+    "Universal home-court coefficient model",
+    "Team-specific home/away rating model",
+    "Lasso regression",
+    "Huber regression",
+    "Ridge regression"
+  ],
+  "frameworks_used": [
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "lightgbm",
+    "scipy"
+  ],
+  "loss_functions": [
+    "neg_log_loss",
+    "log_loss"
+  ],
+  "cv_strategies": [
+    "Holdout split (10% validation set via train_test_split)",
+    "Holdout validation excluding tournament seasons 2014-2017 to estimate standard deviation and compute log-loss."
+  ],
+  "ensembling": [],
+  "insights": [
+    "The probability of a higher-seeded team winning decreases monotonically as the seed differential decreases, which the author validates with a probability plot.",
+    "Readers learn how to construct a balanced binary classification target from asymmetric tournament win/loss data by mirroring seed differences.",
+    "Top seeds win the majority of matches, making seed a highly predictive feature for both regular season and tournament outcomes.",
+    "Tournament games tend to have higher scoring distributions compared to regular season games.",
+    "Winning location (home/away/neutral) distributions differ between regular season and tournament play, warranting separate analysis.",
+    "Calculating average team seed provides a quick baseline metric for overall team strength across seasons.",
+    "Seed numbers can be reliably extracted from string formats and serve as a proxy for team strength.",
+    "Home court advantage in tournaments produces a distinct point differential distribution compared to away or neutral site games.",
+    "Regular season score distributions clearly separate winning and losing teams, providing a baseline for outcome prediction.",
+    "Long-term win/loss aggregation reveals consistent top-tier and bottom-tier programs across decades.",
+    "A single engineered feature (seed difference) can serve as a viable baseline for tournament prediction tasks.",
+    "LightGBM with early stopping effectively converges on simple tabular data without extensive hyperparameter tuning.",
+    "Symmetrically generating win/loss pairs from compact results doubles the training data while preserving the relative strength signal.",
+    "Tuning the Gaussian standard deviation for probability calibration significantly impacts log-loss, with values like 11 or 9 often outperforming the empirically estimated ~15.",
+    "Removing home-court advantage from tournament predictions via a simple rating model yields better results than more complex home-court estimations.",
+    "Some seasons suffer from deficient matrix rank due to teams playing only neutral or away games, requiring fallback solvers."
+  ],
+  "critical_findings": [
+    "Away team wins in the tournament tend to be significantly closer games than home team wins.",
+    "Neutral site games exhibit a different point differential distribution, indicating venue type heavily influences game competitiveness.",
+    "The women's tournament data exhibits less variance than the men's, making a smaller standard deviation more appropriate for confident predictions.",
+    "Model 3's matrix rank deficiency occurs when teams play exclusively on neutral or away courts in a given season, breaking the least-squares assumption."
+  ],
+  "what_did_not_work": [
+    "Model 3 produced nonsensical home-court estimates and suffered from rank deficiency, failing to improve upon Model 1.",
+    "Lasso, Huber, and Ridge regressions were attempted to fix Model 3's rank issues but did not yield meaningful improvements."
+  ],
+  "notable_individual_insights": [
+    "votes 204 (Basic Starter Kernel - NCAA Women's Dataset): Seed differential probability decreases monotonically, and mirroring win/loss outcomes effectively creates a balanced binary classification target.",
+    "votes 44 (Preprocessing code to join all the tables & EDA): Top seeds dominate wins, tournament games show higher scoring distributions than regular season, and location distributions differ significantly between contexts.",
+    "votes 23 (EDA of Women's NCAA Bracket Data (in progress)): Away team tournament wins are closer games than home team wins, and neutral site games exhibit distinct point differential distributions.",
+    "votes 19 (lgbm_starter): A single seed difference feature with LightGBM and early stopping provides a robust baseline, and symmetrically generating win/loss pairs doubles training data while preserving strength signals.",
+    "votes 11 (Search for a useful home-court advantage estimator): Tuning the Gaussian standard deviation for probability calibration significantly impacts log-loss, and a simple rating model without home-court adjustment outperforms complex variants for tournament predictions.",
+    "votes 11 (Search for a useful home-court advantage estimator): Women's tournament data has less variance than men's, requiring smaller standard deviations for confident predictions, and team-specific home/away models suffer from rank deficiency when teams play exclusively on neutral or away courts."
+  ]
+}

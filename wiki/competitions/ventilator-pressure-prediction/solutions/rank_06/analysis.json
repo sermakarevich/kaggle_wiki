@@ -1,0 +1,64 @@
+{
+  "summary": "The author achieved 6th place using a single multi-task LSTM model trained on a minimal set of raw and differenced features without normalization. Key innovations included neighbor-based data augmentation during training and test-time augmentation, alongside multi-task learning that predicts auxiliary pressure targets to accelerate convergence and improve accuracy. The pipeline leveraged AdamW optimization with cosine annealing, and final submissions were formed by ensembling predictions across over 30 seeds and pseudo-labeled models.",
+  "extensive_summary": "## Features\nThe author deliberately kept the feature set minimal, observing that excessive features and normalization did not improve performance. The final feature set consisted of raw features, cumulative sum of `u_in`, log of `u_in`, and first through fourth differences of `time_step`, `u_in`, and `u_in_log`. No normalization was applied.\n\n## Model and Training\nThe core architecture is a single bidirectional LSTM: `nn.LSTM(input_dim, 512, batch_first=True, bidirectional=True, num_layers=4, dropout=0.1)`. Training utilized a batch size of 128, as larger batches degraded performance. The optimizer was AdamW with a learning rate of 3e-4, trained for 280 epochs using CosineAnnealingWarmRestarts. Model initialization followed a specific Kaggle discussion thread.\n\n## Neighbors\nBorrowing an idea from another competitor, the solution incorporates neighbor-based data augmentation. Neighbors are identified by grouping by `R` and `C` and sorting by the MAE of `u_in` (without using KNN or considering time steps). During training, one neighbor from the top 5 is randomly selected, and their `u_in`, `u_in_diff1-2`, `pressure`, `pressure_diff1-2`, and the difference `neighbour_uin-self_uin` are appended to the features. For test-time augmentation (TTA), neighbors 1 through 5 are sequentially used to generate 5 separate predictions, which are then ensembled.\n\n## Multi-task Learning\nTo accelerate convergence and boost performance, the model predicts multiple targets simultaneously. Alongside the primary pressure target, it predicts the first difference of pressure, second difference of pressure, the difference between the current pressure and the neighbor's pressure, and a classification label with 950 classes. During training, losses are weighted equally except for the classification cross-entropy loss, which is scaled down to 0.025 due to its large magnitude. During inference, only the primary pressure output is used.\n\n## Results and Final Steps\nThe pipeline achieved strong correlation between cross-validation and the leaderboard. Initial experiments used 20 folds, but the final submission leveraged full data with over 30 seeds to achieve a leaderboard score of 0.0999. Pseudo-labeling was also attempted, yielding a similar score of 0.0998 with 14 models.",
+  "rank": 6,
+  "competition_flow": "Raw time-series data is processed into a minimal set of raw and differenced features without normalization, fed into a single bidirectional LSTM trained with multi-task learning and neighbor-based augmentation, with test-time predictions ensembled across multiple seeds and pseudo-labeled models to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "No normalization applied",
+    "Features include raw inputs, cumulative sum, log transform, and first through fourth differences of time_step, u_in, and u_in_log",
+    "Train-time augmentation involves randomly selecting top-5 neighbors (grouped by R and C, sorted by u_in MAE) and appending their u_in, u_in_diff1-2, pressure, pressure_diff1-2, and neighbor_uin-self_uin to the feature set",
+    "Test-time augmentation (TTA) uses neighbors 1-5 sequentially for ensemble predictions",
+    "Pseudo-labeling was applied to the training data"
+  ],
+  "features_engineering": [
+    "raw_features",
+    "u_in_cumsum",
+    "u_in_log",
+    "diff1-4 of time_step",
+    "diff1-4 of u_in",
+    "diff1-4 of u_in_log",
+    "neighbour_uin",
+    "neighbour_uin_diff1-2",
+    "neighbour_pressure",
+    "neighbour_pressure_diff1-2",
+    "neighbour_uin-self_uin"
+  ],
+  "models": [
+    "LSTM"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "cross-entropy loss"
+  ],
+  "cv_strategy": "20-fold cross-validation",
+  "ensembling": "Test-time predictions are ensembled across 5 neighbor selections, and final submissions are formed by averaging predictions from over 30 seeds trained on full data, with an additional ensemble of 14 pseudo-labeled models.",
+  "insights": [
+    "Minimal feature sets without normalization outperform complex pipelines.",
+    "Larger batch sizes accelerate training but degrade model performance.",
+    "Multi-task learning with auxiliary pressure targets significantly speeds up convergence and boosts accuracy.",
+    "Cross-validation scores strongly correlate with leaderboard performance."
+  ],
+  "critical_findings": [
+    "Using larger batch sizes improves training speed but harms final model performance.",
+    "Applying normalization to the features actually degrades performance compared to using raw features.",
+    "The classification cross-entropy loss dominates the training dynamics, requiring a significant weight reduction (0.025) to balance with regression losses."
+  ],
+  "what_did_not_work": [
+    "Excessive feature engineering and normalization did not improve performance.",
+    "Using large batch sizes resulted in poorer model performance despite faster training."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Model initialization reference",
+      "url": "https://www.kaggle.com/c/ventilator-pressure-prediction/discussion/276568"
+    },
+    {
+      "description": "Neighbor-based augmentation idea from @hengck23",
+      "url": "https://www.kaggle.com/c/ventilator-pressure-prediction/discussion/280356"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285282"
+}

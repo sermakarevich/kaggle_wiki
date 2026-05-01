@@ -1,0 +1,70 @@
+{
+  "summary": "The author implemented a two-stage pipeline for character recognition, starting with Faster R-CNN for bounding box detection and followed by an ensemble of five classification models for character identification. A key innovation was a custom post-processing step using a LightGBM classifier to predict and filter false positive detections based on classification scores, detection confidence, and geometric relationships between bounding boxes. The pipeline also incorporated a novel data augmentation technique called ICAP alongside mixup and RandomErasing, and leveraged pseudo-labeling to refine the classification models.",
+  "extensive_summary": "## Pipeline Overview\nThe solution tackles the Kuzushiji Recognition competition using a two-stage architecture. Raw images undergo denoising and Ben's preprocessing before being fed into a Faster R-CNN detector with a ResNet101 backbone. The detection stage employs multi-scale training and testing, along with standard color jitter augmentations, while explicitly avoiding vertical and horizontal flips to preserve character orientation.\n\n## Classification & Augmentations\nFor the classification stage, the author ensembles five models (EfficientNet-B4, ResNet152, and SE-ResNeXt101 in both grayscale and RGB variants) using hard voting. A major technical choice was the adoption of L2-constrained Softmax loss over alternatives like AdaCos, ArcFace, and CosFace. Data augmentation heavily features mixup combined with RandomErasing, alongside a custom technique called ICAP (Images cut from four images pasted while keeping original positions) paired with RandomErasing. Training utilizes warmup learning rates, SGD with momentum, and multi-step or cosine annealing schedulers.\n\n## Validation & Pseudo-labeling\nTo address class imbalance and validate effectively, the dataset is split by book titles, with oversampling for rare characters and undersampling for frequent ones. The author also developed a book title classifier to analyze test data distribution and select optimal validation splits. Pseudo-labeling is applied to retrain the classification models for three final epochs without augmentation, followed by NMS on two Faster R-CNN snapshots.\n\n## Post-processing\nThe final score-moving component is a LightGBM FalsePositive Predictor. This post-processing step uses classification probabilities, detection scores, and geometric relationships between bounding boxes to filter out incorrect detections, yielding a 0.002\u20130.004 score improvement. The author notes untried ideas like SoftTriple loss and incorporating character aspect ratios as input features.",
+  "rank": 3,
+  "competition_flow": "Raw images are denoised and preprocessed, then passed through a Faster R-CNN detector for bounding boxes, followed by an ensemble of five classification models, pseudo-labeling refinement, and a LightGBM-based FalsePositive Predictor to filter incorrect detections before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Denoising and Ben's preprocessing applied to train and test images",
+    "Crop characters with 5% vertical/horizontal padding",
+    "Resize to square ignoring aspect ratio",
+    "Undersample characters appearing >2000 times to 2000",
+    "Oversample rare characters",
+    "Augmentations: brightness, contrast, saturation, hue, random grayscale, rotate, random resize crop, mixup + RandomErasing, ICAP + RandomErasing",
+    "Test-Time-Augmentation: 7 crops",
+    "No vertical/horizontal flips"
+  ],
+  "features_engineering": [
+    "Classification and detection scores",
+    "Geometric relationships between bounding boxes"
+  ],
+  "models": [
+    "Faster R-CNN",
+    "ResNet101",
+    "EfficientNet-B4",
+    "ResNet152",
+    "SE-ResNeXt101",
+    "LightGBM"
+  ],
+  "frameworks_used": [
+    "maskrcnn_benchmark",
+    "LightGBM",
+    "Optuna"
+  ],
+  "loss_functions": [
+    "L2-constrained Softmax loss"
+  ],
+  "cv_strategy": "Split by book titles (validation: 200015779/train: others; validation: 200003076/train: others); public Leaderboard score used for detection validation",
+  "ensembling": "Hard voting ensemble of five classification models combined with NMS on two Faster R-CNN snapshots, followed by a LightGBM FalsePositive Predictor that filters detections using classification/detection scores and bounding box geometric relationships.",
+  "insights": [
+    "L2-constrained Softmax loss outperformed AdaCos, ArcFace, and CosFace for this task.",
+    "ICAP augmentation, which pastes cropped images from four source images while preserving their original positions, effectively complements RandomErasing.",
+    "Estimating test data distribution via a book title classifier enabled optimal validation split selection.",
+    "Retraining classification models with pseudo-labels for three final epochs without augmentation yielded measurable gains."
+  ],
+  "critical_findings": [
+    "Submitting recognition results with specific book titles omitted revealed almost no bias between public and private test data distributions.",
+    "Undersampling characters appearing more than 2000 times down to exactly 2000 reduced computational load without negatively impacting validation accuracy."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/knjcode/kaggle-kuzushiji-recognition-2019",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "SoftTriple Loss: Deep Metric Learning Without Triplet Sampling",
+      "url": "https://arxiv.org/abs/1909.05235",
+      "arxiv_id": "1909.05235"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Denoising + Ben's Preprocessing = Better Clarity",
+      "url": "https://www.kaggle.com/hanmingliu/denoising-ben-s-preprocessing-better-clarity"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/kuzushiji-recognition/discussion/113049"
+}

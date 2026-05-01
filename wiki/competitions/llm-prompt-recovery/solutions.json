@@ -1,0 +1,128 @@
+{
+  "overall_summary": "This competition centered on recovering or optimizing text prompts by maximizing a cosine similarity metric, heavily rewarding solutions that exploited tokenizer quirks and embedding space vulnerabilities rather than traditional model fine-tuning. Winning approaches predominantly combined adversarial trigger injection, greedy token optimization, and multi-model ensembling to manipulate evaluation scores. Success hinged on understanding framework-specific tokenization behaviors, leveraging synthetic data generation, and strategically blending mean prompts with cluster-based or gradient-optimized suffixes.",
+  "competition_flows": [
+    "Raw text inputs passed through Mistral/Gemma with varied prompts, concatenated, and post-processed with an adversarial string to manipulate cosine similarity.",
+    "Raw data augmented with generated texts/prompts, trained in H2O LLM Studio, with embeddings mapped back to strings via greedy token optimization.",
+    "Multi-lingual prompt optimized by greedily adding words to maximize cubed cosine similarity against validation embeddings, fed into Mistral 7b.",
+    "Synthetic data generation via external LLMs and T5 clustering informs LoRA-finetuned Mistral models, outputting prompts/tags filtered by a gate classifier and combined with a mean prompt.",
+    "Raw essays rephrased via GPT-4/Gemini for synthetic data, training a style LLM and validating a gradient-based adversarial trigger generator; predictions routed via zero-shot classifier.",
+    "Raw text pairs fed into quantized LLMs to generate style transformation prompts, filtered via T5-base similarity, and combined with a community baseline prompt."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Used supplementary Kaggle texts as few-shot examples",
+    "Generated new original texts and rewrite prompts using different models",
+    "Added extra random original texts and random rewrite prompts for diversity",
+    "Crafted a validation set of ~350 samples",
+    "Excluded special tokens in brute force optimization due to tokenizer behavior",
+    "Synthetic data generation using Gemini and GPT-3.5 Turbo",
+    "Prompt variation generation to maintain original text while varying rewrite instructions",
+    "Clustering prompts with T5 embeddings and HDBSCAN",
+    "Dataset balancing by cluster size",
+    "Postprocessing to remove conversational filler",
+    "Incorporation of public competition datasets"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Mistral 7b",
+    "Gemma 7b",
+    "Gemma 2b",
+    "H2O-Danube",
+    "H2O-Danube2",
+    "ST5",
+    "T5",
+    "LongT5",
+    "MLP with attention",
+    "KMeans",
+    "HDBSCAN",
+    "GPT-4",
+    "Gemini",
+    "GPT-3.5",
+    "RewriteLM"
+  ],
+  "frameworks_used": [
+    "huggingface",
+    "tensorflow",
+    "sentencepiece",
+    "H2O LLM Studio",
+    "sentence-transformers",
+    "torch",
+    "keras",
+    "keras_hub",
+    "numpy",
+    "scipy",
+    "unsloth",
+    "sklearn",
+    "TextAttack"
+  ],
+  "loss_functions": [
+    "cosine similarity loss",
+    "1 - similarity"
+  ],
+  "cv_strategies": [
+    "Crafted a custom validation set of ~350 samples with strong correlation to LB scores.",
+    "Leaderboard validation; prompt scores validated against a held-out dataset using mean cosine similarity.",
+    "Local validation set used for LBFGS optimization of the mean prompt and cluster assignment; strong correlation observed between local CV and public LB scores."
+  ],
+  "ensembling": [
+    "Concatenated predictions from Mistral and Gemma with diverse opening verbs and appended a specific adversarial string to manipulate the evaluation metric.",
+    "Blended embedding predictions with LLM, few-shot, and mean prompt predictions, then used greedy token optimization to map the combined embedding back to a final string.",
+    "Hybrid combination of a globally optimized mean prompt, predicted tags, and a full prompt prediction conditional on a gate classifier; cluster-specific mean prompts selected via classifier with conservative fallback.",
+    "Routed predictions via a zero-shot classifier to style-focused or keyword-focused LLMs, combined with a Mistral zero-shot model, and appended with a gradient-optimized adversarial mean prompt.",
+    "Generated five candidate prompts via sampling, selected the one with the highest pairwise T5-base similarity, and concatenated it with a public best mean prompt."
+  ],
+  "insights": [
+    "Appending specific tokens to model outputs can significantly manipulate cosine similarity metrics due to framework-specific tokenizer behaviors.",
+    "Using diverse prompts across multiple models helps maintain prediction diversity and improves final ensemble performance.",
+    "Special tokens can act as focal points in embedding space, pulling distances toward a predictable value.",
+    "The t5 metric is highly sensitive, so raw LLM predictions alone are insufficient and require optimization.",
+    "Initializing greedy token optimization with raw LLM outputs (predicting only the delta/change) significantly improves convergence speed and quality.",
+    "A custom crafted validation set with strong LB correlation is crucial when public/private splits are fair.",
+    "The ST5 tokenizer retains German and Romanian vocabulary from its translation-instruct pretraining, making specific foreign words highly effective triggers.",
+    "The TensorFlow/Keras implementation of ST5 differs from PyTorch by missing <extra_id_X> tokens and enforcing a strict 128-token max length.",
+    "Optimizing prompts via embedding similarity can be more effective than standard fine-tuning for certain tokenizer quirks.",
+    "Forcing the model to train on examples where the original text is identical but rewrite instructions vary semantically significantly improves generalization.",
+    "The mean prompt strategy provides a strong baseline that correlates well with LB performance.",
+    "Operating between individual sample prediction and a global mean prompt via clustering offers a flexible trade-off between score potential and task difficulty.",
+    "Adversarial triggers can effectively generalize to any language modeling task if model weights are accessible.",
+    "The competition metric heavily favored lexical memorization of dataset-specific words over genuine prompt recovery.",
+    "Synthetic data generation using large language models can serve dual purposes for training specialized models and validating adversarial attack pipelines.",
+    "Relying solely on prompt engineering can yield competitive results without fine-tuning or model modifications.",
+    "Quantized LLMs are sufficient for generating and refining style transformation prompts.",
+    "Using internal consistency metrics like T5-base similarity can effectively filter noisy prompt generations."
+  ],
+  "critical_findings": [
+    "The `</s>` token is tokenized as literal characters `['<', '/', 's', '>']` in TensorFlow's SentencePiece but as a single special token in HuggingFace, causing divergent embedding behaviors.",
+    "The token `lucrarea` in the T5 vocabulary has an embedding nearly identical to `</s>` in HuggingFace, making it a reliable substitute for triggering the metric manipulation.",
+    "Brute-forcing optimal mean prompts initially failed until the team realized the tokenizer's special token protection was interfering with the `</s>` token.",
+    "Tokens like `lucrarea` performed exceptionally well when placed close to the EOS token in the embedding space during optimization.",
+    "The Romanian word lucrarea acts as a golden word that drastically improves validation scores when dropped into prompts.",
+    "The scoring method's reliance on prompt similarity made the competition more about tokenizer exploitation than model architecture.",
+    "TF/Keras ST5 silently truncates or drops sentinel tokens beyond 128 length, which can cause score drops if not accounted for.",
+    "Using a smaller Gemma 2b-it-quant model to generate training data instead of the 7b version did not negatively impact final results when combined with the mean prompt.",
+    "The combination of prompt variation generation and cluster-based dataset balancing was the decisive breakthrough for reaching a 0.62 standalone score.",
+    "Misassigning test samples to the wrong cluster incurs a high penalty, limiting the practical benefit of the 12-cluster strategy.",
+    "The specific trigger token lucrarea emerged as a highly effective vulnerability for sentence-t5 after prolonged gradient optimization.",
+    "Refining adversarial attacks during test time by re-optimizing the training dataset after appending LLM predictions actually degraded overall performance."
+  ],
+  "what_did_not_work": [
+    "Manually trying prompt variations was ineffective.",
+    "Directly modeling the mapping from predicted embeddings back to string representations was abandoned due to complexity.",
+    "Initial brute-force optimization including special tokens yielded bad results.",
+    "LoRA fine-tuning (overfitted unless using very low ranks like 2-4).",
+    "The GEIA method (Predict Embedding + Sentence Embedding Recover) scored okay but was outperformed by the mean prompt approach.",
+    "Directly predicting embeddings with an MLP with attention only provided marginal gains.",
+    "Early fine-tuned models failed to exceed a 0.62 standalone score.",
+    "The 12-cluster strategy improved local CV by only ~0.005 and did not push the score past 0.72.",
+    "Attempting to optimize directly in the continuous T5 embedding space via LBFGS yielded a theoretical max of ~0.72 CV but was capped by the discrete nature of word selection.",
+    "Refining the adversarial attack during test time by re-optimizing the training dataset after appending LLM predictions hurt performance overall."
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution: adversarial attack): Exploiting a tokenizer discrepancy between HuggingFace and TensorFlow's SentencePiece to artificially inflate cosine similarity metrics by appending a specific adversarial string.",
+    "rank 2 (2nd place solution: Team Danube): Training classification models to predict target embeddings directly and mapping them back to strings via greedy token optimization, bypassing direct string modeling.",
+    "rank 4 (4th Place: ST5 Tokenizer Attack!): Leveraging the ST5 tokenizer's retention of German/Romanian vocabulary from pretraining to use foreign words like `lucrarea` as highly effective trigger tokens.",
+    "rank 3 (3rd place solution): Using prompt clustering with T5 embeddings and HDBSCAN to balance training data and force models to generalize across semantically varied rewrite instructions.",
+    "rank 6 (6th Place: Adversarial Attacks on langauge models for any task): Adapting Universal Adversarial Triggers to generate gradient-optimized suffix triggers that maximize sentence similarity, proving the metric heavily favored lexical memorization over genuine prompt recovery.",
+    "rank 2 (Silver Solution [Prompt Engineering]): Relying entirely on prompt engineering and quantized LLMs, using internal T5-base similarity to filter and select the most consistent candidate prompts without any fine-tuning."
+  ]
+}

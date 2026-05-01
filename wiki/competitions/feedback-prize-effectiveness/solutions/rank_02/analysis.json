@@ -1,0 +1,80 @@
+{
+  "summary": "The team secured 2nd place by training DeBERTa variants to predict discourse effectiveness in essays. They introduced special tokens and prompts to explicitly mark discourse boundaries, preventing the model from losing track of prediction targets. A core component of their pipeline was iterative pseudo-labeling using essays from a previous competition, followed by stacking transformer outputs with hand-crafted features in an XGBoost model. They optimized their validation strategy by switching to StratifiedGroupKFold and used GP_minimize for ensembling.",
+  "extensive_summary": "## Transformer Modeling & Boundary Marking\nThe authors built transformer pipelines that process entire essays and output discourse effectiveness predictions. To prevent the model from being uncertain about where predictions should be made, they explicitly marked discourse boundaries using either prompts (`f'({discourse_type} start)'` and `f'({discourse_type} end)'`) or special tokenizer tokens (`f'<{discourse_type}>'` and `f'<{discourse_type}\\>'`).\n\n## Encoders & Pretraining\nDeBERTa variants (DeBERTa-large, DeBERTa-v3-large) were selected as the primary encoders due to their support for unlimited input length and disentangled attention with relative positional embeddings. Some pipelines appended a GRU or LSTM after pooling discourse representations. Pretraining strategies varied: some used weights from a previous Feedback competition, others leveraged tascj0's released weights, and some applied Masked Language Modeling (MLM) or started from HuggingFace base weights. A `SlidingWindowTransformerModel` was also used to stabilize training.\n\n## Sequence Length & Pseudo-Labeling\nMax sequence lengths were tuned per pipeline (1280 for training/inference, up to ~1800 for inference, 648 for training). Pseudo-labeling was critical: models were trained on ground truth, predicted on ~11,000 essays from the previous competition's training set, and then retrained iteratively (3 epochs on pseudo-label probabilities, 3 epochs on ground truth). Improvement varied by pipeline, with some benefiting up to 5 rounds.\n\n## Stacking & Feature Engineering\nStacking with XGBoost significantly improved CV/LB scores (~0.004). Features included `prob_sequences` (token-level probabilities per discourse), instability metrics, begin/end probabilities, sequence length, previous/next neighbor discourse types and probabilities, essay-level mean/std of Ineffective/Adequate/Effective probabilities, discourse count, and discourse type counts (Claim, Evidence, Concluding Statement, Lead, Position, Counterclaim, Rebuttal). Because stacking was fast, they averaged 36 predictions (6 NN folds \u00d7 6 XGB folds) per model.\n\n## Training Tricks & Validation\nGradient accumulation was necessary for long sequences. AWP (Adaptive Weighted Perturbation) provided ~0.003 CV improvement when tuned with specific epsilon and learning rates. Crucially, switching from GroupKFold to StratifiedGroupKFold improved CV/LB correlation. Ensembling weights were optimized via GP_minimize for models sharing the same CV split, otherwise set arbitrarily.",
+  "rank": 2,
+  "competition_flow": "Raw essay text is tokenized with boundary markers, passed through DeBERTa models to generate discourse probabilities, iteratively pseudo-labeled using previous competition data, combined with hand-crafted statistical features, stacked via XGBoost, and ensembled using GP_minimize to produce the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Used special tokens (`<{discourse_type}>`) and prompts (`({discourse_type} start)`, `({discourse_type} end)`) to explicitly mark discourse boundaries.",
+    "Applied varying max sequence lengths (1280 for training/inference, up to ~1800 for inference, 648 for training).",
+    "Implemented iterative pseudo-labeling using essays from the previous Feedback competition not present in the current training set (3 epochs PL, 3 epochs GT, repeated up to 5 rounds).",
+    "Switched from GroupKFold to StratifiedGroupKFold for data splitting to improve CV/LB correlation.",
+    "Used gradient accumulation to handle very long sequences."
+  ],
+  "features_engineering": [
+    "prob_sequences (token probabilities per discourse)",
+    "instability metrics (4 variants)",
+    "begin/end probabilities (3 variants each)",
+    "sequence length",
+    "previous/next neighbor discourse types and probabilities",
+    "essay-level mean/std of Ineffective/Adequate/Effective probabilities",
+    "discourse count per essay",
+    "discourse type counts (Claim, Evidence, Concluding Statement, Lead, Position, Counterclaim, Rebuttal)"
+  ],
+  "models": [
+    "DeBERTa-large",
+    "DeBERTa-v3-large",
+    "GRU",
+    "LSTM",
+    "XGBoost",
+    "SlidingWindowTransformerModel"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Crossentropy"
+  ],
+  "cv_strategy": "StratifiedGroupKFold (6 folds)",
+  "ensembling": "Used GP_minimize to find optimal weights for models sharing the same CV split, otherwise weights were arbitrary; averaged 36 predictions (6 neural network folds \u00d7 6 XGBoost folds) per model.",
+  "insights": [
+    "Special tokens or prompts are essential to explicitly signal discourse boundaries to the transformer.",
+    "Iterative pseudo-labeling with data from a previous competition significantly boosts model performance.",
+    "Stacking transformer outputs with hand-crafted features via XGBoost improves both CV and LB scores.",
+    "StratifiedGroupKFold provides better CV/LB correlation than GroupKFold for this task.",
+    "Gradient accumulation is necessary to handle very long sequences efficiently."
+  ],
+  "critical_findings": [
+    "DeBERTa variants outperformed other encoders due to their support for unlimited input length and disentangled attention with relative positional embeddings.",
+    "Directly inputting raw essays without boundary markers confuses the model about where predictions should be made.",
+    "Pseudo-labeling improvement varied significantly across pipelines, with some benefiting up to 5 rounds and others only 1.",
+    "AWP provided a measurable CV improvement (~0.003) when tuned with specific epsilon and learning rate values for large/xlarge models."
+  ],
+  "what_did_not_work": [
+    "GroupKFold was initially used but yielded poorer CV/LB correlation compared to StratifiedGroupKFold."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Shujun-He/TeamSKT-Feedback-Prize---Predicting-Effective-Arguments-2nd-Place-solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Previous Feedback competition solution (stacking inspiration)",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313235"
+    },
+    {
+      "description": "tascj0's previous Feedback competition solution (pretraining weights)",
+      "url": "https://www.kaggle.com/competitions/feedback-prize-2021/discussion/313424"
+    },
+    {
+      "description": "Killer's final inference notebook",
+      "url": "https://www.kaggle.com/code/kneroma/kkiller-final-fpzeff-team-work-inference?scriptVersionId=104008824"
+    },
+    {
+      "description": "Fast LB inference notebook",
+      "url": "https://www.kaggle.com/code/kneroma/fpzeff-fast-lb-efgp-inference?scriptVersionId=104922605"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/feedback-prize-effectiveness/discussion/347359"
+}

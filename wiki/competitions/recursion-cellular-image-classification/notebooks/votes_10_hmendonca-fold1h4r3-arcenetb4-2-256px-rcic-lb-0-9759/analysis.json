@@ -1,0 +1,49 @@
+{
+  "summary": "This notebook demonstrates a training pipeline for the Recursion Cellular Image Classification competition using a custom EfficientNet-B4 backbone wrapped in an ArcNet architecture. It implements a contrastive learning setup with 'twin' images and ArcFace loss to improve siRNA classification. The author emphasizes experiment-wise image normalization, strategic oversampling of minority classes, and the use of pseudo-labels from a previous submission to augment training data. Post-processing involves iterative normalization and removal of leaked siRNA predictions to boost the validation score. Readers should learn how to combine metric learning, pseudo-labeling, and careful data balancing for high-throughput image classification.",
+  "purpose": "training",
+  "competition_flow": "Loads cellular image data and metadata, applies experiment-wise normalization and oversampling, trains an ArcNet-EfficientNet-B4 model with ArcFace and focal loss using Ignite and AMP, and generates a submission via TTA and iterative prediction normalization.",
+  "data_reading": [
+    "Reads train/test CSVs and control files, then uses a custom `ExpNormTwinDataset` to load multi-channel PNG images per well/plate, stack channels, and apply experiment-specific mean/std normalization."
+  ],
+  "data_processing": [
+    "Experiment-wise mean/std normalization, oversampling minority classes (up to 4x), selective control plate addition, Albumentations transforms (rotate, crop, flips, transpose), pseudo-label injection from test set, TTA (9 crops), iterative prediction normalization and leaked siRNA removal."
+  ],
+  "features_engineering": [
+    ""
+  ],
+  "models": [
+    "EfficientNet-B4",
+    "ArcNet"
+  ],
+  "frameworks_used": [
+    "pytorch",
+    "ignite",
+    "albumentations",
+    "apex",
+    "numpy",
+    "pandas",
+    "sklearn"
+  ],
+  "loss_functions": [
+    "FocalLoss(gamma=3.5, alpha=class_weights)",
+    "Custom cosine distance loss for twin features"
+  ],
+  "cv_strategy": "Fold 1 split by experiment (custom get_fold function); validation set isolated by experiment; pseudo-labels from test set merged into training set.",
+  "ensembling": "Uses 9-crop Test-Time Augmentation (TTA) and averages softmax predictions; applies iterative normalization and leaked siRNA removal post-processing to refine predictions.",
+  "insights": [
+    "Experiment-wise normalization stabilizes training across different plates.",
+    "Twin sampling with ArcFace loss effectively separates siRNA classes in feature space.",
+    "Pseudo-labels from test data significantly improve training signal.",
+    "Iterative prediction normalization removes systematic biases and boosts validation accuracy."
+  ],
+  "critical_findings": [
+    "Severe class imbalance in siRNA targets is addressed via oversampling and class weights.",
+    "Pseudo-labels from the test set are explicitly used in training, which risks leakage but is noted as a performance booster.",
+    "Controls are sampled selectively to balance cell type distribution without over-representing specific plates."
+  ],
+  "what_did_not_work": [
+    ""
+  ],
+  "source_url": "https://www.kaggle.com/code/hmendonca/fold1h4r3-arcenetb4-2-256px-rcic-lb-0-9759",
+  "votes": 108
+}

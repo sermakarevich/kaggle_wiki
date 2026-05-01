@@ -1,0 +1,51 @@
+{
+  "summary": "The author secured 3rd place by ensembling three RoBERTa-large models using majority voting, closely following the BERT-Joint baseline. The pipeline introduced a heatmap-based aggregation of start/end token predictions across sliding windows, enabling seamless blending across models. Key innovations included a 4-way thresholding strategy using validation quantiles and strategic model initialization (raw vs. SQuAD2.0 pretrained). The team optimized inference speed via FP16, multiprocessing, and a larger test stride, ultimately outperforming the baseline through careful threshold tuning and ensembling.",
+  "extensive_summary": "## Validation & Metric Challenges\nThe author spent significant time reverse-engineering the competition metric after the organizers initially implemented it incorrectly. After reconciling the leaderboard scores, they used the original NQ dataset's dev set for validation, achieving high correlation with the public/private leaderboards.\n\n## Data Processing & Preprocessing\nPreprocessing scripts were reused from the BERT-Joint baseline. The team employed a windowing approach, striding over the full answer and concatenating windows with the question. For inference, they increased the stride to 224 to fit three models into the kernel, converted models to FP16, and used multiprocessing for pre/post-processing.\n\n## Model Architectures & Training\nThree RoBERTa-large models were trained for one epoch each using a batch size of 16, learning rate of 1e-5, and Adam optimizer without a schedule. Roberta 1 used raw weights with a stride of 128. Roberta 2 and 3 were pretrained on SQuAD2.0 with a stride of 192; Roberta 3 added a linear layer (768\u2192768 + ReLU) before token prediction. Extensive experiments with DistilBERT, ALBERT, GPT-2, BERT, XLNet, and SpanBERT confirmed RoBERTa-large as the strongest architecture.\n\n## Prediction Aggregation & Thresholding\nInstead of direct argmax, start/end token predictions from each window were mapped back to the original answer to create an answer length \u00d7 answer length heatmap. The argmax of this matrix yielded the final span, with a restriction that short spans must be <30 tokens. Thresholding was critical: a 4-way thresholding scheme (long/short answer types, start/end logits) was optimized via 4D grid search and scipy.optimize.minimize. Using quantiles from the dev set proved superior to direct dev-set thresholds.\n\n## Ensembling\nTwo ensembling strategies were tested: (1) post-processing and thresholding per model followed by majority voting, and (2) blending predictions then thresholding. While blending performed better on validation, majority voting on post-processed predictions yielded higher leaderboard scores and was used for the final submission.",
+  "rank": 3,
+  "competition_flow": "Raw text is preprocessed via BERT-Joint baseline scripts, passed through three RoBERTa-large models with sliding windows, aggregated via a start/end token heatmap, thresholded using validation quantiles, and ensembled via majority voting for submission.",
+  "data_reading": [
+    "Reused preprocessing scripts from the BERT-Joint baseline (exact loading format not explicitly stated)."
+  ],
+  "data_processing": [
+    "Reused BERT-Joint baseline preprocessing; sliding window approach over answers with configurable strides (128, 192, 224); mapped token predictions to an answer-length heatmap; restricted short spans to <30 tokens; converted models to FP16 for inference; used multiprocessing for pre/post-processing."
+  ],
+  "features_engineering": [],
+  "models": [
+    "RoBERTa-large",
+    "SQuAD2.0 pretrained RoBERTa-large",
+    "SpanBERT",
+    "ALBERT",
+    "GPT-2",
+    "BERT",
+    "XLNet",
+    "DistilBERT"
+  ],
+  "frameworks_used": [
+    "PyTorch",
+    "Hugging Face Transformers",
+    "PyTorch Lightning"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "Used the dev set of the original NQ dataset as a holdout validation set, achieving high correlation with the leaderboard after reverse-engineering the initially flawed metric.",
+  "ensembling": "The final submission used majority voting on post-processed predictions, which outperformed raw prediction blending on the leaderboard, with thresholds determined via 4D grid search and scipy.optimize.minimize using validation quantiles.",
+  "insights": [
+    "Thresholding heavily impacts F1 scores but exhibits high variance and poor test-set correlation.",
+    "Ensembling multiple variants of the same model type is more efficient and effective than mixing architectures due to preprocessing overhead.",
+    "Heatmap-based aggregation of token predictions enables seamless blending across different models.",
+    "Using quantiles from the validation set for thresholds outperforms direct dev-set threshold fitting."
+  ],
+  "critical_findings": [
+    "The competition metric was initially implemented incorrectly by organizers, requiring weeks of reverse engineering to align validation with the leaderboard.",
+    "Majority voting on post-processed predictions outperformed raw prediction blending on the leaderboard, contradicting validation set results.",
+    "99% of experiments with alternative preprocessing and target adjustments performed worse than the BERT-Joint baseline.",
+    "Directly applying thresholds fitted on the dev set yielded worse results than using corresponding quantiles."
+  ],
+  "what_did_not_work": [
+    "99% of experiments with alternative preprocessing and target adjustments performed worse than the BERT-Joint baseline.",
+    "Directly applying thresholds fitted on the dev set yielded worse results than using corresponding quantiles."
+  ],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/discussion/127339"
+}

@@ -1,0 +1,76 @@
+{
+  "overall_summary": "This competition focuses on predicting NCAA basketball tournament outcomes by leveraging historical team statistics, seed metrics, and conference effects. Winning approaches generally combine time-aware feature engineering\u2014such as rolling window aggregations and neutral-site adjustments\u2014with either robust gradient boosting baselines or automated machine learning pipelines. Success heavily depends on preventing data leakage, managing numerical stability, and calibrating win probabilities against point differentials.",
+  "competition_flows": [
+    "Historical NCAA team statistics and seed data are aggregated into 14-day rolling windows and team quality metrics, then fed into an XGBoost model trained via repeated 5-fold cross-validation to generate tournament game predictions.",
+    "Raw data is preprocessed in R to calculate conference effects and handle neutral sites, fed into DataRobot for time-aware feature engineering and AutoML modeling, then post-processed in R with a GAM to smooth win probabilities before final submission formatting."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Aggregation of regular season stats into 14-day rolling windows for teams and their opponents",
+    "Calculation of PointDiff variable",
+    "Removal of np.exp() in Team Quality calculation to prevent inf values (introducing ~25% NaNs)",
+    "Application of seed-based matchup overrides (disabled for 1-4 vs 13-16 seeds)",
+    "Normalized box score statistics per 67 possessions before aggregation",
+    "Duplicated neutral site tournament rows with flipped home/away teams and a home indicator set to 0 to equalize court effects and double tournament game weight",
+    "Computed rolling window statistics (averages, medians, maxes, mins, standard deviations) over 6-month, 3-month, 1-month, and 2-week windows for Massey rankings and box score differentials"
+  ],
+  "features_engineering": [
+    "14-day rolling mean of team stats (T1_FGM, T1_FGA, T1_FGM3, T1_FGA3, T1_OR, T1_Ast, T1_TO, T1_Stl, T1_PF, T2_FGM, T2_FGA, T2_FGM3, T2_FGA3, T2_OR, T2_Ast, T2_TO, T2_Stl, T2_Blk, PointDiff)",
+    "14-day win ratios (T1_win_ratio_14d, T2_win_ratio_14d)",
+    "Team quality scores (T1_quality, T2_quality)",
+    "Seed metrics (Seed_diff, T1_seed, T2_seed)",
+    "Season-specific conference effects derived from non-conference games using a novel +1/-1 home/away conference column trick",
+    "In-conference point differential, home court indicator, season factor, and season-conference interactions",
+    "Rolling window statistics (mean, median, max, min, std) for Massey rankings and box score stats",
+    "Aggregated team differentials (offensive rebounding, score, FGM, FTM) over multiple time horizons"
+  ],
+  "models": [
+    "XGBoost",
+    "DataRobot AutoML",
+    "elastic net regressors",
+    "glmnet",
+    "gam (mgcv package)"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "numpy",
+    "R",
+    "DataRobot",
+    "glmnet",
+    "mgcv"
+  ],
+  "loss_functions": [],
+  "cv_strategies": [
+    "5-fold shuffled KFold repeated 3 times via xgb.cv"
+  ],
+  "ensembling": [
+    "No explicit model ensembling was used; instead, tournament predictions were averaged across duplicated neutral-site row pairs, and final win probabilities were smoothed using a GAM regression on predicted point differentials."
+  ],
+  "insights": [
+    "Leveraging a proven baseline codebase with minimal modifications can be highly effective in time-constrained competitions.",
+    "Removing np.exp() during Team Quality calculation prevents inf values but introduces significant NaNs that must be managed.",
+    "Seed-based matchup overrides can significantly impact leaderboard scores and should be carefully calibrated.",
+    "Conference effects are massive and must be isolated using non-conference regular season data to prevent leakage and capture true team strength.",
+    "Elastic net regressors are highly effective for sports prediction because team performance effects are typically monotonic and linear.",
+    "Point differentials contain valuable calibration signal that should be leveraged via smoothing rather than relying solely on raw win probabilities.",
+    "Individual Massey ranking systems (DOK and 7OT) outperformed aggregated rank metrics, contradicting the expectation that median ranks would be more robust.",
+    "Shorter rolling windows for free throw attempts were highly predictive for men, suggesting teams have significant control over getting to the line.",
+    "The quantified home court advantage (~3.44 points) aligned closely with betting lines rather than typical statistical estimates."
+  ],
+  "critical_findings": [
+    "Commenting out np.exp() in the Team Quality calculation prevented inf values but resulted in approximately 25% of the training data becoming NaN.",
+    "The original R code's use of random effects GLMMs differs from the Python version, though the author is unsure if this impacts performance.",
+    "Individual Massey ranking systems (DOK and 7OT) outperformed aggregated rank metrics, contradicting the expectation that median ranks would be more robust.",
+    "Shorter rolling windows for free throw attempts were highly predictive for men, suggesting teams have significant control over getting to the line.",
+    "The quantified home court advantage (~3.44 points) aligned closely with betting lines rather than typical statistical estimates."
+  ],
+  "what_did_not_work": [],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Submission - Another victory for raddars code): Leveraging a proven baseline codebase with minimal modifications can be highly effective in time-constrained competitions.",
+    "rank 1 (1st Place Submission - Another victory for raddars code): Removing np.exp() during Team Quality calculation prevents inf values but introduces significant NaNs that must be managed.",
+    "rank 1 (1st Place Submission - Another victory for raddars code): Seed-based matchup overrides can significantly impact leaderboard scores and should be carefully calibrated.",
+    "rank 2 (2nd Place Solution): Conference effects are massive and must be isolated using non-conference regular season data to prevent leakage and capture true team strength.",
+    "rank 2 (2nd Place Solution): Elastic net regressors are highly effective for sports prediction because team performance effects are typically monotonic and linear.",
+    "rank 2 (2nd Place Solution): Point differentials contain valuable calibration signal that should be leveraged via smoothing rather than relying solely on raw win probabilities."
+  ]
+}

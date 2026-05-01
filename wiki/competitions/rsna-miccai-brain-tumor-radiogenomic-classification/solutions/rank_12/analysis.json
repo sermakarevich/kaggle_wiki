@@ -1,0 +1,87 @@
+{
+  "summary": "The author and a teammate tackled a brain tumor radiogenomic classification competition with only 2.5 weeks remaining, splitting the work into segmentation and classification tasks. They standardized MRIs to 144^3 dimensions, applied 3D rotations and elastic deformations, and trained SegResNet and 3D DenseNet models using monai. Key insights included breaking perfect MRI alignment for Task 2, targeting a specific validation loss threshold to unlock ROC AUC gains, and using simple average blending over weighted blending due to low prediction correlations.",
+  "extensive_summary": "## Task 1: Segmentation Pipeline\nThe authors standardized input MRIs to a fixed 144^3 spatial dimension and removed empty slices along the X-Y, X-Z, and Y-Z axes. Ground-truth masks were converted to non-mutually exclusive one-hot encoded masks. Leveraging the `monai` library, they trained SegResNet models across FLAIR, T1w, T1wCE, T2w, and combined modalities, optimizing with dice loss. A dynamic thresholding strategy was applied to convert sigmoided outputs to labels.\n\n## Task 2: Classification Pipeline\nFor radiogenomic classification, the pipeline reused the 144^3 preprocessing but skipped VOI LUT or 8-bit downcasting to preserve data integrity. MRIs were standardized using `(mri - mri.mean()) / mri.std()`. To address the lack of resampling and registration in Task 2 data, they broke perfect alignment via random 3D rotations (\u00b115 radians) and applied random 3D elastic deformations with 100% probability. They trained 3D DenseNet121 and DenseNet169 models with a classification head, using bce with logits loss. A critical observation was that validation loss only correlated with ROC AUC once it dropped below ~0.66-0.67, necessitating numerous training runs to hit this threshold.\n\n## Validation, Ensembling, and Lessons\nTask 2 validation utilized 5 shuffled stratified folds based on MGMT_value. The authors initially explored segmentation-based feature extraction and using predicted masks as additional channels, but abandoned these approaches as they did not improve scores. Final predictions were combined via simple average blending across all modalities and folds, which outperformed weighted blending due to low inter-model prediction correlations. The solution highlights that breaking perfect alignment, targeting a specific validation loss threshold, and embracing unweighted blending were critical to securing a top-12 finish.",
+  "rank": 12,
+  "competition_flow": "Raw DICOM/NIfTI MRIs and masks are preprocessed (resized to 144^3, standardized, augmented), fed into 3D segmentation (SegResNet) and classification (DenseNet) models trained on stratified folds, and predictions are averaged across modalities and folds for submission.",
+  "data_reading": [
+    "DICOM and NIfTI files are loaded and converted to 16-bit numpy arrays for MRIs and uint8 for masks, then saved as `.npy` files."
+  ],
+  "data_processing": [
+    "Resized to 144^3 spatial dimensions, removed empty slices along X-Y, X-Z, and Y-Z axes, standardized via `(mri - mri.mean()) / mri.std()`, and converted ground-truth masks to non-mutually exclusive one-hot encoded masks. Augmentations included random 3D rotations (\u00b190 radians for Task 1, \u00b115 radians for Task 2) and random 3D elastic deformations (100% chance for Task 2)."
+  ],
+  "features_engineering": [],
+  "models": [
+    "SegResNet",
+    "3D DenseNet121",
+    "DenseNet169"
+  ],
+  "frameworks_used": [
+    "monai"
+  ],
+  "loss_functions": [
+    "dice loss",
+    "bce with logits loss"
+  ],
+  "cv_strategy": "Task 1: single shuffled 80/20 train/test split with case directories as group key. Task 2: 5 shuffled stratified folds stratified on MGMT_value.",
+  "ensembling": "Simple average blending across all modalities and folds was used for submission, as weighted blending performed worse due to low prediction correlations.",
+  "insights": [
+    "Breaking perfect MRI alignment was necessary because Task 2 data lacked resampling and registration.",
+    "Validation loss only correlated with ROC AUC after reaching ~0.66-0.67, requiring many training runs to hit that threshold.",
+    "Simple average blending outperformed weighted blending because model predictions had low correlations and all contributed to the final score."
+  ],
+  "critical_findings": [
+    "Extracted features from segmentation masks or using predicted masks as additional channels did not improve scores.",
+    "Using U-Net variations for 3D segmentation was impossible due to memory constraints.",
+    "Filtering folds by >0.6 ROC AUC or using only FLAIR/T2w modalities hurt performance."
+  ],
+  "what_did_not_work": [
+    "2D segmentation by randomly selecting 3 slices",
+    "U-Net or U-Net variations for 3D segmentation",
+    "SegResNet with variational auto-encoder",
+    "Features extracted from segmentations",
+    "ResNet or EfficientNet classification models",
+    "Weighted blending",
+    "Only using folds with > 0.6 ROC AUC score",
+    "Only using FLAIR",
+    "Only using FLAIR and T2w"
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/gunesevitan/rsna-miccai-brain-tumor-radiogenomic-classification",
+      "role": "solution"
+    }
+  ],
+  "papers": [
+    {
+      "title": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+      "url": "https://arxiv.org/abs/1505.04597",
+      "arxiv_id": "1505.04597"
+    },
+    {
+      "title": "3D U-Net: Learning Dense Volumetric Segmentation from Sparse Annotation",
+      "url": "https://arxiv.org/abs/1606.06650",
+      "arxiv_id": "1606.06650"
+    },
+    {
+      "title": "Trialing U-Net Training Modifications for Segmenting Gliomas Using Open Source Deep Learning Framework",
+      "url": "https://www.researchgate.net/publication/350381125_Trialing_U-Net_Training_Modifications_for_Segmenting_Gliomas_Using_Open_Source_Deep_Learning_Framework",
+      "arxiv_id": null
+    },
+    {
+      "title": "3D MRI brain tumor segmentation using autoencoder regularization",
+      "url": "https://arxiv.org/abs/1606.06650",
+      "arxiv_id": "1606.06650"
+    }
+  ],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle Notebook",
+      "url": "https://www.kaggle.com/gunesevitan/rsna-miccai-btrc-inference-and-blend"
+    },
+    {
+      "description": "Kaggle Dataset",
+      "url": "https://www.kaggle.com/gunesevitan/rsnamiccai-btrc-dataset"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-miccai-brain-tumor-radiogenomic-classification/discussion/279832"
+}

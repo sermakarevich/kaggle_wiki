@@ -1,0 +1,124 @@
+{
+  "overall_summary": "This NCAA Men's Basketball Tournament prediction competition focused on forecasting game outcomes using historical metrics, real-time ratings, and statistical variance. Winning approaches ranged from highly conservative probabilistic adjustments and simple logistic regressions to neural networks and opponent-adjusted generalized linear models. A common thread among top performers was leveraging log-loss scoring properties through strategic two-submission flipping and prioritizing robust feature engineering over architectural complexity.",
+  "competition_flows": [
+    "Adapted a previously published probabilistic tournament model, applied conservative seeding adjustments, strategically overrode early-game probabilities, and submitted two predictions to split a close matchup.",
+    "Pipeline estimates team strength via shared-parameter logistic/linear regression on regular season data, then applies a two-submission uncertainty-aware flipping strategy to minimize log-loss.",
+    "Aggregated historical NCAA data (2004-2019) into 24 team-specific features per game, fed into a 3-layer ReLU neural network, evaluated on tournament holdout sets.",
+    "Processed Kaggle tabular data and KenPom ratings in R to compute pairwise team differences and temporal variance features for a simple single-submission model.",
+    "Loaded tournament data with external betting/ranking datasets, adjusted historical stats for opponent strength, trained a weighted probit GLM via leave-one-season-out validation, and generated predictions rapidly."
+  ],
+  "data_reading": [
+    "Kaggle-provided tabular data loaded in R",
+    "KenPom ratings pulled directly from the website",
+    "Kaggle-provided data (format unspecified)",
+    "External data from Sports Reference, Vegas Insider, and Sportsbook Review"
+  ],
+  "data_processing": [
+    "Computed pairwise differences between opposing teams for all metrics",
+    "Calculated game-to-game variance for free throw percentage and turnovers over the final 30 days of the season",
+    "Adjusted all statistics to account for opponent strength",
+    "Generated historical box score stats back to 2003",
+    "Combined three feature sets with ad hoc weighting"
+  ],
+  "features_engineering": [
+    "TeamID",
+    "Regular season point differential",
+    "Ken Pom end of season ranking",
+    "Ken Pom efficiency margin",
+    "Ken Pom offensive efficiency",
+    "Ken Pom defensive efficiency",
+    "Ken Pom \"luck\"",
+    "Regular season wins against top 25 ranked teams",
+    "Regular season average point margin",
+    "Regular season field goal percentage",
+    "Regular season 3-point field goal percentage",
+    "Binary indicator for whether team played 20+ tournament games during 2004-2018",
+    "Binary indicator for whether team is in the ACC, B10, B12, or SEC",
+    "Seed of team",
+    "binary indicator for whether the game was a tournament game",
+    "Pairwise differences of KenPom metrics (Adjusted Offensive Efficiency, Adjusted Defensive Efficiency, Strength of Schedule Rating)",
+    "Final Massey Ratings difference",
+    "Season Defensive Rebounding difference",
+    "Variance of game-to-game free throw percentage over the last 30 days",
+    "Variance of turnovers over the last 30 days",
+    "Seed difference",
+    "Offensive Efficiency",
+    "Defensive Efficiency",
+    "Win percentage against the spread",
+    "Top 10 / Top 25 pre-season ranking",
+    "School in major conference - Binary 0/1",
+    "Win streak",
+    "Adjusted box score stats",
+    "Opponent-strength-adjusted metrics"
+  ],
+  "models": [
+    "logistic regression",
+    "Bradley-Terry logistic regression model",
+    "linear regression model",
+    "neural network",
+    "boosted trees",
+    "random forest",
+    "Generalized linear model (probit)"
+  ],
+  "frameworks_used": [
+    "python",
+    "scikit-learn",
+    "xgboost",
+    "R",
+    "PostgreSQL"
+  ],
+  "loss_functions": [
+    "log-loss"
+  ],
+  "cv_strategies": [
+    "Two separate holdout sets: 2016 tournament only and 2017/2018 tournaments.",
+    "Leave-one-season-out validation (16 iterations, training on 15 seasons, testing on 1)"
+  ],
+  "ensembling": [
+    "Two-submission post-processing split to split a 50-50 first-round game (theoretical score gain of ln2/63)",
+    "Two-submission uncertainty-aware flipping strategy for predictions below 77% confidence to exploit log-loss",
+    "Weighted combination of three feature approaches (basic efficiency, box score stats, gambler metrics) with ad hoc weights",
+    "No traditional ensembling; single submission without threshold tuning or cross-validation",
+    "Future plan to test a soft voting classifier"
+  ],
+  "insights": [
+    "Luck played a very big role in determining the winning teams.",
+    "Overriding a few first-round games with 100% probability can be a good trade-off between risk-taking and score improvement.",
+    "Splitting a 50-50 game across two submissions can reliably improve any model's score by ln2/63.",
+    "Logistic regression accurately calibrated its own uncertainty, making low-confidence predictions a reliable indicator of evenly matched games.",
+    "Game-level boxscore statistics provide incomplete and potentially misleading information without opponent context.",
+    "Exploiting the binomial distribution of outcomes in unpredictable games via a two-submission flipping strategy can yield a net log-loss improvement.",
+    "Ken Pom's efficiency margin was the most critical feature for prediction.",
+    "ReLU activations outperformed sigmoid/logistic activations in the test set.",
+    "Vegas line data did not improve log loss and was excluded from the final model.",
+    "The neural network's stable log loss across different holdout periods justified its selection over tree-based models.",
+    "KenPom ratings incorporate historical tournament data, introducing a slight bias into the features.",
+    "Including seed difference captures unquantified 'eye test' factors but inherently biases predictions toward higher seeds.",
+    "Final Massey Ratings proved superior to other tested ranking systems.",
+    "Offensive and defensive efficiency are the primary predictive drivers, capturing roughly 90% of the model's value.",
+    "Adjusting statistics for opponent strength is essential due to the high variance in college basketball competition quality.",
+    "Tournament outcomes are heavily influenced by short-term variance and luck."
+  ],
+  "critical_findings": [
+    "Assuming 1-4 seeded teams always beat 13-16 seeded teams with 100% probability rarely works in the men's competition and can negatively impact the final score.",
+    "When the model predicts a 50% win probability, it is correct approximately 50% of the time, confirming perfect calibration but making conservative predictions highly penalized under log-loss.",
+    "Randomly guessing the winner for closely matched games across two submissions (flipping 64% to 36% probabilities) outperformed complex feature engineering and model ensembling.",
+    "Vegas line data, despite being theoretically useful for first-round predictions, surprisingly did not improve the model's log loss.",
+    "Raw statistics alone are insufficient; opponent-adjusted metrics are required to properly utilize them.",
+    "Manual probability manipulation and early-round tournament variance significantly impacted the final leaderboard position."
+  ],
+  "what_did_not_work": [
+    "The same strategy of overriding first-round games and splitting submissions did not work out well in the women's competition, resulting in a 434th place finish.",
+    "Various combinations of boxscore feature engineering, ML models, and ensembling",
+    "Using Vegas line data as a feature did not improve log loss.",
+    "Using sigmoid/logistic activation functions instead of ReLU resulted in worse test performance."
+  ],
+  "notable_individual_insights": [
+    "Rank 1 (1st place solution): Splitting a 50-50 game across two submissions can reliably improve any model's score by ln2/63.",
+    "Rank 1 (1st place solution): Assuming top seeds always beat bottom seeds with 100% probability rarely works and can negatively impact the final score.",
+    "Rank 2 (2nd Place Model): KenPom ratings incorporate historical tournament data, introducing a slight bias into the features.",
+    "Rank 3 (3rd Place Solution - Madtown Machine Learning Madness): Logistic regression accurately calibrated its own uncertainty, making low-confidence predictions a reliable indicator of evenly matched games.",
+    "Rank 4 (4th place solution (neural network)): Vegas line data, despite being theoretically useful, surprisingly did not improve the model's log loss.",
+    "Rank 5 (5th place solution): Adjusting statistics for opponent strength is essential due to the high variance in college basketball competition quality."
+  ]
+}

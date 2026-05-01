@@ -1,0 +1,85 @@
+{
+  "summary": "The team achieved 5th place by implementing three distinct image preprocessing pipelines that mapped CT windows and spatially adjacent slices to RGB channels. They stabilized cross-validation and leaderboard correlation by removing train/test patient overlaps and balancing positive/negative cases per fold. Models were trained using a two-stage warmup strategy with targeted augmentations, followed by metadata-driven post-processing and a stacking ensemble. Lighter architectures outperformed deeper ones, and early stopping proved critical to avoid overfitting.",
+  "extensive_summary": "## Image Preprocessing\nThe authors designed three preprocessing pipelines to convert CT slices into RGB inputs. The first mapped three specific windows (brain, bone, subdural) to RGB channels. The second applied the same multi-window approach but cropped to retain only informative regions. The third leveraged metadata to stack spatially adjacent slices (St-1, St, St+1) into RGB channels, followed by cropping to informative parts.\n\n## Data Preprocessing & Validation\nTo mitigate score instability, the authors removed overlapping patients between the training and test sets. Within each fold, they applied random sampling to balance the number of positive and negative patients, which stabilized cross-validation and improved leaderboard correlation.\n\n## Modeling & Training Strategy\nFive patient-split folds were trained using a variety of architectures, including Resnet18, Resnet34, Resnet50, Densenet169, InceptionV3 + Deepsupervision, and EfficientNet-B0/B3/B5. The primary training pipeline used AdamW with 512x512 inputs and a two-stage warmup schedule: first freezing the backbone to train only the FC layer (LR 0.001, 3 epochs), then unfreezing the backbone to train the full model (LR 0.0001, 20 epochs) with ReduceLROnPlateau and EarlyStoppingCallback. Augmentations included Resize, HorizontalFlip, ElasticTransform, GridDistortion, OpticalDistortion, and ShiftScaleRotate. TTA combined normal and horizontal flip predictions.\n\n## Post-Processing & Ensembling\nFinal predictions were refined using metadata-driven post-processing via H2O. The team then aggregated the post-processed predictions through a stacking pipeline for the final submission.",
+  "rank": 5,
+  "competition_flow": "Raw CT data was processed through three distinct pipelines (multi-window RGB mapping, cropping, and spatially adjacent slice stacking), followed by patient-balanced per-fold sampling, 5-fold CNN training with a two-stage warmup schedule, H2O-based metadata post-processing, and a stacking ensemble for final predictions.",
+  "data_reading": [],
+  "data_processing": [
+    "Three image preprocessing pipelines: multi-window RGB construction, multi-window with cropping to informative regions, and spatially adjacent slice stacking (St-1, St, St+1) with cropping.",
+    "Removed overlapping patients between train and test sets.",
+    "Applied per-fold random sampling to balance positive and negative patients.",
+    "Training augmentations: Resize, HorizontalFlip, ElasticTransform, GridDistortion, OpticalDistortion, ShiftScaleRotate.",
+    "TTA: Normal + HFlip."
+  ],
+  "features_engineering": [
+    "Metadata used to identify spatially adjacent slices for RGB construction.",
+    "Metadata used as inputs for an H2O post-processing model."
+  ],
+  "models": [
+    "Resnet18",
+    "Resnet34",
+    "Resnet50",
+    "Densenet169",
+    "InceptionV3 + Deepsupervision",
+    "EfficientNet-B0",
+    "EfficientNet-B3",
+    "EfficientNet-B5",
+    "SEResnext50",
+    "resnet101"
+  ],
+  "frameworks_used": [
+    "H2O",
+    "wandb"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "5 Folds split by patients, with per-fold random sampling to balance positive and negative patients.",
+  "ensembling": "Predictions underwent per-model post-processing before being fed into a stacking pipeline; TTA (Normal + HFlip) was applied during inference.",
+  "insights": [
+    "Balancing positive and negative patients per fold via random sampling significantly improved CV/LB correlation and stability.",
+    "Using spatially adjacent slices as RGB channels effectively captured contextual anatomical information.",
+    "A two-stage warmup training strategy (freezing the backbone before unfreezing it) was essential for stable convergence."
+  ],
+  "critical_findings": [
+    "Removing overlapping patients between train and test sets was identified as the primary cause of the score shakeup.",
+    "Training for longer epochs (up to 25) caused overfitting, making 8-10 epochs optimal.",
+    "Deeper models like SEResnext50 and ResNet101 underperformed compared to lighter architectures."
+  ],
+  "what_did_not_work": [
+    "Deep models (SEResnext50, resnet101) did not work well.",
+    "Training with longer epochs (up to 25) led to overfitting."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/Anjum48/rsna-ich",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/ngxbac/Kaggle-RSNA",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/triducnguyentang/RSNA",
+      "role": "solution"
+    },
+    {
+      "url": "https://github.com/tiendzung-le/Kaggle-RSNA-5th-place-Solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Preprocessing adjacent images and cropping kernel",
+      "url": "https://www.kaggle.com/anjum48/preprocessing-adjacent-images-and-cropping"
+    },
+    {
+      "description": "Stacking pipeline discussion",
+      "url": "https://www.kaggle.com/c/imaterialist-challenge-fashion-2018/discussion/57934"
+    },
+    {
+      "description": "Stacking pipeline notebook",
+      "url": "https://www.kaggle.com/mathormad/5th-place-solution-stacking-pipeline"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/rsna-intracranial-hemorrhage-detection/discussion/117232"
+}

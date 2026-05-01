@@ -1,0 +1,131 @@
+{
+  "overall_summary": "This competition focused on predicting time-to-failure for acoustic earthquake signals, characterized by severe train/test distribution shifts, time-trend leakage, and a highly misleading public leaderboard. Winning approaches universally prioritized distribution alignment, drift-robust feature engineering, and rigorous validation strategies over raw model complexity. Successful submissions typically combined conservative tree-based models, targeted signal processing, and post-processing magnitude scaling to bridge the public-private gap.",
+  "competition_flows": [
+    "Raw acoustic signals were denoised and median-subtracted, then processed into a curated set of statistical and spectral features; training data was subsampled to match test feature distributions, and a hill-climber blend of LightGBM, SVR, and a multi-task neural network was trained on a shuffled 3-fold CV to produce the final submission.",
+    "Raw seismic data was segmented with overlap, processed into MFCC and quantile-based features, fed into diverse models (LGB, GAM, KNN), stacked via a meta-learner, and adjusted with cycle-specific sample weights and post-processing thresholds to produce the final submission.",
+    "Raw training segments are manually partitioned based on inter-earthquake intervals to form a private-set-like dataset, from which 32 drift-robust statistical and spectral features are extracted and fed directly into a CatBoost regressor trained on randomly sampled 150,000-length chunks without cross-validation.",
+    "The pipeline consisted of loading pre-existing public benchmark predictions, applying multiplicative scaling factors (1.08 and 1.1) to adjust their magnitude, and submitting the scaled outputs directly to the private leaderboard.",
+    "Wavelet-transformed datasets were fed into two LightGBM models, whose predictions were scaled to match the test set mean and averaged, with model selection guided by a nested cross-validation scheme."
+  ],
+  "data_reading": [],
+  "data_processing": [
+    "Added Gaussian noise to each 150k segment and subtracted the segment median",
+    "Subsampled training earthquakes to align feature distributions with test data",
+    "Filtered features using KS statistic p-value > 0.05",
+    "Data segmented into 150k rows starting every 50k rows with a 2-segment overlap on either side.",
+    "Points between acoustic peaks and TTF resets treated as outliers.",
+    "TTF targets adjusted to reset at acoustic peaks for specific models.",
+    "Cycle-specific sample weights applied to map train TTF distribution to test distribution.",
+    "Test predictions capped to 9.6 then 9.",
+    "High-variance segment TTFs set to 0.31 and binary model outputs used to fix segments at 0.2.",
+    "Manual segmentation of training data based on inter-earthquake intervals to create a private-set-like dataset",
+    "Shifting and truncating segments to align with public/private boundaries",
+    "Random sampling of 2000x1000 chunks of length 150,000 for training",
+    "Datasets constructed via wavelet transformations",
+    "Tested normalizing time_to_failure target to 1 (reverted due to private LB degradation)",
+    "Dropped pre-computed statistical features"
+  ],
+  "features_engineering": [
+    "Number of peaks (support \u2265 2) on denoised signal",
+    "20th percentile of rolling window standard deviation (window size 50)",
+    "Mean of 4th and 18th Mel-frequency cepstral coefficients (MFCCs)",
+    "7 MFCCs from librosa (with assumed 40kHz sampling rate)",
+    "4 features based on the standard deviation of various signal quantiles",
+    "Binary feature indicating high-variance segments corresponding to acoustic peaks",
+    "32 hand-crafted features including std, std_nopeak, kurtosis_truncated, 7 peak counts (height > 50 to 200), 5 percentile differences (95-5, 80-20, 70-30, 60-40), trend (slope of robust linear regression on 30 sub-chunks), trend_error (abs difference between RANSAC and Huber fit slopes), and power spectrum (FFT absolute value averaged in 15 bins). Designed to avoid direct dependence on the drifting mean.",
+    "Hundreds of features derived from wavelet decomposition",
+    "Pre-computed statistical features were ultimately dropped"
+  ],
+  "models": [
+    "LightGBM",
+    "SVR",
+    "Neural Network",
+    "Generalized Additive Models (GAM)",
+    "KNN",
+    "CatBoost"
+  ],
+  "frameworks_used": [
+    "librosa",
+    "pygam",
+    "lightgbm"
+  ],
+  "loss_functions": [
+    "Fair loss",
+    "Binary logloss",
+    "MAE loss",
+    "MSE",
+    "Gamma",
+    "Huber"
+  ],
+  "cv_strategies": [
+    "Shuffled 3-fold cross-validation on subsampled training data",
+    "Nested cross-validation with 16 folds, resetting the time-to-failure (TTF) per fold, and averaging predictions across folds to reliably estimate model strength.",
+    "No cross-validation; all sampled chunks were used as the training set.",
+    "Nested cross-validation grouping by quakes: 30 iterations of random splits (10 quakes train, 7 quakes validation), with K-fold CV and early stopping on the training folds, followed by averaging results."
+  ],
+  "ensembling": [
+    "Hill-climbing blend of LightGBM, SVR, and a neural network; a simpler geometric mean blend of LGB and NN also performed strongly on the private leaderboard.",
+    "Averaged diverse base models from teammates, stacked them with a second-level LightGBM meta-learner, and applied post-processing thresholds to high-variance segments and binary outlier predictions, along with capping test predictions to 9.6/9.",
+    "The author performed simple post-processing by applying multiplicative scaling factors (1.08 and 1.1) to existing public benchmark predictions to adjust their magnitude for the private test distribution.",
+    "The final submission blends two LightGBM models, with predictions post-processed by scaling them to match the test set mean (6.51) before averaging."
+  ],
+  "insights": [
+    "Ignoring the public leaderboard was essential due to its misleading feedback for the private leaderboard.",
+    "Aligning training and test feature distributions via targeted earthquake subsampling was more effective than manual upsampling.",
+    "Multi-task learning in the neural network significantly improved prediction stability, particularly for end-of-earthquake spikes.",
+    "Nested CV with fold-level TTF resets provides a much more reliable indicator of model strength than public LB correlation.",
+    "Using cycle-specific sample weights to align train and test TTF distributions is more effective than TTF-only weights.",
+    "Applying sample weights during both model evaluation and training yields better results than using them for evaluation alone.",
+    "Conservative model settings and simpler models like GAM can outperform complex architectures on this task.",
+    "Using percentile differences (e.g., 95th minus 5th) instead of raw values avoids direct dependence on the mean, which drifts over time.",
+    "Defining peak height as (max - min)/2 and using truncated statistics helps focus on relevant signal ranges.",
+    "The std_truncated feature performs nearly as well as std_nopeak, simplifying feature selection.",
+    "The scale/magnitude of predictions in the private test set is the largest source of uncertainty for final rankings.",
+    "Simple multiplicative adjustments to prediction outputs can drastically shift leaderboard positions but carry high variance.",
+    "Many top competitors likely secured their final standings through similar magnitude scaling rather than complex modeling.",
+    "LightGBM requires very conservative parameters and heavy regularization to perform well.",
+    "Adapting prediction means to match the test set mean significantly improves performance.",
+    "Normalizing the target variable can improve CV scores but may hurt private leaderboard performance.",
+    "Dropping pre-computed statistical features after wavelet transformation was beneficial."
+  ],
+  "critical_findings": [
+    "The acoustic signal contained a time-trend that heavily biased mean and quantile features, requiring noise injection and median subtraction.",
+    "Subsampling specific earthquake cycles to match test KS statistics (6.2\u20136.5) outperformed manual upsampling attempts.",
+    "Blending only LGB and NN actually produced the best private LB score, while adding SVR primarily improved the CV score.",
+    "Manually upsampling certain areas of the training data proved ineffective and was abandoned after a few attempts.",
+    "Public LB correlation was poor for standard CV, making nested CV essential for reliable model selection.",
+    "Pretending the data was sampled at 40kHz shifted the useful information to the lower MFCCs, whereas the true sampling rate would push useful info to the 20th MFCC.",
+    "Generalized Additive Models (GAM) outperformed LightGBM and KNN, achieving a gold-medal level score on their own.",
+    "Overfitting the public LB was trivial due to the large gap between public and private LB scores among competitors, achieved simply by capping predictions.",
+    "Neural network models did not perform well enough to be useful in the stack, and attempts to apply them to processed data (SFFT or Hilbert envelope) were abandoned due to time constraints.",
+    "The mean of the signal drifts significantly over time, necessitating drift-robust feature combinations like percentile ranges.",
+    "Stitching a predicted 'time since failure' with 'time to failure' failed to improve results, indicating the direct time-to-failure prediction with engineered features was more effective.",
+    "Predicting time since failure using the entire training set and attempting to stitch it together with time to failure did not succeed.",
+    "Applying a 1.1 scaling factor to a CatBoost benchmark with a public LB score of 1.50 improved its private score from 2.45 to 2.336, demonstrating that magnitude alignment can outweigh raw model performance differences.",
+    "Normalizing time_to_failure to 1 improved CV by 0.01+ but performed worse on the private LB than using the original target.",
+    "The actual test set mean was slightly less than the calculated 6.51, costing them a better rank.",
+    "Using LightGBM weights to match the test set mean did not work.",
+    "DeepLearning models scored around 1.498",
+    "Reverse engineering testset segments order using DL",
+    "Using lgb weights to try to match testset mean",
+    "Normalizing time_to_failure target to 1 (hurt private LB performance)"
+  ],
+  "what_did_not_work": [
+    "Manually upsampling certain areas of the training data proved ineffective and was abandoned after a few attempts.",
+    "Neural network models did not perform well enough to be useful in the stack, and attempts to apply them to processed data (SFFT or Hilbert envelope) were abandoned due to time constraints.",
+    "Predicting time since failure using the entire training set and attempting to stitch it together with time to failure did not succeed.",
+    "DeepLearning models scored around 1.498",
+    "Reverse engineering testset segments order using DL",
+    "Using lgb weights to try to match testset mean",
+    "Normalizing time_to_failure target to 1 (hurt private LB performance)"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st place solution): Ignoring the public leaderboard was essential due to its misleading feedback for the private leaderboard.",
+    "rank 7 (7th solution, CPMP view): Nested CV with fold-level TTF resets provides a much more reliable indicator of model strength than public LB correlation.",
+    "rank 2 (2nd place solution): Using percentile differences (e.g., 95th minus 5th) instead of raw values avoids direct dependence on the mean, which drifts over time.",
+    "rank 81 (Congrats, and my 5 min lottery tickets (81th place/silver medal)): The scale/magnitude of predictions in the private test set is the largest source of uncertainty for final rankings.",
+    "rank 10 (Top 10 - Solution - Giba and Amjad): Adapting prediction means to match the test set mean significantly improves performance.",
+    "rank 7 (7th solution, CPMP view): Generalized Additive Models (GAM) outperformed LightGBM and KNN, achieving a gold-medal level score on their own.",
+    "rank 1 (1st place solution): Aligning training and test feature distributions via targeted earthquake subsampling was more effective than manual upsampling."
+  ]
+}

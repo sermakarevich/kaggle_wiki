@@ -1,0 +1,50 @@
+{
+  "summary": "The author secured 2nd place in the Santander Product Recommendation competition by focusing heavily on lag-based feature engineering and a novel multi-month modeling strategy. Instead of relying on a single static model, they trained separate XGBoost models for each of the 24 products across 16 months showing positive flanks, leveraging all available historical lag data for each. The pipeline combined these base models using time-dependent weights, applied post-processing steps like confidence-based probability shrinking and normalization to match expected product counts, and finalized the submission through correlation-weighted ensembling of multiple submissions.",
+  "extensive_summary": "## Feature Engineering and Exploratory Analysis\nThe author emphasized that lag information from previously owned products contained the most valuable signals. They engineered lagged features for all products, including the number of months since the last positive (new product) and negative (dropped product) flanks, along with counts of these flanks across various lag periods. An interesting data quirk was that income (`renta`) was non-unique for ~30% of users, likely representing shared households, but attempts to leverage this for household-level features yielded little value.\n\n## Base Models\nThe core modeling strategy involved training XGBoost models for all 24 products across 16 months that exhibited positive flanks (Feb 15 - May 16). The key insight was to use all available data for both features and targets: models trained on a specific month utilized all preceding lag months of data. Initially, the author experimented with marginal and conditional probability models but found that a \"joint\" model using all data consistently outperformed them. Tree depth was dynamically adjusted based on the number of positive flanks in the training set. Models were trained on the full training set and 10 random folds. Stacking base model predictions proved ineffective due to high temporal pattern variability, making weighted averaging superior.\n\n## Base Model Combination and Post-Processing\nBase models were applied to the test set using a lag window matching the training data for each month. Weights were assigned per month and product, with June 15 receiving the highest weight. Products like `cco` showed distinct seasonal/tax-year patterns, requiring careful weight adjustment. For products heavily reliant on immediate lag history (e.g., `recibo`), the author adjusted probabilities to account for models that could utilize more historical data.\n\nPost-processing involved four critical steps to optimize the MAP metric:\n1. **Confidence Incorporation:** Probabilities were shrunk based on confidence levels to better align with expected MAP optimization.\n2. **Normalization:** Probabilities were raised to an exponent to match the extrapolated public leaderboard product count, with exponential transformation favoring low probabilities.\n3. **Rule-based Swapping:** `nomina` was never bought without `nom_pens` if `nom_pens` wasn't owned previously; probabilities were swapped if `nomina` was ranked higher.\n4. **MAP Optimization:** Direct probability adjustments were made to resolve ranking conflicts (e.g., prioritizing `cco` over tied `nomina`/`nom_pens` probabilities) and closing small probability gaps.\n\n## Ensembling\nThe final submission combined two ensembles: one averaging the last 26 submissions and another manually selecting 4 submissions. Weights for both were calculated based on each submission's correlation with other submissions and their public leaderboard scores.",
+  "rank": 2,
+  "competition_flow": "Raw transaction data was processed to extract lag-based product ownership features, fed into month-specific XGBoost models trained on joint positive flank probabilities, combined via time-dependent weighting, refined through confidence-based probability normalization and rule-based post-processing, and finally aggregated into a correlation-weighted ensemble for submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Handled duplicate income values for ~30% of users (likely shared households) but found them unhelpful; engineered lag-based features tracking months since last positive/negative product flanks and flank counts across lag periods."
+  ],
+  "features_engineering": [
+    "Lagged product ownership features, months since last positive/negative product flanks, counts of positive/negative flanks across lag periods, and combined flank counts for all products across multiple lags."
+  ],
+  "models": [
+    "XGBoost"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [],
+  "cv_strategy": "10 random folds on the training data, with public leaderboard scores used for ensemble weighting.",
+  "ensembling": "Final predictions were formed by two ensembles: one averaging the last 26 submissions and another manually selecting 4 submissions, with weights calculated based on each submission's correlation with others and public leaderboard scores.",
+  "insights": [
+    "Using all available historical data for both features and targets in a joint modeling approach consistently outperformed marginal or conditional probability models.",
+    "Stacking base model predictions was ineffective due to high temporal variability, making weighted averaging superior.",
+    "Shrinking less confident predictions relative to more confident ones better optimizes the expected MAP metric.",
+    "Exponentially transforming probabilities to match expected product counts is more effective than linear transformation because it primarily adjusts low probabilities."
+  ],
+  "critical_findings": [
+    "Products frequently purchased together (e.g., nomina and nom_pens) have higher absolute probabilities than their relative MAP contribution suggests, requiring careful normalization.",
+    "Direct MAP optimization yielded significant local validation gains but limited leaderboard impact, likely due to prediction bias.",
+    "nomina is strictly dependent on prior nom_pens ownership, allowing for deterministic probability swapping when ranking conflicts occur."
+  ],
+  "what_did_not_work": [
+    "Stacking base model predictions failed due to high temporal pattern variability.",
+    "Bootstrapping the base models consistently yielded worse results.",
+    "Engineered features based on duplicate income values (likely shared households) added little value."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/ttvand/Santander-Product-Recommendation",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kaggle forum discussion on interactive exploratory analysis",
+      "url": "https://www.kaggle.com/c/santander-product-recommendation/forums/t/25831/interactive-exploratory-analysis-using-a-shiny-app?forumMessageId=146781#post146781"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/santander-product-recommendation/discussion/26824"
+}

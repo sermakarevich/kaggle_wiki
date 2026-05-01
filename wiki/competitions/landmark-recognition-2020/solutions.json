@@ -1,0 +1,124 @@
+{
+  "overall_summary": "The Google Landmark Recognition competition centers on large-scale image retrieval and recognition, where top solutions heavily rely on metric learning with global image descriptors rather than local feature matching. Winning approaches consistently combine progressive resolution training, advanced margin-based loss functions (like ArcFace and Sub-center ArcFace), and strategic candidate pool expansion to handle extreme class imbalance and non-landmark noise. Final performance is typically driven by sophisticated post-processing pipelines that blend cosine similarity neighbor search with learned or rule-based re-ranking, followed by carefully weighted ensemble aggregation.",
+  "competition_flows": [
+    "Preprocessed images downloaded and passed through backbones for 512D global descriptors via GeM pooling/ArcFace loss, ranked with custom cosine-similarity penalization and QuantileTransformer scaling",
+    "Multi-resolution embeddings extracted and refined with SuperPoint/SuperGlue geometric matching, rule-based/learned re-ranking, and averaged ensemble predictions",
+    "Raw images loaded/augmented for progressive resolution training with Sub-center ArcFace, inferred via cosine similarity neighbor search + ArcFace logits, and aggregated across 7 models",
+    "Global embeddings precomputed and top-k candidates retrieved, refined with local geometric inlier scoring, and multiplied with global scores",
+    "Raw images processed through ResNeSt backbones with GeM pooling/CosFace loss for kNN retrieval with non-landmark handling and similarity blending"
+  ],
+  "data_reading": [
+    "Preprocessed data downloaded from Google Storage"
+  ],
+  "data_processing": [
+    "ImageNet mean/std normalization",
+    "Varied scaling and cropping strategies per model using Albumentations",
+    "Candidate pool expansion by adding all available images from GLDv2 full",
+    "QuantileTransformer applied to embeddings to stabilize cosine similarity",
+    "Multi-stage fine-tuning with progressive resolution scaling",
+    "Resized all images to square shape without cropping",
+    "Applied training augmentations (HorizontalFlip, ImageCompression, ShiftScaleRotate, Cutout, GridMask, ColorJitter, GaussianNoise)",
+    "Leveraged external GLDv2 data for pretraining and finetuning",
+    "Two-stage training with BN freezing",
+    "Pre-computed train embeddings for inference",
+    "Filtered keypoints by class",
+    "Input resizing from 352 during training to 640 during refinement",
+    "Added non-landmark images sampled from previous year's test set"
+  ],
+  "features_engineering": [
+    "Rule-based filters for non-landmark detection",
+    "RANSAC inliers and similarity metrics for custom re-ranking",
+    "Pre-computed global embeddings stored as external data",
+    "Local geometric inlier counts used as a scoring feature"
+  ],
+  "models": [
+    "SEResNeXt-101",
+    "EfficientNet-B3",
+    "EfficientNet-B5",
+    "EfficientNet-B6",
+    "EfficientNet-B7",
+    "ResNet-152",
+    "ResNet-50",
+    "Res2Net-101",
+    "ResNeSt-101",
+    "ResNeSt-200",
+    "ReXNet-2.0",
+    "ResNeXt101-32x4d",
+    "SuperPoint",
+    "SuperGlue",
+    "pydegensac",
+    "DELF",
+    "HRNetv2",
+    "HOW Descriptor",
+    "CosFace Global Features Model"
+  ],
+  "frameworks_used": [
+    "PyTorch Lightning",
+    "timm",
+    "Albumentations",
+    "Neptune",
+    "Kaggle API",
+    "TensorFlow",
+    "PyTorch"
+  ],
+  "loss_functions": [
+    "ArcFace Loss",
+    "Sub-center ArcFace",
+    "Focal Smoothing Loss",
+    "Seesaw Loss",
+    "CosFace Loss",
+    "CosFace Loss with Label Smoothing"
+  ],
+  "cv_strategies": [
+    "Validation set designed to resemble the test set",
+    "Validation set consisting of sampled GLDv2 test/GLD_v2x images with a 200k GLD_v2c train index set",
+    "Stratified 5-fold cross-validation with rotated fold assignments and GAP metric"
+  ],
+  "ensembling": [
+    "Embeddings L2-normalized and concatenated with QuantileTransformer scaling and top-3 score summation",
+    "Averaging predictions across EfficientNet/ResNet models",
+    "Concatenating global features for cosine similarity neighbor search with averaged ArcFace logits and high-power weighting",
+    "Geometric mean of similarities combined with local re-ranking inlier scoring",
+    "Blending global cosine similarity with ASMK similarity"
+  ],
+  "insights": [
+    "Extending the inference candidate pool with all available GLDv2 full images significantly improves ranking performance.",
+    "Progressive resolution scaling during fine-tuning significantly boosts embedding quality.",
+    "Sub-center ArcFace effectively captures intra-class variations by maintaining multiple class centers per landmark.",
+    "Combining global feature cosine similarities with ArcFace logits using high-power weighting significantly boosts prediction accuracy over using the classification head alone.",
+    "Incorporating non-landmark images from the previous year's test set into training effectively handles the non-landmark class and expands the training distribution.",
+    "Better global models yield diminishing returns from the local re-ranking step."
+  ],
+  "critical_findings": [
+    "Penalizing with train-to-nonlandmark similarity yields better improvements than using only test-to-nonlandmark similarity.",
+    "Cosine similarity calculations benefit drastically from scaling vectors with a QuantileTransformer.",
+    "Adding GLDv2 full images to the inference candidate pool provides a larger performance boost than adding them during training.",
+    "The private test set distribution differed from the local validation and public test set, causing a performance gap.",
+    "The CV GAP metric is extremely high compared to the LB, yet maintains a high correlation with the leaderboard score.",
+    "Retraining SuperPoint and SuperGlue on a subset of clean training images yielded no positive improvement."
+  ],
+  "what_did_not_work": [
+    "Training together with GLDv1",
+    "Training together with GLDv2 full",
+    "Using index dataset 2019",
+    "Using test set from 2019 stage1",
+    "Hyperbolic image embeddings",
+    "SuperGlue (retrained on subset)",
+    "Deformable Grid",
+    "Reranking top-k with HOW ASMK similarity",
+    "Reranking top-k with DELG local descriptors",
+    "DBA",
+    "Replacing the private train set with GLDv2clean",
+    "Undersampling up to 350 images per class",
+    "Removing classes that do not exist in the private train set"
+  ],
+  "notable_individual_insights": [
+    "rank 1 (1st Place Solution): Extending the inference candidate pool with all available GLDv2 full images significantly improves ranking performance.",
+    "rank 1 (1st Place Solution): Penalizing landmark similarity scores by their mean similarity to non-landmark images effectively suppresses noise and boosts true landmarks.",
+    "rank 2 (2nd place solution): Progressive resolution scaling during fine-tuning significantly boosts embedding quality.",
+    "rank 3 (3rd Place Solution \u2014 A Pure Global Feature Approach): Sub-center ArcFace effectively captures intra-class variations by maintaining multiple class centers per landmark.",
+    "rank 3 (3rd Place Solution \u2014 A Pure Global Feature Approach): Combining global feature cosine similarities with ArcFace logits using high-power weighting significantly boosts prediction accuracy over using the classification head alone.",
+    "rank 6 (6th place solution): Incorporating non-landmark images from the previous year's test set into training effectively handles the non-landmark class and expands the training distribution.",
+    "rank 7 (7th place solution (with inference kernel + training code)): Better global models yield diminishing returns from the local re-ranking step."
+  ]
+}

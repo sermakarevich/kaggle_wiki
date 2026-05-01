@@ -1,0 +1,54 @@
+{
+  "summary": "This notebook provides a structured baseline pipeline for the Optiver trading-at-the-close competition, demonstrating how to train and infer with multiple gradient boosting models on memory-optimized tabular data. It emphasizes reproducible workflow design, including configuration-driven training, explicit memory management, and separating model training from inference to prevent kernel crashes. The author shows how to engineer price-based imbalance features and apply a volume-weighted zero-sum post-processing step to align predictions with market mechanics. Readers should learn how to quickly establish a competitive baseline, manage large auction datasets efficiently, and iteratively improve submissions through simple ensembling and domain-aware adjustments.",
+  "purpose": "baseline",
+  "competition_flow": "Loads memory-reduced parquet training data, trains four gradient boosting regressors via K-Fold cross-validation, then infers on test data using a weighted ensemble and volume-weighted zero-sum adjustment before submitting predictions.",
+  "data_reading": [
+    "Training features and targets are loaded from `.parquet` files using `pd.read_parquet()`, with optional sampling via `test_frac` for rapid iteration.",
+    "Test data is streamed in real-time via the `optiver2023` environment's `iter_test()` generator during inference."
+  ],
+  "data_processing": [
+    "No explicit null handling, scaling, or normalization is applied; the author notes 'No null treatments and scaling' in version logs.",
+    "Memory reduction and initial feature curation are handled externally via a referenced baseline kernel.",
+    "Runtime memory is managed using `gc.collect()`, `libc.malloc_trim(0)`, and `pd.set_config(transform_output='pandas')`."
+  ],
+  "features_engineering": [
+    "Merges precomputed median volume features (`overall_medvol`, `first5min_medvol`, `last5min_medvol`) by `stock_id`.",
+    "Computes bid/ask imbalance: `(bid_size - ask_size) / (bid_size + ask_size)`.",
+    "Computes imbalance/matched size ratio: `(imbalance_size - matched_size) / (matched_size + imbalance_size)`.",
+    "Generates pairwise price imbalances: `(price_a - price_b) / (price_a + price_b)` for all price columns.",
+    "Generates triple-price ratios: `(max - mid) / (mid - min)` across all combinations of three price columns."
+  ],
+  "models": [
+    "LightGBM (LGBMRegressor)",
+    "CatBoost (CatBoostRegressor)",
+    "XGBoost (XGBRegressor)",
+    "HistGradientBoosting (HistGradientBoostingRegressor)"
+  ],
+  "frameworks_used": [
+    "lightgbm",
+    "xgboost",
+    "catboost",
+    "scikit-learn",
+    "pandas",
+    "numpy",
+    "joblib",
+    "optiver2023"
+  ],
+  "loss_functions": [
+    "LightGBM: regression_l1",
+    "CatBoost: MAE (eval_metric)",
+    "XGBoost: reg:absoluteerror",
+    "HistGradientBoosting: squared_error (loss), MAE (scorer for CV)"
+  ],
+  "cv_strategy": "KFold(n_splits=5, shuffle=True, random_state=42) (configurable to RepeatedKFold, RepeatedStratifiedKFold, or StratifiedKFold via CFG.mdlcv_mthd)",
+  "ensembling": "Weighted average of LightGBM, CatBoost, and XGBoost predictions (weights: 0.54, 0.44, 0.02), followed by a volume-weighted zero-sum adjustment that shifts predictions proportionally to bid/ask volumes to enforce market consistency.",
+  "insights": [
+    "Gradient boosting regressors achieve competitive baseline scores without extensive hyperparameter tuning or feature scaling.",
+    "External memory reduction and configuration-driven pipelines are essential for handling large Optiver datasets within Kaggle kernel limits.",
+    "Post-processing predictions with volume-weighted zero-sum adjustments aligns model outputs with auction market mechanics and improves leaderboard performance."
+  ],
+  "critical_findings": [],
+  "what_did_not_work": [],
+  "source_url": "https://www.kaggle.com/code/ravi20076/optiver-baseline-models",
+  "votes": 1170
+}

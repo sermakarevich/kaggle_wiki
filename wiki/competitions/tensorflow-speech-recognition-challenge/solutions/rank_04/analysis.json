@@ -1,0 +1,63 @@
+{
+  "summary": "The author participated in a speech recognition competition by training a diverse ensemble of VGG-like and ResNet-like CNNs alongside RNNs on multiple audio feature representations. To maximize ensemble diversity, they intentionally trained on a disbalanced dataset and applied time/pitch augmentations, while withholding softmax from model outputs to preserve probabilistic information. The final solution stacked these L1 predictions into a multi-classifier L2 ensemble, combined them via a weighted geometric mean, and applied targeted post-processing tricks for silence and unknown classes, ultimately securing 4th place.",
+  "extensive_summary": "## Data Preparation & Preprocessing\nThe training dataset was split into 10 folds by `speaker_id`. Since the competition lacked training examples for the \"silence\" class, the author generated 6,000 silence files using background noise provided by the organizers. Audio preprocessing involved extracting multiple feature representations from `.wav` files: FFT, MFCC, Mel spectrogram, Chroma FFT, Tempogram, and raw 16,000-dimensional vectors.\n\n## Model Training & Augmentation\nThe core L1 models consisted of VGG-like and ResNet-like CNN architectures with varying layer counts and filter sizes, supplemented by several RNNs to increase ensemble diversity. Training was deliberately performed on a disbalanced dataset to preserve diversity rather than optimize individual model performance. Training augmentations included pitch shift, time stretch, time shift, and random noise. Predictions from each fold were extracted without applying softmax to retain more granular probabilistic information.\n\n## Multi-Level Ensembling & Post-Processing\nIndividual model predictions were merged into a single CSV and fed into a diverse set of L2 classifiers: XGBoost, LGBM, Catboost, simple neural networks, Random Forest, Extra Trees, Adaboost, kNN, and others. The final L3 step combined these L2 outputs using a weighted geometric mean, with optimal weights learned via a custom neural network enforcing non-negative weights summing to 1. LGBM was heavily favored for its training speed compared to XGBoost.\n\n## Silence & Unknown Class Handling\nA key insight involved handling the \"silence\" class. The author sorted test predictions by confidence, selected the lowest confidence samples, and computed their power level using `np.max(librosa.feature.melspectrogram)`. Samples with a power level below a threshold (L=1) were classified as silence, boosting the leaderboard score. This was later replaced by a semi-supervised silence/no-silence model. For \"unknown unknowns,\" a teammate generated \"double words\" to train a dedicated model, which provided a significant private LB boost.\n\n## Validation & Final Submission Strategy\nThe author noted that CV scores poorly correlated with the public leaderboard, making validation difficult. Final submissions were selected based on public LB performance, a mode blend of 16 submissions, and a submission specifically tuned to predict a large number of unknowns.",
+  "rank": 4,
+  "competition_flow": "Raw audio files were split by speaker ID, converted into multiple feature representations (MFCC, spectrograms, raw vectors), and fed into a diverse ensemble of CNNs and RNNs; their non-softmax outputs were stacked into an L2 gradient boosting and neural network ensemble, combined via a weighted geometric mean, and post-processed with silence/unknown class detection tricks before final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Split training data into 10 folds by speaker_id",
+    "Generated 6000 silence files from organizer-provided background noise",
+    "Extracted FFT, MFCC, Mel spectrogram, Chroma FFT, Tempogram, and raw 16000-dimensional vectors from .wav files",
+    "Applied pitch shift, time stretch, time shift, and random noise augmentations",
+    "Computed power level using np.max(librosa.feature.melspectrogram) for silence detection"
+  ],
+  "features_engineering": [],
+  "models": [
+    "VGG-like CNN",
+    "ResNet-like CNN",
+    "RNN",
+    "XGBoost",
+    "LGBM",
+    "Catboost",
+    "Simple neural networks",
+    "Random Forest",
+    "Extra Trees",
+    "Adaboost",
+    "kNN",
+    "Silence/no-silence model"
+  ],
+  "frameworks_used": [
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "librosa",
+    "tensorflow"
+  ],
+  "loss_functions": [],
+  "cv_strategy": "10-fold cross-validation split by speaker_id",
+  "ensembling": "Predictions from diverse L1 CNN/RNN models were stacked into a single CSV and fed into multiple L2 classifiers, then combined via a weighted geometric mean with optimal weights learned by a custom neural network enforcing non-negative weights summing to 1, followed by silence and unknown class post-processing tricks.",
+  "insights": [
+    "Training models on a disbalanced dataset intentionally increases ensemble diversity rather than hurting individual performance.",
+    "Removing softmax from model outputs preserves more probabilistic information for stacking.",
+    "LGBM offers significantly faster training times than XGBoost, making it highly practical for large ensembles.",
+    "Cross-validation scores may poorly correlate with leaderboard scores, requiring reliance on public LB and submission blending for final selection."
+  ],
+  "critical_findings": [
+    "Averaging top individual submissions failed to improve the leaderboard score, necessitating a stacked ensemble approach.",
+    "Cross-validation scores negatively correlated with the public leaderboard, meaning standard validation strategies were misleading.",
+    "A simple power-level threshold on test predictions effectively identified the missing 'silence' class, boosting the LB score.",
+    "Generating synthetic 'double words' to train a dedicated model for 'unknown unknowns' provided a substantial private LB boost."
+  ],
+  "what_did_not_work": [
+    "Averaging the best individual submissions did not improve the leaderboard score."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/heyt0ny/TensorFlow-Speech-Recognition-Challenge-Solution",
+      "role": "solution"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/tensorflow-speech-recognition-challenge/discussion/47674"
+}

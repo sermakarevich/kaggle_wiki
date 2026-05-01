@@ -1,0 +1,53 @@
+{
+  "summary": "The author achieved a silver medal by finetuning a baseline ArcFace-based model to beat the public leaderboard baseline. Constrained by limited compute, they leveraged Colab Pro TPUs and Google Compute Engine to prepare and store data in TFRecord format. Key technical choices included restricting the output to a 14,000-class subset, fixing the input size to 800x800, applying cyclical learning rates, and progressively unfreezing layers. The final submission was slightly boosted by ensembling with the original baseline.",
+  "extensive_summary": "## Infrastructure and Data Preparation\nDue to limited GPU/TPU quotas, the author relied on Colab Pro TPUs for fast iteration and Google Compute Engine to download and preprocess the dataset. The data was converted to TFRecord format and stored in a multi-region US Google Cloud Storage bucket to avoid network egress fees. This setup allowed training on TPUs while keeping costs under $16 total.\n\n## Model Adaptation and Memory Constraints\nThe baseline model was reimplemented in Keras to access high-level TPU training APIs. Because Colab TPUs only provide 8GB of memory, the author reduced the ArcFace layer parameters from ~165M to ~29M by limiting the output to 14,000 classes (7,000 largest plus a uniform sample from the remaining ~81,000). Retraining the entire model at once exceeded memory limits, so only the final layers were initially unfrozen.\n\n## Training Strategy and Hyperparameters\nTraining was conducted on fixed 800x800 inputs, chosen because this matches the maximum dimension of any image in the dataset. The author applied data augmentation, cyclical learning rates, and a learning rate finder to stabilize optimization. Unfreezing consecutive layers over time yielded incremental public leaderboard improvements. The final model was ensembled with the 0.277 baseline to secure a slight score increase.",
+  "rank": 2,
+  "competition_flow": "Raw images were downloaded via Google Compute Engine, converted to TFRecords, and stored in Google Cloud Storage; the data was then loaded into a Keras model on a Colab TPU, finetuned with a reduced class subset and fixed 800x800 input using cyclical learning rates, and finally ensembled with the baseline for submission.",
+  "data_reading": [
+    "TFRecord format uploaded to Google Storage, loaded via Keras/TPU APIs"
+  ],
+  "data_processing": [
+    "Data augmentation",
+    "Fixed input resizing to 800x800",
+    "Class subset selection (14,000 classes out of ~81,000)"
+  ],
+  "features_engineering": [],
+  "models": [
+    "Baseline model (ArcFace-based)"
+  ],
+  "frameworks_used": [
+    "Keras",
+    "TensorFlow"
+  ],
+  "loss_functions": [
+    "ArcFace"
+  ],
+  "cv_strategy": "",
+  "ensembling": "Ensemble with the 0.277 baseline model to slightly increase the public leaderboard score.",
+  "insights": [
+    "Using Colab Pro TPUs provides a cost-effective alternative when GPU/TPU quotas are limited.",
+    "Restricting the output classes to a subset drastically reduces ArcFace layer parameters and memory usage while maintaining performance.",
+    "Progressively unfreezing consecutive layers yields incremental public leaderboard improvements."
+  ],
+  "critical_findings": [
+    "The maximum dimension in the dataset is 800x800, making it the optimal fixed input size for TPU training.",
+    "Colab TPU memory limits (8GB) force a trade-off between class count and model depth, requiring both class subsampling and partial layer freezing."
+  ],
+  "what_did_not_work": [
+    "Retraining the entire model at once failed due to TPU memory constraints."
+  ],
+  "github_repos": [
+    {
+      "url": "https://github.com/tensorflow/models",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [
+    {
+      "description": "Kernel for fetching weights from the baseline model",
+      "url": "https://www.kaggle.com/qiubit/fetching-weights-from-baseline-model"
+    }
+  ],
+  "source_url": "https://www.kaggle.com/competitions/landmark-retrieval-2020/discussion/175343"
+}

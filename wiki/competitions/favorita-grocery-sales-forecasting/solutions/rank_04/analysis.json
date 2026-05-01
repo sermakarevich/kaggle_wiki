@@ -1,0 +1,50 @@
+{
+  "summary": "The author presents a 4th-place solution for a time series forecasting competition by framing the task as a sequence-to-sequence problem. They implemented a model using a stack of dilated causal convolutions for both encoder and decoder, augmented with a bidirectional LSTM to incorporate future promotion data. To address the model's difficulty in predicting zero sales, they added a Bernoulli parameter emission at each timestep and optimized weighted RMSE on log-transformed targets. A major technical challenge involved handling missing promotion data, which was resolved through a custom random imputation strategy with a learnable probability factor.",
+  "extensive_summary": "### Model Architecture\nThe solution frames time series forecasting as a sequence-to-sequence problem. The encoder and decoder are parameterized identically as a stack of approximately 30 dilated, causal convolutions. This architecture allows the receptive field to cover the entire 4+ year training period while keeping the parameter count low (~1 million). To enable the decoder to access future `onpromotion` information, it is augmented with a bidirectional LSTM that encodes prior and future promotion data. Because the base model struggled to accurately predict zero sales, the architecture was modified to emit a Bernoulli parameter at each timestep representing the probability of a zero output, with final predictions adjusted accordingly.\n\n### Input Representation & Features\nInputs combine raw time series values, categorical embeddings, and manually engineered features. The hand-crafted features include lags, differences, rolling statistics, date features, and conditioning time series (e.g., average sales for a specific product/store combination). \n\n### Validation Strategy\nValidation was designed to prevent overfitting to periodic patterns. The author held out 5% of the time series and evaluated the model on random periods drawn from the last 365 training days of these held-out series, ensuring the validation metric did not bias toward weekly or monthly trends.\n\n### Handling Missing Promotion Data\nA critical data quirk involved missing `onpromotion` values. Naively imputing them with 0 shifts the sales distribution conditioned on promotions between train and test sets. To mitigate this, missing values were randomly imputed as 1 with probability p and 0 otherwise. The probability p was set per day as the mean onpromotion rate scaled by a learnable factor, which was estimated via stochastic leaderboard descent (leaderboard probing).\n\n### Code Reference\nThe author notes the core model is nearly identical to a previously shared repository and directs readers to that external codebase for implementation details.",
+  "rank": 4,
+  "competition_flow": "Raw time series data with categorical embeddings and engineered features is fed into a sequence-to-sequence model with dilated causal convolutions and a bidirectional LSTM, outputs are adjusted by a Bernoulli zero-probability parameter, and predictions are optimized via weighted RMSE on log-transformed targets before submission.",
+  "data_reading": [],
+  "data_processing": [
+    "Log-transformed target data",
+    "Random imputation of missing `onpromotion` values (1 with probability p, 0 otherwise)",
+    "Daily mean onpromotion rate scaled by a learnable factor for probability p estimation"
+  ],
+  "features_engineering": [
+    "Lags",
+    "Differences",
+    "Rolling statistics",
+    "Date features",
+    "Conditioning time series (average sales per product/store/etc.)",
+    "Categorical embeddings"
+  ],
+  "models": [
+    "Dilated causal convolutions (stack of ~30)",
+    "Bidirectional LSTM",
+    "Bernoulli parameter emission"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Weighted RMSE of log-transformed data"
+  ],
+  "cv_strategy": "5% time series holdout, evaluated on random periods from the last 365 training days to avoid weekly/monthly trend bias",
+  "ensembling": "",
+  "insights": [
+    "Framing forecasting as a sequence-to-sequence problem with dilated convolutions efficiently captures long-range dependencies with minimal parameters.",
+    "Validation must sample random periods from recent training data to prevent overfitting to periodic trends.",
+    "Missing categorical/time-series data requires distribution-aware imputation to maintain train/test consistency."
+  ],
+  "critical_findings": [
+    "Naively filling missing `onpromotion` values with 0 creates a train/test distribution shift.",
+    "The model inherently struggles to predict exact zeros, requiring an explicit Bernoulli parameter at each timestep."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [
+    {
+      "url": "https://github.com/sjvasquez/web-traffic-forecasting",
+      "role": "reference"
+    }
+  ],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/discussion/47529"
+}

@@ -1,0 +1,46 @@
+{
+  "summary": "The author developed a two-stage pipeline for abdominal MRI segmentation, where a first stage detects positive slices and a second stage performs segmentation exclusively on those slices. They leveraged a 2.5D architecture with YOLOv5-based cropping to handle background noise and RF inhomogeneity artifacts, and combined 2.5D and 3D models in an ensemble. Increasing the backbone size for the second stage consistently improved validation Dice scores, and training the segmentation model exclusively on ground-truth positive slices proved highly effective.",
+  "extensive_summary": "The solution employs a two-stage pipeline to tackle abdominal MRI segmentation. The first stage identifies positive versus negative slices, while the second stage performs detailed segmentation exclusively on slices flagged as positive by the first stage.\n\nFor the 2.5D branch, inputs consist of 5-slice windows (s-2 to s+2) at 512x512 resolution. A critical preprocessing step involves YOLOv5-based cropping, which serves two purposes: removing background noise that rule-based methods miss due to body motion artifacts, and excluding arm regions that suffer from RF field (B1) inhomogeneity hot spots. This cropping is essential because min-max normalization fails when these high-signal arm regions are present. The 2.5D models use a UperNet decoder with EfficientNet B4/L2, Swin Base/Large, or ConvNeXt XL backbones. Training the second stage exclusively on slices where `np.max(mask) > 0` significantly boosts performance.\n\nThe 3D branch utilizes Unet3d and DynUnet architectures. Both stages in the 3D pipeline are trained with a combined Cross-Entropy and Dice loss (1:1 ratio). Stochastic Weight Averaging (SWA) is applied across both branches, with specific ranges tailored to epoch counts.\n\nInference follows a strict pipeline: stage1 generates masks for all slices, positive slices are determined per channel using learned thresholds, and stage2 refines the segmentation only on those positive slices. The final submission combines 2.5D and 3D predictions in an ensemble, with the 3D branch augmented by horizontal/vertical flip test-time augmentation (TTA). Ablation studies confirm that YOLOv5 cropping, larger input resolutions, and larger backbones for stage2 are the primary drivers of the improved Dice scores.",
+  "rank": 2,
+  "competition_flow": "Raw MRI slices are cropped via YOLOv5 to remove background and RF artifact hotspots, then passed through a two-stage pipeline where a slice-detection model filters positive slices and a segmentation model refines them, with 2.5D and 3D branches ensembled and thresholded per channel for the final submission.",
+  "data_reading": [],
+  "data_processing": [
+    "YOLOv5 cropping for background removal and exclusion of arm regions affected by RF inhomogeneity",
+    "5-slice 2.5D windowing (s-2 to s+2) at 512x512 resolution",
+    "Min-max normalization (noted to fail with arm signals)",
+    "Threshold-based positive slice selection per channel during inference",
+    "Horizontal/vertical flip TTA for 3D model"
+  ],
+  "features_engineering": [],
+  "models": [
+    "EfficientNet B4",
+    "EfficientNet L2",
+    "Swin Base",
+    "Swin Large",
+    "ConvNeXt XL",
+    "Unet3d",
+    "DynUnet",
+    "UperNet",
+    "YOLOv5"
+  ],
+  "frameworks_used": [],
+  "loss_functions": [
+    "Cross-Entropy Loss",
+    "Dice Loss"
+  ],
+  "cv_strategy": "",
+  "ensembling": "2.5D and 3D models are ensembled, with positive slices determined per channel using thresholds and stage2 predictions replacing stage1 outputs for those slices; the 3D branch additionally uses horizontal/vertical flip TTA.",
+  "insights": [
+    "Increasing the backbone size for the second stage consistently improves validation Dice scores.",
+    "Training the segmentation model exclusively on ground-truth positive slices significantly boosts performance.",
+    "YOLOv5 cropping effectively handles background removal and RF inhomogeneity artifacts that break standard normalization."
+  ],
+  "critical_findings": [
+    "RF field (B1) inhomogeneity causes unnaturally high signals around the arms in abdominal MRI, which breaks min-max normalization; excluding the arms during YOLO training annotation resolves this issue."
+  ],
+  "what_did_not_work": [],
+  "github_repos": [],
+  "papers": [],
+  "other_solution_refs": [],
+  "source_url": "https://www.kaggle.com/competitions/uw-madison-gi-tract-image-segmentation/discussion/337400"
+}
