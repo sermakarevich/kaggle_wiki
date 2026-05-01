@@ -532,6 +532,20 @@ def _safe(value: Any) -> str:
     return re.sub(r'[^\w\-]', '_', str(value))
 
 
+def _build_dim_index(dim_dir: str, groups: dict[Any, list[dict]]) -> None:
+    idx_dir = WIKI_BASE / dim_dir
+    idx_dir.mkdir(parents=True, exist_ok=True)
+    lines = [
+        f"# {dim_dir}",
+        "",
+        "| Tag | Competitions |",
+        "|---|---|",
+    ]
+    for key, comps in sorted(groups.items(), key=lambda x: (-len(x[1]), str(x[0]))):
+        lines.append(f"| [{key}]({_safe(key)}.md) | {len(comps)} |")
+    (idx_dir / "index.md").write_text("\n".join(lines) + "\n")
+
+
 def _build_index_page(dim_dir: str, key: Any, competitions: list[dict]) -> None:
     idx_dir = WIKI_BASE / dim_dir
     idx_dir.mkdir(parents=True, exist_ok=True)
@@ -585,16 +599,15 @@ def _build_root_index(metas: list[dict]) -> None:
         "",
         "| Index | Values |",
         "|---|---|",
-        "| [by_modality/](by_modality/) | audio · image · tabular · text · time_series · ... |",
-        "| [by_task/](by_task/) | classification · regression · detection · segmentation · ... |",
-        "| [by_metric/](by_metric/) | auc · rmse · logloss · map · dice · kappa · ... |",
-        "| [by_domain/](by_domain/) | banking · medical_imaging · nlp · ... |",
-
-        "| [by_model_family/](by_model_family/) | tree-based · cnn · transformer · rnn · mlp · diffusion |",
-        "| [by_framework_family/](by_framework_family/) | pytorch · tensorflow-keras · huggingface · sklearn · tree-libs |",
-        "| [by_notebook_purpose/](by_notebook_purpose/) | baseline · eda · tutorial · ensemble · feature_engineering |",
-        "| [by_ensembling/](by_ensembling/) | stacking · blending · pseudo-labeling · tta · weighted-average |",
-        "| [by_year/](by_year/) | 2011 → 2026 |",
+        "| [by_modality/](by_modality/index.md) | audio · image · tabular · text · time_series · ... |",
+        "| [by_task/](by_task/index.md) | classification · regression · detection · segmentation · ... |",
+        "| [by_metric/](by_metric/index.md) | auc · rmse · logloss · map · dice · kappa · ... |",
+        "| [by_domain/](by_domain/index.md) | banking · medical_imaging · nlp · ... |",
+        "| [by_model_family/](by_model_family/index.md) | tree-based · cnn · transformer · rnn · mlp · diffusion |",
+        "| [by_framework_family/](by_framework_family/index.md) | pytorch · tensorflow-keras · huggingface · sklearn · tree-libs |",
+        "| [by_notebook_purpose/](by_notebook_purpose/index.md) | baseline · eda · tutorial · ensemble · feature_engineering |",
+        "| [by_ensembling/](by_ensembling/index.md) | stacking · blending · pseudo-labeling · tta · weighted-average |",
+        "| [by_year/](by_year/index.md) | 2011 → 2026 |",
         "",
         "## All competitions",
         "",
@@ -637,6 +650,7 @@ def rebuild_indexes() -> None:
                 groups.setdefault(v, []).append(m)
         for key, comps in sorted(groups.items(), key=lambda x: str(x[0])):
             _build_index_page(dim_dir, key, comps)
+        _build_dim_index(dim_dir, groups)
         print(f"  {dim_dir}: {len(groups)} pages")
 
     _build_root_index(metas)

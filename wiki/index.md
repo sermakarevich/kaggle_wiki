@@ -9,15 +9,15 @@ Knowledge base of **433** Kaggle competitions.
 
 | Index | Values |
 |---|---|
-| [by_modality/](by_modality/) | audio · image · tabular · text · time_series · ... |
-| [by_task/](by_task/) | classification · regression · detection · segmentation · ... |
-| [by_metric/](by_metric/) | auc · rmse · logloss · map · dice · kappa · ... |
-| [by_domain/](by_domain/) | banking · medical_imaging · nlp · ... |
-| [by_model_family/](by_model_family/) | tree-based · cnn · transformer · rnn · mlp · diffusion |
-| [by_framework_family/](by_framework_family/) | pytorch · tensorflow-keras · huggingface · sklearn · tree-libs |
-| [by_notebook_purpose/](by_notebook_purpose/) | baseline · eda · tutorial · ensemble · feature_engineering |
-| [by_ensembling/](by_ensembling/) | stacking · blending · pseudo-labeling · tta · weighted-average |
-| [by_year/](by_year/) | 2011 → 2026 |
+| [by_modality/](by_modality/index.md) | audio · image · tabular · text · time_series · ... |
+| [by_task/](by_task/index.md) | classification · regression · detection · segmentation · ... |
+| [by_metric/](by_metric/index.md) | auc · rmse · logloss · map · dice · kappa · ... |
+| [by_domain/](by_domain/index.md) | banking · medical_imaging · nlp · ... |
+| [by_model_family/](by_model_family/index.md) | tree-based · cnn · transformer · rnn · mlp · diffusion |
+| [by_framework_family/](by_framework_family/index.md) | pytorch · tensorflow-keras · huggingface · sklearn · tree-libs |
+| [by_notebook_purpose/](by_notebook_purpose/index.md) | baseline · eda · tutorial · ensemble · feature_engineering |
+| [by_ensembling/](by_ensembling/index.md) | stacking · blending · pseudo-labeling · tta · weighted-average |
+| [by_year/](by_year/index.md) | 2011 → 2026 |
 
 ## All competitions
 
